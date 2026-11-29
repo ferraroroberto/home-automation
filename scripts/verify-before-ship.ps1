@@ -246,6 +246,7 @@ try {
     Invoke-Stage "windows only ratchet" { & $py -m scripts.windows_only_ratchet_gate }
     # Same exit-3 mapping for the probe fake ratchet (tests/ratchets/test_probe_fake_ratchet_gate.py).
     Invoke-Stage "probe fake ratchet" { & $py -m scripts.probe_fake_ratchet_gate }
+    Invoke-Stage "glossary ratchet" { & $py "scripts/glossary_ratchet.py" }
     # Runtime write probe, first half: what already sits untracked or ignored under the
     # code folders, so the probe after the test runs names only what they wrote. The
     # script's own --snapshot/--probe modes; the static stage above goes through the wrapper.
