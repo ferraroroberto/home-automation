@@ -117,4 +117,4 @@ Proof-of-concept for reading and controlling Mitsubishi Electric HVAC units, ahe
 
 **TLS renewal:** Let's Encrypt leaf (~90 days), renewal **automated, not calendar-driven** — both boot paths (`scripts/webapp.bat`, the tray's `WebappManager.start()`) run `scripts/gen_tailscale_cert.py --check`, re-issuing only within 30 days of expiry. One-time prereq: enable HTTPS in the Tailscale admin console (DNS → HTTPS Certificates). See [`docs/webapp-access.md`](docs/webapp-access.md).
 
-See `README.md` for setup, layout, and usage.
+See `README.md` for setup, layout, and usage. Before naming anything, read the fleet glossary (`docs/fleet-glossary.md`) and this repo's `GLOSSARY.md`. The glossary ratchet (`scripts/glossary_ratchet.py`) in the gate fails a new use of a word either lists under _Avoid_.

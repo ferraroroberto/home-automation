@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "entries": [
+    {"key": "CLAUDE.md", "counts": {"avoided-word": 1}},
+    {"key": "README.md", "counts": {"avoided-word": 1}},
+    {"key": "docs/architecture.md", "counts": {"avoided-word": 1}},
+    {"key": "docs/layout.md", "counts": {"avoided-word": 1}},
+    {"key": "docs/testing.md", "counts": {"avoided-word": 1}},
+    {"key": "scripts/verify-before-ship.ps1", "counts": {"avoided-word": 1}},
+    {"key": "tests/_progress_log.py", "counts": {"avoided-word": 1}},
+    {"key": "tests/_ratchet_gate_helpers.py", "counts": {"avoided-word": 1}},
+    {"key": "tests/ratchets/test_comment_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_conventions_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_dead_code_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_doc_refs_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_docs_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_gate_result.py", "counts": {"avoided-word": 1}},
+    {"key": "tests/ratchets/test_instruction_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_probe_fake_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_request_budget_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_runtime_write_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_static_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_structure_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_usage_track_ratchet_gate.py", "counts": {"avoided-word": 2}},
+    {"key": "tests/ratchets/test_ux_surface_ratchet_gate.py", "counts": {"avoided-word": 1}},
+    {"key": "tests/ratchets/test_windows_only_ratchet_gate.py", "counts": {"avoided-word": 2}}
+  ]
+}
