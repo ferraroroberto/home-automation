@@ -16,7 +16,13 @@ from typing import Any, Awaitable, Callable, Iterator, Union
 import pytest
 
 import src.actuation_guard as guard
-from src.devices import camera_client, elgato_client, hyperv_client, melcloud_client, tuya_client
+from src.devices import (
+    camera_client,
+    elgato_client,
+    hyperv_client,
+    melcloud_client,
+    tuya_client,
+)
 from src.network import network_ap, network_router
 from src.security import risco_client
 from src.voice.ha_client import HaConfig, HomeAssistantClient
