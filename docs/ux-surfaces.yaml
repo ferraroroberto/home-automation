@@ -433,7 +433,7 @@ surfaces:
     holds:
       - one row per schedule
       - Add schedule
-      - a line saying each runs once a day and an Off entry only turns the unit off
+      - a line saying each runs once on each of its days and an Off entry only turns the unit off
     does:
       - a row and Add schedule open the schedule editor
     states:
@@ -460,6 +460,7 @@ surfaces:
       - a schedule row
     holds:
       - Enabled, Time, Power On or Off
+      - the days it runs on, one button per weekday, all on for a new entry
       - Mode, Set temp now, Target temp, Fan, Vane vertical, Vane horizontal
     does:
       - Save stores it; Delete schedule removes it

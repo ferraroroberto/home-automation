@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from aiomelcloudhome import (
     ATAFanSpeed,
@@ -29,7 +29,7 @@ from pydantic import BaseModel, ValidationError, field_validator
 from app.webapp import automation
 from app.webapp.read_snapshot import ReadSnapshot
 from app.webapp.routers._helpers import make_display_name_endpoint
-from src._schedule_store import StoreUnreadableError
+from src._schedule_store import DAYS, StoreUnreadableError, clean_days
 from src.devices.display_names import load_display_names, set_display_name
 from src.devices.hvac_automation import (
     MIN_SETTLE_INTERVAL_S,
@@ -73,6 +73,7 @@ def _entry_dict(entry: ScheduleEntry) -> Dict[str, Any]:
         "id": entry.id,
         "enabled": entry.enabled,
         "time": entry.time,
+        "days": entry.days,
         "power": entry.power,
         "operation_mode": entry.operation_mode,
         "set_temperature": entry.set_temperature,
@@ -83,26 +84,37 @@ def _entry_dict(entry: ScheduleEntry) -> Dict[str, Any]:
     }
 
 
-def _next_schedule_time(entries: List[ScheduleEntry]) -> Optional[str]:
-    enabled = sorted(e.time for e in entries if e.enabled and e.time)
-    if not enabled:
-        return None
-    now_hhmm = datetime.now().strftime("%H:%M")
-    for hhmm in enabled:
-        if hhmm >= now_hhmm:
-            return hhmm
-    return enabled[0]
+def _next_schedule_time(
+    entries: List[ScheduleEntry], now: Optional[datetime] = None
+) -> Optional[str]:
+    """``HH:MM`` of the soonest upcoming run, passing over each entry's excluded days."""
+    now = now or datetime.now()
+    now_hhmm = now.strftime("%H:%M")
+    upcoming: List[Tuple[int, str]] = []  # (days from today, HH:MM)
+    for entry in entries:
+        if not (entry.enabled and entry.time):
+            continue
+        # Eight, not seven: an entry whose only day is today, already past, runs
+        # again a week from now.
+        for offset in range(8):
+            if DAYS[(now.weekday() + offset) % 7] not in entry.days:
+                continue
+            if offset or entry.time >= now_hhmm:
+                upcoming.append((offset, entry.time))
+                break
+    return min(upcoming)[1] if upcoming else None
 
 
 def _schedule_summary(entries: Optional[List[ScheduleEntry]]) -> Dict[str, Any]:
     items = entries or []
     enabled_count = sum(1 for e in items if e.enabled)
+    next_time = _next_schedule_time(items)
     return {
         "enabled": enabled_count > 0,
         "count": enabled_count,
-        "next_time": _next_schedule_time(items),
+        "next_time": next_time,
         # Compatibility with the issue-83 tile shape / old PWA shells.
-        "time": _next_schedule_time(items),
+        "time": next_time,
     }
 
 
@@ -310,11 +322,12 @@ class RulePayload(BaseModel):
 
 
 class ScheduleEntryPayload(BaseModel):
-    """One daily schedule entry for a unit."""
+    """One schedule entry for a unit."""
 
     id: Optional[str] = None
     enabled: bool = True
     time: str = "08:00"
+    days: Optional[List[str]] = None  # None or empty = every day
     power: bool = True
     operation_mode: Optional[str] = None
     set_temperature: Optional[float] = None
@@ -357,6 +370,7 @@ def _coerce_schedule_entries(body: Any) -> List[ScheduleEntry]:
                 id=sid,
                 enabled=payload.enabled,
                 time=payload.time or "08:00",
+                days=clean_days(payload.days),
                 power=payload.power,
                 operation_mode=payload.operation_mode,
                 set_temperature=payload.set_temperature,

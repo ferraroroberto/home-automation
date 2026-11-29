@@ -15,6 +15,7 @@
       "id": "leave-off",
       "enabled": true,
       "time": "09:30",
+      "days": ["mon", "tue", "wed", "thu", "fri"],
       "power": false,
       "operation_mode": null,
       "set_temperature": null,

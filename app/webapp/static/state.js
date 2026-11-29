@@ -922,6 +922,7 @@ export const els = {
   acScheduleEnabled: document.getElementById('acScheduleEnabled'),
   acScheduleTime: document.getElementById('acScheduleTime'),
   acSchedulePower: document.getElementById('acSchedulePower'),
+  acScheduleDays: document.getElementById('acScheduleDays'),
   acScheduleProfile: document.getElementById('acScheduleProfile'),
   acScheduleMode: document.getElementById('acScheduleMode'),
   acScheduleTemp: document.getElementById('acScheduleTemp'),

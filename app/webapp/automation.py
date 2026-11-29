@@ -330,8 +330,8 @@ FIRE_LATCH_POLICY = FireLatchPolicy(
 
 
 def _schedule_due(sched, now: datetime, grace_s: int) -> bool:
-    """True if ``now`` falls in ``[HH:MM, HH:MM + grace)`` for today."""
-    return daily_due(sched.time, now, grace_s)
+    """True if today is one of its days and ``now`` is in ``[HH:MM, HH:MM + grace)``."""
+    return daily_due(sched.time, now, grace_s, sched.days)
 
 
 def _set_boost(

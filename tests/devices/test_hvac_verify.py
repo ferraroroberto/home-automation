@@ -282,7 +282,7 @@ class _Clock(datetime):
 
 def test_the_tick_returns_while_the_verification_is_still_pending(monkeypatch) -> None:
     """The schedule fires, the tick finishes, and the check is still waiting in the background."""
-    sched = SimpleNamespace(id="s1", time="08:00", enabled=True, power=True,
+    sched = SimpleNamespace(id="s1", time="08:00", days=None, enabled=True, power=True,
                             operation_mode="Heat", set_temperature=23.0, fan_speed=None,
                             vane_vertical_direction=None, vane_horizontal_direction=None)
     writes: List[Dict[str, Any]] = []
@@ -332,7 +332,7 @@ def test_verification_off_spawns_nothing(monkeypatch) -> None:
 # ------------------------------------------------------------ restart mid-check
 # Captured at import: the fixtures patch ``asyncio.sleep`` module-wide.
 _real_sleep = asyncio.sleep
-_SCHED = SimpleNamespace(id="s1", time="08:00", enabled=True, power=True,
+_SCHED = SimpleNamespace(id="s1", time="08:00", days=None, enabled=True, power=True,
                          operation_mode="Heat", set_temperature=23.0, fan_speed=None,
                          vane_vertical_direction=None, vane_horizontal_direction=None)
 

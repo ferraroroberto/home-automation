@@ -38,9 +38,11 @@ and Edit open a staged editor, where Save is the only persistence boundary:
   the setpoint to one degree on the satisfied side (Cool: target + 1; Heat:
   target − 1) so the unit idles immediately instead of overshooting deep and
   recovering one step at a time. Auto/Fan modes are not steered.
-- **Schedules** — multiple daily `HH:MM` entries per unit. An entry can be a
-  simple off event, or an on event that applies a full profile (mode, target
-  temperature, fan, and vanes) at that time.
+- **Schedules** — multiple `HH:MM` entries per unit, each on its chosen weekdays
+  (an entry with no `days` runs every day). An entry can be a simple off event,
+  or an on event that applies a full profile (mode, target temperature, fan, and
+  vanes) at that time. The schedule summary's `next_time` passes over the days an
+  entry excludes.
 
 **Known issue — night idle-jump correlates with musty smell + buzzing.**
 One unit intermittently produces a stale/musty (humidity-like) smell and a
