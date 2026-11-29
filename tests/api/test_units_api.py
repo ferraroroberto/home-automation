@@ -177,6 +177,24 @@ def test_schedule_routes_return_summary_and_entries_only(client: TestClient, mon
     assert got["entries"][0]["set_temperature"] == 21.0
 
 
+def test_schedule_route_round_trips_days(client: TestClient, tmp_path, monkeypatch) -> None:
+    """Weekdays are stored cleaned; a payload without them means every day."""
+    from src._schedule_store import DAYS
+    from src.devices import hvac_automation
+
+    monkeypatch.setattr(hvac_automation, "SCHEDULES_PATH", tmp_path / "hvac_schedules.json")
+
+    put = client.put("/api/units/u1/schedule", json={"entries": [
+        {"id": "s1", "time": "07:00", "days": ["Sat", "sun", "nonsense"]},
+        {"id": "s2", "time": "08:00"},
+    ]})
+
+    assert put.status_code == 200
+    for body in (put.json(), client.get("/api/units/u1/schedule").json()):
+        assert [e["days"] for e in body["entries"]] == [["sat", "sun"], list(DAYS)]
+    assert hvac_automation.load_schedules()["u1"][0].days == ["sat", "sun"]
+
+
 # ── Issue #247: control-unit input validation + temperature clamping ───
 
 

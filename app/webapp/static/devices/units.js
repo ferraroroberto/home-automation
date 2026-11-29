@@ -13,8 +13,8 @@
  * sent as it is made, like the switch on the row; Done only closes. The sheet's
  * main page holds the daily controls (setpoint, power, mode, fan); the rarer
  * settings (vanes, the temperature rule, schedules, the name) are settings
- * rows that open a page of the same sheet. Schedules are a dense collection
- * whose Add / Edit open the shared staged editor (dense-editor.js).
+ * rows that open a page of the same sheet. The Schedules page and its editor
+ * are ac-schedules.js.
  */
 
 'use strict';
@@ -29,12 +29,11 @@ import {
 import { icon } from '../_vendored/icons/icons.js';
 import { chipEl } from '../chip.js';
 import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { buildToggle, toggleMarkup, setToggleState, isToggleOn, wireToggle } from '../toggle.js';
+import { toggleMarkup, setToggleState, isToggleOn, wireToggle } from '../toggle.js';
 import { createTabLoader, createViewState, ViewState, renderFeedback, staleText } from '../view-state.js';
 import { createPoller } from '../poll.js';
 import { rowEl } from '../row.js';
 import { sheet } from '../sheet.js';
-import { denseListEditor } from '../dense-editor.js';
 import { setHeadPart } from '../head-status.js';
 import { persistedPref } from '../persisted-pref.js';
 import {
@@ -46,10 +45,17 @@ import {
   modeLabel,
   ruleTargetForMode,
   activeRuleTarget,
-  scheduleCount,
   isOffline,
   displayLabel,
 } from './unit-format.js';
+import { unitById, fillSelect, numOrNull } from './unit-fields.js';
+import {
+  scheduleSummary,
+  resetAcSchedules,
+  loadAcSchedules,
+  renderAcSchedules,
+  wireAcSchedules,
+} from './ac-schedules.js';
 import { showTab } from '../tabs.js';
 
 // A burst of − / + taps sends one setpoint, this long after the last tap, so
@@ -63,12 +69,9 @@ const acView = createViewState('units');
 // preference like the "show hidden" flags rather than a house setting.
 const pinnedPref = persistedPref(HOME_PINNED_UNITS_KEY);
 
-// The open sheet's server-side settings, read on open (GET …/rule and
-// …/schedule): null / not loaded until they land, so a summary never claims a
-// value it hasn't read.
+// The open sheet's temperature rule, read on open (GET …/rule): null until it
+// lands, so a summary never claims a value it hasn't read.
 let currentRule = null;
-let currentScheduleEntries = [];
-let schedulesLoaded = false;
 // A setpoint the user has dialled but the unit hasn't confirmed yet.
 let pendingSetpoint = null;
 let setpointTimer = null;
@@ -93,10 +96,6 @@ function renderAcFeedback() {
 }
 
 // --------------------------------------------------------------- helpers
-function unitById(id) {
-  return state.units.find(function (u) { return u.unit_id === id; });
-}
-
 // Whether a command to the unit can be sent now: not while it is offline,
 // and not from a restored snapshot or a failed poll (the readings are old).
 function canCommand(unit) {
@@ -318,8 +317,7 @@ const unitSheet = sheet(els.detail, {
     if (id && ruleDirty) saveRule(id);
     state.selectedId = null;
     currentRule = null;
-    currentScheduleEntries = [];
-    schedulesLoaded = false;
+    resetAcSchedules();
     showPage('main');
   },
 });
@@ -387,17 +385,6 @@ function renderSegmented(group, options, current, opts) {
   });
 }
 
-function fillSelect(sel, options, current) {
-  sel.innerHTML = '';
-  options.forEach(function (o) {
-    const opt = document.createElement('option');
-    opt.value = o;
-    opt.textContent = optionLabel(o);
-    if (o === current) opt.selected = true;
-    sel.appendChild(opt);
-  });
-}
-
 function shownSetpoint(unit) {
   if (pendingSetpoint && pendingSetpoint.unitId === unit.unit_id) return pendingSetpoint.value;
   return unit.set_temperature == null ? null : Number(unit.set_temperature);
@@ -428,18 +415,6 @@ function ruleSummary(unit) {
   if (!parts.length) parts.push('On');
   if (rule.boost_enabled) parts.push('boost');
   return parts.join(' · ');
-}
-
-// Unknown until the list has been read (blank, never a guessed "None").
-function scheduleSummary(unit) {
-  if (!schedulesLoaded) {
-    const count = scheduleCount(unit);
-    return count ? count + ' on' : '';
-  }
-  const total = currentScheduleEntries.length;
-  if (!total) return 'None';
-  const on = currentScheduleEntries.filter(function (e) { return e.enabled !== false; }).length;
-  return on === total ? on + ' on' : on + ' of ' + total + ' on';
 }
 
 function vanesSummary(unit) {
@@ -503,8 +478,7 @@ function openDetail(unitId, trigger) {
   if (!unit) return;
   state.selectedId = unitId;
   currentRule = null;
-  currentScheduleEntries = [];
-  schedulesLoaded = false;
+  resetAcSchedules();
   nameDirty = false;
   ruleDirty = false;
   showPage('main');
@@ -514,8 +488,7 @@ function openDetail(unitId, trigger) {
   // Until the saved rule and schedules are read, nothing on their pages may
   // save: a write built on blank fields or an empty list would erase them.
   setRuleFieldsEnabled(false);
-  els.schedAdd.disabled = true;
-  renderScheduleList();
+  renderAcSchedules();
   renderSheet(unit);
   unitSheet.open(trigger);
   loadAutomation(unitId);
@@ -580,16 +553,7 @@ async function loadAutomation(unitId) {
   } catch (exc) {
     if (isAuthRequired(exc)) return;
   }
-  try {
-    const sched = await jsonApi('/api/units/' + encodeURIComponent(unitId) + '/schedule');
-    if (state.selectedId !== unitId) return;
-    currentScheduleEntries = normalizeScheduleEntries(sched);
-    schedulesLoaded = true;
-    els.schedAdd.disabled = false;
-    renderScheduleList();
-  } catch (exc) {
-    if (isAuthRequired(exc)) return;
-  }
+  await loadAcSchedules(unitId);
   const unit = unitById(unitId);
   if (unit && state.selectedId === unitId) renderLinkValues(unit);
 }
@@ -630,14 +594,6 @@ async function saveDisplayName(unitId) {
   } catch (exc) {
     reportActionFailure(exc, 'Failed to save name');
   }
-}
-
-// A number input → a float, or null when blank/invalid (clears the target).
-function numOrNull(input) {
-  const raw = (input.value || '').trim();
-  if (raw === '') return null;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : null;
 }
 
 async function saveRule(unitId) {
@@ -681,153 +637,6 @@ async function saveRule(unitId) {
     reportActionFailure(exc, 'Failed to save rule');
   }
 }
-
-function newScheduleId() {
-  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-    return 'sched-' + window.crypto.randomUUID().slice(0, 8);
-  }
-  return 'sched-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
-}
-
-function normalizeScheduleEntries(body) {
-  let raw = [];
-  if (Array.isArray(body)) raw = body;
-  else if (body && Array.isArray(body.entries)) raw = body.entries;
-  return raw.map(function (entry, idx) {
-    return Object.assign({ id: 'schedule-' + (idx + 1), enabled: true, time: '08:00', power: true }, entry);
-  });
-}
-
-function scheduleDefaults() {
-  const unit = unitById(state.selectedId) || {};
-  return {
-    id: newScheduleId(),
-    enabled: true,
-    time: '08:00',
-    power: true,
-    operation_mode: unit.operation_mode || null,
-    set_temperature: unit.set_temperature == null ? null : unit.set_temperature,
-    target_temperature: null,
-    fan_speed: unit.fan_speed || null,
-    vane_vertical_direction: unit.has_vane_vertical ? (unit.vane_vertical || null) : null,
-    vane_horizontal_direction: unit.has_vane_horizontal ? (unit.vane_horizontal || null) : null,
-  };
-}
-
-// "On · cool 25.0° · fan 2" — what the entry will do, in words.
-function scheduleMeta(entry) {
-  if (entry.power === false) return 'Off';
-  const parts = ['On'];
-  if (entry.operation_mode) {
-    parts.push(modeLabel(entry.operation_mode).toLowerCase() +
-      (entry.set_temperature == null ? '' : ' ' + fmtTempShort(entry.set_temperature)));
-  } else if (entry.set_temperature != null) {
-    parts.push(fmtTempShort(entry.set_temperature));
-  }
-  if (entry.target_temperature != null) parts.push('room ' + fmtTempShort(entry.target_temperature));
-  if (entry.fan_speed) parts.push('fan ' + optionLabel(entry.fan_speed).toLowerCase());
-  return parts.join(' · ');
-}
-
-function renderScheduleList() {
-  els.schedList.innerHTML = '';
-  els.schedNote.hidden = !schedulesLoaded || currentScheduleEntries.length > 0;
-  currentScheduleEntries
-    .map(function (entry, idx) { return { entry: entry, idx: idx }; })
-    .sort(function (a, b) { return (a.entry.time || '').localeCompare(b.entry.time || ''); })
-    .forEach(function (item) {
-      const entry = item.entry;
-      const toggle = buildToggle('ac-schedule-enabled', entry.enabled !== false, function (on) {
-        scheduleEditor.save(currentScheduleEntries.map(function (e, index) {
-          return index === item.idx ? Object.assign({}, e, { enabled: on }) : e;
-        }));
-      }, 'ac.schedule-row-enabled');
-      toggle.setAttribute('aria-label', 'Enable schedule at ' + entry.time);
-      const row = rowEl({
-        title: entry.time || '08:00',
-        meta: scheduleMeta(entry),
-        openLabel: 'Edit schedule at ' + entry.time,
-        onOpen: function (main) { scheduleEditor.open(item.idx, main); },
-        trail: toggle,
-      });
-      row.dataset.acScheduleId = entry.id;
-      els.schedList.appendChild(row);
-    });
-  const unit = state.selectedId ? unitById(state.selectedId) : null;
-  if (unit) els.detailSchedValue.textContent = scheduleSummary(unit);
-}
-
-function syncScheduleProfile() {
-  els.acScheduleProfile.hidden = els.acSchedulePower.value === 'false';
-}
-
-const scheduleEditor = denseListEditor({
-  dialog: els.acScheduleDialog,
-  addButton: els.schedAdd,
-  closeButton: els.acScheduleEditorClose,
-  saveButton: els.acScheduleSave,
-  deleteButton: els.acScheduleDelete,
-  titleEl: els.acScheduleEditorTitle,
-  listEl: els.schedList,
-  focusEl: els.acScheduleTime,
-  rowIdAttr: 'data-ac-schedule-id',
-  titles: { add: 'Add schedule', edit: 'Edit schedule' },
-  deleteConfirm: {
-    title: 'Delete this schedule?',
-    message: 'This schedule will be removed permanently.',
-  },
-  toasts: { saved: 'Schedules saved', failed: "Couldn't save schedules" },
-  defaults: scheduleDefaults,
-  getEntries: function () { return currentScheduleEntries; },
-  setEntries: function (entries) { currentScheduleEntries = entries; },
-  normalize: normalizeScheduleEntries,
-  render: renderScheduleList,
-  populate: function (staged) {
-    const unit = unitById(state.selectedId) || {};
-    setToggleState(els.acScheduleEnabled, staged.enabled !== false);
-    els.acScheduleTime.value = staged.time || '08:00';
-    els.acSchedulePower.value = staged.power === false ? 'false' : 'true';
-    fillSelect(els.acScheduleMode, unit.operation_modes || [], staged.operation_mode || unit.operation_mode);
-    Array.from(els.acScheduleMode.options).forEach(function (opt) { opt.textContent = modeLabel(opt.value); });
-    els.acScheduleTemp.value = staged.set_temperature == null ? '' : staged.set_temperature;
-    els.acScheduleTarget.value = staged.target_temperature == null ? '' : staged.target_temperature;
-    fillSelect(els.acScheduleFan, unit.fan_speeds || [], staged.fan_speed || unit.fan_speed);
-    els.acScheduleVvRow.hidden = !unit.has_vane_vertical;
-    if (unit.has_vane_vertical) {
-      fillSelect(els.acScheduleVv, unit.vane_vertical_options || [], staged.vane_vertical_direction || unit.vane_vertical);
-    }
-    els.acScheduleVhRow.hidden = !unit.has_vane_horizontal;
-    if (unit.has_vane_horizontal) {
-      fillSelect(els.acScheduleVh, unit.vane_horizontal_options || [], staged.vane_horizontal_direction || unit.vane_horizontal);
-    }
-    syncScheduleProfile();
-  },
-  collect: function (staged) {
-    staged.enabled = isToggleOn(els.acScheduleEnabled);
-    staged.time = els.acScheduleTime.value || '08:00';
-    staged.power = els.acSchedulePower.value !== 'false';
-    staged.operation_mode = els.acScheduleMode.value || null;
-    staged.set_temperature = numOrNull(els.acScheduleTemp);
-    staged.target_temperature = numOrNull(els.acScheduleTarget);
-    staged.fan_speed = els.acScheduleFan.value || null;
-    staged.vane_vertical_direction = els.acScheduleVvRow.hidden ? null : (els.acScheduleVv.value || null);
-    staged.vane_horizontal_direction = els.acScheduleVhRow.hidden ? null : (els.acScheduleVh.value || null);
-  },
-  get endpoint() {
-    return '/api/units/' + encodeURIComponent(state.selectedId) + '/schedule';
-  },
-  bodyKey: 'entries',
-  // The unit payload carries a summary (how many are on); keep it in step so
-  // a later open shows the right count before its list is read.
-  afterSave: function (entries) {
-    const id = state.selectedId;
-    const on = entries.filter(function (e) { return e.enabled !== false; }).length;
-    state.units = state.units.map(function (u) {
-      if (u.unit_id !== id) return u;
-      return Object.assign({}, u, { schedule: Object.assign({}, u.schedule, { enabled: on > 0, count: on }) });
-    });
-  },
-});
 
 // --------------------------------------------------------------- boot
 function renderUnits() {
@@ -927,9 +736,5 @@ export function wireUnitsControls() {
     });
   });
 
-  wireToggle(els.acScheduleEnabled, function (on) {
-    if (scheduleEditor.staged) scheduleEditor.staged.enabled = on;
-  });
-  els.acSchedulePower.addEventListener('change', syncScheduleProfile);
-  scheduleEditor.wire();
+  wireAcSchedules();
 }

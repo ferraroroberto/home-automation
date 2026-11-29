@@ -429,7 +429,7 @@ flowchart LR
 - **Holds:**
   - one row per schedule
   - Add schedule
-  - a line saying each runs once a day and an Off entry only turns the unit off
+  - a line saying each runs once on each of its days and an Off entry only turns the unit off
 - **Does:** a row and Add schedule open the schedule editor
 - **States:** no schedules shows *No schedules yet.*
 - **Leads to:** [AC schedule editor](#acac-schedule-dialog-ac-schedule-editor) (a schedule row or Add schedule)
@@ -449,6 +449,7 @@ flowchart LR
   - a schedule row
 - **Holds:**
   - Enabled, Time, Power On or Off
+  - the days it runs on, one button per weekday, all on for a new entry
   - Mode, Set temp now, Target temp, Fan, Vane vertical, Vane horizontal
 - **Does:** Save stores it; Delete schedule removes it
 - **States:**

@@ -18,8 +18,8 @@ to a gitignored ``config/*.json``, missing file → empty, committed
   chosen by the unit's current operation mode. Dormant when the unit is off
   or in Auto/Fan (no meaningful setpoint to steer).
 
-* **Schedule entries** — one or more daily local ``HH:MM`` entries per unit.
-  Each entry can be a simple power-off event or a power-on/full-profile event
+* **Schedule entries** — one or more local ``HH:MM`` entries per unit, each on
+  its chosen weekdays. Each entry can be a simple power-off event or a power-on/full-profile event
   (mode, setpoint, fan, vanes). Orthogonal to the rule: schedules decide
   *whether/how* the unit runs; the rule thereafter only steers the setpoint
   while the unit is on.
@@ -39,12 +39,12 @@ from __future__ import annotations
 
 import logging
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from src._atomic_json import write_json_atomic
-from src._schedule_store import read_json, save_json
+from src._schedule_store import DAYS, clean_days, read_json, save_json
 
 logger = logging.getLogger(__name__)
 
@@ -76,11 +76,13 @@ class TempRule:
 
 @dataclass
 class ScheduleEntry:
-    """One daily schedule entry for a unit."""
+    """One schedule entry for a unit."""
 
     id: str = "default"
     enabled: bool = True
-    time: str = "08:00"  # local HH:MM, recurs daily
+    time: str = "08:00"  # local HH:MM, recurs on each of ``days``
+    # ``mon``..``sun``; an entry stored without any runs every day.
+    days: List[str] = field(default_factory=lambda: list(DAYS))
     power: bool = True
     operation_mode: Optional[str] = None
     # set_temperature is the setpoint applied to the unit at the scheduled time
@@ -599,6 +601,7 @@ def _clean_entry(raw: dict, fallback_id: str) -> ScheduleEntry:
         "id",
         "enabled",
         "time",
+        "days",
         "power",
         "operation_mode",
         "set_temperature",
@@ -612,6 +615,7 @@ def _clean_entry(raw: dict, fallback_id: str) -> ScheduleEntry:
     # Keep ids compact/safe for DOM keys and fire-state keys. If a client sends
     # something odd, preserve uniqueness but remove whitespace/control chars.
     data["id"] = "-".join(data["id"].split()) or fallback_id
+    data["days"] = clean_days(data.get("days"))
     return ScheduleEntry(**data)
 
 

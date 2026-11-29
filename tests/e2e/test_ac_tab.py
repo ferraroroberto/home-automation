@@ -616,6 +616,12 @@ def _schedules_add_through_the_staged_editor(
     expect(editor).to_have_attribute("data-save-model", "staged")
     surface(page, "ac.ac-schedule-dialog")
     page.locator("#acScheduleTime").fill("07:30")
+    # The blinds' day picker: every day on until some are turned off.
+    days = page.locator("#acScheduleDays button")
+    expect(days).to_have_count(7)
+    expect(page.locator('#acScheduleDays button[aria-pressed="true"]')).to_have_count(7)
+    for day in ("Sat", "Sun"):
+        days.filter(has_text=day).click()
     with page.expect_request(
         lambda r: r.url.endswith("/api/units/unit-1/schedule") and r.method == "PUT"
     ) as info:
@@ -623,6 +629,7 @@ def _schedules_add_through_the_staged_editor(
     entries = info.value.post_data_json["entries"]
     assert [e["time"] for e in entries] == ["07:30"]
     assert entries[0]["power"] is True and entries[0]["operation_mode"] == "Cool"
+    assert entries[0]["days"] == ["mon", "tue", "wed", "thu", "fri"]
     expect(editor).to_be_hidden()
 
     # Second entry: Off only powers down, so its profile hides.
@@ -634,7 +641,12 @@ def _schedules_add_through_the_staged_editor(
 
     rows = page.locator("#schedList .action-row")
     expect(rows).to_have_count(2)
-    expect(rows.nth(1)).to_contain_text("Off")
+    expect(rows.nth(0)).to_contain_text("On · Weekdays")
+    expect(rows.nth(1)).to_contain_text("Off · Every day")
+    # A reopened entry shows its saved days.
+    rows.nth(0).locator(".action-row-main").click()
+    expect(page.locator('#acScheduleDays button[aria-pressed="true"]')).to_have_count(5)
+    page.locator("#acScheduleEditorClose").click()
     page.locator("#detailBack").click()
     expect(page.locator("#detailSchedValue")).to_have_text("2 on")
 

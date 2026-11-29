@@ -13,10 +13,6 @@ from pathlib import Path
 
 STATIC = Path(__file__).resolve().parents[1] / "app" / "webapp" / "static"
 
-# Gates the same failure itself (its Add button and rule fields stay disabled
-# until the read lands), so it opts out of the shared flag.
-OWN_GUARD = {"devices/units.js"}
-
 CALL = re.compile(r"(\w+)\s*=\s*denseListEditor\(\{(.*?)\n\}\);", re.S)
 
 
@@ -38,7 +34,7 @@ def test_every_dense_editor_requires_a_successful_load() -> None:
     missing = [
         f"{rel}:{name}"
         for rel, name, body, _ in _editors()
-        if rel not in OWN_GUARD and "requireLoad: true" not in body
+        if "requireLoad: true" not in body
     ]
     assert not missing, f"denseListEditor without requireLoad: {missing}"
 
