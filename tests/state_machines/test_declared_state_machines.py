@@ -82,6 +82,7 @@ def test_vm_phase_table(word: str, phase: H.VmPhase) -> None:
     assert H.HyperVState(available=True, state=word).to_dict()["phase"] == phase.value
 
 
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_vm_power_toggle_refuses_a_move_into_the_state_it_is_already_in(monkeypatch: pytest.MonkeyPatch) -> None:
     """state-machine-proof: vm-phase
 

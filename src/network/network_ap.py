@@ -23,6 +23,7 @@ from typing import Optional
 
 from dotenv import load_dotenv
 
+from src.devices.actuation_guard import refuse_if_blocked
 from src.network.network_types import (
     AccessPointHealth,
     NetDevice,
@@ -134,6 +135,7 @@ async def fetch_access_point() -> tuple[AccessPointHealth, list[NetDevice]]:
 
 def reboot_access_point() -> None:
     """Reboot the NETGEAR R9000 (proven working via pynetgear)."""
+    refuse_if_blocked("reboot access point")
     from pynetgear import Netgear
 
     _, user, pwd = _ap_creds()

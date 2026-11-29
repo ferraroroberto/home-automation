@@ -19,6 +19,7 @@ from typing import Any, Optional
 import aiohttp
 from dotenv import load_dotenv
 
+from src.devices.actuation_guard import refuse_if_blocked
 from src.network.lan_discovery import browse_mdns, parse_host_port
 from src.pools import PROBE, run_in
 
@@ -292,6 +293,7 @@ async def set_light_state(
     temperature_k: Optional[int] = None,
 ) -> ElgatoLight:
     """Set one light, then read back the accepted live state."""
+    refuse_if_blocked(f"Elgato set_light_state {light_id}")
     endpoints = await discover_endpoints()
     endpoint = next((item for item in endpoints if item.light_id == light_id), None)
     if endpoint is None:

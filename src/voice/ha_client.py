@@ -19,6 +19,8 @@ from urllib.parse import quote
 import aiohttp
 from dotenv import load_dotenv
 
+from src.devices.actuation_guard import refuse_if_blocked
+
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -163,6 +165,7 @@ class HomeAssistantClient:
     async def announce(self, entity_id: str, message: str) -> None:
         """Speak *message* through one Assist Satellite."""
 
+        refuse_if_blocked(f"Home Assistant announce {entity_id}")
         await self._json(
             "POST",
             "/api/services/assist_satellite/announce",
@@ -179,6 +182,7 @@ class HomeAssistantClient:
         (starting with ``climate``) don't need their own bespoke method.
         """
 
+        refuse_if_blocked(f"Home Assistant {domain}.{service} {entity_id}")
         await self._json(
             "POST",
             f"/api/services/{domain}/{service}",

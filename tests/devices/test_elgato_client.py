@@ -42,6 +42,7 @@ def test_clamp_int_rejects_out_of_range_values() -> None:
         _clamp_int(1, 3, 100, "brightness")
 
 
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_brightness_write_omits_unsupported_temperature(monkeypatch: pytest.MonkeyPatch) -> None:
     endpoint = ElgatoEndpoint(host="192.0.2.10")
     current = ElgatoLight(

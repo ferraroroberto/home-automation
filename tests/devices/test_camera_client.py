@@ -12,6 +12,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from src.devices import camera_client as C
 from src.network import network_client
 
@@ -76,6 +78,7 @@ def test_recover_host_noop_without_mac_or_when_unchanged(monkeypatch) -> None:
     assert asyncio.run(C._recover_host(same)) is None       # unchanged IP → no-op
 
 
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_ptz_safety_stop_actually_stops_the_camera(monkeypatch) -> None:
     """Regression for #990: the watchdog must not cancel its own Stop call.
 

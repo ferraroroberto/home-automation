@@ -16,6 +16,11 @@ import pytest
 
 from src.devices import tuya_client as T
 
+# Every test here hands the client a temp device file and a fake TinyTuya
+# device, and conftest keeps the real devices.json out of reach, so the
+# device-write guard is lifted for the whole module.
+pytestmark = pytest.mark.usefixtures("device_writes_allowed")
+
 
 def _write_devices(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload), encoding="utf-8")
