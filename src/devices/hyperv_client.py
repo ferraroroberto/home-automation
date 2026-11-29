@@ -36,7 +36,7 @@ from dotenv import load_dotenv
 
 from src._console_encoding import console_encoding
 from src._no_window import NO_WINDOW
-from src.actuation_guard import refuse_if_blocked
+from src.devices.actuation_guard import refuse_if_blocked
 
 logger = logging.getLogger("hyperv")
 

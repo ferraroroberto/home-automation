@@ -28,7 +28,7 @@ from src._atomic_json import write_json_atomic
 from src._backoff import BackoffTracker
 from src._schedule_store import StoreUnreadableError
 from src._schedule_store import read_json as _read_store_json
-from src.actuation_guard import refuse_if_blocked
+from src.devices.actuation_guard import refuse_if_blocked
 
 logger = logging.getLogger("tuya")
 

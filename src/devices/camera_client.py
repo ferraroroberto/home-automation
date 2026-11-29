@@ -36,7 +36,7 @@ from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from src._atomic_json import write_json_atomic
-from src.actuation_guard import refuse_if_blocked
+from src.devices.actuation_guard import refuse_if_blocked
 
 # The RTSP-over-ffmpeg capture subsystem lives in its own module;
 # re-exported here so callers keep importing snapshot/stream/record from

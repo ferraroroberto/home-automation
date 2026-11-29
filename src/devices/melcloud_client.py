@@ -37,7 +37,7 @@ from aiomelcloudhome import (
 )
 from dotenv import load_dotenv
 
-from src.actuation_guard import refuse_if_blocked
+from src.devices.actuation_guard import refuse_if_blocked
 
 logger = logging.getLogger("melcloud")
 

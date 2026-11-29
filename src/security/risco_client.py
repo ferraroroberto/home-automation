@@ -50,7 +50,7 @@ from pyrisco.common import (
     UnauthorizedError,
 )
 
-from src.actuation_guard import refuse_if_blocked
+from src.devices.actuation_guard import refuse_if_blocked
 from src.local_time import HOME_TZ
 from src.security.risco_webui import (
     RiscoCommandError,

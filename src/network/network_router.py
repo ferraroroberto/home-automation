@@ -30,7 +30,7 @@ from urllib.parse import quote
 import requests
 from dotenv import load_dotenv
 
-from src.actuation_guard import refuse_if_blocked
+from src.devices.actuation_guard import refuse_if_blocked
 from src.network.network_types import (
     DHCP_BIND_MAX,
     DhcpBindingTableFull,

@@ -15,7 +15,7 @@ from typing import Any, Awaitable, Callable, Iterator, Union
 
 import pytest
 
-import src.actuation_guard as guard
+import src.devices.actuation_guard as guard
 from src.devices import (
     camera_client,
     elgato_client,

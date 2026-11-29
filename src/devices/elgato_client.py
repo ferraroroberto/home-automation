@@ -19,7 +19,7 @@ from typing import Any, Optional
 import aiohttp
 from dotenv import load_dotenv
 
-from src.actuation_guard import refuse_if_blocked
+from src.devices.actuation_guard import refuse_if_blocked
 from src.network.lan_discovery import browse_mdns, parse_host_port
 from src.pools import PROBE, run_in
 

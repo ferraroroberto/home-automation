@@ -89,12 +89,12 @@ backend in-process:
 
 No test can move a real device. `tests/conftest.py` sets
 `HOME_AUTOMATION_NO_ACTUATE=1` at import (the e2e boot sets it too), and every
-device write calls `src/actuation_guard.py`'s `refuse_if_blocked()` first, so a
+device write calls `src/devices/actuation_guard.py`'s `refuse_if_blocked()` first, so a
 test that forgets to fake a device raises `ActuationBlocked` instead of opening
 the blinds or disarming the alarm. An autouse fixture also points the Tuya
 `devices.json` and the blind alarm and schedule stores at temp paths. A test
 that hands a write function its own fake device, session or client lifts the
-guard with the `device_writes_allowed` fixture; `tests/test_actuation_guard.py`
+guard with the `device_writes_allowed` fixture; `tests/devices/test_actuation_guard.py`
 proves each write function refuses before any socket or subprocess call.
 
 Together that is ~1,170 tests across 93 modules. Treat the number

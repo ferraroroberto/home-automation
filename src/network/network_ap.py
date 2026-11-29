@@ -23,7 +23,7 @@ from typing import Optional
 
 from dotenv import load_dotenv
 
-from src.actuation_guard import refuse_if_blocked
+from src.devices.actuation_guard import refuse_if_blocked
 from src.network.network_types import (
     AccessPointHealth,
     NetDevice,

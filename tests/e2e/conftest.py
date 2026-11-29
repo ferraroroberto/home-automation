@@ -539,7 +539,7 @@ def _autoboot_env(data_dir: Path) -> Dict[str, str]:
         # a test boot runs no engine even when the shell running pytest
         # inherited the opt-in. The per-engine flags above stay as depth.
         "HOME_AUTOMATION_ENGINES": "0",
-        # Every device write raises in the test boot (src/actuation_guard.py): a
+        # Every device write raises in the test boot (src/devices/actuation_guard.py): a
         # route the browser tests leave unstubbed fails instead of moving a device.
         "HOME_AUTOMATION_NO_ACTUATE": "1",
     }

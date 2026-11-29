@@ -40,7 +40,7 @@ os.environ["APP_PASSWORD_FILE"] = str(Path(tempfile.mkdtemp(prefix="home-automat
 os.environ["HOME_AUTOMATION_DATA_DIR"] = tempfile.mkdtemp(prefix="home-automation-data-")
 
 # Every device write (blinds, plugs, alarm, HVAC, lights, cameras, router) raises
-# under this flag (src/actuation_guard.py), so a test that forgets to fake a
+# under this flag (src/devices/actuation_guard.py), so a test that forgets to fake a
 # device fails loudly instead of moving the real one. Assigned at import, before
 # any test or spawned server runs; the e2e boot inherits it.
 os.environ["HOME_AUTOMATION_NO_ACTUATE"] = "1"
