@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from src.voice.ha_client import (
     HaConfig,
     HomeAssistantClient,
@@ -115,6 +117,7 @@ def test_open_ws_uses_mac_resolved_base_url() -> None:
     assert captured["url"] == "ws://192.0.2.10:8123/api/websocket"
 
 
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_call_service_posts_to_the_domain_service_path_with_entity_and_extra_fields() -> None:
     client = HomeAssistantClient(
         object(), HaConfig(base_url="http://ha.test:8123", token="token")

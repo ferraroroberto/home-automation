@@ -39,6 +39,12 @@ os.environ["APP_PASSWORD_FILE"] = str(Path(tempfile.mkdtemp(prefix="home-automat
 # directory; a run must never read or write the real one.
 os.environ["HOME_AUTOMATION_DATA_DIR"] = tempfile.mkdtemp(prefix="home-automation-data-")
 
+# Every device write (blinds, plugs, alarm, HVAC, lights, cameras, router) raises
+# under this flag (src/devices/actuation_guard.py), so a test that forgets to fake a
+# device fails loudly instead of moving the real one. Assigned at import, before
+# any test or spawned server runs; the e2e boot inherits it.
+os.environ["HOME_AUTOMATION_NO_ACTUATE"] = "1"
+
 
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
@@ -57,6 +63,32 @@ def _isolate_activity_stores(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(tel, "DEFAULT_DB_PATH", tmp_path / "telemetry.sqlite3")
     tel.init_db()
     monkeypatch.setattr(activity_log, "LOGS_DIR", tmp_path / "logs")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_device_files(tmp_path, monkeypatch) -> None:
+    """Point the Tuya device file and the blind alarm and schedule stores at temp paths.
+
+    The real ``devices.json`` holds the LAN keys a write needs, and the real blind
+    stores decide whether a disarm opens the blinds, so no test may read them. A
+    test that needs a device file or a blind store still sets its own.
+    """
+    import src.devices.blind_automation as blind_automation
+    import src.devices.tuya_client as tuya_client
+
+    monkeypatch.setattr(tuya_client, "_DEVICE_FILE", tmp_path / "devices.json")
+    monkeypatch.setattr(blind_automation, "SCHEDULES_PATH", tmp_path / "blind_schedules.json")
+    monkeypatch.setattr(blind_automation, "ALARM_PREFS_PATH", tmp_path / "blind_alarm.json")
+
+
+@pytest.fixture
+def device_writes_allowed(monkeypatch) -> None:
+    """Lift the device-write guard for a test that fakes the device or session layer itself.
+
+    Only for a test that hands the write a fake device, session or client, so
+    nothing real is reachable even with the guard down.
+    """
+    monkeypatch.delenv("HOME_AUTOMATION_NO_ACTUATE", raising=False)
 
 
 @pytest.fixture(autouse=True)

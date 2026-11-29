@@ -36,6 +36,7 @@ from dotenv import load_dotenv
 
 from src._console_encoding import console_encoding
 from src._no_window import NO_WINDOW
+from src.devices.actuation_guard import refuse_if_blocked
 
 logger = logging.getLogger("hyperv")
 
@@ -209,6 +210,7 @@ def stop_vm() -> HyperVState:
 
 
 def _set_power(*, start: bool) -> HyperVState:
+    refuse_if_blocked("Hyper-V start VM" if start else "Hyper-V stop VM")
     name = vm_name()
     # Pre-check so "already in that state" is a deterministic signal: ``Start-VM``
     # on a running VM succeeds silently, so the cmdlet can't tell us. When the read

@@ -444,6 +444,7 @@ def test_brightness_endpoint_writes_and_reads_back(
     assert card["has_brightness"] is True
 
 
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_brightness_endpoint_maps_errors(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
