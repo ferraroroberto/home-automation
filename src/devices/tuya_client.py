@@ -28,6 +28,7 @@ from src._atomic_json import write_json_atomic
 from src._backoff import BackoffTracker
 from src._schedule_store import StoreUnreadableError
 from src._schedule_store import read_json as _read_store_json
+from src.actuation_guard import refuse_if_blocked
 
 logger = logging.getLogger("tuya")
 
@@ -662,6 +663,7 @@ def set_switch(device_id: str, on: bool) -> dict[str, Any]:
     device is currently backed off. The outcome still updates the shared
     backoff state either way, so the next background poll benefits from it.
     """
+    refuse_if_blocked(f"Tuya set_switch {device_id}")
     metadata = _local_metadata(device_id)
     switch = _first_mapping(metadata.raw, _SWITCH_CODES)
     if not switch:
@@ -695,6 +697,7 @@ def set_brightness(device_id: str, pct: int) -> dict[str, Any]:
     device with no brightness DPS (a caller error, not a LAN failure); same
     backoff-bypass contract as :func:`set_switch`.
     """
+    refuse_if_blocked(f"Tuya set_brightness {device_id}")
     if isinstance(pct, bool) or not isinstance(pct, int) or not 1 <= pct <= 100:
         raise ValueError("brightness must be an integer from 1 to 100")
     metadata = _local_metadata(device_id)
@@ -841,6 +844,7 @@ def set_cover(device_id: str, action: Literal["open", "close", "stop"]) -> dict[
     Same backoff-bypass contract as :func:`set_switch` — never gated by the
     passive-poll backoff, but its outcome updates the shared state.
     """
+    refuse_if_blocked(f"Tuya set_cover {device_id} {action}")
     metadata = _local_metadata(device_id)
     control = _first_mapping(metadata.raw, _COVER_CONTROL_CODES)
     if not control:

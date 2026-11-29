@@ -42,7 +42,12 @@ def _wire_presence_tick(
     read_perimeter: asyncio.Event,
     confirm,
     record,
+    followed: list[tuple[str, str]] | None = None,
 ) -> None:
+    async def fake_follow_alarm(kind: str, action: str) -> None:
+        if followed is not None:
+            followed.append((kind, action))
+
     async def fake_fetch_security_state() -> _FakeSecurity:
         if panel.mode == "perimeter":
             read_perimeter.set()
@@ -59,6 +64,8 @@ def _wire_presence_tick(
     monkeypatch.setattr(presence_automation, "confirm_alarm_action", confirm)
     monkeypatch.setattr(presence_automation, "record_alarm_action", record)
     monkeypatch.setattr(presence_automation, "send_push", lambda *_args: None)
+    # The real blinds-follow-the-alarm hook moves real blinds after a daytime disarm.
+    monkeypatch.setattr(presence_automation, "follow_alarm", fake_follow_alarm)
     monkeypatch.setattr(presence_automation, "append_trigger_log", lambda _event: None)
 
 
@@ -140,6 +147,7 @@ def test_genuine_arrival_waits_for_schedule_then_disarms(monkeypatch, tmp_path) 
     presence_read_perimeter = asyncio.Event()
     finish_schedule = asyncio.Event()
     order: list[str] = []
+    followed: list[tuple[str, str]] = []
 
     async def fake_schedule_confirm(_action: str) -> _FakeSecurity:
         order.append("schedule-start")
@@ -166,6 +174,7 @@ def test_genuine_arrival_waits_for_schedule_then_disarms(monkeypatch, tmp_path) 
         read_perimeter=presence_read_perimeter,
         confirm=fake_presence_confirm,
         record=_async_noop,
+        followed=followed,
     )
 
     async def run_race() -> None:
@@ -191,6 +200,7 @@ def test_genuine_arrival_waits_for_schedule_then_disarms(monkeypatch, tmp_path) 
 
     assert order == ["schedule-start", "schedule-finish", "presence-disarm"]
     assert panel.mode == "disarmed"
+    assert [kind for kind, _action in followed] == ["disarm"]
 
 
 def test_failed_schedule_does_not_mask_a_later_arrival(monkeypatch, tmp_path) -> None:

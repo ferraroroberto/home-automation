@@ -50,6 +50,7 @@ from pyrisco.common import (
     UnauthorizedError,
 )
 
+from src.actuation_guard import refuse_if_blocked
 from src.local_time import HOME_TZ
 from src.security.risco_webui import (
     RiscoCommandError,
@@ -633,6 +634,7 @@ async def control_system(action: str) -> SecurityState:
     action", so writes intentionally use the same native WebUI whole-panel
     endpoint as the RISCO browser app.
     """
+    refuse_if_blocked(f"RISCO control_system {action}")
     if action not in ACTIONS:
         raise RiscoCommandError(f"Unknown action '{action}' (expected one of {ACTIONS}).")
     logger.info("RISCO WebUI %s", action)
@@ -642,6 +644,7 @@ async def control_system(action: str) -> SecurityState:
 
 async def set_zone_bypass(zone_id: int, bypass: bool) -> SecurityState:
     """Bypass (omit) or un-bypass one detector, returning the re-read state."""
+    refuse_if_blocked(f"RISCO set_zone_bypass {zone_id}")
     async with _connect() as risco:
         try:
             await risco.bypass_zone(zone_id, bypass)

@@ -36,6 +36,7 @@ from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from src._atomic_json import write_json_atomic
+from src.actuation_guard import refuse_if_blocked
 
 # The RTSP-over-ffmpeg capture subsystem lives in its own module;
 # re-exported here so callers keep importing snapshot/stream/record from
@@ -468,6 +469,7 @@ async def ptz_start(
     path: Optional[Path] = None,
 ) -> None:
     """Begin a continuous PTZ move; arm a safety auto-stop in case stop is lost."""
+    refuse_if_blocked(f"camera ptz_start {camera_id}")
     cfg = get_camera_config(camera_id, path)
     conn = await _get_conn(cfg)
     if conn.ptz is None:
@@ -487,6 +489,7 @@ async def ptz_start(
 
 async def ptz_stop(camera_id: str, path: Optional[Path] = None) -> None:
     """Stop any in-flight PTZ move."""
+    refuse_if_blocked(f"camera ptz_stop {camera_id}")
     watchdog = _ptz_watchdogs.pop(camera_id, None)
     # The safety watchdog calls this function itself when it fires; cancelling
     # the task we are currently running would deliver CancelledError at the
@@ -522,6 +525,7 @@ async def ptz_step(
     increment, no overshoot. Works on any camera that drives the d-pad, so it
     is the universal precise-control path.
     """
+    refuse_if_blocked(f"camera ptz_step {camera_id}")
     cfg = get_camera_config(camera_id, path)
     conn = await _get_conn(cfg)
     if conn.ptz is None:
@@ -583,6 +587,7 @@ async def ptz_absolute(
     path: Optional[Path] = None,
 ) -> None:
     """Move to an absolute pan/tilt(/zoom) position via ONVIF ``AbsoluteMove``."""
+    refuse_if_blocked(f"camera ptz_absolute {camera_id}")
     cfg = get_camera_config(camera_id, path)
     conn = await _get_conn(cfg)
     if conn.ptz is None or not conn.ptz_absolute:
@@ -627,6 +632,7 @@ async def set_preset(
     camera_id: str, name: str, path: Optional[Path] = None
 ) -> Dict[str, str]:
     """Save the current position under ``name``; returns the new ``{token, name}``."""
+    refuse_if_blocked(f"camera set_preset {camera_id}")
     cfg = get_camera_config(camera_id, path)
     conn = await _get_conn(cfg)
     if conn.ptz is None:
@@ -654,6 +660,7 @@ async def set_preset(
 
 async def goto_preset(camera_id: str, token: str, path: Optional[Path] = None) -> None:
     """Recall a saved position by token (native preset or local coordinates)."""
+    refuse_if_blocked(f"camera goto_preset {camera_id}")
     cfg = get_camera_config(camera_id, path)
     conn = await _get_conn(cfg)
     if conn.ptz is None:
@@ -679,6 +686,7 @@ async def goto_preset(camera_id: str, token: str, path: Optional[Path] = None) -
 
 async def remove_preset(camera_id: str, token: str, path: Optional[Path] = None) -> None:
     """Delete a saved position by token (native preset or local store)."""
+    refuse_if_blocked(f"camera remove_preset {camera_id}")
     cfg = get_camera_config(camera_id, path)
     conn = await _get_conn(cfg)
     if conn.ptz is not None and conn.ptz_presets:

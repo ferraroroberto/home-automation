@@ -30,6 +30,7 @@ from urllib.parse import quote
 import requests
 from dotenv import load_dotenv
 
+from src.actuation_guard import refuse_if_blocked
 from src.network.network_types import (
     DHCP_BIND_MAX,
     DhcpBindingTableFull,
@@ -460,6 +461,7 @@ class RouterClient:
         the restart POST itself is treated as success, not failure; one before
         the POST went out still raises.
         """
+        refuse_if_blocked("reboot router")
         try:
             text = self._signed_post(
                 "rebootAndReset", self._REBOOT_FEED, "IF_ACTION=Restart", timeout,
@@ -766,6 +768,7 @@ def reboot_router() -> None:
     connections and takes ~5 min to come back — strictly a deliberate, confirmed
     user action (the UI gates it behind a styled confirm).
     """
+    refuse_if_blocked("reboot router")
     host, user, pwd = _router_creds()
     client = RouterClient(host, user, pwd)
     if not client.login():

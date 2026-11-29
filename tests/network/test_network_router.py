@@ -447,6 +447,7 @@ def test_binding_post_surfaces_a_transport_error(monkeypatch) -> None:
         client._binding_post("IF_ACTION=Apply")
 
 
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_reboot_signs_the_restart_body_and_accepts_succ(monkeypatch) -> None:
     session = _FakeRouterSession()
     client = _signed_client(monkeypatch, session)
@@ -461,6 +462,7 @@ def test_reboot_signs_the_restart_body_and_accepts_succ(monkeypatch) -> None:
     assert post["headers"]["Check"] == _expected_check(post["data"])
 
 
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_signed_post_falls_back_to_the_home_token(monkeypatch) -> None:
     session = _FakeRouterSession(page_html="page without a token")
     client = _signed_client(monkeypatch, session)
@@ -477,6 +479,7 @@ def test_binding_post_without_a_key_raises_its_own_message(monkeypatch) -> None:
         client._binding_post("IF_ACTION=Apply")
 
 
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_reboot_treats_a_dropped_post_connection_as_accepted(monkeypatch) -> None:
     import requests
 
@@ -486,6 +489,7 @@ def test_reboot_treats_a_dropped_post_connection_as_accepted(monkeypatch) -> Non
     assert len(session.posts) == 1
 
 
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_reboot_does_not_swallow_a_failure_before_the_post(monkeypatch) -> None:
     """Only the restart POST's own transport error means "accepted" — a router
     unreachable before anything was sent must still fail loudly."""
@@ -506,6 +510,7 @@ def test_reboot_does_not_swallow_a_failure_before_the_post(monkeypatch) -> None:
         ({"post_text": "<IF_ERRORSTR>Busy</IF_ERRORSTR>"}, "rejected reboot: Busy"),
     ],
 )
+@pytest.mark.usefixtures("device_writes_allowed")
 def test_reboot_rejections_raise_network_command_error(monkeypatch, kwargs, match) -> None:
     client = _signed_client(monkeypatch, _FakeRouterSession(**kwargs))
     with pytest.raises(network_router.NetworkCommandError, match=match):

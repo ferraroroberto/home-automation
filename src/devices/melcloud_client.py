@@ -37,6 +37,8 @@ from aiomelcloudhome import (
 )
 from dotenv import load_dotenv
 
+from src.actuation_guard import refuse_if_blocked
+
 logger = logging.getLogger("melcloud")
 
 # Fan speeds offered for selection: "Auto" plus the unit's numbered speeds.
@@ -330,6 +332,7 @@ async def set_device_state(
     requested ``operation_mode`` when supplied, falling back to the unit's
     current mode read from the pre-write state.
     """
+    refuse_if_blocked(f"MELCloud set_device_state {unit_id}")
     email, password = _load_credentials()
 
     mode_enum = ATAOperationMode(operation_mode) if operation_mode else None
