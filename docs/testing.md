@@ -146,7 +146,8 @@ process with its own disposable instance, so the harness keeps apart what one
 process could own alone: the port (a worker takes only ports whose remainder by
 the worker count is its index), `webapp/e2e-autoboot-gw<N>.log`, and every
 database. The controller alone writes the progress log (report lines tagged
-`[gwN]`), runs the browser-helper sweep and the wedged-helper count, and refuses
+`[gwN]`; a worker's own breadcrumbs wait in `<name>.gw<N>.log` until it folds
+them in), runs the browser-helper sweep and the wedged-helper count, and refuses
 an occupied port before a worker starts. `test_browser_isolation.py` carries an
 `xdist_group`, because its ledger needs both projections in one process.
 `tests/harness/test_e2e_parallel.py` pins these. A test that is red on workers and

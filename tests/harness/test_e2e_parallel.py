@@ -117,6 +117,8 @@ def test_the_progress_log_holds_each_test_once_and_names_its_worker(tmp_path: Pa
     log = tmp_path / "progress.log"
     path = os.pathsep.join(p for p in (str(_REPO_ROOT), os.environ.get("PYTHONPATH")) if p)
     env = {**os.environ, "PYTHONPATH": path, "PYTHONUTF8": "1", PROGRESS_ENV: str(log)}
+    # What a killed run's worker left behind must not reach this run's log.
+    (tmp_path / "progress.gw7.log").write_text("[00:00:00 +    0.0s] stale breadcrumb\n", encoding="utf-8")
 
     subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-p", "tests._progress_log",
@@ -132,4 +134,6 @@ def test_the_progress_log_holds_each_test_once_and_names_its_worker(tmp_path: Pa
         assert len(done) == 1 and re.search(r" \[gw\d\]$", done[0]), events
     assert any(re.match(r"FAILED \(call\) .*test_second \[gw\d\]$", e) for e in events), events
     assert events.count("breadcrumb from the test process") == 1, events
+    assert "stale breadcrumb" not in events, events
+    assert not list(tmp_path.glob("progress.gw*.log")), "a worker's side file was not folded in"
     assert len([e for e in events if e.startswith("pytest session finished")]) == 1, events

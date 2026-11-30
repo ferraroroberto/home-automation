@@ -16,7 +16,10 @@ the timestamp, so ``grep -v '^    |'`` still yields one line per event.
 
 Under pytest-xdist only the controller writes the per-test lines: it receives
 every worker's hooks and reports, and tags each report line ``[gwN]``, the form
-``/e2e-audit`` reads as a parallel run. :func:`note` writes from any process.
+``/e2e-audit`` reads as a parallel run. A worker's :func:`note` goes to a file of
+its own beside the log (``<name>.gwN.log``), because Windows does not append
+atomically across processes; the controller folds those in when the session ends,
+and a killed run leaves them on disk.
 
 Inert for normal pytest runs (env var absent → every hook no-ops). Loaded by
 the gate with ``-p tests._progress_log``.
@@ -26,6 +29,7 @@ from __future__ import annotations
 
 import os
 import time
+from pathlib import Path
 from typing import Iterable, List
 
 import pytest
@@ -58,8 +62,17 @@ _durations: list = []
 _excerpts_written = 0
 
 
+def _worker_logs() -> List[Path]:
+    """The side files xdist workers wrote beside the gate's log."""
+    path = os.environ.get(PROGRESS_ENV, "").strip()
+    return sorted(Path(path).parent.glob(f"{Path(path).stem}.gw*.log")) if path else []
+
+
 def _append(line: str, detail: Iterable[str] = ()) -> None:
     path = os.environ.get(PROGRESS_ENV, "").strip()
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if path and worker:
+        path = str(Path(path).with_suffix(f".{worker}.log"))
     if not path:
         return
     stamp = time.strftime("%H:%M:%S")
@@ -104,6 +117,24 @@ def failure_excerpt(report: pytest.TestReport) -> List[str]:
     ]
 
 
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Drop what a killed run's workers left, so it is not folded into this one."""
+    if not os.environ.get("PYTEST_XDIST_WORKER"):
+        for side in _worker_logs():
+            side.unlink(missing_ok=True)
+
+
+def _fold_worker_logs() -> None:
+    path = os.environ.get(PROGRESS_ENV, "").strip()
+    for side in _worker_logs():
+        try:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(side.read_text(encoding="utf-8"))
+            side.unlink()
+        except OSError:  # never let diagnostics fail the run
+            pass
+
+
 def pytest_runtest_logstart(nodeid, location) -> None:
     _write(f"START {nodeid}")
 
@@ -136,6 +167,8 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """Append the session's exit status and slowest tests to the log."""
     if not os.environ.get(PROGRESS_ENV, "").strip():
         return
+    if not os.environ.get("PYTEST_XDIST_WORKER"):
+        _fold_worker_logs()
     _write(f"pytest session finished (exit status {int(exitstatus)})")
     slowest = sorted(_durations, key=lambda t: t[0], reverse=True)[:SLOWEST_N]
     if slowest:
