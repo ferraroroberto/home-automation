@@ -18,10 +18,10 @@ from typing import Any, Dict, Iterable, Optional, Tuple
 
 from src._schedule_store import StoreUnreadableError, read_json, save_json
 from src.presence.presence_roster import remember_people, roster_path_for
+from src.runtime_files import CONFIG_DIR
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-STATE_PATH = _CONFIG_DIR / "presence_state.json"
-AUTOMATION_PATH = _CONFIG_DIR / "presence_automation.json"
+STATE_PATH = CONFIG_DIR / "presence_state.json"
+AUTOMATION_PATH = CONFIG_DIR / "presence_automation.json"
 TRIGGER_LOG_PATH = Path(__file__).resolve().parents[2] / "logs" / "presence_triggers.jsonl"
 
 logger = logging.getLogger(__name__)

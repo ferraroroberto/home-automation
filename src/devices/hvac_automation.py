@@ -54,13 +54,13 @@ from src._schedule_store import (
     spend_one_off,
     switch_off_late_one_offs,
 )
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-RULES_PATH = _CONFIG_DIR / "hvac_rules.json"
-SCHEDULES_PATH = _CONFIG_DIR / "hvac_schedules.json"
-BOOST_CONFIG_PATH = _CONFIG_DIR / "hvac_boost.json"
+RULES_PATH = CONFIG_DIR / "hvac_rules.json"
+SCHEDULES_PATH = CONFIG_DIR / "hvac_schedules.json"
+BOOST_CONFIG_PATH = CONFIG_DIR / "hvac_boost.json"
 
 # Modes the controller can steer, and the direction lowering the setpoint
 # pushes the room. Cool/Dry: lower setpoint → more cooling → room falls.

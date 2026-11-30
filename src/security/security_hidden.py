@@ -13,10 +13,9 @@ from pathlib import Path
 from typing import Optional, Set
 
 from src.devices.id_set_store import load_id_set, set_id_member
+from src.runtime_files import CONFIG_DIR
 
-DEFAULT_PATH = (
-    Path(__file__).resolve().parents[2] / "config" / "security_hidden.json"
-)
+DEFAULT_PATH = CONFIG_DIR / "security_hidden.json"
 
 
 def load_hidden_zone_ids(path: Optional[Path] = None) -> Set[str]:

@@ -32,10 +32,11 @@ from typing import Optional, Tuple
 
 from src._atomic_json import write_json_atomic
 from src._schedule_store import read_json
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "pc_fleet.json"
+DEFAULT_PATH = CONFIG_DIR / "pc_fleet.json"
 
 MIN_THRESHOLD_MINUTES = 1
 MAX_THRESHOLD_MINUTES = 240

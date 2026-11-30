@@ -29,10 +29,10 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 
 from src._atomic_json import write_json_atomic
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
 # Narrowest write scope — insert/update/delete only, no calendar-list/ACL
 # read. A separate scope/token from any read-only calendar grant elsewhere
@@ -51,7 +51,7 @@ def credentials_path() -> Path:
 
     load_dotenv()
     raw = os.getenv("GOOGLE_CALENDAR_CREDENTIALS_PATH")
-    return Path(raw) if raw else _CONFIG_DIR / "calendar_credentials.json"
+    return Path(raw) if raw else CONFIG_DIR / "calendar_credentials.json"
 
 
 def write_token_path() -> Path:
@@ -59,7 +59,7 @@ def write_token_path() -> Path:
 
     load_dotenv()
     raw = os.getenv("GOOGLE_CALENDAR_TOKEN_PATH")
-    return Path(raw) if raw else _CONFIG_DIR / "calendar_write_token.json"
+    return Path(raw) if raw else CONFIG_DIR / "calendar_write_token.json"
 
 
 def timezone_name() -> str:

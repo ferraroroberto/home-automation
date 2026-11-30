@@ -30,10 +30,11 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from src._mac import normalize_mac
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "dhcp_plan.json"
+DEFAULT_PATH = CONFIG_DIR / "dhcp_plan.json"
 
 # Fallback subnet when the config omits one (last octet is all the planner sets).
 _DEFAULT_SUBNET_PREFIX = "192.168.0"

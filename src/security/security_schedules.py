@@ -19,10 +19,10 @@ from src._schedule_store import (
     spend_one_off,
     switch_off_late_one_offs,
 )
+from src.runtime_files import CONFIG_DIR
 from src.security.risco_client import ACTIONS
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-SCHEDULES_PATH = _CONFIG_DIR / "security_schedules.json"
+SCHEDULES_PATH = CONFIG_DIR / "security_schedules.json"
 
 
 @dataclass(frozen=True)

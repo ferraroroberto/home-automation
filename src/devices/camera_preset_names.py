@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Optional
 
 from src.devices.display_names import load_display_names, save_display_names
+from src.runtime_files import CONFIG_DIR
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "camera_preset_names.json"
+DEFAULT_PATH = CONFIG_DIR / "camera_preset_names.json"
 
 
 def _key(camera_id: str, token: str) -> str:

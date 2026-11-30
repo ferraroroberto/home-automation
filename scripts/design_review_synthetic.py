@@ -4,25 +4,17 @@
 (``[design.review.synthetic]`` in ``.fleet.toml``) with the repo's venv python,
 from the repo root. It boots a disposable webapp on a free loopback port with
 the e2e autoboot's environment (``tests/e2e/conftest.py::_autoboot_env``): every
-automation engine off and every runtime database in a temp directory. It prints
-``URL=<base>`` once ``/healthz`` answers, then waits until stdin closes and
-tears the webapp down.
+automation engine off, every runtime database and the config root in a temp
+directory (seeded from the ``config/*.sample.json`` twins), no credential and no
+``.env``. It prints ``URL=<base>`` once ``/healthz`` answers, then waits until
+stdin closes and tears the webapp down.
 
-Unlike the e2e suite, the walk stubs no route, so the instance itself must not
-reach the household's accounts or LAN:
+Unlike the e2e suite, the walk stubs no route, so one LAN read is switched off
+here too: ``src.energy.athom_client.discover_meters`` reports "found nothing", so
+``/api/circuits`` never sweeps mDNS or reads a meter.
 
-* every key in ``.env`` is blanked in the child's environment and
-  ``dotenv.load_dotenv`` is turned into a no-op (``athom_client`` calls it with
-  ``override=True`` on each read, which would otherwise restore them);
-* ``src.energy.athom_client.discover_meters`` reports "found nothing", so
-  ``/api/circuits`` never sweeps mDNS or reads a meter.
-
-What it cannot isolate is ``config/*.json`` (device lists such as
-``cameras.json`` are read from the checkout, with no override): run it from a
-checkout whose ``config/`` holds only the ``*.sample.json`` twins.
-
-Never points at the live tray on :8447. The engine-off environment is imported,
-not copied, so a new engine switch added to the autoboot is off here too.
+Never points at the live tray on :8447. The environment is imported, not copied,
+so a new engine switch added to the autoboot is off here too.
 """
 
 from __future__ import annotations
@@ -52,11 +44,7 @@ def _free_port() -> int:
 
 
 def _serve(port: int, ssl_files: Optional[Tuple[str, str]]) -> int:
-    """Child process: neutralise the outbound integrations, then serve the app."""
-    import dotenv
-
-    dotenv.load_dotenv = lambda *args, **kwargs: False
-
+    """Child process: switch the mDNS sweep off, then serve the app."""
     from app.webapp.event_loop import selector_loop_factory
     from app.webapp.serve import run
     from src.energy import athom_client
@@ -82,8 +70,6 @@ def main() -> int:
     if args.serve:
         return _serve(args.serve, (args.cert, args.key) if args.cert and args.key else None)
 
-    from dotenv import dotenv_values
-
     from tests.e2e.conftest import _CERT, _KEY, _autoboot_env, _healthz_ok
 
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
@@ -95,7 +81,6 @@ def main() -> int:
     if https:
         cmd += ["--cert", str(_CERT), "--key", str(_KEY)]
     env = _autoboot_env(data_dir)
-    env.update({key: "" for key in dotenv_values(ROOT / ".env")})
     log_fp = (data_dir / "webapp.log").open("w", encoding="utf-8", errors="replace")
     kwargs: dict = dict(cwd=str(ROOT), stdout=log_fp, stderr=subprocess.STDOUT, env=env)
     if sys.platform == "win32":

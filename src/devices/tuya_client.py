@@ -18,7 +18,6 @@ import json
 import logging
 import threading
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Literal, Optional
 
 import tinytuya
@@ -29,10 +28,11 @@ from src._backoff import BackoffTracker
 from src._schedule_store import StoreUnreadableError
 from src._schedule_store import read_json as _read_store_json
 from src.devices.actuation_guard import refuse_if_blocked
+from src.runtime_files import CONFIG_DIR, DEVICES_PATH
 
 logger = logging.getLogger("tuya")
 
-_DEVICE_FILE = Path(__file__).resolve().parents[2] / "devices.json"
+_DEVICE_FILE = DEVICES_PATH
 _LOCAL_TIMEOUT_SECONDS = 1.0
 _LOCAL_RETRY_LIMIT = 1
 # UDP broadcast scan window for a Refresh-triggered LAN rediscovery. Long enough
@@ -100,7 +100,7 @@ _COVER_CONTROL_CODES = ("control", "control_back", "mach_operate")
 _COVER_TYPES: dict[int, dict[str, Any]] = tinytuya.CoverDevice.COVER_TYPES
 _COVER_TYPE_PRIORITY = (1, 8, 3, 4, 5, 7, 2, 6)
 _cover_types: dict[str, int] = {}
-_COVER_TYPES_FILE = Path(__file__).resolve().parents[2] / "config" / "tuya_cover_types.json"
+_COVER_TYPES_FILE = CONFIG_DIR / "tuya_cover_types.json"
 # Guards the cover-type store's load-modify-save in _remember_cover_type: the
 # webapp polls every blind concurrently on worker threads, so two blinds
 # learning their type in the same poll can each load the same old contents

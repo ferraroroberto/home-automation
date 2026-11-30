@@ -21,12 +21,12 @@ from typing import Any, Optional
 
 from src._atomic_json import write_json_atomic
 from src._schedule_store import read_json
+from src.runtime_files import CONFIG_DIR
 from src.security.risco_client import EVENT_STAMP_CONVENTION, migrate_event_cursor
 
 logger = logging.getLogger(__name__)
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-CURSOR_PATH = _CONFIG_DIR / "alarm_scene_cursor.json"
+CURSOR_PATH = CONFIG_DIR / "alarm_scene_cursor.json"
 
 
 def load_last_alarm_event_time(path: Optional[Path] = None) -> Optional[str]:

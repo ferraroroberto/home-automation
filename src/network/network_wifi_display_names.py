@@ -12,10 +12,9 @@ from typing import Dict, Optional
 
 from src.devices.display_names import load_display_names, set_display_name
 from src.network.network_hidden import normalize_wifi_id
+from src.runtime_files import CONFIG_DIR
 
-DEFAULT_PATH = (
-    Path(__file__).resolve().parents[2] / "config" / "network_wifi_display_names.json"
-)
+DEFAULT_PATH = CONFIG_DIR / "network_wifi_display_names.json"
 
 
 def load_network_wifi_display_names(path: Optional[Path] = None) -> Dict[str, str]:

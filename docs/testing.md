@@ -122,16 +122,27 @@ device). Runs in two
 projections — Chromium desktop + WebKit on an iPhone 14 (except the Chromium-only
 modules below).
 
-**No write reaches the server.** The disposable instance runs on the checkout's
-own config and `.env`, so a write that got through could move a real device or
-rewrite a config file. An autouse context route (`fixtures/stubs.py`) sits under
+**The instance sees none of the household's configuration.** Its config root
+(`HOME_AUTOMATION_CONFIG_DIR`, resolved by `src/runtime_files.py` for `config/` and
+the root `devices.json`) is a per-run temp folder seeded from the
+`config/*.sample.json` twins; every variable `.env` or `.env.example` names is
+dropped from what it inherits; and `load_dotenv` is off
+(`PYTHON_DOTENV_DISABLED`). It serves under an audit hook
+(`tests/e2e/_isolation.py`): any open, rename, create or delete of the checkout's
+`.env`, `devices.json` or a non-sample file under `config/` fails the run at
+teardown, naming the file, and a missing watch report is NOT CONFIRMED, never a
+pass. The test process, which reads the checkout's port, fails the same way if it
+changes one of those files. `tests/harness/test_e2e_isolation.py` holds the environment, the hook and
+every store's default path without a browser. A new store takes its default path
+from `src.runtime_files.CONFIG_DIR`. What needs no configuration still answers for real:
+public weather, mDNS discovery and services on this host.
+
+**No write reaches the server.** A write that got through could still move a
+device found without configuration. An autouse context route (`fixtures/stubs.py`) sits under
 every page stub: any `POST`, `PUT`, `PATCH` or `DELETE` under `/api/` that no
 stub answered is refused and fails the test, naming the method and path. Stub
 each write a test makes; the usage log's posts are the one exception, answered
-there. **Reads are not covered:** a `GET` no stub answers is served by the
-instance, which can query a real device or cloud when the checkout is configured
-for one. A checkout holding only the `*.sample.json` twins and no `.env` has
-nothing real to query.
+there. A `GET` no stub answers is served by the instance.
 
 Test modules are scoped **one per feature area** — `test_tabs.py` is pure nav
 and tab switching, while tab content lives in
@@ -206,11 +217,10 @@ themes. Call it directly in the test body, after the assertions and any `shot()`
 in the first test that opens each dialog, sheet or state; the name is unique per
 app. In capture mode the vendored hook deselects every test without a `surface(`
 call. The walk runs on `scripts/design_review_synthetic.py`, a disposable webapp
-with the engines off and no credential or LAN access, never the tray; run it from
-a checkout whose `config/` holds only the `*.sample.json` twins (the app has no
-config-dir override). `pytest tests/e2e --e2e-autoboot` boots that disposable
-instance even while the tray owns this checkout's port, which the live-instance
-guard would otherwise refuse.
+with the suite's isolated environment (above) and the meters' mDNS sweep off,
+never the tray. `pytest tests/e2e --e2e-autoboot` boots the suite's own
+disposable instance even while the tray owns this checkout's port, which the
+live-instance guard would otherwise refuse.
 
 **Screenshot baseline.** A move-only change (a stylesheet split, a markup move) must
 not change a pixel, and the gate proves it instead of asking for a look on a phone.
@@ -222,11 +232,11 @@ the committed `tests/e2e/shots/`. The last gate stage, `scripts/shot_baseline.py
 committed PNGs, fails on a visible change naming the shots, and restores the tree, so a
 verification run leaves no rewritten PNG behind. Exit 3 is NOT CONFIRMED and fails.
 
-- The shots hold fixture data only. The booted app answers some reads from this
-  machine's gitignored `config/` or from the internet, so the test stubs those
+- The shots hold fixture data only. The booted app answers some reads from the
+  sample config, this machine or the internet, so the test stubs those
   (`_MACHINE_STATE`: build version, weather, cameras, reminders, wake alarms, UPS, presence
   automation); a screen that adds such a read adds its stub, or its shot would carry
-  personal data into the public repo.
+  this machine's state into the public repo.
 - The baseline is this machine's rasteriser, so the gate skips the comparison on CI.
 - A drift is either an intended UI change (re-baseline) or something unpinned on screen
   (fix the capture). Never widen a band or allowlist a shot to get green.

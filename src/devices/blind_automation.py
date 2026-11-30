@@ -72,6 +72,7 @@ from src.devices.tuya_client import (
     set_cover,
 )
 from src.pools import ON_DEMAND, run_in
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -326,7 +327,7 @@ async def retry_failed_blinds(
 
 
 # --------------------------------------------------------------- schedules
-SCHEDULES_PATH = Path(__file__).resolve().parents[2] / "config" / "blind_schedules.json"
+SCHEDULES_PATH = CONFIG_DIR / "blind_schedules.json"
 
 SCHEDULE_ACTIONS: tuple[str, ...] = ("open", "close")
 # When an entry may fire, judged from webhook presence at its fire time:
@@ -417,7 +418,7 @@ def presence_allows(condition: str, people_states: Iterable[str]) -> Tuple[Optio
 
 
 # ----------------------------------------------------------- alarm pairing
-ALARM_PREFS_PATH = Path(__file__).resolve().parents[2] / "config" / "blind_alarm.json"
+ALARM_PREFS_PATH = CONFIG_DIR / "blind_alarm.json"
 
 # The panel action that is a FULL arm (``src.security.risco_client.ACTIONS``); a
 # perimeter or partial arm leaves someone inside, so the blinds stay up.

@@ -15,10 +15,9 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from src.devices.display_names import load_display_names, set_display_name
+from src.runtime_files import CONFIG_DIR
 
-DEFAULT_PATH = (
-    Path(__file__).resolve().parents[2] / "config" / "security_display_names.json"
-)
+DEFAULT_PATH = CONFIG_DIR / "security_display_names.json"
 
 
 def load_security_display_names(path: Optional[Path] = None) -> Dict[str, str]:

@@ -46,10 +46,11 @@ from typing import Dict, Optional
 
 from src._atomic_json import write_json_atomic
 from src._schedule_store import read_json
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "circuit_prefs.json"
+DEFAULT_PATH = CONFIG_DIR / "circuit_prefs.json"
 
 
 def load_circuit_prefs(path: Optional[Path] = None) -> Dict[str, Dict[str, object]]:

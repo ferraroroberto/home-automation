@@ -37,10 +37,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src._schedule_store import read_json, save_json
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "tariff.json"
+DEFAULT_PATH = CONFIG_DIR / "tariff.json"
 
 # Fallback when no tariff is configured — a single flat all-in rate, no taxes on
 # top (the number is taken as-is) and no time-of-use split.

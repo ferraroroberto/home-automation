@@ -26,9 +26,9 @@ from src._schedule_store import (
     switch_off_late_one_offs,
 )
 from src._spoken_time import speak_clock, speak_day
+from src.runtime_files import CONFIG_DIR
 
-_CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
-WAKE_ALARMS_PATH = _CONFIG_DIR / "wake_alarms.json"
+WAKE_ALARMS_PATH = CONFIG_DIR / "wake_alarms.json"
 
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri")
 _WEEKEND = ("sat", "sun")

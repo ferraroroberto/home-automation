@@ -41,10 +41,9 @@ from src.devices.display_names import (
     save_display_names,
     set_display_name,
 )
+from src.runtime_files import CONFIG_DIR
 
-DEFAULT_PATH = (
-    Path(__file__).resolve().parents[2] / "config" / "network_groups.json"
-)
+DEFAULT_PATH = CONFIG_DIR / "network_groups.json"
 
 
 def load_network_groups(path: Optional[Path] = None) -> Dict[str, str]:
