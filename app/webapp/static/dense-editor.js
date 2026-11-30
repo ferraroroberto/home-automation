@@ -27,6 +27,9 @@
  * succeeds and before the saved toast, so a function-form `toasts.saved` can
  * consume its resolved value; `render()` already ran on the optimistic swap,
  * so `afterSave` is for derived-view work, not the row list itself),
+ * `notice(sent, saved)` (words for what the server changed on save, shown in
+ * place of the saved toast and for longer, on the open list sheet's own
+ * `.sheet-toast` when it has one; empty when nothing was changed),
  * `requireLoad` (the list is read from the server and each save PUTs the
  * whole list, so a save built on a list that failed to load would erase the
  * stored one: Add is disabled and `save()` refuses until the module reports a
@@ -43,6 +46,10 @@ import { toast } from './state.js';
 import { jsonApi, isAuthRequired } from './api.js';
 import { confirmAction } from './confirm.js';
 import { sheet } from './sheet.js';
+import { showToast } from './_vendored/toast/toast.js';
+
+// A reason takes longer to read than "Saved".
+const NOTICE_MS = 6000;
 
 export function denseListEditor(config) {
   let editorIndex = null;
@@ -145,6 +152,16 @@ export function denseListEditor(config) {
   };
 }
 
+// A list inside a modal sheet speaks on that sheet: the page's toast would sit
+// under its top layer.
+function showNotice(config, words) {
+  const owner = config.listEl.closest('dialog');
+  showToast(words, undefined, {
+    ms: NOTICE_MS,
+    host: owner ? owner.querySelector('.sheet-toast') : null,
+  });
+}
+
 // Optimistic update: swap the list, render, PUT — roll back on failure.
 async function saveEntries(config, entries) {
   const previous = config.getEntries();
@@ -162,6 +179,11 @@ async function saveEntries(config, entries) {
     config.setEntries((body && body[config.bodyKey]) || []);
     config.render();
     const afterResult = config.afterSave ? await config.afterSave(config.getEntries()) : undefined;
+    const changed = config.notice ? config.notice(current, config.getEntries()) : '';
+    if (changed) {
+      showNotice(config, changed);
+      return true;
+    }
     const savedText = typeof config.toasts.saved === 'function'
       ? await config.toasts.saved(afterResult)
       : config.toasts.saved;

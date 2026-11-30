@@ -73,6 +73,19 @@ export function rowTail(entry) {
   return next ? 'Next: ' + dateWords(next.date) : '';
 }
 
+// denseListEditor's `notice` for a schedule list: the server switches off a
+// one-off saved after its time, so one sent on that comes back off is named
+// with the reason. Empty when every entry was kept as sent.
+export function lateOneOffNotice(sent, saved) {
+  const late = sent.find(function (entry) {
+    return entry.date && entry.enabled &&
+      saved.some(function (kept) { return kept.id === entry.id && !kept.enabled; });
+  });
+  if (!late) return '';
+  return dateWords(late.date) + ' ' + late.time +
+    ' has already passed: saved switched off, so it will not run';
+}
+
 const FIELDS_MARKUP =
   '<div class="row"><span>Enabled</span>' +
     '<button data-track="schedule.enabled" data-part="Enabled" type="button" class="toggle" role="switch" aria-label="Enable schedule">' +

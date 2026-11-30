@@ -6,7 +6,8 @@ list-of-entries load/save pair (:func:`load_entry_list` /
 :func:`save_entry_list`), the id/time/date/days field cleaners
 (:func:`safe_id`, :func:`clean_time`, :func:`clean_date`, :func:`clean_days`),
 the shared schedule entry (:class:`ScheduleCore`, :func:`clean_core`) with its
-due check (:func:`due_occurrence`) and next run (:func:`next_fire`), and the
+due check (:func:`due_occurrence`), next run (:func:`next_fire`) and save rule
+for a late one-off (:func:`switch_off_late_one_offs`), and the
 persisted once-a-day fire latch (:class:`DailyFireLatch`, configured by a
 :class:`FireLatchPolicy`) the schedule engines fire through, and their tick
 (:func:`run_due_entries`). A feature's entry
@@ -319,6 +320,42 @@ def next_fire(entry: ScheduleCore, now: datetime) -> Optional[datetime]:
         if instant >= local.astimezone(timezone.utc):
             return instant.astimezone(HOME_TZ)
     return None
+
+
+def home_now() -> datetime:
+    """The clock a save is judged against."""
+
+    return datetime.now(HOME_TZ)
+
+
+def switch_off_late_one_offs(
+    entries: Sequence[E], stored: Sequence[ScheduleCore]
+) -> List[E]:
+    """``entries`` as they should be saved over ``stored``: late one-offs off.
+
+    A one-off is late when this save arms it (new, switched on, or moved to
+    another date or time) after its run instant; switched off, it never fires.
+    One stored enabled with the same date and time stays on: it is a run the
+    app has still to catch up with, not one asked for in the past.
+    """
+
+    armed = {(entry.id, entry.date, entry.time) for entry in stored if entry.enabled}
+    now = home_now()
+    saved: List[E] = []
+    for entry in entries:
+        if (
+            entry.enabled
+            and entry.date
+            and (entry.id, entry.date, entry.time) not in armed
+            and next_fire(entry, now) is None
+        ):
+            logger.info(
+                "ℹ️ One-off %s saved after its time (%s %s): switched off",
+                entry.id, entry.date, entry.time,
+            )
+            entry = replace(entry, enabled=False)
+        saved.append(entry)
+    return saved
 
 
 def spend_one_off(entries: Sequence[E], fired: ScheduleCore) -> Optional[List[E]]:

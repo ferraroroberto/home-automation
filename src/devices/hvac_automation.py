@@ -52,6 +52,7 @@ from src._schedule_store import (
     read_json,
     save_json,
     spend_one_off,
+    switch_off_late_one_offs,
 )
 
 logger = logging.getLogger(__name__)
@@ -698,15 +699,21 @@ def set_schedules(
     unit_id: str,
     entries: List[ScheduleEntry],
     path: Optional[Path] = None,
-) -> None:
-    """Replace one unit's schedule-entry list (empty list removes it)."""
+) -> List[ScheduleEntry]:
+    """Replace one unit's schedule-entry list (empty list removes it).
+
+    Returns the list as stored: a one-off saved after its time is switched off.
+    """
     schedules = load_schedules(path)
-    clean = [entry for entry in entries if entry.id]
+    clean = switch_off_late_one_offs(
+        [entry for entry in entries if entry.id], schedules.get(unit_id, [])
+    )
     if clean:
         schedules[unit_id] = clean
     else:
         schedules.pop(unit_id, None)
     save_schedules(schedules, path)
+    return clean
 
 
 def spend_unit_one_off(unit_id: str, fired: ScheduleEntry) -> None:

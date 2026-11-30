@@ -87,7 +87,8 @@ assigned to any weekday combination or, with **Just once**, one date, given a ti
 rows; tap a row or **Add schedule** to edit in a dialog, where **Save** commits
 the change and closing discards it. The tray-owned webapp evaluates these entries
 server-side, fires each entry at most once per calendar day (a one-off then
-switches itself off), retries a failed one for the rest of that day, and logs failed
+switches itself off; one saved after its time is stored switched off and never
+runs, and the sheet says so), retries a failed one for the rest of that day, and logs failed
 alarm commands without stopping the scheduler so a transient RISCO error can be
 retried on the next poll. The entries live in gitignored
 `config/security_schedules.json`; copy `config/security_schedules.sample.json`

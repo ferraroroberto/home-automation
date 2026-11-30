@@ -61,6 +61,7 @@ from src._schedule_store import (
     load_entry_list,
     save_entry_list,
     spend_one_off,
+    switch_off_late_one_offs,
 )
 from src._toggle_prefs import load_toggle_prefs, save_toggle_prefs
 from src.devices.tuya_client import (
@@ -377,8 +378,14 @@ def load_blind_schedules(path: Optional[Path] = None) -> List[BlindScheduleEntry
 def set_blind_schedules(
     raw_entries: List[Dict[str, Any]], path: Optional[Path] = None
 ) -> List[BlindScheduleEntry]:
-    """Replace the whole schedule list with normalized entries and return it."""
-    entries = clean_entry_list(raw_entries, clean_schedule_entry, "schedule")
+    """Replace the whole schedule list with normalized entries and return it.
+
+    A one-off saved after its time is stored switched off.
+    """
+    entries = switch_off_late_one_offs(
+        clean_entry_list(raw_entries, clean_schedule_entry, "schedule"),
+        load_blind_schedules(path),
+    )
     target = Path(path) if path is not None else SCHEDULES_PATH
     save_entry_list(target, entries)
     return entries

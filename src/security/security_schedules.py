@@ -17,6 +17,7 @@ from src._schedule_store import (
     load_entry_list,
     save_entry_list,
     spend_one_off,
+    switch_off_late_one_offs,
 )
 from src.security.risco_client import ACTIONS
 
@@ -64,9 +65,14 @@ def save_security_schedules(
 
 
 def set_security_schedules(raw_entries: List[dict], path: Optional[Path] = None) -> List[SecurityScheduleEntry]:
-    """Replace the schedule list with normalized entries and return it."""
+    """Replace the schedule list with normalized entries and return it.
 
-    entries = clean_entry_list(raw_entries, clean_entry, "schedule")
+    A one-off saved after its time is stored switched off.
+    """
+
+    entries = switch_off_late_one_offs(
+        clean_entry_list(raw_entries, clean_entry, "schedule"), load_security_schedules(path)
+    )
     save_security_schedules(entries, path)
     return entries
 

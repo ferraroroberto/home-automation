@@ -125,6 +125,7 @@ def test_a_one_shot_whose_ring_failed_is_spent_on_the_same_tick(monkeypatch, tmp
 
     monkeypatch.setattr(store, "WAKE_ALARMS_PATH", tmp_path / "wake_alarms.json")
     monkeypatch.setattr(engine, "_fire_alarm", broken)
+    monkeypatch.setattr("src._schedule_store.home_now", lambda: datetime(2026, 6, 1))
     set_wake_alarms([{"id": "once", "time": "07:00", "date": "2026-06-22"}])
     asyncio.run(
         engine.tick(engine.WakeAlarmConfig(), engine._EngineState(), datetime(2026, 6, 22, 7, 0, 10))

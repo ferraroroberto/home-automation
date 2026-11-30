@@ -324,6 +324,7 @@ surfaces:
       - a hint on how to set the same alarm by voice
     does:
       - Save stores it; Delete wake alarm removes it
+      - a one-off saved after its time is kept switched off, and a toast says it will not run
     states:
       - a new alarm has no Delete
     why: a wake alarm only rings at a time; it never arms or disarms the alarm system
@@ -440,6 +441,7 @@ surfaces:
     does:
       - a row and Add schedule open the schedule editor
       - a one-off schedule turns itself off once it has run
+      - a one-off saved after its time is kept switched off, and a toast says it will not run
     states:
       - no schedules shows *No schedules yet.*
     links:
@@ -669,6 +671,7 @@ surfaces:
       - a row and Add schedule open the schedule editor
       - Follow the automatic alarm applies as it is toggled
       - a one-off schedule turns itself off once it has run
+      - a one-off saved after its time is kept switched off, and a toast says it will not run
     links:
       - to: iot.blind-schedule-dialog
         via: a schedule row or Add schedule
@@ -955,6 +958,7 @@ surfaces:
     does:
       - a row and Add schedule open the schedule editor
       - a one-off schedule turns itself off once it has run
+      - a one-off saved after its time is kept switched off, and a toast says it will not run
     links:
       - to: security.schedule-dialog
         via: a schedule row or Add schedule

@@ -23,6 +23,7 @@ from src._schedule_store import (
     next_fire,
     save_entry_list,
     spend_one_off,
+    switch_off_late_one_offs,
 )
 from src._spoken_time import speak_clock, speak_day
 
@@ -69,9 +70,14 @@ def save_wake_alarms(entries: List[WakeAlarmEntry], path: Optional[Path] = None)
 
 
 def set_wake_alarms(raw_entries: List[dict], path: Optional[Path] = None) -> List[WakeAlarmEntry]:
-    """Replace the wake-alarm list with normalized entries and return it."""
+    """Replace the wake-alarm list with normalized entries and return it.
 
-    entries = clean_entry_list(raw_entries, clean_entry, "alarm")
+    A one-shot saved after its time is stored switched off.
+    """
+
+    entries = switch_off_late_one_offs(
+        clean_entry_list(raw_entries, clean_entry, "alarm"), load_wake_alarms(path)
+    )
     save_wake_alarms(entries, path)
     return entries
 

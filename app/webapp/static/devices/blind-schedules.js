@@ -26,7 +26,9 @@ import { rowEl } from '../row.js';
 import { friendlyError } from '../format.js';
 import { sheet } from '../sheet.js';
 import { ALL_DAYS } from '../days.js';
-import { rowSummary, rowTail, scheduleEntry, scheduleFields } from '../schedule-editor.js';
+import {
+  lateOneOffNotice, rowSummary, rowTail, scheduleEntry, scheduleFields,
+} from '../schedule-editor.js';
 
 const ACTION_LABELS = { open: 'Up', close: 'Down' };
 const PRESENCE_LABELS = { any: '', home: 'Someone home', away: 'Nobody home' };
@@ -141,6 +143,7 @@ const scheduleEditor = denseListEditor({
     message: 'This schedule will be removed permanently.',
   },
   toasts: { saved: 'Schedules saved', failed: "Couldn't save schedules" },
+  notice: lateOneOffNotice,
   defaults: scheduleDefaults,
   stage: function (source) {
     return Object.assign({}, source, { days: source.days.slice(), targets: source.targets.slice() });

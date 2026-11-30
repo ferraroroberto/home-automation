@@ -123,13 +123,19 @@ async def voice_set_wake_alarm(
         raise HTTPException(status_code=500, detail=f"failed to save wake alarm: {exc}")
     new_entry = next((e for e in entries if e.id == parsed["id"]), entries[-1])
     described = describe_alarm(new_entry, lang=lang)
-    speech = (
-        f"Alarma configurada para {described}."
-        if lang == "es"
-        else f"Wake alarm set for {described}."
-    )
+    # Only a one-shot whose time has passed is stored switched off.
+    if not new_entry.enabled:
+        speech = (
+            f"Esa hora ya ha pasado: la alarma de {described} no va a sonar."
+            if lang == "es"
+            else f"That time has passed, so the wake alarm for {described} will not ring."
+        )
+    elif lang == "es":
+        speech = f"Alarma configurada para {described}."
+    else:
+        speech = f"Wake alarm set for {described}."
     return {
-        "ok": True,
+        "ok": new_entry.enabled,
         "id": new_entry.id,
         "time": new_entry.time,
         "days": new_entry.days,
