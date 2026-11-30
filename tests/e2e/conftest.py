@@ -43,6 +43,11 @@ shell and no ``.env``. It serves under an audit hook (``_isolation``): any touch
 of the checkout's live files by the instance fails the run at teardown. The test
 process is held to changing none of them by ``tests/conftest.py``.
 
+Parallel workers: the gate runs the full tier on pytest-xdist workers. Each is its
+own pytest process booting its own disposable instance, so a port, a log name or a
+database is private to it, and the browser sweep and the wedged-helper line belong
+to the controller alone.
+
 Dual projection: when ``--browser`` isn't passed the suite runs in two
 projections — **Chromium desktop** and **WebKit projected onto an iPhone
 14** (the iOS Mobile Safari engine family), so phone regressions surface
@@ -102,7 +107,9 @@ from tests.e2e._e2e_live_guard import require_disposable_instance
 from tests.e2e._isolation import checkout_env_names, read_breaches, seed_config_dir
 from tests.e2e._port_pool import pytest_runtest_makereport  # noqa: F401 — relabel hook
 from tests.e2e._port_pool import write_summary as port_pool_summary
+from tests.e2e._shared_context import STATS as SHARED_CONTEXT_STATS
 from tests.e2e._shared_context import SharedContexts
+from tests.e2e._shared_context import add_stats as add_shared_context_stats
 from tests.e2e._shared_context import write_summary as shared_context_summary
 from tests.e2e._shot import CHROMIUM_CAPTURE_ARGS
 from tests.e2e._surface import pytest_collection_modifyitems as _deselect_non_capturing
@@ -174,11 +181,6 @@ _DEFAULT_TIMEOUT_MS = int(os.environ.get("E2E_DEFAULT_TIMEOUT_MS", "15000"))
 # wait lets pytest proceed to exit regardless; the worst case is a leaked
 # driver process, not a hung suite.
 _TEARDOWN_TIMEOUT_S = float(os.environ.get("E2E_TEARDOWN_TIMEOUT_S", "15"))
-# Throwaway telemetry DB for the autobooted webapp, so a control action in the
-# e2e flow can't mirror events into the real webapp/telemetry.sqlite3 (#296).
-_E2E_TELEMETRY_DB = Path(tempfile.gettempdir()) / "ha_e2e_telemetry.sqlite3"
-_E2E_USAGE_DB = Path(tempfile.gettempdir()) / "ha_e2e_usage.sqlite3"
-
 # Per-file database overrides the app honours (the ``env_var=`` of each
 # ``runtime_db_path`` call). Each outranks the data-directory variable, so an
 # inherited one would send a test boot's writes to whatever it names (#975).
@@ -208,6 +210,29 @@ def _free_tcp_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return int(s.getsockname()[1])
+
+
+def _worker_port(pick: Callable[[], int] = _free_tcp_port) -> int:
+    """A free port no other pytest-xdist worker of this run can pick.
+
+    The port is released before the server binds it, and two workers booting at
+    once could be handed the same one: each would then take the other's /healthz
+    for its own. So each worker keeps only the ports whose remainder by the
+    worker count is its own index. A serial run takes the first port offered.
+    """
+    count = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT") or 1)
+    index = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))
+    for _attempt in range(200):
+        port = pick()
+        if port % count == index:
+            return port
+    raise RuntimeError(f"autoboot: no free port for worker {index} of {count} in 200 picks")
+
+
+def _autoboot_log_name() -> str:
+    """The server's log under ``webapp/``, per worker so none truncates another's."""
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    return f"e2e-autoboot-{worker}.log" if worker else "e2e-autoboot.log"
 
 
 def _wait_healthz(base: str, timeout: float) -> bool:
@@ -377,6 +402,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "desktop_only: skip on the WebKit/iPhone projection")
+    # pytest-xdist registers this one itself; declared here so a venv without it warns of nothing.
+    config.addinivalue_line("markers", "xdist_group(name): keep these tests on one parallel worker")
     config.addinivalue_line(
         "markers",
         "chromium_only: deselect the WebKit projection of this one test (#798) — the "
@@ -392,8 +419,24 @@ def pytest_configure(config: pytest.Config) -> None:
     selected: List[str] = config.option.browser
     if not selected:
         selected.extend(["chromium", "webkit"])
+    if _is_xdist_worker(config):
+        return  # host-wide process work is the controller's, once per run
+    # A refusal raised inside a worker reads as a crashed worker with no message,
+    # so a parallel run asks about the occupied port here, before any starts.
+    if config.getoption("numprocesses", default=None) and not config.getoption("--e2e-autoboot", default=False):
+        require_disposable_instance(_ADOPT_PORT, _LIVE_ENV)
     _reap_orphaned_webkit_zombies()
     config.stash[_WEDGED_AT_START] = _wedged_helper_pids()
+
+
+def _is_xdist_worker(config: pytest.Config) -> bool:
+    return hasattr(config, "workerinput")
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node: Any, error: Any) -> None:
+    """Controller side of the shared-context counts a worker sends at its end."""
+    add_shared_context_stats(getattr(node, "workeroutput", {}).get("shared_contexts", {}))
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: List[pytest.Item]) -> None:
@@ -442,7 +485,13 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     failure (see ``_browser_sweep``'s module docstring for why those exist,
     and why nothing is ever killed by image name alone — Chromium is
     deliberately out of the sweep set).
+
+    Under pytest-xdist only the controller sweeps, after its workers have ended;
+    a worker's sweep would run while the others' browsers are still working.
     """
+    if _is_xdist_worker(session.config):
+        session.config.workeroutput["shared_contexts"] = dict(SHARED_CONTEXT_STATS)
+        return
     result = sweep_browser_helpers(_REPO_ROOT)
     print(f"\n{result.summary()}")
     progress_note(result.summary())
@@ -532,11 +581,12 @@ def _autoboot_env(data_dir: Path) -> Dict[str, str]:
         "TESLA_SAMPLER_ENABLED": "0",
         # And redirect the telemetry DB to a throwaway file so control
         # actions in the e2e flow (arm/disarm/plug toggles) can't mirror
-        # events into the real webapp/telemetry.sqlite3 (#296).
-        "TELEMETRY_DB_PATH": str(_E2E_TELEMETRY_DB),
+        # events into the real webapp/telemetry.sqlite3 (#296). Inside the
+        # run's own data folder: parallel workers share no database.
+        "TELEMETRY_DB_PATH": str(data_dir / "telemetry.sqlite3"),
         # The browser posts views and taps to /api/usage/events (#906);
         # keep a test boot's clicks out of the real usage log.
-        "USAGE_LOG_DB_PATH": str(_E2E_USAGE_DB),
+        "USAGE_LOG_DB_PATH": str(data_dir / "usage.sqlite3"),
         # Same for the HVAC automation engine: never drive real units from a
         # test boot (the dormant-tick short-circuit makes it harmless with no
         # config, but keep it explicitly off like the sampler).
@@ -590,7 +640,7 @@ def base_url(request: pytest.FixtureRequest) -> Iterator[str]:
     # Autoboot a disposable instance on a free port — the default, and the
     # fallback if the opt-in was set but the port turned out not to actually
     # answer /healthz (a race between the guard's raw socket check and here).
-    port = _free_tcp_port()
+    port = _worker_port()
     https = _CERT.exists() and _KEY.exists()
     scheme = "https" if https else "http"
     serve_args = [
@@ -603,7 +653,8 @@ def base_url(request: pytest.FixtureRequest) -> Iterator[str]:
 
     logs_dir = _REPO_ROOT / "webapp"
     logs_dir.mkdir(parents=True, exist_ok=True)
-    log_handle: IO[str] = (logs_dir / "e2e-autoboot.log").open(
+    log_name = _autoboot_log_name()
+    log_handle: IO[str] = (logs_dir / log_name).open(
         "w", encoding="utf-8", errors="replace"
     )
     # Per-run runtime-data folder (#975); removed in the teardown below.
@@ -625,7 +676,7 @@ def base_url(request: pytest.FixtureRequest) -> Iterator[str]:
         if not _wait_healthz(base, timeout=15):
             raise pytest.fail.Exception(
                 f"autoboot: webapp did not answer /healthz at {base} within 15s "
-                "— see webapp/e2e-autoboot.log"
+                f"— see webapp/{log_name}"
             )
         logger.info("✅ autoboot: webapp ready at %s", base)
         yield base

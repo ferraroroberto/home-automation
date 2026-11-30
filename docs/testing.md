@@ -134,8 +134,28 @@ teardown, naming the file, and a missing watch report is NOT CONFIRMED, never a
 pass. Both suites' own test process is held to the same files by
 `tests/conftest.py`: a test that changes one fails, naming it. `tests/harness/test_e2e_isolation.py` holds the environment, the hook and
 every store's default path without a browser. A new store takes its default path
-from `src.runtime_files.CONFIG_DIR`. What needs no configuration still answers for real:
-public weather, mDNS discovery and services on this host.
+from `src.runtime_files.CONFIG_DIR`. mDNS discovery needs no configuration, so the
+same wrapper switches it off (`block_lan_discovery`): the instance finds no Elgato
+light or circuit meter on the LAN and reads none. Public weather and services on
+this host still answer for real.
+
+**Parallel workers.** The gate runs every tier but the static smoke on 4
+pytest-xdist workers (`-n 4 --dist loadgroup`; `E2E_WORKERS` overrides the count,
+`0` or `1` is serial, and `E2E_LIVE=1` is always serial). Each worker is a pytest
+process with its own disposable instance, so the harness keeps apart what one
+process could own alone: the port (a worker takes only ports whose remainder by
+the worker count is its index), `webapp/e2e-autoboot-gw<N>.log`, and every
+database. The controller alone writes the progress log (report lines tagged
+`[gwN]`), runs the browser-helper sweep and the wedged-helper count, and refuses
+an occupied port before a worker starts. `test_browser_isolation.py` carries an
+`xdist_group`, because its ledger needs both projections in one process.
+`tests/harness/test_e2e_parallel.py` pins these. A test that is red on workers and
+green serially shares state: fix that rather than re-running. The Mac nightly runs
+serially.
+
+Measured over three runs of the full suite on a box shared with other lanes:
+106–111 s on 4 workers (81–86% mean CPU) against 290 s serial (55%) the same hour,
+and peak host `TIME_WAIT` 735–1261 against 850, of 16384 dynamic ports.
 
 **No write reaches the server.** A write that got through could still move a
 device found without configuration. An autouse context route (`fixtures/stubs.py`) sits under
@@ -217,7 +237,7 @@ themes. Call it directly in the test body, after the assertions and any `shot()`
 in the first test that opens each dialog, sheet or state; the name is unique per
 app. In capture mode the vendored hook deselects every test without a `surface(`
 call. The walk runs on `scripts/design_review_synthetic.py`, a disposable webapp
-with the suite's isolated environment (above) and the meters' mDNS sweep off,
+with the suite's isolated environment (above) and mDNS discovery off,
 never the tray. `pytest tests/e2e --e2e-autoboot` boots the suite's own
 disposable instance even while the tray owns this checkout's port, which the
 live-instance guard would otherwise refuse.
@@ -339,4 +359,5 @@ the sweep is defence in depth, not the protection:
 & .\.venv\Scripts\python.exe -m playwright install chromium webkit
 & .\.venv\Scripts\python.exe -m pytest tests/e2e                       # both projections
 & .\.venv\Scripts\python.exe -m pytest tests/e2e --browser chromium    # faster dev loop
+& .\.venv\Scripts\python.exe -m pytest tests/e2e -n 4 --dist loadgroup  # as the gate runs it
 ```

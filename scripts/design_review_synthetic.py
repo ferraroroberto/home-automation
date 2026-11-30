@@ -9,9 +9,9 @@ directory (seeded from the ``config/*.sample.json`` twins), no credential and no
 ``.env``. It prints ``URL=<base>`` once ``/healthz`` answers, then waits until
 stdin closes and tears the webapp down.
 
-Unlike the e2e suite, the walk stubs no route, so one LAN read is switched off
-here too: ``src.energy.athom_client.discover_meters`` reports "found nothing", so
-``/api/circuits`` never sweeps mDNS or reads a meter.
+As in the e2e autoboot, mDNS discovery is switched off
+(``tests/e2e/_isolation.py::block_lan_discovery``), so ``/api/lights`` and
+``/api/circuits`` never sweep the LAN or read a device.
 
 Never points at the live tray on :8447. The environment is imported, not copied,
 so a new engine switch added to the autoboot is off here too.
@@ -28,7 +28,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -47,12 +47,9 @@ def _serve(port: int, ssl_files: Optional[Tuple[str, str]]) -> int:
     """Child process: switch the mDNS sweep off, then serve the app."""
     from app.webapp.event_loop import selector_loop_factory
     from app.webapp.serve import run
-    from src.energy import athom_client
+    from tests.e2e._isolation import block_lan_discovery
 
-    async def _no_discovery(force: bool = False) -> Tuple[List, Optional[str]]:
-        return [], None
-
-    athom_client.discover_meters = _no_discovery
+    block_lan_discovery()
     certfile, keyfile = ssl_files if ssl_files else (None, None)
     run(
         "127.0.0.1", port, certfile=certfile, keyfile=keyfile,

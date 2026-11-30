@@ -14,6 +14,10 @@ adapted from app-launcher's ``tests/_progress_log.py`` so the two repos'
 logs read the same way. Excerpt lines carry a ``    | `` prefix instead of
 the timestamp, so ``grep -v '^    |'`` still yields one line per event.
 
+Under pytest-xdist only the controller writes the per-test lines: it receives
+every worker's hooks and reports, and tags each report line ``[gwN]``, the form
+``/e2e-audit`` reads as a parallel run. :func:`note` writes from any process.
+
 Inert for normal pytest runs (env var absent → every hook no-ops). Loaded by
 the gate with ``-p tests._progress_log``.
 """
@@ -54,7 +58,7 @@ _durations: list = []
 _excerpts_written = 0
 
 
-def _write(line: str, detail: Iterable[str] = ()) -> None:
+def _append(line: str, detail: Iterable[str] = ()) -> None:
     path = os.environ.get(PROGRESS_ENV, "").strip()
     if not path:
         return
@@ -69,10 +73,23 @@ def _write(line: str, detail: Iterable[str] = ()) -> None:
         pass
 
 
+def _write(line: str, detail: Iterable[str] = ()) -> None:
+    """Append a per-test or session line; an xdist worker leaves these to the controller."""
+    if not os.environ.get("PYTEST_XDIST_WORKER"):
+        _append(line, detail)
+
+
+def _worker_tag(report: pytest.TestReport) -> str:
+    """`` [gw2]`` for a report the xdist controller received, else ``""``."""
+    gateway = getattr(getattr(report, "node", None), "gateway", None)
+    worker = getattr(gateway, "id", None)
+    return f" [{worker}]" if worker else ""
+
+
 def note(line: str) -> None:
     """Append one free-form diagnostic line — the e2e conftest's teardown
     watchdog and browser-sweep breadcrumbs (#971). No-op outside the gate."""
-    _write(line)
+    _append(line)
 
 
 def failure_excerpt(report: pytest.TestReport) -> List[str]:
@@ -108,11 +125,11 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
                     f"(traceback excerpts stop after {EXCERPT_MAX_FAILURES} failures;"
                     " later ones are in the console output only)"
                 ]
-        _write(f"{report.outcome.upper()} ({report.when}) {report.nodeid}", detail)
+        _write(f"{report.outcome.upper()} ({report.when}) {report.nodeid}{_worker_tag(report)}", detail)
     if report.when == "teardown":
         _node_totals.pop(report.nodeid, None)
         _durations.append((total, report.nodeid))
-        _write(f"DONE  {report.nodeid} ({total:.1f}s)")
+        _write(f"DONE  {report.nodeid} ({total:.1f}s){_worker_tag(report)}")
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:

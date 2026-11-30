@@ -55,12 +55,13 @@ def test_an_ordinary_failure_is_not_a_port_pool_failure() -> None:
     assert not is_port_pool_failure("expected 3 rows, saw 2")
 
 
-def _run_child(tmp_path: Path) -> str:
+def _run_child(tmp_path: Path, *extra: str) -> str:
     (tmp_path / "conftest.py").write_text(_CONFTEST, encoding="utf-8")
     (tmp_path / "test_cases.py").write_text(_CASES, encoding="utf-8")
-    env = {**os.environ, "PYTHONPATH": str(_REPO_ROOT), "PYTHONUTF8": "1"}
+    path = os.pathsep.join(p for p in (str(_REPO_ROOT), os.environ.get("PYTHONPATH")) if p)
+    env = {**os.environ, "PYTHONPATH": path, "PYTHONUTF8": "1"}
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", str(tmp_path)],
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", *extra, str(tmp_path)],
         # The child is pinned to UTF-8 above, so decode its output as UTF-8 too:
         # text=True alone uses the locale code page and garbles the headline's em dash.
         cwd=tmp_path, env=env, capture_output=True, text=True, encoding="utf-8", timeout=120,
@@ -80,12 +81,16 @@ def _section(out: str) -> str:
     return match.group(1) if match else ""
 
 
-def test_a_port_pool_failure_leads_with_its_cause_and_is_listed_in_its_own_section(tmp_path: Path) -> None:
-    out = _run_child(tmp_path)
+# Serially, and on xdist workers, where the process printing the section ran no test.
+@pytest.mark.parametrize("extra", [(), ("-n", "2")], ids=["serial", "workers"])
+def test_a_port_pool_failure_leads_with_its_cause_and_is_listed_in_its_own_section(
+    tmp_path: Path, extra: tuple
+) -> None:
+    out = _run_child(tmp_path, *extra)
     reports = _reports(out)
 
     for name in ("test_page_load_ran_out_of_ports", "test_driver_could_not_connect"):
-        assert reports[name].startswith(PORT_POOL_HEADLINE), name
+        assert PORT_POOL_HEADLINE in reports[name].split("\n\n")[0], name
         assert f"::{name}" in _section(out), name
 
 

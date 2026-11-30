@@ -304,7 +304,23 @@ try {
         foreach ($b in ($e2eBrowsers -split ',' | Where-Object { $_ })) {
             $e2eArgs += @("--browser", $b)
         }
+        # Browser-suite parallelism: every tier but the static smoke runs
+        # on pytest-xdist workers, each booting its own disposable instance.
+        # E2E_WORKERS overrides the count (0 or 1 = serial). `loadgroup` hands
+        # tests out one at a time and keeps an xdist_group on one worker.
+        $e2eWorkers = 4
+        if ($env:E2E_WORKERS) {
+            if ($env:E2E_WORKERS -notmatch '^\d+$') {
+                throw "E2E_WORKERS must be a whole number of workers (0 or 1 = serial), got '$($env:E2E_WORKERS)'"
+            }
+            $e2eWorkers = [int]$env:E2E_WORKERS
+        }
+        # E2E_LIVE=1 adopts the running tray, which one browser at a time reads.
+        if ($tier -eq "static" -or $env:E2E_LIVE -eq "1") { $e2eWorkers = 1 }
+        if ($e2eWorkers -gt 1) { $e2eArgs += @("-n", "$e2eWorkers", "--dist", "loadgroup") }
+        Log-Progress "e2e workers: $e2eWorkers"
         $label = if ($e2eBrowsers) { $e2eBrowsers } else { "suite-default" }
+        $label += ", $e2eWorkers worker(s)"
         $e2eRan = $true
         # Taken before the run: a shot written after it was recaptured by it.
         $shotSince = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
