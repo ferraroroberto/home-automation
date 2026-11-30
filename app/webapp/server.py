@@ -38,6 +38,7 @@ with the router set, as an exhaustive per-endpoint table would.
     wake_alarms        → /api/wake-alarms*, /api/wake-timers*
     reminders          → /api/reminders*                    (bidirectional voice/app reminders)
     calendar_events    → /api/calendar/voice                 (voice-only Google Calendar event creation)
+    google connection  → /api/google/connection              (Settings status row, vendored)
     voice_commands     → /api/voice-commands                 (read-only voice cheat-sheet catalogue)
     web_search         → /api/voice/search                   (Spanish voice web search: SearXNG es + hub summary)
     pc_fleet           → /api/pc-fleet*                     (UPS-triggered fleet-shutdown prefs + hub proxy)
@@ -131,6 +132,8 @@ from src import telemetry
 from src.automation_owner import AutomationOwnership, automation_engines_opt_in
 from src.compression import StreamSafeGZipMiddleware
 from src.devices.camera_token import verify as _verify_camera_token
+from src.google_connection_routes import GoogleConnection, google_connection_router
+from src.presence import calendar_write
 from src.push_notifications import validate_push_config
 from src.request_timing import RequestTimingMiddleware, default_executor
 from src.runtime_data import runtime_data_dir, runtime_db_path
@@ -393,6 +396,17 @@ def create_app() -> FastAPI:
         actions, scenes,
     ):
         app.include_router(module.router)
+    # The Settings "Google" row. Opening Settings probes Google once, read-only.
+    app.include_router(google_connection_router(
+        [GoogleConnection(
+            id="calendar",
+            label="Google Calendar",
+            token_path=calendar_write.TOKEN_PATH,
+            scopes=calendar_write.SCOPES,
+            consent_command=calendar_write.CONSENT_COMMAND,
+        )],
+        guard=require_authenticated,
+    ))
     # Which views and controls get used, and on which device class, so a design
     # review reads frequencies instead of asking.
     # Local SQLite only, behind BearerTokenMiddleware like every /api route.

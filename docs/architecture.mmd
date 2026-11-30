@@ -28,6 +28,7 @@ flowchart TB
     SEARXNG["SearXNG :8085\n(docker container; compose stack lives in local-llm-hub)"]
     TELEGRAM["Telegram Bot API"]
     WEBPUSH["Web Push"]
+    GCAL["Google Calendar API\n(this app's token, the fleet's one OAuth client)"]
   end
 
   subgraph core["src/ — UI-free device clients & domain logic\n(security/ · presence/ · network/ · energy/ · devices/ · voice/ subpackages)"]
@@ -36,6 +37,7 @@ flowchart TB
     STORES["display_names & sibling rename/hidden/prefs stores\n(_atomic_json · _schedule_store · _toggle_prefs)"]
     ACTIVITY["activity_log — domain-free append-only event log\n(one logs/*.jsonl file per consumer)"]
     NOTIFY["notify/ (TelegramNotifier) + push_notifications.py"]
+    GOOGLE["presence/calendar_write over google_oauth/ (vendored)"]
     CLIS["list_*.py CLIs\n(devices, energy, security, network, cameras, presence, ...)"]
   end
 
@@ -55,6 +57,7 @@ flowchart TB
   HAVM --> CLIENTS
   VOICE --> CLIENTS
   SEARXNG --> CLIENTS
+  GOOGLE -->|voice events, marked| GCAL
   NOTIFY --> TELEGRAM
   NOTIFY --> WEBPUSH
   CLIENTS --> CLIS

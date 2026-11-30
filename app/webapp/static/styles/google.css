@@ -1,0 +1,33 @@
+/* Settings › Google. The vendored group builds settings-group rows
+   (google-connection.js); this pane's groups are drawn by the app's own row
+   recipe (base.css .settings-link), so those rows take the same geometry here
+   rather than the vendored settings-group sheet, which would restyle every
+   other group and settings sheet on the pane. */
+#googleConnection .settings-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: var(--row-md);
+  margin: 0;
+  padding: 6px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#googleConnection .settings-row + .settings-row { border-top: 1px solid var(--line-muted); }
+#googleConnection .settings-row-icon { flex: none; color: var(--muted); }
+#googleConnection .settings-row-label { flex: none; font-weight: 600; }
+#googleConnection .settings-row-value {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--font-body-sm);
+}
+#googleConnection .settings-row-chevron { flex: none; width: var(--icon-inline); height: var(--icon-inline); color: var(--muted); }

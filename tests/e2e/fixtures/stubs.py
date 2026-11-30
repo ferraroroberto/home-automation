@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Iterator, List
 from urllib.parse import urlsplit
 
@@ -146,6 +147,32 @@ def stub_scenes_api(page: Page) -> None:
     page.route("**/api/scenes/*", handle)
 
 
+def google_connection_body(state: str, **over: object) -> str:
+    """One synthetic ``GET /api/google/connection`` reply in ``state``."""
+    entry = {
+        "id": "calendar", "label": "Google Calendar", "state": state,
+        "account": None, "scopes": [], "last_success": None,
+        "consent_command": "python -m src.google_oauth --token synthetic.json --scope calendar.events",
+    }
+    return json.dumps({"connections": [{**entry, **over}]})
+
+
+def stub_google_connection_api(page: Page) -> None:
+    """Never let opening Settings ask Google about a real token.
+
+    The real route probes Google once per Settings visit, so an app adopted with
+    ``E2E_LIVE=1`` would make a live call. Tests of the row install their own
+    route over this one.
+    """
+    page.route(
+        "**/api/google/connection",
+        lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=google_connection_body("missing"),
+        ),
+    )
+
+
 def install_baseline_stubs(page: Page) -> None:
     """Install every always-on stub on ``page`` (again, after a flow reset)."""
     stub_home_assistant_api(page)
@@ -153,6 +180,7 @@ def install_baseline_stubs(page: Page) -> None:
     stub_network_api(page)
     stub_tesla_api(page)
     stub_scenes_api(page)
+    stub_google_connection_api(page)
 
 
 @pytest.fixture(autouse=True)

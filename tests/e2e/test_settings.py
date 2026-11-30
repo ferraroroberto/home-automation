@@ -21,8 +21,9 @@ from tests.e2e._app import boot_home, open_settings, open_settings_sheet
 from tests.e2e._flow import run_flow
 from tests.e2e._geometry import assert_no_horizontal_overflow
 from tests.e2e._surface import surface
+from tests.e2e.fixtures.stubs import google_connection_body
 
-GROUPS = ["Display", "Notifications", "Home & people", "Energy", "Voice", "Diagnostics"]
+GROUPS = ["Display", "Notifications", "Home & people", "Energy", "Voice", "Google", "Diagnostics"]
 
 
 # The sheets this test is the first (or only) to open; the rest are captured by
@@ -91,6 +92,51 @@ def _settings_is_inset_groups_and_every_row_opens_its_sheet(
         expect(sheet).to_be_hidden()
         # Focus goes back to the row that opened it.
         expect(row).to_be_focused()
+
+
+def _google_row_states_its_connection_and_the_sheet_how_to_reconnect(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable,
+) -> None:
+    page.set_viewport_size({"width": 390, "height": 844})
+    mock_api(sample_units)
+    mock_energy()
+    answers = [
+        {"status": 200, "body": google_connection_body(
+            "connected", account="s***@example.com", scopes=["calendar.events"],
+        )},
+        {"status": 500, "body": "{}"},
+        {"status": 200, "body": google_connection_body("missing")},
+    ]
+    page.route("**/api/google/connection", lambda route: route.fulfill(
+        content_type="application/json", **answers.pop(0),
+    ))
+    boot_home(page, base_url)
+    open_settings(page)
+
+    row = page.locator("#googleConnection .google-connection-row")
+    expect(row).to_have_attribute("data-state", "connected")
+    expect(row).to_contain_text("Google Calendar")
+    box = row.bounding_box()
+    assert box is not None and box["height"] >= 44, box
+    assert_no_horizontal_overflow(page)
+    surface(page, "settings.google")
+
+    # Each visit to Settings reads again; a refused read is Unknown, never the
+    # state the row showed before.
+    for state, word in (("unknown", "Unknown"), ("missing", "Missing")):
+        page.locator("#tabHome").click()
+        open_settings(page)
+        expect(row).to_have_attribute("data-state", state)
+        expect(row).to_contain_text(word)
+
+    row.click()
+    sheet = page.locator("dialog.google-connection-sheet")
+    expect(sheet).to_be_visible()
+    expect(sheet.locator(".google-connection-command")).to_contain_text("--scope calendar.events")
+    surface(page, "settings.google-detail")
+    sheet.get_by_role("button", name="Done").click()
+    expect(sheet).to_be_hidden()
 
 
 def _boot_boost_card(
@@ -404,6 +450,7 @@ def test_settings(
     run_flow(
         request, page, base_url,
         _settings_is_inset_groups_and_every_row_opens_its_sheet,
+        _google_row_states_its_connection_and_the_sheet_how_to_reconnect,
         _stored_values_read_in_the_summary_and_populate_the_fields,
         _editing_the_settle_interval_and_margin_persists_and_updates_the_summary,
         _out_of_range_values_are_refused_and_rolled_back,

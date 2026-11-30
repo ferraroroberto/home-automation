@@ -1,72 +1,49 @@
-"""Google Calendar write client.
+"""This app's Google Calendar grant: which token it holds and how it writes.
 
-The only file in this repo that imports Google libraries — keeps
-``src/presence/calendar_events.py``'s parsing/shaping pure and unit-testable with no
-OAuth stack involved. Adapted from (not copied from) the OAuth pattern
-whatsapp-radar uses for the same problem: an installed-app
-authorization-code flow, a narrow write-only scope, and an atomically
-persisted token file independent of any other app's token — mirrored here
-rather than reinvented, per the fleet's "same problem, don't solve it twice"
-convention, but written fresh for this repo's single-module ``src/``
-convention and its own atomic-write helper.
+Auth, the Calendar client and the fleet marker are the vendored
+:mod:`src.google_oauth`; only the choices that are this app's own live here.
+The one OAuth client is shared by the fleet and read by the consent alone, from
+outside every repo (project-scaffolding ``docs/google-oauth.md``). The token is
+this app's own, with ``calendar.events`` as its only scope.
 
-Create-only surface: no ``delete_event``/list/update — this issue has no
-cancel/edit acceptance criterion (unlike wake alarms/reminders), so there's
-nothing to add until a follow-up issue asks for it.
+:mod:`src.presence.calendar_events` stays pure parsing and shaping.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
 
-from src._atomic_json import write_json_atomic
+from src.devices.actuation_guard import refuse_if_blocked
+from src.google_oauth import (
+    CALENDAR_EVENTS,
+    CalendarClient,
+    build_calendar_client,
+    safe_error_detail,
+)
+from src.runtime_data import runtime_data_dir
 from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
+APP_NAME = "home-automation"
+SCOPES = (CALENDAR_EVENTS,)
 
-# Narrowest write scope — insert/update/delete only, no calendar-list/ACL
-# read. A separate scope/token from any read-only calendar grant elsewhere
-# in the fleet, since Google scopes can't be upgraded in place on a token.
-SCOPE = "https://www.googleapis.com/auth/calendar.events"
+# The token the consent command writes, gitignored under config/.
+TOKEN_PATH = CONFIG_DIR / "google_calendar_token.json"
+# A token minted before the shared client. Voice events keep working on it
+# until the consent writes TOKEN_PATH; Settings reports TOKEN_PATH only.
+LEGACY_TOKEN_PATH = CONFIG_DIR / "calendar_write_token.json"
 
-
-def credentials_path() -> Path:
-    """Path to the downloaded OAuth Desktop-app client JSON.
-
-    Reads ``GOOGLE_CALENDAR_CREDENTIALS_PATH`` lazily (mirroring
-    ``src/devices/melcloud_client.py``'s ``load_dotenv()``-then-``os.getenv`` shape)
-    rather than as a module-level constant, since nothing loads ``.env``
-    into the process before this module is first imported at server startup.
-    """
-
-    load_dotenv()
-    raw = os.getenv("GOOGLE_CALENDAR_CREDENTIALS_PATH")
-    return Path(raw) if raw else CONFIG_DIR / "calendar_credentials.json"
-
-
-def write_token_path() -> Path:
-    """Path to the persisted write-scope token (gitignored)."""
-
-    load_dotenv()
-    raw = os.getenv("GOOGLE_CALENDAR_TOKEN_PATH")
-    return Path(raw) if raw else CONFIG_DIR / "calendar_write_token.json"
-
-
-def timezone_name() -> str:
-    """IANA timezone stamped on created events (household default)."""
-
-    load_dotenv()
-    return os.getenv("GOOGLE_CALENDAR_TIMEZONE") or "Europe/Madrid"
+# Shown in Settings and the docs: relative, so it names no user or machine path.
+CONSENT_COMMAND = (
+    r".venv\Scripts\python.exe -m src.google_oauth "
+    r"--token config\google_calendar_token.json --scope calendar.events"
+)
 
 
 class CalendarWriteError(Exception):
@@ -77,55 +54,53 @@ class CalendarWriteError(Exception):
     """
 
 
-def build_google_calendar_write_client(token_path: Optional[Path] = None) -> Any:
-    """Build an authorized Google Calendar API v3 client, refreshing the
-    token if it's expired.
+def timezone_name() -> str:
+    """IANA timezone stamped on created events (household default)."""
 
-    Requires ``scripts/auth_calendar_write.py`` to have already been run
-    once to create the token file — this function never opens a browser.
-    Google's authorized-user token format already embeds the client
-    id/secret needed to refresh, so no credentials-file path is needed here.
-    """
+    load_dotenv()
+    return os.getenv("GOOGLE_CALENDAR_TIMEZONE") or "Europe/Madrid"
 
-    token_path = Path(token_path) if token_path is not None else write_token_path()
-    if not token_path.exists():
-        raise CalendarWriteError(
-            f"No calendar write token at {token_path}. "
-            "Run: python -m scripts.auth_calendar_write"
-        )
 
-    try:
-        creds = Credentials.from_authorized_user_file(str(token_path), scopes=[SCOPE])
-    except (OSError, ValueError) as exc:
-        raise CalendarWriteError(f"Could not read calendar write token: {exc}") from exc
+def write_token_path() -> Path:
+    """The token a write uses: this app's shared-client one once it exists."""
 
-    if creds.expired and creds.refresh_token:
-        try:
-            creds.refresh(Request())
-        except Exception as exc:  # noqa: BLE001 — any google-auth refresh failure
-            raise CalendarWriteError(f"Could not refresh calendar write token: {exc}") from exc
-        write_json_atomic(token_path, json.loads(creds.to_json()))
-        logger.info("💾 Refreshed calendar write token at %s", token_path)
+    if not TOKEN_PATH.exists() and LEGACY_TOKEN_PATH.exists():
+        logger.info("ℹ️ writing with the old calendar token; run the consent: %s", CONSENT_COMMAND)
+        return LEGACY_TOKEN_PATH
+    return TOKEN_PATH
 
-    if not creds.valid:
-        raise CalendarWriteError(
-            "Calendar write token is invalid or revoked. "
-            "Run: python -m scripts.auth_calendar_write"
-        )
 
-    return build("calendar", "v3", credentials=creds, cache_discovery=False)
+def _build_client() -> CalendarClient:
+    # A delete backs the event up here first; this app only inserts.
+    return build_calendar_client(
+        write_token_path(),
+        app=APP_NAME,
+        scopes=SCOPES,
+        backup_root=runtime_data_dir(APP_NAME) / "calendar-backups",
+    )
 
 
 def insert_event(
     event_body: Dict[str, Any],
     calendar_id: str = "primary",
-    client: Optional[Any] = None,
+    client: Optional[CalendarClient] = None,
 ) -> Dict[str, Any]:
-    """Create ``event_body`` on ``calendar_id`` (default: the account's
-    primary calendar) and return the created event resource."""
+    """Create ``event_body``, carrying the fleet marker, on ``calendar_id``.
 
-    client = client or build_google_calendar_write_client()
+    Returns the created event resource. Without a ``client`` this writes to the
+    real calendar, which a test or disposable instance refuses.
+    """
+
+    owned = client is None
+    if owned:
+        refuse_if_blocked("Google Calendar event insert")
     try:
-        return client.events().insert(calendarId=calendar_id, body=event_body).execute()
-    except Exception as exc:  # noqa: BLE001 — surfaces any googleapiclient HttpError
-        raise CalendarWriteError(f"Failed to create calendar event: {exc}") from exc
+        client = client or _build_client()
+        try:
+            return client.insert_event(calendar_id=calendar_id, event=event_body)
+        finally:
+            if owned:
+                client.close()
+    except Exception as exc:  # noqa: BLE001 — every failure is spoken, never a bare 500
+        # safe_error_detail never repeats Google's text, which can quote the event.
+        raise CalendarWriteError(safe_error_detail(exc, "Calendar")) from None
