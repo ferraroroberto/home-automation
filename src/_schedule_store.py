@@ -512,7 +512,9 @@ async def run_due_entries(
                 await latch.fire_once(entry.id, run_day, lambda e=entry: fire(e))
             except Exception as exc:  # noqa: BLE001 — never kill the loop
                 logger.warning("⚠️ %s apply failed for %s: %s", latch.policy.name, entry.id, exc)
-                continue
+                # A policy that marks first has spent the run all the same.
+                if not latch.fired(entry.id, run_day):
+                    continue
         if not entry.date:
             continue
         try:

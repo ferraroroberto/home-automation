@@ -8,7 +8,8 @@
  *
  * Both are rows of Next up on the shared row
  * (row.js), led by their time:
- * - a wake alarm row shows its time, label and days, with its switch; the
+ * - a wake alarm row shows its time, label and when it next rings, with its
+ *   switch (the fields every schedule has are schedule-editor.js's); the
  *   row opens the staged wake alarm editor (denseListEditor, the dense
  *   collection's contract: Save is the only persistence boundary), which
  *   replaced inline cards that saved on every keystroke;
@@ -21,13 +22,12 @@
 
 import { state, els, toast } from './state.js';
 import { jsonApi, isAuthRequired, reportActionFailure } from './api.js';
-import { buildToggle, isToggleOn, setToggleState, wireToggle } from './toggle.js';
+import { buildToggle } from './toggle.js';
 import { icon } from './_vendored/icons/icons.js';
 import { createPoller } from './poll.js';
-import { localIsoDate, friendlyError } from './format.js';
-import { ALL_DAYS, daysSummary, renderDayPicker } from './days.js';
+import { friendlyError } from './format.js';
 import { denseListEditor } from './dense-editor.js';
-import { dateWords } from './schedule-editor.js';
+import { rowSummary, rowTail, scheduleEntry, scheduleFields } from './schedule-editor.js';
 import { rowEl } from './row.js';
 import { sheet } from './sheet.js';
 import { renderNextUpNote } from './home.js';
@@ -46,16 +46,9 @@ function alarmDefaults() {
 
 function normalizedWakeAlarms(entries) {
   return (entries || state.wakeAlarms || []).map(function (entry, idx) {
-    const days = Array.isArray(entry.days)
-      ? ALL_DAYS.filter(function (day) { return entry.days.includes(day); })
-      : [];
     return {
-      id: entry.id || ('alarm-' + (idx + 1)),
+      ...scheduleEntry(entry, 'alarm-' + (idx + 1), '07:00'),
       label: entry.label || '',
-      enabled: entry.enabled !== false,
-      time: entry.time || '07:00',
-      days: days.length ? days : ALL_DAYS.slice(),
-      date: entry.date || null,
       ringing: entry.ringing === true,
     };
   });
@@ -103,17 +96,11 @@ function renderRingingBanner() {
 }
 
 // ------------------------------------------------------------ alarm editor
-function renderEditorWhen() {
-  const staged = alarmEditor.staged;
-  if (!staged) return;
-  const once = !!staged.date;
-  els.wakeAlarmDateRow.hidden = !once;
-  els.wakeAlarmDaysBlock.hidden = once;
-  renderDayPicker(els.wakeAlarmDays, staged.days, function (days) {
-    staged.days = days;
-    renderEditorWhen();
-  });
-}
+const fields = scheduleFields({
+  root: els.wakeAlarmFields,
+  prefix: 'wakeAlarm',
+  defaultTime: '07:00',
+});
 
 const alarmEditor = denseListEditor({
   requireLoad: true,
@@ -124,7 +111,7 @@ const alarmEditor = denseListEditor({
   deleteButton: els.wakeAlarmDelete,
   titleEl: els.wakeAlarmEditorTitle,
   listEl: els.wakeAlarmsList,
-  focusEl: els.wakeAlarmTime,
+  focusEl: fields.timeEl,
   rowIdAttr: 'data-alarm-id',
   titles: { add: 'Add wake alarm', edit: 'Edit wake alarm' },
   deleteConfirm: {
@@ -141,19 +128,12 @@ const alarmEditor = denseListEditor({
   normalize: normalizedWakeAlarms,
   render: renderWakeAlarms,
   populate: function (staged) {
-    setToggleState(els.wakeAlarmEnabled, staged.enabled);
-    els.wakeAlarmTime.value = staged.time;
+    fields.populate(staged);
     els.wakeAlarmLabel.value = staged.label;
-    setToggleState(els.wakeAlarmOnce, !!staged.date);
-    els.wakeAlarmDate.value = staged.date || '';
-    renderEditorWhen();
   },
   collect: function (staged) {
-    staged.enabled = isToggleOn(els.wakeAlarmEnabled);
-    staged.time = els.wakeAlarmTime.value || '07:00';
+    fields.collect(staged);
     staged.label = els.wakeAlarmLabel.value.trim().slice(0, 80);
-    // The server fires a one-shot alarm on its local date.
-    staged.date = isToggleOn(els.wakeAlarmOnce) ? (els.wakeAlarmDate.value || localIsoDate()) : null;
   },
   endpoint: '/api/wake-alarms',
   bodyKey: 'entries',
@@ -169,12 +149,13 @@ function alarmRow(entry, idx) {
     }));
   }, 'alarms.row-enabled');
   toggle.setAttribute('aria-label', (entry.label || 'Wake alarm') + ' at ' + entry.time);
-  const when = entry.date ? 'Once · ' + dateWords(entry.date) : daysSummary(entry.days);
+  const when = rowSummary(entry, [], []);
   const row = rowEl({
     className: 'wake-alarm-row' + (entry.ringing ? ' is-ringing' : '') + (entry.enabled ? '' : ' is-off'),
     time: entry.time,
     title: entry.label || 'Alarm',
     meta: when,
+    tail: rowTail(entry),
     openLabel: 'Edit wake alarm: ' + (entry.label || 'Alarm') + ', ' + entry.time + ', ' + when,
     onOpen: function (btn) { alarmEditor.open(idx, btn); },
     trail: toggle,
@@ -315,13 +296,6 @@ const timerSheet = sheet(els.wakeTimerSheet, {
 // ----------------------------------------------------------------- wiring
 export function wireWakeAlarms() {
   if (!els.wakeAlarmDialog) return;
-  wireToggle(els.wakeAlarmOnce, function (on) {
-    const staged = alarmEditor.staged;
-    if (!staged) return;
-    staged.date = on ? (els.wakeAlarmDate.value || localIsoDate()) : null;
-    els.wakeAlarmDate.value = staged.date || '';
-    renderEditorWhen();
-  });
   alarmEditor.wire();
 
   if (els.wakeTimerOpen) {

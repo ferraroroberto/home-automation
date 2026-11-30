@@ -302,7 +302,10 @@ flowchart LR
   - Add alarm
   - a wake alarm row
 - **Holds:**
-  - Enabled, Time, Label, Just once with a Date, the weekday chips
+  - Enabled and Time
+  - Days, or with Just once on a Date
+  - the next run, for a saved alarm that has one
+  - Label
   - a hint on how to set the same alarm by voice
 - **Does:** Save stores it; Delete wake alarm removes it
 - **States:** a new alarm has no Delete

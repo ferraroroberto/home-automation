@@ -376,6 +376,16 @@ def _wake_alarm_editor_is_staged(
     assert len(writes["alarms"]) == 1
     assert writes["alarms"][0][0]["time"] == "06:30"
 
+    # Just once swaps the days for a date.
+    row.locator(".action-row-main").click()
+    page.locator("#wakeAlarmOnce").click()
+    expect(page.locator("#wakeAlarmDaysBlock")).to_be_hidden()
+    page.locator("#wakeAlarmDate").fill("2099-03-04")
+    page.locator("#wakeAlarmSave").click()
+    expect(dialog).to_be_hidden()
+    assert writes["alarms"][1][0]["date"] == "2099-03-04"
+    expect(row.locator(".action-row-meta-text")).to_contain_text("Once · ")
+
     # The row's switch saves at once, like every row switch.
     with page.expect_response(_put("/api/wake-alarms")):
         row.locator(".toggle").click()
