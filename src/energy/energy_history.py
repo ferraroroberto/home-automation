@@ -205,6 +205,7 @@ def recent_samples(minutes: int = 60, path: Optional[Path] = None) -> List[Dict[
     ``None`` so the client draws a gap, never a 0.
     """
     cutoff = int(time.time()) - max(1, minutes) * 60
+    init_db(path)  # an instance that runs no sampler can read a blank database
     with _connect(path) as conn:
         rows = conn.execute(
             "SELECT * FROM samples WHERE ts >= ? ORDER BY ts ASC", (cutoff,)
@@ -367,6 +368,7 @@ def _hourly_since(since: int, path: Optional[Path]) -> List[Dict[str, Any]]:
     completed-but-not-yet-compacted hour. Older hours, whose raw samples have
     been pruned, come from ``rollup_hourly``. Raw-derived hours win on overlap.
     """
+    init_db(path)  # an instance that runs no sampler can read a blank database
     with _connect(path) as conn:
         rollups = {
             int(r["hour_start"]): dict(r)
