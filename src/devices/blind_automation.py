@@ -39,7 +39,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import (
@@ -55,11 +55,12 @@ from typing import (
 )
 
 from src._schedule_store import (
-    clean_days,
-    clean_time,
+    ScheduleCore,
+    clean_core,
+    clean_entry_list,
     load_entry_list,
-    safe_id,
-    save_json,
+    save_entry_list,
+    spend_one_off,
 )
 from src._toggle_prefs import load_toggle_prefs, save_toggle_prefs
 from src.devices.tuya_client import (
@@ -333,24 +334,19 @@ PRESENCE_CONDITIONS: tuple[str, ...] = ("any", "home", "away")
 
 
 @dataclass(frozen=True)
-class BlindScheduleEntry:
-    """One daily blind schedule entry: move ``targets`` at ``time`` on ``days``.
+class BlindScheduleEntry(ScheduleCore):
+    """One blind schedule entry: move ``targets`` when the shared core says.
 
-    The AC ``ScheduleEntry`` shape (id / enabled / daily HH:MM) plus weekdays,
-    an up/down action, the blinds it moves (empty = every blind) and a
-    presence condition.
+    Its own fields are an up/down action, the blinds it moves (empty = every
+    blind) and a presence condition.
     """
 
-    id: str
-    enabled: bool = True
-    time: str = "08:00"
-    days: Optional[List[str]] = None
     action: str = "open"
     targets: Optional[List[str]] = None
     presence: str = "any"
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "days", list(self.days) if self.days else clean_days(None))
+        super().__post_init__()
         object.__setattr__(self, "targets", list(self.targets or []))
 
 
@@ -365,10 +361,7 @@ def clean_schedule_entry(raw: Dict[str, Any], fallback_id: str) -> BlindSchedule
         else []
     )
     return BlindScheduleEntry(
-        id=safe_id(raw.get("id"), fallback_id),
-        enabled=raw.get("enabled") is not False,
-        time=clean_time(raw.get("time"), "08:00"),
-        days=clean_days(raw.get("days")),
+        **clean_core(raw, fallback_id, "08:00"),
         action=action if action in SCHEDULE_ACTIONS else "open",
         targets=targets,
         presence=presence if presence in PRESENCE_CONDITIONS else "any",
@@ -385,14 +378,17 @@ def set_blind_schedules(
     raw_entries: List[Dict[str, Any]], path: Optional[Path] = None
 ) -> List[BlindScheduleEntry]:
     """Replace the whole schedule list with normalized entries and return it."""
-    entries = [
-        clean_schedule_entry(item, f"schedule-{idx}")
-        for idx, item in enumerate(raw_entries, start=1)
-        if isinstance(item, dict)
-    ]
+    entries = clean_entry_list(raw_entries, clean_schedule_entry, "schedule")
     target = Path(path) if path is not None else SCHEDULES_PATH
-    save_json(target, [asdict(entry) for entry in entries])
+    save_entry_list(target, entries)
     return entries
+
+
+def spend_blind_one_off(fired: BlindScheduleEntry) -> None:
+    """Switch off the one-off ``fired``, unless it changed since it was read."""
+    updated = spend_one_off(load_blind_schedules(), fired)
+    if updated is not None:
+        save_entry_list(SCHEDULES_PATH, updated)
 
 
 def presence_allows(condition: str, people_states: Iterable[str]) -> Tuple[Optional[bool], str]:
@@ -446,9 +442,10 @@ def schedule_day_window(
     """The blinds' own day on ``weekday``: earliest Up to latest Down, as HH:MM.
 
     Taken from the enabled schedule entries for that weekday. ``None`` when
-    the schedule does not define both an Up and a later Down for it.
+    the schedule does not define both an Up and a later Down for it. A one-off
+    is an exception to the day, so it never defines one.
     """
-    todays = [e for e in entries if e.enabled and weekday in (e.days or [])]
+    todays = [e for e in entries if e.enabled and not e.date and weekday in (e.days or [])]
     ups = sorted(e.time for e in todays if e.action == "open")
     downs = sorted(e.time for e in todays if e.action == "close")
     if not ups or not downs or downs[-1] <= ups[0]:

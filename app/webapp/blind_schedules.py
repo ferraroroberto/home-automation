@@ -1,13 +1,13 @@
-"""Background daily blind schedule evaluator and the alarm pairing.
+"""Background blind schedule evaluator and the alarm pairing.
 
-Fires each enabled entry of ``config/blind_schedules.json`` once on its day at
-its time through :func:`src.devices.blind_automation.move_blinds`, the same parallel
+Fires each enabled entry of ``config/blind_schedules.json`` once on its day or
+its one-off date, at its home-zone time, through :func:`src.devices.blind_automation.move_blinds`, the same parallel
 group move as the Blinds card's All up / All down.
 
 The timing follows the HVAC schedule engine (``app.webapp.automation``): a
-narrow catch-up window after HH:MM (:func:`src._schedule_store.daily_due`), so
-a restart hours later never replays a stale morning "up", and a once-per-day
-gate per entry. An entry whose presence condition does not hold at its fire
+narrow catch-up window after HH:MM (:func:`src._schedule_store.due_occurrence`),
+so a restart hours later never replays a stale morning "up", and a once-per-day
+gate per entry. A one-off entry is switched off once its run is spent. An entry whose presence condition does not hold at its fire
 time is skipped for the day (it does not wait for someone to arrive), and so
 is one whose presence cannot be established. Only a move that could not even
 be attempted (an exception, say a missing ``devices.json``) is retried on the
@@ -42,7 +42,7 @@ from dotenv import load_dotenv
 from app.webapp._env import _env_bool, _env_int
 from app.webapp._task_loop import run_loop, spawn_background_task
 from src import telemetry
-from src._schedule_store import FIRE_SKIPPED, DailyFireLatch, FireLatchPolicy, daily_due
+from src._schedule_store import FIRE_SKIPPED, DailyFireLatch, FireLatchPolicy, due_occurrence
 from src.devices.blind_automation import (
     BlindOutcome,
     BlindRetryReport,
@@ -56,10 +56,12 @@ from src.devices.blind_automation import (
     presence_allows,
     retry_delays,
     retry_failed_blinds,
+    spend_blind_one_off,
 )
 from src.devices.tuya_client import list_devices
 from src.devices.tuya_display_names import load_tuya_display_names
 from src.energy.sun_position import sun_position
+from src.local_time import HOME_TZ, to_home_wall
 from src.location_config import load_location_config
 from src.notify_config import build_alarm_notifier, notify_best_effort
 from src.presence.presence_engine import load_people
@@ -285,23 +287,30 @@ async def _apply(entry: BlindScheduleEntry) -> Optional[str]:
 async def tick(
     config: BlindScheduleConfig, state: _EngineState, now: Optional[datetime] = None
 ) -> None:
-    """Apply every due enabled entry at most once per local date."""
+    """Apply every due enabled entry at most once per run date."""
     schedules = load_blind_schedules()
     if not any(entry.enabled for entry in schedules):
         return
-    instant = now or datetime.now()
-    today = instant.strftime("%Y-%m-%d")
+    instant = to_home_wall(now or datetime.now(HOME_TZ))
+    today = instant.date().isoformat()
     for entry in schedules:
         if not entry.enabled:
             continue
-        due = daily_due(entry.time, instant, config.fire_grace_s, entry.days)
-        state.latch.note_window(entry.id, today, due)
-        if not due or state.latch.fired(entry.id, today):
+        run_day = due_occurrence(entry, instant, FIRE_LATCH_POLICY, config.fire_grace_s)
+        state.latch.note_window(entry.id, run_day or today, run_day is not None)
+        if run_day is None:
             continue
+        if not state.latch.fired(entry.id, run_day):
+            try:
+                await state.latch.fire_once(entry.id, run_day, lambda e=entry: _apply(e))
+            except Exception as exc:  # noqa: BLE001 — never kill the loop
+                logger.warning("⚠️ Blind schedule apply failed for %s: %s", entry.id, exc)
+                continue
+        # Also reached on a later poll of a spent run, so a failed save is retried.
         try:
-            await state.latch.fire_once(entry.id, today, lambda e=entry: _apply(e))
+            spend_blind_one_off(entry)
         except Exception as exc:  # noqa: BLE001 — never kill the loop
-            logger.warning("⚠️ Blind schedule apply failed for %s: %s", entry.id, exc)
+            logger.warning("⚠️ Could not switch off one-off blind schedule %s: %s", entry.id, exc)
 
 
 def _sun_elevation_now() -> Optional[float]:
@@ -330,7 +339,9 @@ async def follow_alarm(
         day_why = ""
         if enabled and kind == "disarm":
             daytime, day_why = is_daytime(
-                now or datetime.now(), load_blind_schedules(), _sun_elevation_now()
+                to_home_wall(now or datetime.now(HOME_TZ)),
+                load_blind_schedules(),
+                _sun_elevation_now(),
             )
         blind_action, why = alarm_blind_action(kind, action, enabled=enabled, daytime=daytime)
         if day_why:

@@ -527,6 +527,8 @@ def _autoboot_env(data_dir: Path) -> Dict[str, str]:
         "SECURITY_SCHEDULES_ENABLED": "0",
         # Never move real blinds from a test boot (#871).
         "BLIND_SCHEDULES_ENABLED": "0",
+        # Wake alarms notify real phones; a test boot never rings one.
+        "WAKE_ALARMS_ENABLED": "0",
         "PRESENCE_ICLOUD_REFRESH_ENABLED": "0",
         "PRESENCE_AUTOMATION_ENGINE_ENABLED": "0",
         # Assist trace ingestion is a production background read. Browser

@@ -32,7 +32,23 @@ def test_blind_schedules_round_trip(client: TestClient, store) -> None:
     assert by_id["weekend-up"]["days"] == ["sat", "sun"]
     assert by_id["weekend-up"]["presence"] == "any"
     assert by_id["down"]["targets"] == ["blind-1"]
-    assert store.exists()
+    # The next run is worked out on read: home wall time, none when off.
+    assert by_id["weekend-up"]["next_fire"][10:16] == "T07:00"
+    assert by_id["down"]["next_fire"] is None
+    assert "next_fire" not in store.read_text(encoding="utf-8")
+
+
+def test_blind_schedule_one_off_round_trips_and_next_fire_is_ignored(
+    client: TestClient, store
+) -> None:
+    body = client.put("/api/blinds/schedules", json={"entries": [
+        {"id": "once", "time": "07:00", "date": "2099-01-02", "next_fire": "2000-01-01T00:00:00"},
+        {"id": "past", "time": "07:00", "date": "2020-01-02"},
+    ]}).json()
+    once, past = body["entries"]
+    assert once["date"] == "2099-01-02"
+    assert once["next_fire"].startswith("2099-01-02T07:00")
+    assert past["next_fire"] is None
 
 
 def test_blind_schedules_reject_a_non_list(client: TestClient, store) -> None:

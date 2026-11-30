@@ -218,6 +218,10 @@
   border-top: 1px solid var(--line);
 }
 .schedule-editor-days-label { font-weight: 600; }
+/* Set off from the divider the next field draws right below it. */
+.schedule-editor-next { margin-bottom: var(--space-sm); }
+/* The row's switch sits flush against the tail in a sheet. */
+.sheet-rows .action-row-meta-tail { padding-right: var(--space-sm); }
 /* The look is the vendored outlined destructive button (.button-tint.danger):
    red text on a hairline, never a filled button, so a destructive
    action is the least prominent control in its dialog. Layout only here. */

@@ -10,7 +10,8 @@
  * engine (app/webapp/blind_schedules.py) fires due entries through the same
  * parallel group move as the card's All up / All down buttons.
  *
- * Each entry adds two things to the alarm schedule's time + days + action:
+ * Each entry adds two things to the shared schedule fields
+ * (schedule-editor.js) and its Up / Down action:
  * which blinds it moves (none picked = every blind) and a presence condition
  * judged at fire time (always / someone home / nobody home).
  */
@@ -19,12 +20,13 @@
 
 import { state, els, toast } from '../state.js';
 import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { buildToggle, isToggleOn, setToggleState, wireToggle } from '../toggle.js';
+import { buildToggle, setToggleState, wireToggle } from '../toggle.js';
 import { denseListEditor } from '../dense-editor.js';
 import { rowEl } from '../row.js';
 import { friendlyError } from '../format.js';
 import { sheet } from '../sheet.js';
-import { ALL_DAYS, daysSummary, renderDayPicker } from '../days.js';
+import { ALL_DAYS } from '../days.js';
+import { rowSummary, rowTail, scheduleEntry, scheduleFields } from '../schedule-editor.js';
 
 const ACTION_LABELS = { open: 'Up', close: 'Down' };
 const PRESENCE_LABELS = { any: '', home: 'Someone home', away: 'Nobody home' };
@@ -35,6 +37,7 @@ function scheduleDefaults() {
     enabled: true,
     time: '08:00',
     days: ALL_DAYS.slice(),
+    date: null,
     action: 'open',
     targets: [],
     presence: 'any',
@@ -43,14 +46,8 @@ function scheduleDefaults() {
 
 function normalizedSchedules(entries) {
   return (entries || state.blindSchedules || []).map(function (entry, idx) {
-    const days = Array.isArray(entry.days)
-      ? ALL_DAYS.filter(function (day) { return entry.days.includes(day); })
-      : [];
     return {
-      id: entry.id || ('blind-schedule-' + (idx + 1)),
-      enabled: entry.enabled !== false,
-      time: entry.time || '08:00',
-      days: days.length ? days : ALL_DAYS.slice(),
+      ...scheduleEntry(entry, 'blind-schedule-' + (idx + 1), '08:00'),
       action: ACTION_LABELS[entry.action] ? entry.action : 'open',
       targets: Array.isArray(entry.targets) ? entry.targets.slice() : [],
       presence: Object.prototype.hasOwnProperty.call(PRESENCE_LABELS, entry.presence)
@@ -80,8 +77,8 @@ function targetsSummary(targets) {
 }
 
 function entryMeta(entry) {
-  return [ACTION_LABELS[entry.action], daysSummary(entry.days), PRESENCE_LABELS[entry.presence],
-    targetsSummary(entry.targets)].filter(Boolean).join(' · ');
+  return rowSummary(entry, [ACTION_LABELS[entry.action]],
+    [PRESENCE_LABELS[entry.presence], targetsSummary(entry.targets)]);
 }
 
 function chip(text, active, onClick) {
@@ -93,15 +90,6 @@ function chip(text, active, onClick) {
   btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   btn.addEventListener('click', onClick);
   return btn;
-}
-
-function renderEditorDays() {
-  const staged = scheduleEditor.staged;
-  if (!staged) return;
-  renderDayPicker(els.blindScheduleDays, staged.days, function (days) {
-    staged.days = days;
-    renderEditorDays();
-  });
 }
 
 // "All blinds" is the empty target list; picking a blind narrows it, and
@@ -130,6 +118,12 @@ function renderEditorTargets() {
   });
 }
 
+const fields = scheduleFields({
+  root: els.blindScheduleFields,
+  prefix: 'blindSchedule',
+  defaultTime: '08:00',
+});
+
 const scheduleEditor = denseListEditor({
   requireLoad: true,
   dialog: els.blindScheduleDialog,
@@ -139,7 +133,7 @@ const scheduleEditor = denseListEditor({
   deleteButton: els.blindScheduleDelete,
   titleEl: els.blindScheduleEditorTitle,
   listEl: els.blindSchedules,
-  focusEl: els.blindScheduleTime,
+  focusEl: fields.timeEl,
   rowIdAttr: 'data-blind-schedule-id',
   titles: { add: 'Add schedule', edit: 'Edit schedule' },
   deleteConfirm: {
@@ -156,16 +150,13 @@ const scheduleEditor = denseListEditor({
   normalize: normalizedSchedules,
   render: renderBlindSchedules,
   populate: function (staged) {
-    setToggleState(els.blindScheduleEnabled, staged.enabled);
-    els.blindScheduleTime.value = staged.time;
+    fields.populate(staged);
     els.blindScheduleAction.value = staged.action;
     els.blindSchedulePresence.value = staged.presence;
-    renderEditorDays();
     renderEditorTargets();
   },
   collect: function (staged) {
-    staged.enabled = isToggleOn(els.blindScheduleEnabled);
-    staged.time = els.blindScheduleTime.value || '08:00';
+    fields.collect(staged);
     staged.action = ACTION_LABELS[els.blindScheduleAction.value] ? els.blindScheduleAction.value : 'open';
     staged.presence = Object.prototype.hasOwnProperty.call(PRESENCE_LABELS, els.blindSchedulePresence.value)
       ? els.blindSchedulePresence.value : 'any';
@@ -216,6 +207,7 @@ export function renderBlindSchedules() {
     const row = rowEl({
       title: entry.time,
       meta: entryMeta(entry),
+      tail: rowTail(entry),
       openLabel: 'Edit blind schedule at ' + entry.time,
       onOpen: function (main) { scheduleEditor.open(item.idx, main); },
       trail: toggle,
@@ -300,9 +292,6 @@ export function wireBlindSchedules() {
       schedulesSheet.open(els.blindSchedulesOpen);
     });
   }
-  wireToggle(els.blindScheduleEnabled, function (on) {
-    if (scheduleEditor.staged) scheduleEditor.staged.enabled = on;
-  });
   wireToggle(els.blindsFollowAlarm, saveAlarmPairing);
   // Blind names come from GET /api/tuya; re-render once they land so a
   // single-blind row shows the blind's name rather than "Removed blind".

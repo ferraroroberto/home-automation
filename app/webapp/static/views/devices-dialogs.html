@@ -107,16 +107,8 @@
         <button data-track="devices.blind-schedule-editor-close" id="blindScheduleEditorClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row">
-        <span>Enabled</span>
-        <button data-track="devices.blind-schedule-enabled" id="blindScheduleEnabled" type="button" class="toggle on" role="switch" aria-checked="true" aria-label="Enable schedule">
-          <span class="knob"></span><span class="toggle-label">ON</span>
-        </button>
-      </div>
-      <label class="row">
-        <span>Time</span>
-        <input id="blindScheduleTime" type="time" class="input-native" value="08:00">
-      </label>
+      <!-- Enabled, Time, Just once, Days and the next run: schedule-editor.js. -->
+      <div id="blindScheduleFields"></div>
       <label class="row">
         <span>Action</span>
         <select data-track="devices.blind-schedule-action" id="blindScheduleAction" class="select-native">
@@ -132,10 +124,6 @@
           <option value="away">Nobody is home</option>
         </select>
       </label>
-      <div class="schedule-editor-days-block">
-        <span class="schedule-editor-days-label">Days</span>
-        <div id="blindScheduleDays" class="alarm-schedule-days"></div>
-      </div>
       <div class="schedule-editor-days-block">
         <span class="schedule-editor-days-label">Blinds</span>
         <div id="blindScheduleTargets" class="blind-schedule-targets"></div>
