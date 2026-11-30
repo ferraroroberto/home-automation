@@ -20,7 +20,7 @@ import pytest
 
 from src._no_window import NO_WINDOW
 from src.runtime_files import CONFIG_DIR_ENV
-from tests.e2e._isolation import checkout_env_names, is_live_file, read_breaches
+from tests.e2e._isolation import checkout_env_names, is_live_file, read_breaches, watch_off_host
 from tests.e2e.conftest import _REPO_ROOT, _autoboot_env
 
 # Imports every app module under the harness's environment and reports each
@@ -259,6 +259,12 @@ def test_a_test_that_leaves_this_machine_is_refused_and_noted(reach, off_host_at
 
     assert [attempt.rsplit(" ", 1)[1] for attempt in off_host_attempts] == ["80"]
     off_host_attempts.clear()  # provoked on purpose; the suite-wide fixture fails the rest
+
+
+def test_a_second_install_notes_into_the_same_list(off_host_attempts) -> None:
+    """``tests.conftest`` imported by name runs the conftest body again; a second
+    list would take the asyncio refusals away from the fixture that fails on them."""
+    assert watch_off_host() is off_host_attempts
 
 
 def test_loopback_traffic_is_neither_refused_nor_noted(off_host_attempts) -> None:

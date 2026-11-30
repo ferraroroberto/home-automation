@@ -17,6 +17,7 @@ before any app module is imported.
 
 from __future__ import annotations
 
+import functools
 import ipaddress
 import os
 import re
@@ -154,12 +155,14 @@ def _watch_proactor(check: Callable[[str, tuple], None]) -> None:
     IocpProactor.connect, IocpProactor.sendto = checked_connect, checked_sendto
 
 
+@functools.cache
 def watch_off_host() -> List[str]:
     """Refuse this process's connections, datagrams and lookups that leave the machine.
 
     Returns the list each refusal is noted in, by event and port and never by
     address. The caller has to fail on that list: product code reads a refused
-    device as unreachable and carries on. Never removed. Child processes are not
+    device as unreachable and carries on. Never removed, and installed once: a
+    conftest imported a second time gets the same list. Child processes are not
     watched.
     """
     attempts: List[str] = []
