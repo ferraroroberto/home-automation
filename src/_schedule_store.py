@@ -333,30 +333,6 @@ def spend_one_off(entries: Sequence[E], fired: ScheduleCore) -> Optional[List[E]
     return [replace(entry, enabled=False) if entry == fired else entry for entry in entries]
 
 
-def daily_due(
-    time_hhmm: str, now: datetime, grace_s: int, days: Optional[List[str]] = None
-) -> bool:
-    """True when ``now`` falls in today's ``[HH:MM, HH:MM + grace)`` window.
-
-    The HVAC schedule's narrow catch-up window, lifted out of
-    ``app.webapp.automation`` so the blind schedule shares it: a
-    tick landing just past the minute still fires, but a restart hours later
-    never replays a stale entry. ``days`` (``mon``..``sun``; ``None`` = every
-    day) restricts which days it fires on. Deliberately no look-back past
-    midnight: callers gate on "fired today" by local date, so a late-night
-    entry caught after midnight would consume the next day's slot.
-    """
-    try:
-        hour, minute = (int(part) for part in str(time_hhmm).split(":", 1))
-        fire_at = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    except (TypeError, ValueError):
-        logger.warning("⚠️ Invalid schedule time %r; skipping", time_hhmm)
-        return False
-    if days is not None and now.strftime("%a").lower()[:3] not in days:
-        return False
-    return 0 <= (now - fire_at).total_seconds() < grace_s
-
-
 FIRE_SKIPPED = "skipped"
 """What a fire callable returns when it deliberately did not act (a presence
 rule not met, say), so its engine's policy decides whether the day is spent."""
@@ -490,9 +466,11 @@ async def run_due_entries(
     *,
     fire: Callable[[E], Awaitable[Optional[str]]],
     spend: Callable[[E], None],
-) -> None:
+    key: Callable[[E], str] = lambda entry: entry.id,
+) -> List[E]:
     """One engine tick: ``fire`` every enabled entry that is due, once per run.
 
+    Returns the entries whose fire acted. ``key`` names an entry in the latch.
     ``latch.policy`` decides how long a run is due and what spends it.
     ``spend`` switches a one-off off once its run is spent; it is asked again
     on later polls inside the window, so a failed save is retried. Nothing
@@ -500,20 +478,23 @@ async def run_due_entries(
     """
 
     local = to_home_wall(now)
+    acted: List[E] = []
     for entry in entries:
         if not entry.enabled:
             continue
+        name = key(entry)
         run_day = due_occurrence(entry, local, latch.policy, grace_s)
-        latch.note_window(entry.id, run_day or local.date().isoformat(), run_day is not None)
+        latch.note_window(name, run_day or local.date().isoformat(), run_day is not None)
         if run_day is None:
             continue
-        if not latch.fired(entry.id, run_day):
+        if not latch.fired(name, run_day):
             try:
-                await latch.fire_once(entry.id, run_day, lambda e=entry: fire(e))
+                if await latch.fire_once(name, run_day, lambda e=entry: fire(e)):
+                    acted.append(entry)
             except Exception as exc:  # noqa: BLE001 — never kill the loop
-                logger.warning("⚠️ %s apply failed for %s: %s", latch.policy.name, entry.id, exc)
+                logger.warning("⚠️ %s apply failed for %s: %s", latch.policy.name, name, exc)
                 # A policy that marks first has spent the run all the same.
-                if not latch.fired(entry.id, run_day):
+                if not latch.fired(name, run_day):
                     continue
         if not entry.date:
             continue
@@ -521,5 +502,6 @@ async def run_due_entries(
             spend(entry)
         except Exception as exc:  # noqa: BLE001 — never kill the loop
             logger.warning(
-                "⚠️ Could not switch off one-off %s %s: %s", latch.policy.name, entry.id, exc
+                "⚠️ Could not switch off one-off %s %s: %s", latch.policy.name, name, exc
             )
+    return acted

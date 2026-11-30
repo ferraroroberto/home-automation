@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Union
 import pytest
 
 import app.webapp.automation as hvac
+from src.devices.hvac_automation import ScheduleEntry
 from src.devices.hvac_verify import (
     Request,
     Verdict,
@@ -282,9 +283,7 @@ class _Clock(datetime):
 
 def test_the_tick_returns_while_the_verification_is_still_pending(monkeypatch) -> None:
     """The schedule fires, the tick finishes, and the check is still waiting in the background."""
-    sched = SimpleNamespace(id="s1", time="08:00", days=None, enabled=True, power=True,
-                            operation_mode="Heat", set_temperature=23.0, fan_speed=None,
-                            vane_vertical_direction=None, vane_horizontal_direction=None)
+    sched = ScheduleEntry(id="s1", time="08:00", operation_mode="Heat", set_temperature=23.0)
     writes: List[Dict[str, Any]] = []
     gate = asyncio.Event()
 

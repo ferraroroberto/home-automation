@@ -14,8 +14,9 @@ from __future__ import annotations
 
 import logging
 import uuid
+from dataclasses import replace
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from aiomelcloudhome import (
     ATAFanSpeed,
@@ -28,8 +29,8 @@ from pydantic import BaseModel, ValidationError, field_validator
 
 from app.webapp import automation
 from app.webapp.read_snapshot import ReadSnapshot
-from app.webapp.routers._helpers import make_display_name_endpoint
-from src._schedule_store import DAYS, StoreUnreadableError, clean_days
+from app.webapp.routers._helpers import _entry_payload, make_display_name_endpoint
+from src._schedule_store import StoreUnreadableError, next_fire
 from src.devices.display_names import load_display_names, set_display_name
 from src.devices.hvac_automation import (
     MIN_SETTLE_INTERVAL_S,
@@ -37,10 +38,12 @@ from src.devices.hvac_automation import (
     ScheduleEntry,
     TempRule,
     boosted_target,
+    clean_schedule_entry,
     load_boost_config,
     load_rules,
     load_schedules,
     save_boost_config,
+    schedule_time,
     set_rule,
     set_schedules,
     target_for_mode,
@@ -52,6 +55,7 @@ from src.devices.melcloud_client import (
     fetch_devices,
     set_device_state,
 )
+from src.local_time import HOME_TZ
 
 logger = logging.getLogger(__name__)
 
@@ -68,41 +72,13 @@ UNITS_SNAPSHOT: ReadSnapshot[List[DeviceInfo]] = ReadSnapshot(
 )
 
 
-def _entry_dict(entry: ScheduleEntry) -> Dict[str, Any]:
-    return {
-        "id": entry.id,
-        "enabled": entry.enabled,
-        "time": entry.time,
-        "days": entry.days,
-        "power": entry.power,
-        "operation_mode": entry.operation_mode,
-        "set_temperature": entry.set_temperature,
-        "target_temperature": entry.target_temperature,
-        "fan_speed": entry.fan_speed,
-        "vane_vertical_direction": entry.vane_vertical_direction,
-        "vane_horizontal_direction": entry.vane_horizontal_direction,
-    }
-
-
 def _next_schedule_time(
     entries: List[ScheduleEntry], now: Optional[datetime] = None
 ) -> Optional[str]:
-    """``HH:MM`` of the soonest upcoming run, passing over each entry's excluded days."""
-    now = now or datetime.now()
-    now_hhmm = now.strftime("%H:%M")
-    upcoming: List[Tuple[int, str]] = []  # (days from today, HH:MM)
-    for entry in entries:
-        if not (entry.enabled and entry.time):
-            continue
-        # Eight, not seven: an entry whose only day is today, already past, runs
-        # again a week from now.
-        for offset in range(8):
-            if DAYS[(now.weekday() + offset) % 7] not in entry.days:
-                continue
-            if offset or entry.time >= now_hhmm:
-                upcoming.append((offset, entry.time))
-                break
-    return min(upcoming)[1] if upcoming else None
+    """``HH:MM`` of the soonest upcoming run."""
+    at = now or datetime.now(HOME_TZ)
+    runs = [run for run in (next_fire(entry, at) for entry in entries) if run]
+    return min(runs).strftime("%H:%M") if runs else None
 
 
 def _schedule_summary(entries: Optional[List[ScheduleEntry]]) -> Dict[str, Any]:
@@ -322,12 +298,11 @@ class RulePayload(BaseModel):
 
 
 class ScheduleEntryPayload(BaseModel):
-    """One schedule entry for a unit."""
+    """The fields of an entry whose type is checked; the shared core cleans the rest."""
 
     id: Optional[str] = None
     enabled: bool = True
     time: str = "08:00"
-    days: Optional[List[str]] = None  # None or empty = every day
     power: bool = True
     operation_mode: Optional[str] = None
     set_temperature: Optional[float] = None
@@ -354,32 +329,22 @@ def _coerce_schedule_entries(body: Any) -> List[ScheduleEntry]:
 
     entries: List[ScheduleEntry] = []
     seen: set[str] = set()
-    for idx, raw in enumerate(raw_entries, start=1):
+    for raw in raw_entries:
         if not isinstance(raw, dict):
             raise HTTPException(status_code=400, detail="schedule entries must be objects")
         try:
             payload = ScheduleEntryPayload(**raw)
         except ValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        sid = (payload.id or _new_schedule_id()).strip() or _new_schedule_id()
-        while sid in seen:
-            sid = _new_schedule_id()
-        seen.add(sid)
-        entries.append(
-            ScheduleEntry(
-                id=sid,
-                enabled=payload.enabled,
-                time=payload.time or "08:00",
-                days=clean_days(payload.days),
-                power=payload.power,
-                operation_mode=payload.operation_mode,
-                set_temperature=payload.set_temperature,
-                target_temperature=payload.target_temperature,
-                fan_speed=payload.fan_speed,
-                vane_vertical_direction=payload.vane_vertical_direction,
-                vane_horizontal_direction=payload.vane_horizontal_direction,
-            )
-        )
+        at = schedule_time(payload.time or "08:00")
+        if at is None:
+            raise HTTPException(status_code=400, detail=f"invalid time '{payload.time}'")
+        checked = {**raw, **payload.model_dump(), "time": at}
+        entry = clean_schedule_entry(checked, _new_schedule_id())
+        while entry.id in seen:
+            entry = replace(entry, id=_new_schedule_id())
+        seen.add(entry.id)
+        entries.append(entry)
     return entries
 
 
@@ -508,7 +473,8 @@ async def update_boost_coordinator(payload: BoostCoordinatorPayload) -> Dict[str
 
 def _schedule_payload(entries: List[ScheduleEntry]) -> Dict[str, Any]:
     """The schedule summary plus every entry, shared by the GET and PUT responses."""
-    return {**_schedule_summary(entries), "entries": [_entry_dict(e) for e in entries]}
+    now = datetime.now(HOME_TZ)
+    return {**_schedule_summary(entries), "entries": [_entry_payload(e, now) for e in entries]}
 
 
 @router.get("/api/units/{unit_id}/schedule")

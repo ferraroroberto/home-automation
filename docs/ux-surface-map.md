@@ -430,10 +430,12 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** Schedules in the unit sheet
 - **Holds:**
-  - one row per schedule
+  - one row per schedule with when it runs and the day it next runs
   - Add schedule
-  - a line saying each runs once on each of its days and an Off entry only turns the unit off
-- **Does:** a row and Add schedule open the schedule editor
+  - a line saying each runs once on each of its days, or just once, and an Off entry only turns the unit off
+- **Does:**
+  - a row and Add schedule open the schedule editor
+  - a one-off schedule turns itself off once it has run
 - **States:** no schedules shows *No schedules yet.*
 - **Leads to:** [AC schedule editor](#acac-schedule-dialog-ac-schedule-editor) (a schedule row or Add schedule)
 
@@ -451,8 +453,10 @@ flowchart LR
   - Add schedule
   - a schedule row
 - **Holds:**
-  - Enabled, Time, Power On or Off
-  - the days it runs on, one button per weekday, all on for a new entry
+  - Enabled and Time
+  - Days, all on for a new entry, or with Just once on a Date
+  - the next run, for a saved schedule that has one
+  - Power On or Off
   - Mode, Set temp now, Target temp, Fan, Vane vertical, Vane horizontal
 - **Does:** Save stores it; Delete schedule removes it
 - **States:**

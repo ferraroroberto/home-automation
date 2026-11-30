@@ -140,7 +140,7 @@
         <ul id="schedList" class="action-rows sheet-rows" aria-label="Schedules"></ul>
         <p id="schedNote" class="muted small schedule-empty" hidden>No schedules yet.</p>
         <button data-track="ac.sched-add" id="schedAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add schedule</button>
-        <p class="muted small detail-hint">Each runs once on each of its days. An Off entry only turns the unit off.</p>
+        <p class="muted small detail-hint">Each runs once on each of its days, or just once. An Off entry only turns the unit off.</p>
       </div>
 
       <div class="unit-sheet-page" data-surface="ac.unit-sheet-name" data-page="name" data-title="Name" hidden>
@@ -167,16 +167,8 @@
         <button data-track="ac.schedule-editor-close" id="acScheduleEditorClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row">
-        <span>Enabled</span>
-        <button data-track="ac.schedule-enabled" id="acScheduleEnabled" type="button" class="toggle on" role="switch" aria-checked="true" aria-label="Enable schedule">
-          <span class="knob"></span><span class="toggle-label">ON</span>
-        </button>
-      </div>
-      <label class="row">
-        <span>Time</span>
-        <input id="acScheduleTime" type="time" class="input-native" value="08:00">
-      </label>
+      <!-- Enabled, Time, Just once, Days and the next run: schedule-editor.js. -->
+      <div id="acScheduleFields"></div>
       <label class="row">
         <span>Power</span>
         <select data-track="ac.schedule-power" id="acSchedulePower" class="select-native">
@@ -184,10 +176,6 @@
           <option value="false">Off</option>
         </select>
       </label>
-      <div class="schedule-editor-days-block">
-        <span class="schedule-editor-days-label">Days</span>
-        <div id="acScheduleDays" class="alarm-schedule-days"></div>
-      </div>
       <!-- An Off entry only powers the unit down, so the profile hides. -->
       <div id="acScheduleProfile">
         <label class="row">
