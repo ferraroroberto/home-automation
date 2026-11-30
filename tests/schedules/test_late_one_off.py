@@ -15,7 +15,12 @@ from typing import Callable, Dict, List
 
 import pytest
 
-from app.webapp import automation, blind_schedules, security_automation, wake_alarm_automation
+from app.webapp import (
+    automation,
+    blind_schedules,
+    security_automation,
+    wake_alarm_automation,
+)
 from src import wake_alarms
 from src._schedule_store import DailyFireLatch, FireLatchPolicy, run_due_entries
 from src.devices import blind_automation, hvac_automation
