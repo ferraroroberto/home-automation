@@ -646,7 +646,18 @@ def _schedules_add_through_the_staged_editor(
     # A reopened entry shows its saved days.
     rows.nth(0).locator(".action-row-main").click()
     expect(page.locator('#acScheduleDays button[aria-pressed="true"]')).to_have_count(5)
-    page.locator("#acScheduleEditorClose").click()
+    # Just once swaps the days for a date and keeps the profile.
+    page.locator("#acScheduleOnce").click()
+    expect(page.locator("#acScheduleDaysBlock")).to_be_hidden()
+    page.locator("#acScheduleDate").fill("2099-03-04")
+    with page.expect_request(
+        lambda r: r.url.endswith("/api/units/unit-1/schedule") and r.method == "PUT"
+    ) as info:
+        page.locator("#acScheduleSave").click()
+    entry = info.value.post_data_json["entries"][0]
+    assert (entry["date"], entry["operation_mode"]) == ("2099-03-04", "Cool")
+    expect(rows.nth(0)).to_contain_text("On · Once · ")
+    expect(editor).to_be_hidden()
     page.locator("#detailBack").click()
     expect(page.locator("#detailSchedValue")).to_have_text("2 on")
 

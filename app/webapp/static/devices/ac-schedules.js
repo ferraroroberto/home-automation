@@ -1,5 +1,6 @@
 /* The AC unit sheet's schedules: the rows on its Schedules page and the staged
- * add/edit dialog (dense-editor.js). This module holds the open unit's entry
+ * add/edit dialog (dense-editor.js, with the fields every schedule has from
+ * schedule-editor.js). This module holds the open unit's entry
  * list; units.js owns the sheet around it and says when to reset and read it.
  */
 
@@ -7,10 +8,11 @@
 
 import { state, els } from '../state.js';
 import { jsonApi, isAuthRequired } from '../api.js';
-import { buildToggle, setToggleState, isToggleOn, wireToggle } from '../toggle.js';
+import { buildToggle } from '../toggle.js';
 import { rowEl } from '../row.js';
 import { denseListEditor } from '../dense-editor.js';
-import { ALL_DAYS, daysSummary, renderDayPicker } from '../days.js';
+import { ALL_DAYS } from '../days.js';
+import { rowSummary, rowTail, scheduleEntry, scheduleFields } from '../schedule-editor.js';
 import { fmtTempShort, optionLabel, modeLabel, scheduleCount } from './unit-format.js';
 import { unitById, fillSelect, numOrNull } from './unit-fields.js';
 
@@ -66,10 +68,7 @@ function normalizeScheduleEntries(body) {
   if (Array.isArray(body)) raw = body;
   else if (body && Array.isArray(body.entries)) raw = body.entries;
   return raw.map(function (entry, idx) {
-    const merged = Object.assign({ id: 'schedule-' + (idx + 1), enabled: true, time: '08:00', power: true }, entry);
-    // No days means every day, as the server reads it.
-    if (!Array.isArray(merged.days) || !merged.days.length) merged.days = ALL_DAYS.slice();
-    return merged;
+    return { power: true, ...entry, ...scheduleEntry(entry, 'schedule-' + (idx + 1), '08:00') };
   });
 }
 
@@ -80,6 +79,7 @@ function scheduleDefaults() {
     enabled: true,
     time: '08:00',
     days: ALL_DAYS.slice(),
+    date: null,
     power: true,
     operation_mode: unit.operation_mode || null,
     set_temperature: unit.set_temperature == null ? null : unit.set_temperature,
@@ -92,9 +92,8 @@ function scheduleDefaults() {
 
 // "On · Weekdays · cool 25° · fan 2" — what the entry will do, and when.
 function scheduleMeta(entry) {
-  const days = daysSummary(entry.days);
-  if (entry.power === false) return 'Off · ' + days;
-  const parts = ['On', days];
+  if (entry.power === false) return rowSummary(entry, ['Off'], []);
+  const parts = [];
   if (entry.operation_mode) {
     parts.push(modeLabel(entry.operation_mode).toLowerCase() +
       (entry.set_temperature == null ? '' : ' ' + fmtTempShort(entry.set_temperature)));
@@ -103,7 +102,7 @@ function scheduleMeta(entry) {
   }
   if (entry.target_temperature != null) parts.push('room ' + fmtTempShort(entry.target_temperature));
   if (entry.fan_speed) parts.push('fan ' + optionLabel(entry.fan_speed).toLowerCase());
-  return parts.join(' · ');
+  return rowSummary(entry, ['On'], parts);
 }
 
 export function renderAcSchedules() {
@@ -123,6 +122,7 @@ export function renderAcSchedules() {
       const row = rowEl({
         title: entry.time || '08:00',
         meta: scheduleMeta(entry),
+        tail: rowTail(entry),
         openLabel: 'Edit schedule at ' + entry.time,
         onOpen: function (main) { scheduleEditor.open(item.idx, main); },
         trail: toggle,
@@ -138,14 +138,11 @@ function syncScheduleProfile() {
   els.acScheduleProfile.hidden = els.acSchedulePower.value === 'false';
 }
 
-function renderEditorDays() {
-  const staged = scheduleEditor.staged;
-  if (!staged) return;
-  renderDayPicker(els.acScheduleDays, staged.days, function (days) {
-    staged.days = days;
-    renderEditorDays();
-  });
-}
+const fields = scheduleFields({
+  root: els.acScheduleFields,
+  prefix: 'acSchedule',
+  defaultTime: '08:00',
+});
 
 const scheduleEditor = denseListEditor({
   requireLoad: true,
@@ -156,7 +153,7 @@ const scheduleEditor = denseListEditor({
   deleteButton: els.acScheduleDelete,
   titleEl: els.acScheduleEditorTitle,
   listEl: els.schedList,
-  focusEl: els.acScheduleTime,
+  focusEl: fields.timeEl,
   rowIdAttr: 'data-ac-schedule-id',
   titles: { add: 'Add schedule', edit: 'Edit schedule' },
   deleteConfirm: {
@@ -171,10 +168,8 @@ const scheduleEditor = denseListEditor({
   render: renderAcSchedules,
   populate: function (staged) {
     const unit = unitById(state.selectedId) || {};
-    setToggleState(els.acScheduleEnabled, staged.enabled !== false);
-    els.acScheduleTime.value = staged.time || '08:00';
+    fields.populate(staged);
     els.acSchedulePower.value = staged.power === false ? 'false' : 'true';
-    renderEditorDays();
     fillSelect(els.acScheduleMode, unit.operation_modes || [], staged.operation_mode || unit.operation_mode);
     Array.from(els.acScheduleMode.options).forEach(function (opt) { opt.textContent = modeLabel(opt.value); });
     els.acScheduleTemp.value = staged.set_temperature == null ? '' : staged.set_temperature;
@@ -191,8 +186,7 @@ const scheduleEditor = denseListEditor({
     syncScheduleProfile();
   },
   collect: function (staged) {
-    staged.enabled = isToggleOn(els.acScheduleEnabled);
-    staged.time = els.acScheduleTime.value || '08:00';
+    fields.collect(staged);
     staged.power = els.acSchedulePower.value !== 'false';
     staged.operation_mode = els.acScheduleMode.value || null;
     staged.set_temperature = numOrNull(els.acScheduleTemp);
@@ -218,9 +212,6 @@ const scheduleEditor = denseListEditor({
 });
 
 export function wireAcSchedules() {
-  wireToggle(els.acScheduleEnabled, function (on) {
-    if (scheduleEditor.staged) scheduleEditor.staged.enabled = on;
-  });
   els.acSchedulePower.addEventListener('change', syncScheduleProfile);
   scheduleEditor.wire();
 }

@@ -1,7 +1,7 @@
 /* Weekdays for the schedule editors.
  *
- * The shared schedule fields (schedule-editor.js) and the AC editor each
- * pick the days an entry runs on and summarise them on its row. Their stored shape is
+ * The shared schedule fields (schedule-editor.js) pick the days an entry
+ * runs on and summarise them on its row. Their stored shape is
  * the same list of day keys, Monday first, so the list, the summary and the
  * picker live here once.
  */

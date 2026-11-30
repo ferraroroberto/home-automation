@@ -1,4 +1,4 @@
-"""Per-unit HVAC automation: dynamic setpoint rules + daily schedules.
+"""Per-unit HVAC automation: dynamic setpoint rules + schedules.
 
 Two UI-free concerns, persisted like :mod:`src.devices.display_names` (atomic write
 to a gitignored ``config/*.json``, missing file → empty, committed
@@ -18,8 +18,8 @@ to a gitignored ``config/*.json``, missing file → empty, committed
   chosen by the unit's current operation mode. Dormant when the unit is off
   or in Auto/Fan (no meaningful setpoint to steer).
 
-* **Schedule entries** — one or more local ``HH:MM`` entries per unit, each on
-  its chosen weekdays. Each entry can be a simple power-off event or a power-on/full-profile event
+* **Schedule entries** — one or more home-zone ``HH:MM`` entries per unit, each
+  on its chosen weekdays or one date. Each entry can be a simple power-off event or a power-on/full-profile event
   (mode, setpoint, fan, vanes). Orthogonal to the rule: schedules decide
   *whether/how* the unit runs; the rule thereafter only steers the setpoint
   while the unit is on.
@@ -39,12 +39,20 @@ from __future__ import annotations
 
 import logging
 import math
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, fields
+from datetime import time as wall_time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from src._atomic_json import write_json_atomic
-from src._schedule_store import DAYS, clean_days, read_json, save_json
+from src._schedule_store import (
+    ScheduleCore,
+    clean_core,
+    clean_entry_list,
+    read_json,
+    save_json,
+    spend_one_off,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -74,15 +82,10 @@ class TempRule:
     boost_offset_c: float = 2.0
 
 
-@dataclass
-class ScheduleEntry:
-    """One schedule entry for a unit."""
+@dataclass(frozen=True)
+class ScheduleEntry(ScheduleCore):
+    """One schedule entry for a unit: the profile applied when the core says."""
 
-    id: str = "default"
-    enabled: bool = True
-    time: str = "08:00"  # local HH:MM, recurs on each of ``days``
-    # ``mon``..``sun``; an entry stored without any runs every day.
-    days: List[str] = field(default_factory=lambda: list(DAYS))
     power: bool = True
     operation_mode: Optional[str] = None
     # set_temperature is the setpoint applied to the unit at the scheduled time
@@ -595,28 +598,35 @@ def _load(path: Path) -> Dict[str, dict]:
     return {str(k): v for k, v in raw.items() if isinstance(v, dict)}
 
 
-def _clean_entry(raw: dict, fallback_id: str) -> ScheduleEntry:
-    """Coerce untrusted JSON/API data into a ScheduleEntry."""
-    allowed = {
-        "id",
-        "enabled",
-        "time",
-        "days",
-        "power",
-        "operation_mode",
-        "set_temperature",
-        "target_temperature",
-        "fan_speed",
-        "vane_vertical_direction",
-        "vane_horizontal_direction",
-    }
-    data = {k: raw[k] for k in allowed if k in raw}
-    data["id"] = str(data.get("id") or fallback_id)
-    # Keep ids compact/safe for DOM keys and fire-state keys. If a client sends
-    # something odd, preserve uniqueness but remove whitespace/control chars.
-    data["id"] = "-".join(data["id"].split()) or fallback_id
-    data["days"] = clean_days(data.get("days"))
-    return ScheduleEntry(**data)
+_ACTION_FIELDS = tuple(
+    f.name for f in fields(ScheduleEntry) if f.name not in {c.name for c in fields(ScheduleCore)}
+)
+
+
+def schedule_time(value: Any) -> Optional[str]:
+    """``HH:MM`` for an hour and minute written with or without padding, else ``None``."""
+    try:
+        hour, minute = (int(part) for part in str(value).split(":", 1))
+        return wall_time(hour, minute).strftime("%H:%M")
+    except ValueError:
+        return None
+
+
+def clean_schedule_entry(raw: Dict[str, Any], fallback_id: str) -> ScheduleEntry:
+    """Coerce a stored entry into a :class:`ScheduleEntry`.
+
+    An entry whose time cannot be read is kept but switched off: running it at
+    a default time would move a unit nobody asked to move.
+    """
+    at = schedule_time(raw.get("time", "08:00"))
+    if at is None:
+        logger.warning("⚠️ AC schedule %s has no readable time; off", raw.get("id") or fallback_id)
+    core = clean_core(
+        {**raw, "time": at, "enabled": at is not None and bool(raw.get("enabled", True))},
+        fallback_id,
+        "08:00",
+    )
+    return ScheduleEntry(**core, **{k: raw[k] for k in _ACTION_FIELDS if k in raw})
 
 
 def load_rules(path: Optional[Path] = None) -> Dict[str, TempRule]:
@@ -660,14 +670,11 @@ def load_schedules(path: Optional[Path] = None) -> Dict[str, List[ScheduleEntry]
 
     out: Dict[str, List[ScheduleEntry]] = {}
     for uid, value in raw.items():
-        entries: List[ScheduleEntry] = []
-        if isinstance(value, list):
-            for idx, item in enumerate(value, start=1):
-                if isinstance(item, dict):
-                    entries.append(_clean_entry(item, f"schedule-{idx}"))
-        elif isinstance(value, dict):
+        if isinstance(value, dict):
             # Legacy single-schedule object.
-            entries.append(_clean_entry(value, "default"))
+            entries = [clean_schedule_entry(value, "default")]
+        else:
+            entries = clean_entry_list(value, clean_schedule_entry, "schedule")
         if entries:
             out[str(uid)] = entries
     return out
@@ -700,3 +707,10 @@ def set_schedules(
     else:
         schedules.pop(unit_id, None)
     save_schedules(schedules, path)
+
+
+def spend_unit_one_off(unit_id: str, fired: ScheduleEntry) -> None:
+    """Switch off the unit's one-off ``fired``, unless it changed since it was read."""
+    updated = spend_one_off(load_schedules().get(unit_id, []), fired)
+    if updated is not None:
+        set_schedules(unit_id, updated)

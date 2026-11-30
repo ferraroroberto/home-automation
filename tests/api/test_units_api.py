@@ -195,6 +195,36 @@ def test_schedule_route_round_trips_days(client: TestClient, tmp_path, monkeypat
     assert hvac_automation.load_schedules()["u1"][0].days == ["sat", "sun"]
 
 
+def test_schedule_route_serves_dates_and_next_runs(client: TestClient, tmp_path, monkeypatch) -> None:
+    from src.devices import hvac_automation
+
+    store = tmp_path / "hvac_schedules.json"
+    monkeypatch.setattr(hvac_automation, "SCHEDULES_PATH", store)
+    put = client.put("/api/units/u1/schedule", json={"entries": [
+        {"id": "once", "time": "07:00", "date": "2099-01-02", "next_fire": "2000-01-01T00:00:00"},
+        {"id": "past", "time": "7:30", "date": "2020-01-02"},
+        {"id": "past", "time": "08:00", "enabled": "false"},
+    ]})
+    once, past, third = put.json()["entries"]
+    assert once["date"] == "2099-01-02" and once["next_fire"].startswith("2099-01-02T07:00")
+    assert past["time"] == "07:30" and past["next_fire"] is None
+    assert third["id"] != "past" and third["enabled"] is False
+    assert "next_fire" not in store.read_text(encoding="utf-8")
+    assert put.json()["next_time"] == "07:00"
+
+
+@pytest.mark.parametrize("entry", [{"time": "25:00"}, {"time": "soon"}, {"set_temperature": "hot"}])
+def test_schedule_route_refuses_a_bad_value_and_keeps_the_stored_list(
+    client: TestClient, tmp_path, monkeypatch, entry
+) -> None:
+    from src.devices import hvac_automation
+
+    monkeypatch.setattr(hvac_automation, "SCHEDULES_PATH", tmp_path / "hvac_schedules.json")
+    client.put("/api/units/u1/schedule", json={"entries": [{"id": "keep", "time": "07:00"}]})
+    assert client.put("/api/units/u1/schedule", json={"entries": [entry]}).status_code == 400
+    assert [e.id for e in hvac_automation.load_schedules()["u1"]] == ["keep"]
+
+
 # ── Issue #247: control-unit input validation + temperature clamping ───
 
 

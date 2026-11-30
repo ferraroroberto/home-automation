@@ -50,7 +50,7 @@ from app.webapp import read_snapshot
 from app.webapp._env import _env_bool, _env_float, _env_int
 from app.webapp._task_loop import run_loop, spawn_background_task
 from src import telemetry
-from src._schedule_store import DailyFireLatch, FireLatchPolicy, daily_due
+from src._schedule_store import DailyFireLatch, FireLatchPolicy, run_due_entries
 from src.devices.display_names import load_display_names
 from src.devices.hvac_automation import (
     TempRule,
@@ -61,6 +61,7 @@ from src.devices.hvac_automation import (
     next_boost_admission,
     next_boost_state,
     next_setpoint,
+    spend_unit_one_off,
     target_for_mode,
     transition_setpoint,
 )
@@ -79,6 +80,7 @@ from src.devices.hvac_verify import (
 )
 from src.devices.melcloud_client import DeviceInfo, fetch_devices, set_device_state
 from src.energy.huawei_client import fetch_energy_state
+from src.local_time import HOME_TZ
 from src.notify_config import build_alarm_notifier, notify_best_effort
 
 logger = logging.getLogger(__name__)
@@ -329,11 +331,6 @@ FIRE_LATCH_POLICY = FireLatchPolicy(
 )
 
 
-def _schedule_due(sched, now: datetime, grace_s: int) -> bool:
-    """True if today is one of its days and ``now`` is in ``[HH:MM, HH:MM + grace)``."""
-    return daily_due(sched.time, now, grace_s, sched.days)
-
-
 def _set_boost(
     state: "_EngineState",
     uid: str,
@@ -568,32 +565,24 @@ async def _fire_due_schedules(
     now: datetime,
     monotonic: float,
 ) -> bool:
-    """Apply the unit's entries that just came due, once per local day each.
+    """Apply the unit's entries that just came due, once per run each.
 
     True when at least one was applied, so the caller skips a same-tick nudge.
     """
     uid = unit.unit_id
-    today = now.strftime("%Y-%m-%d")
-    applied = False
-    for sched in entries:
-        if not sched.enabled:
-            continue
-        fire_key = f"{uid}:{sched.id}"
-        due = _schedule_due(sched, now, config.fire_grace_s)
-        state.latch.note_window(fire_key, today, due)
-        if not due or state.latch.fired(fire_key, today):
-            continue
-        try:
-            await state.latch.fire_once(
-                fire_key, today, lambda u=unit, s=sched: _apply_schedule(u, s)
-            )
-            state.last_adjust[uid] = monotonic
-            applied = True
-        except Exception as exc:  # noqa: BLE001 — never kill the loop
-            logger.warning("⚠️ Schedule apply failed for %s/%s: %s", uid, sched.id, exc)
-            continue
+    fired = await run_due_entries(
+        entries,
+        now,
+        state.latch,
+        config.fire_grace_s,
+        fire=lambda sched: _apply_schedule(unit, sched),
+        spend=lambda sched: spend_unit_one_off(uid, sched),
+        key=lambda sched: f"{uid}:{sched.id}",
+    )
+    for sched in fired:
+        state.last_adjust[uid] = monotonic
         _start_verification(config, state, unit, sched)
-    return applied
+    return bool(fired)
 
 
 async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
@@ -609,7 +598,7 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
         return
 
     devices = await _fetch_units()
-    now = datetime.now()
+    now = datetime.now(HOME_TZ)
     monotonic = time.monotonic()
 
     # One shared FusionSolar read per tick (already 60s-cached upstream), only
