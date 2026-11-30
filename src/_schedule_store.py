@@ -8,7 +8,8 @@ list-of-entries load/save pair (:func:`load_entry_list` /
 the shared schedule entry (:class:`ScheduleCore`, :func:`clean_core`) with its
 due check (:func:`due_occurrence`) and next run (:func:`next_fire`), and the
 persisted once-a-day fire latch (:class:`DailyFireLatch`, configured by a
-:class:`FireLatchPolicy`) the schedule engines fire through. A feature's entry
+:class:`FireLatchPolicy`) the schedule engines fire through, and their tick
+(:func:`run_due_entries`). A feature's entry
 extends :class:`ScheduleCore` with its own action fields only.
 """
 
@@ -479,3 +480,44 @@ class DailyFireLatch:
         if not self.policy.mark_before_fire and (not skipped or self.policy.skip_consumes_day):
             self.mark(key, day)
         return not skipped
+
+
+async def run_due_entries(
+    entries: Sequence[E],
+    now: datetime,
+    latch: DailyFireLatch,
+    grace_s: int,
+    *,
+    fire: Callable[[E], Awaitable[Optional[str]]],
+    spend: Callable[[E], None],
+) -> None:
+    """One engine tick: ``fire`` every enabled entry that is due, once per run.
+
+    ``latch.policy`` decides how long a run is due and what spends it.
+    ``spend`` switches a one-off off once its run is spent; it is asked again
+    on later polls inside the window, so a failed save is retried. Nothing
+    raises: one entry's failure never stops the others.
+    """
+
+    local = to_home_wall(now)
+    for entry in entries:
+        if not entry.enabled:
+            continue
+        run_day = due_occurrence(entry, local, latch.policy, grace_s)
+        latch.note_window(entry.id, run_day or local.date().isoformat(), run_day is not None)
+        if run_day is None:
+            continue
+        if not latch.fired(entry.id, run_day):
+            try:
+                await latch.fire_once(entry.id, run_day, lambda e=entry: fire(e))
+            except Exception as exc:  # noqa: BLE001 — never kill the loop
+                logger.warning("⚠️ %s apply failed for %s: %s", latch.policy.name, entry.id, exc)
+                continue
+        if not entry.date:
+            continue
+        try:
+            spend(entry)
+        except Exception as exc:  # noqa: BLE001 — never kill the loop
+            logger.warning(
+                "⚠️ Could not switch off one-off %s %s: %s", latch.policy.name, entry.id, exc
+            )

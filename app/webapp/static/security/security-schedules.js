@@ -1,10 +1,11 @@
-/* Weekly alarm-schedule editor (split out of security.js).
+/* Alarm-schedule editor (split out of security.js).
  *
- * Owns the DAYS-based schedule CRUD: load/normalise/render the schedule rows
+ * Owns the schedule CRUD: load/normalise/render the schedule rows
  * (in the Automations › Schedules sheet, plus the glance card's
  * "Next:" line) and persist edits through GET/PUT /api/security/schedules. The action set
  * (ACTIONS / ACTION_LABELS) is owned by the alarm module and imported here so
- * the schedule's action dropdown stays in lockstep with the alarm pills.
+ * the schedule's action dropdown stays in lockstep with the alarm pills. The
+ * fields every schedule has are schedule-editor.js's.
  */
 
 'use strict';
@@ -12,11 +13,14 @@
 import { state, els } from '../state.js';
 import { jsonApi, isAuthRequired } from '../api.js';
 import { ACTIONS, ACTION_LABELS } from './security-alarm.js';
-import { buildToggle, isToggleOn, setToggleState, wireToggle } from '../toggle.js';
+import { buildToggle } from '../toggle.js';
 import { denseListEditor } from '../dense-editor.js';
 import { rowEl } from '../row.js';
 import { friendlyError } from '../format.js';
-import { DAYS, daysSummary, renderDayPicker } from '../days.js';
+import { DAYS } from '../days.js';
+import {
+  dateWords, nextRun, rowSummary, rowTail, scheduleEntry, scheduleFields,
+} from '../schedule-editor.js';
 
 function scheduleDefaults() {
   return {
@@ -24,20 +28,15 @@ function scheduleDefaults() {
     enabled: true,
     time: '21:00',
     days: ['mon', 'tue', 'wed', 'thu', 'fri'],
+    date: null,
     action: 'arm',
   };
 }
 
 function normalizedSchedules(entries) {
   return (entries || state.securitySchedules || []).map(function (entry, idx) {
-    const days = Array.isArray(entry.days) && entry.days.length
-      ? entry.days.filter(function (day) { return DAYS.some(function (d) { return d[0] === day; }); })
-      : DAYS.map(function (day) { return day[0]; });
     return {
-      id: entry.id || ('schedule-' + (idx + 1)),
-      enabled: entry.enabled !== false,
-      time: entry.time || '21:00',
-      days: days.length ? days : DAYS.map(function (day) { return day[0]; }),
+      ...scheduleEntry(entry, 'schedule-' + (idx + 1), '21:00'),
       action: ACTIONS.includes(entry.action) ? entry.action : 'arm',
     };
   });
@@ -50,27 +49,13 @@ function renderScheduleCount() {
   els.securitySchedulesCount.textContent = enabled > 0 ? enabled + ' active' : 'None';
 }
 
-// The next enabled schedule from `now`, as {entry, at}: the soonest time on
-// one of its days within the coming week (the engine runs them in this
-// house's local time, which is this device's).
-export function nextSchedule(entries, now) {
+// The enabled schedule that runs next, as {entry, run}, from each entry's
+// server-worked next run.
+function nextSchedule(entries) {
   let best = null;
-  (entries || []).forEach(function (entry) {
-    if (entry.enabled === false) return;
-    const parts = String(entry.time || '').split(':');
-    const hour = Number(parts[0]);
-    const minute = Number(parts[1]);
-    if (!Number.isFinite(hour) || !Number.isFinite(minute)) return;
-    for (let offset = 0; offset < 8; offset += 1) {
-      const at = new Date(now);
-      at.setDate(now.getDate() + offset);
-      at.setHours(hour, minute, 0, 0);
-      if (at <= now) continue;
-      // getDay(): 0 = Sunday; DAYS starts on Monday.
-      if (!entry.days.includes(DAYS[(at.getDay() + 6) % 7][0])) continue;
-      if (!best || at < best.at) best = { entry: entry, at: at };
-      break;
-    }
+  entries.forEach(function (entry) {
+    const run = nextRun(entry);
+    if (run && (!best || run.at < best.run.at)) best = { entry: entry, run: run };
   });
   return best;
 }
@@ -91,33 +76,29 @@ let schedulesRead = false;
 
 function renderNextSchedule() {
   if (!els.securityNext) return;
-  const now = new Date();
-  const next = nextSchedule(state.securitySchedules, now);
+  const next = nextSchedule(state.securitySchedules);
   if (!next) {
     if (!schedulesRead) return;
     els.securityNext.hidden = true;
     els.securityNext.textContent = '';
     return;
   }
-  const tomorrow = new Date(now);
-  tomorrow.setDate(now.getDate() + 1);
-  const day = next.at.toDateString() === now.toDateString()
-    ? ''
-    : next.at.toDateString() === tomorrow.toDateString()
-      ? 'tomorrow '
-      : DAYS[(next.at.getDay() + 6) % 7][1] + ' ';
-  els.securityNext.textContent = 'Next: ' + NEXT_VERBS[next.entry.action] + ' ' + day + 'at ' + next.entry.time;
+  // A recurring run is at most a week off, so its weekday is enough; a
+  // one-off can be any date.
+  const words = dateWords(next.run.date);
+  let day = words + ' ';
+  if (words === 'Today') day = '';
+  else if (words === 'Tomorrow') day = 'tomorrow ';
+  else if (!next.entry.date) day = DAYS[(new Date(next.run.date + 'T00:00:00').getDay() + 6) % 7][1] + ' ';
+  els.securityNext.textContent = 'Next: ' + NEXT_VERBS[next.entry.action] + ' ' + day + 'at ' + next.run.time;
   els.securityNext.hidden = false;
 }
 
-function renderEditorDays() {
-  const staged = scheduleEditor.staged;
-  if (!staged) return;
-  renderDayPicker(els.securityScheduleDays, staged.days, function (days) {
-    staged.days = days;
-    renderEditorDays();
-  });
-}
+const fields = scheduleFields({
+  root: els.securityScheduleFields,
+  prefix: 'securitySchedule',
+  defaultTime: '21:00',
+});
 
 const scheduleEditor = denseListEditor({
   requireLoad: true,
@@ -128,7 +109,7 @@ const scheduleEditor = denseListEditor({
   deleteButton: els.securityScheduleDelete,
   titleEl: els.securityScheduleEditorTitle,
   listEl: els.securitySchedules,
-  focusEl: els.securityScheduleTime,
+  focusEl: fields.timeEl,
   rowIdAttr: 'data-schedule-id',
   titles: { add: 'Add schedule', edit: 'Edit schedule' },
   deleteConfirm: {
@@ -138,27 +119,18 @@ const scheduleEditor = denseListEditor({
   toasts: { saved: 'Schedules saved', failed: "Couldn't save schedules" },
   defaults: scheduleDefaults,
   stage: function (source) {
-    return {
-      id: source.id,
-      enabled: source.enabled !== false,
-      time: source.time || '21:00',
-      days: source.days.slice(),
-      action: source.action,
-    };
+    return { ...source, days: source.days.slice() };
   },
   getEntries: function () { return state.securitySchedules; },
   setEntries: function (entries) { state.securitySchedules = entries; },
   normalize: normalizedSchedules,
   render: renderSchedules,
   populate: function (staged) {
-    setToggleState(els.securityScheduleEnabled, staged.enabled);
-    els.securityScheduleTime.value = staged.time;
+    fields.populate(staged);
     els.securityScheduleAction.value = staged.action;
-    renderEditorDays();
   },
   collect: function (staged) {
-    staged.enabled = isToggleOn(els.securityScheduleEnabled);
-    staged.time = els.securityScheduleTime.value || '21:00';
+    fields.collect(staged);
     staged.action = ACTIONS.includes(els.securityScheduleAction.value)
       ? els.securityScheduleAction.value : 'arm';
   },
@@ -189,7 +161,8 @@ export function renderSchedules() {
     toggle.setAttribute('aria-label', 'Enable schedule at ' + entry.time);
     const row = rowEl({
       title: entry.time,
-      meta: ACTION_LABELS[entry.action] + ' · ' + daysSummary(entry.days),
+      meta: rowSummary(entry, [ACTION_LABELS[entry.action]], []),
+      tail: rowTail(entry),
       openLabel: 'Edit schedule at ' + entry.time,
       onOpen: function (main) { scheduleEditor.open(idx, main); },
       trail: toggle,
@@ -225,9 +198,6 @@ export function wireSecuritySchedules() {
     option.value = name;
     option.textContent = ACTION_LABELS[name];
     els.securityScheduleAction.appendChild(option);
-  });
-  wireToggle(els.securityScheduleEnabled, function (on) {
-    if (scheduleEditor.staged) scheduleEditor.staged.enabled = on;
   });
   scheduleEditor.wire();
 }

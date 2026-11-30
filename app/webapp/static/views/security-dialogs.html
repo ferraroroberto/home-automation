@@ -36,7 +36,7 @@
       <ul id="securitySchedules" class="action-rows sheet-rows" aria-label="Alarm schedules"></ul>
       <p id="securitySchedulesNote" class="muted small schedule-empty" hidden></p>
       <button data-track="security.schedule-add" id="securityScheduleAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add schedule</button>
-      <p class="muted small detail-hint">Arms or disarms the alarm at the set time on the chosen days.</p>
+      <p class="muted small detail-hint">Arms or disarms the alarm at the set time on the chosen days, or just once.</p>
       <div class="detail-actions">
         <button data-track="security.schedules-sheet-done" id="securitySchedulesSheetDone" type="button" class="button-primary detail-save-btn">Done</button>
       </div>
@@ -146,24 +146,12 @@
         <button data-track="security.schedule-editor-close" id="securityScheduleEditorClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row">
-        <span>Enabled</span>
-        <button data-track="security.schedule-enabled" id="securityScheduleEnabled" type="button" class="toggle on" role="switch" aria-checked="true" aria-label="Enable schedule">
-          <span class="knob"></span><span class="toggle-label">ON</span>
-        </button>
-      </div>
-      <label class="row">
-        <span>Time</span>
-        <input id="securityScheduleTime" type="time" class="input-native" value="21:00">
-      </label>
+      <!-- Enabled, Time, Just once, Days and the next run: schedule-editor.js. -->
+      <div id="securityScheduleFields"></div>
       <label class="row">
         <span>Action</span>
         <select data-track="security.schedule-action" id="securityScheduleAction" class="select-native"></select>
       </label>
-      <div class="schedule-editor-days-block">
-        <span class="schedule-editor-days-label">Days</span>
-        <div id="securityScheduleDays" class="alarm-schedule-days"></div>
-      </div>
 
       <button data-track="security.schedule-delete" id="securityScheduleDelete" type="button" class="button-tint danger schedule-editor-delete" hidden>Delete schedule</button>
 

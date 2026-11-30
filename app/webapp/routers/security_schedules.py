@@ -1,8 +1,8 @@
-"""Weekly alarm-schedule CRUD over ``src.security.security_schedules``.
+"""Alarm-schedule CRUD over ``src.security.security_schedules``.
 
 Split out of ``routers/security.py`` — the same "split a grown
 router by self-contained concern" move ``dhcp_plan.py`` made out of
-``network.py``. The weekly schedule list is fully self-contained
+``network.py``. The schedule list is fully self-contained
 (schema + persistence in :mod:`src.security.security_schedules`) and shares no state
 with the live RISCO read/write path that stays in ``security.py``.
 

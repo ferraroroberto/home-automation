@@ -944,10 +944,11 @@ surfaces:
     reach:
       - Schedules in Security › Automations
     holds:
-      - one row per schedule, Add schedule
-      - a line saying it arms or disarms at the set time on the chosen days
+      - one row per schedule with when it runs and the day it next runs, Add schedule
+      - a line saying it arms or disarms at the set time on the chosen days, or just once
     does:
       - a row and Add schedule open the schedule editor
+      - a one-off schedule turns itself off once it has run
     links:
       - to: security.schedule-dialog
         via: a schedule row or Add schedule
@@ -959,7 +960,10 @@ surfaces:
       - Add schedule
       - a schedule row
     holds:
-      - Enabled, Time, Action, Days
+      - Enabled and Time
+      - Days, or with Just once on a Date
+      - the next run, for a saved schedule that has one
+      - Action
     does:
       - Save stores it; Delete schedule removes it
   - id: security.scene-pairings-sheet

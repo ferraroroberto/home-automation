@@ -1,4 +1,4 @@
-"""Persisted weekly RISCO alarm schedules.
+"""Persisted RISCO alarm schedules.
 
 The browser edits a single list of entries. The webapp-owned background task
 loads that same list and applies due entries through ``src.security.risco_client``.
@@ -7,38 +7,29 @@ loads that same list and applies due entries through ``src.security.risco_client
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, List, Optional
 
 from src._schedule_store import (
-    clean_days,
+    ScheduleCore,
+    clean_core,
     clean_entry_list,
-    clean_time,
     load_entry_list,
-    safe_id,
     save_entry_list,
+    spend_one_off,
 )
 from src.security.risco_client import ACTIONS
 
 _CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 SCHEDULES_PATH = _CONFIG_DIR / "security_schedules.json"
 
-DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-
 
 @dataclass(frozen=True)
-class SecurityScheduleEntry:
-    """One weekly alarm schedule entry."""
+class SecurityScheduleEntry(ScheduleCore):
+    """One alarm schedule entry: run ``action`` when the shared core says."""
 
-    id: str
-    enabled: bool = True
     time: str = "21:00"
-    days: List[str] | None = None
     action: str = "arm"
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "days", list(self.days or DAYS))
 
 
 def _clean_action(value: Any) -> str:
@@ -50,10 +41,7 @@ def clean_entry(raw: dict, fallback_id: str) -> SecurityScheduleEntry:
     """Coerce untrusted JSON/API data into a schedule entry."""
 
     return SecurityScheduleEntry(
-        id=safe_id(raw.get("id"), fallback_id),
-        enabled=raw.get("enabled") is not False,
-        time=clean_time(raw.get("time"), "21:00"),
-        days=clean_days(raw.get("days")),
+        **clean_core(raw, fallback_id, "21:00"),
         action=_clean_action(raw.get("action")),
     )
 
@@ -83,38 +71,9 @@ def set_security_schedules(raw_entries: List[dict], path: Optional[Path] = None)
     return entries
 
 
-def schedule_due(entry: SecurityScheduleEntry, now: datetime, grace_s: int) -> bool:
-    """True when ``now`` is inside this entry's fire window.
+def spend_security_one_off(fired: SecurityScheduleEntry) -> None:
+    """Switch off the one-off ``fired``, unless it changed since it was read."""
 
-    A schedule becomes due at its fire time and stays due for the rest of
-    that same calendar day, so a schedule that first fails (a transient RISCO
-    outage, say) keeps getting retried on later polls instead of only getting
-    one narrow window and then waiting until the same time tomorrow.
-    ``tick()``'s own fire latch is what actually stops a
-    schedule firing twice in one day, so widening this window is safe on its
-    own — it only controls how long a *not-yet-successful* schedule keeps
-    being retried.
-
-    ``grace_s`` still bounds the one backward-looking case: a schedule whose
-    fire time was very late the previous night, caught in the few minutes
-    just after local midnight. That look-back is deliberately kept short —
-    letting a stale "yesterday" identity retry for hours into today would let
-    it consume today's own once-a-day fire slot.
-    """
-
-    hour, minute = (int(part) for part in entry.time.split(":", 1))
-    days = set(entry.days or [])
-
-    if now.strftime("%a").lower()[:3] in days:
-        fire_at = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if fire_at <= now:
-            return True
-
-    yesterday = now - timedelta(days=1)
-    if yesterday.strftime("%a").lower()[:3] in days:
-        fire_at = yesterday.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        delta = (now - fire_at).total_seconds()
-        if 0 <= delta < grace_s:
-            return True
-
-    return False
+    updated = spend_one_off(load_security_schedules(), fired)
+    if updated is not None:
+        save_security_schedules(updated)

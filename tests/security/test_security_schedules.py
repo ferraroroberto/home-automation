@@ -5,11 +5,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from src._schedule_store import DAYS, due_occurrence
+from src.security import security_schedules as store
 from src.security.security_schedules import (
-    DAYS,
     SecurityScheduleEntry,
     load_security_schedules,
-    schedule_due,
     set_security_schedules,
 )
 
@@ -48,41 +48,32 @@ def test_security_schedule_store_normalizes_and_persists(tmp_path) -> None:
     assert load_security_schedules(path=path) == entries
 
 
-def test_security_schedule_due_respects_weekday_and_stays_due_all_day() -> None:
-    entry = SecurityScheduleEntry(
-        id="night",
-        enabled=True,
-        time="21:00",
-        days=["mon", "tue"],
-        action="arm",
+def test_entry_stored_without_a_date_loads_as_recurring(tmp_path) -> None:
+    path = tmp_path / "security_schedules.json"
+    path.write_text(
+        '[{"id": "n", "enabled": true, "time": "23:00", "days": ["sat"], "action": "arm"}]',
+        encoding="utf-8",
     )
-
-    assert schedule_due(entry, datetime(2026, 6, 22, 21, 0, 30), 120) is True
-    # #527: still due hours later the same day — a schedule that first fails
-    # (e.g. a transient RISCO outage) keeps getting retried, not just given a
-    # narrow window and then abandoned until the same time tomorrow. tick()'s
-    # own fire-latch bookkeeping (tested separately) is what actually stops
-    # a schedule firing twice once it succeeds.
-    assert schedule_due(entry, datetime(2026, 6, 22, 21, 3, 0), 120) is True
-    assert schedule_due(entry, datetime(2026, 6, 22, 23, 59, 0), 120) is True
-    # Not yet due before the fire time.
-    assert schedule_due(entry, datetime(2026, 6, 22, 20, 59, 59), 120) is False
-    # Wrong weekday (Wednesday); Tuesday's slot from the day before is also
-    # long past its short backward-look grace window by this point.
-    assert schedule_due(entry, datetime(2026, 6, 24, 21, 0, 30), 120) is False
+    assert load_security_schedules(path=path) == [
+        SecurityScheduleEntry(id="n", time="23:00", days=["sat"], action="arm", date=None)
+    ]
 
 
-def test_security_schedule_due_catches_late_night_window_after_midnight() -> None:
-    entry = SecurityScheduleEntry(
-        id="bedtime",
-        enabled=True,
-        time="23:59",
-        days=["fri"],
-        action="arm",
-    )
+def test_security_schedule_stays_due_all_day_and_looks_back_past_midnight() -> None:
+    import app.webapp.security_automation as engine
 
-    assert schedule_due(entry, datetime(2026, 7, 4, 0, 0, 30), 120) is True
-    assert schedule_due(entry, datetime(2026, 7, 4, 0, 1, 1), 120) is False
+    def due(entry: SecurityScheduleEntry, *when: int):
+        return due_occurrence(entry, datetime(*when), engine.FIRE_LATCH_POLICY, 120)
+
+    night = SecurityScheduleEntry(id="night", time="21:00", days=["mon", "tue"])
+    assert due(night, 2026, 6, 22, 20, 59, 59) is None
+    assert due(night, 2026, 6, 22, 21, 0, 30) == "2026-06-22"
+    assert due(night, 2026, 6, 22, 23, 59, 0) == "2026-06-22"
+    assert due(night, 2026, 6, 24, 21, 0, 30) is None  # Wednesday
+
+    bedtime = SecurityScheduleEntry(id="bedtime", time="23:59", days=["fri"])
+    assert due(bedtime, 2026, 7, 4, 0, 0, 30) == "2026-07-03"
+    assert due(bedtime, 2026, 7, 4, 0, 1, 1) is None
 
 
 class _FakeState:
@@ -290,7 +281,7 @@ def test_security_schedule_tick_retries_failed_entry_hours_later_same_day(monkey
 
 def test_security_schedule_last_fire_day_survives_restart(monkeypatch) -> None:
     """#540: a restart after a schedule's fire time must not refire it the
-    same day. ``schedule_due()`` deliberately stays true for the rest of the
+    same day. ``due_occurrence()`` deliberately stays true for the rest of the
     day (#527, for same-process retry after a failed confirm), so the guard
     against a *second* fire has to survive the process going away - a fresh
     ``_EngineState`` reloaded from disk, simulating a tray/webapp restart,
@@ -323,7 +314,7 @@ def test_security_schedule_last_fire_day_survives_restart(monkeypatch) -> None:
     later_same_day = datetime(2026, 6, 22, 21, 6, 40)
     asyncio.run(engine.tick(config, restarted_state, later_same_day))
 
-    # Still due per schedule_due() (#527), but must not have fired again.
+    # Still due per due_occurrence() (#527), but must not have fired again.
     assert len(recorded) == 1
 
 
@@ -395,3 +386,57 @@ def test_security_schedule_tick_skips_already_satisfied_disarm(monkeypatch) -> N
     assert state.latch.days == {"morning": "2026-06-22"}
     outcomes = [(r["source"], r["action"], r["outcome"]) for r in recorded]
     assert outcomes == [("schedule", "disarm", "already")]
+
+
+@pytest.fixture
+def fired(monkeypatch, tmp_path):
+    """The real store in a temp file, with the apply boundary recorded."""
+    import app.webapp.security_automation as engine
+
+    calls: list[str] = []
+
+    async def apply(entry: SecurityScheduleEntry) -> None:
+        calls.append(entry.id)
+        if calls[:1] == ["flaky"] and len(calls) == 1:
+            raise engine.RiscoCommandError("panel down")
+
+    monkeypatch.setattr(store, "SCHEDULES_PATH", tmp_path / "security_schedules.json")
+    monkeypatch.setattr(engine, "_apply_schedule", apply)
+    return calls
+
+
+def _run_ticks(*instants: datetime):
+    import app.webapp.security_automation as engine
+
+    state = engine._EngineState()
+    for now in instants:
+        asyncio.run(engine.tick(engine.SecurityScheduleConfig(), state, now))
+
+
+def test_one_off_fires_on_its_date_then_switches_itself_off(fired) -> None:
+    set_security_schedules([
+        {"id": "once", "time": "21:00", "date": "2026-06-22", "days": ["sun"]},
+        {"id": "nightly", "time": "23:00"},
+    ])
+    _run_ticks(datetime(2026, 6, 21, 21, 0, 10))
+    assert fired == []
+    _run_ticks(datetime(2026, 6, 22, 21, 0, 10), datetime(2026, 6, 22, 21, 5, 0))
+    assert fired == ["once"]
+    assert [e.enabled for e in load_security_schedules()] == [False, True]
+
+
+def test_failed_one_off_keeps_retrying_that_day_before_it_is_spent(fired) -> None:
+    set_security_schedules([{"id": "flaky", "time": "21:00", "date": "2026-06-22"}])
+    _run_ticks(datetime(2026, 6, 22, 21, 0, 10))
+    assert load_security_schedules()[0].enabled is True
+    _run_ticks(datetime(2026, 6, 22, 22, 30, 0))
+    assert fired == ["flaky", "flaky"]
+    assert load_security_schedules()[0].enabled is False
+
+
+def test_run_just_before_midnight_fires_once_and_never_spends_the_next_day(fired) -> None:
+    set_security_schedules([{"id": "late", "time": "23:59"}])
+    _run_ticks(datetime(2026, 6, 22, 23, 59, 10), datetime(2026, 6, 23, 0, 0, 30))
+    assert fired == ["late"]
+    _run_ticks(datetime(2026, 6, 23, 23, 59, 10))
+    assert fired == ["late", "late"]
