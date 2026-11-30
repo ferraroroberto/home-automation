@@ -49,12 +49,14 @@ export function dateWords(iso) {
   return day.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-// Home wall date and time of the next run, read as written: a phone abroad
+// The next run's home wall `date` and `time`, with the instant `at` for
+// ordering. The wall words are read as written: a phone abroad
 // shows the time the house will use. Null for none, or one that has passed
 // since the read.
-function nextRun(entry) {
-  if (!entry.enabled || !entry.next_fire || Date.parse(entry.next_fire) < Date.now()) return null;
-  return { date: entry.next_fire.slice(0, 10), time: entry.next_fire.slice(11, 16) };
+export function nextRun(entry) {
+  const at = entry.enabled && entry.next_fire ? Date.parse(entry.next_fire) : NaN;
+  if (Number.isNaN(at) || at < Date.now()) return null;
+  return { at: at, date: entry.next_fire.slice(0, 10), time: entry.next_fire.slice(11, 16) };
 }
 
 // A schedule row's meta line: the feature's own words around when it runs.

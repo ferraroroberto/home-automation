@@ -1,4 +1,8 @@
-"""Background weekly RISCO alarm schedule evaluator."""
+"""Background RISCO alarm schedule evaluator.
+
+Fires each enabled entry once on its day or its one-off date; a one-off is
+switched off once its run is spent.
+"""
 
 from __future__ import annotations
 
@@ -22,8 +26,8 @@ from app.webapp.alarm_notify import (
     confirm_alarm_action,
     record_alarm_action,
 )
-from src._schedule_store import DailyFireLatch, FireLatchPolicy
-from src.local_time import HOME_TZ, to_home_wall
+from src._schedule_store import DailyFireLatch, FireLatchPolicy, run_due_entries
+from src.local_time import HOME_TZ
 from src.presence.presence_engine import note_manual_alarm_action
 from src.security.risco_client import (
     RiscoCommandError,
@@ -33,7 +37,7 @@ from src.security.risco_client import (
 from src.security.security_schedules import (
     SecurityScheduleEntry,
     load_security_schedules,
-    schedule_due,
+    spend_security_one_off,
 )
 
 logger = logging.getLogger(__name__)
@@ -49,7 +53,7 @@ class SecurityScheduleConfig:
     @property
     def fire_grace_s(self) -> int:
         """Only bounds the backward look-back for a very-late-previous-night
-        fire time just after local midnight — see ``schedule_due()``. A
+        fire time just after local midnight — see ``due_occurrence()``. A
         schedule's forward retry window (today's own fire time onward) is not
         gated by this value; it stays due for the rest of the day."""
         return max(120, self.poll_interval_s * 2)
@@ -61,6 +65,7 @@ FIRE_LATCH_POLICY = FireLatchPolicy(
     name="Alarm schedule",
     file_name="security_schedule_last_fire.json",
     window="rest_of_day",
+    look_back=True,
 )
 
 
@@ -135,29 +140,20 @@ async def _apply_schedule(entry: SecurityScheduleEntry) -> None:
 
 
 async def tick(config: SecurityScheduleConfig, state: _EngineState, now: Optional[datetime] = None) -> None:
-    """Apply every due enabled schedule at most once per Europe/Madrid date.
+    """Apply every due enabled schedule at most once per run date.
 
     Schedule times are Madrid wall times, so the clock is read in that zone
     rather than the host's, keeping fires on time across a DST change.
     """
 
-    schedules = load_security_schedules()
-    if not any(entry.enabled for entry in schedules):
-        return
-
-    instant = to_home_wall(now or datetime.now(HOME_TZ))
-    today = instant.strftime("%Y-%m-%d")
-    for entry in schedules:
-        if not entry.enabled:
-            continue
-        due = schedule_due(entry, instant, config.fire_grace_s)
-        state.latch.note_window(entry.id, today, due)
-        if not due or state.latch.fired(entry.id, today):
-            continue
-        try:
-            await state.latch.fire_once(entry.id, today, lambda e=entry: _apply_schedule(e))
-        except Exception as exc:  # noqa: BLE001 - never kill the loop
-            logger.warning("⚠️ Alarm schedule apply failed for %s: %s", entry.id, exc)
+    await run_due_entries(
+        load_security_schedules(),
+        now or datetime.now(HOME_TZ),
+        state.latch,
+        config.fire_grace_s,
+        fire=_apply_schedule,
+        spend=spend_security_one_off,
+    )
 
 
 async def _run(config: SecurityScheduleConfig) -> None:

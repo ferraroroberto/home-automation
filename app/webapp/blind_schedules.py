@@ -5,7 +5,7 @@ its one-off date, at its home-zone time, through :func:`src.devices.blind_automa
 group move as the Blinds card's All up / All down.
 
 The timing follows the HVAC schedule engine (``app.webapp.automation``): a
-narrow catch-up window after HH:MM (:func:`src._schedule_store.due_occurrence`),
+narrow catch-up window after HH:MM (:func:`src._schedule_store.run_due_entries`),
 so a restart hours later never replays a stale morning "up", and a once-per-day
 gate per entry. A one-off entry is switched off once its run is spent. An entry whose presence condition does not hold at its fire
 time is skipped for the day (it does not wait for someone to arrive), and so
@@ -46,7 +46,7 @@ from src._schedule_store import (
     FIRE_SKIPPED,
     DailyFireLatch,
     FireLatchPolicy,
-    due_occurrence,
+    run_due_entries,
 )
 from src.devices.blind_automation import (
     BlindOutcome,
@@ -293,29 +293,14 @@ async def tick(
     config: BlindScheduleConfig, state: _EngineState, now: Optional[datetime] = None
 ) -> None:
     """Apply every due enabled entry at most once per run date."""
-    schedules = load_blind_schedules()
-    if not any(entry.enabled for entry in schedules):
-        return
-    instant = to_home_wall(now or datetime.now(HOME_TZ))
-    today = instant.date().isoformat()
-    for entry in schedules:
-        if not entry.enabled:
-            continue
-        run_day = due_occurrence(entry, instant, FIRE_LATCH_POLICY, config.fire_grace_s)
-        state.latch.note_window(entry.id, run_day or today, run_day is not None)
-        if run_day is None:
-            continue
-        if not state.latch.fired(entry.id, run_day):
-            try:
-                await state.latch.fire_once(entry.id, run_day, lambda e=entry: _apply(e))
-            except Exception as exc:  # noqa: BLE001 — never kill the loop
-                logger.warning("⚠️ Blind schedule apply failed for %s: %s", entry.id, exc)
-                continue
-        # Also reached on a later poll of a spent run, so a failed save is retried.
-        try:
-            spend_blind_one_off(entry)
-        except Exception as exc:  # noqa: BLE001 — never kill the loop
-            logger.warning("⚠️ Could not switch off one-off blind schedule %s: %s", entry.id, exc)
+    await run_due_entries(
+        load_blind_schedules(),
+        now or datetime.now(HOME_TZ),
+        state.latch,
+        config.fire_grace_s,
+        fire=_apply,
+        spend=spend_blind_one_off,
+    )
 
 
 def _sun_elevation_now() -> Optional[float]:

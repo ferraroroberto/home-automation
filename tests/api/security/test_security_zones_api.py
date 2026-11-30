@@ -200,11 +200,16 @@ def test_security_schedules_endpoint_persists_normalized_entries(
     body = resp.json()
     assert body["enabled"] is True
     assert body["count"] == 1
+    # The next run is worked out on read: home wall time, none when off.
+    assert body["entries"][0].pop("next_fire")[10:16] == "T22:30"
+    assert body["entries"][1]["next_fire"] is None
+    assert "next_fire" not in store.read_text(encoding="utf-8")
     assert body["entries"][0] == {
         "id": "Weekend-full",
         "enabled": True,
         "time": "22:30",
         "days": ["sat", "sun"],
+        "date": None,
         "action": "arm",
     }
     assert schedules.load_security_schedules(path=store)[1].enabled is False

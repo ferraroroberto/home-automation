@@ -166,6 +166,17 @@ def _security_schedule_editor_cancels_then_adds(
     expect(page.locator("#securityScheduleAction")).to_have_value("perimeter")
     surface(page, "security.schedule-dialog")
 
+    # Just once swaps the days for a date and saves it.
+    page.locator("#securityScheduleOnce").click()
+    expect(page.locator("#securityScheduleDaysBlock")).to_be_hidden()
+    page.locator("#securityScheduleDate").fill("2099-03-04")
+    with page.expect_request(
+        lambda r: r.url.endswith("/api/security/schedules") and r.method == "PUT"
+    ) as request:
+        page.locator("#securityScheduleSave").click()
+    assert request.value.post_data_json["entries"][0]["date"] == "2099-03-04"
+    expect(rows).to_contain_text("Perimeter · Once · ")
+
 
 def _scene_pairing_editor_cancels_then_adds(
     page: Page, base_url: str, sample_units: List[Dict],
@@ -426,7 +437,8 @@ def _glance_card_shows_next_schedule_and_trouble_opens_the_detector(
             status=200,
             content_type="application/json",
             body=json.dumps({"entries": [
-                {"id": "s1", "enabled": True, "time": "23:59", "days": every_day, "action": "arm"},
+                {"id": "s1", "enabled": True, "time": "23:59", "days": every_day, "action": "arm",
+                 "next_fire": "2099-01-02T23:59:00+01:00"},
                 {"id": "s2", "enabled": False, "time": "00:00", "days": every_day, "action": "disarm"},
             ]}),
         ),
@@ -622,7 +634,8 @@ def _security_glance_card_keeps_its_height_when_the_schedule_lands(
             status=200,
             content_type="application/json",
             body=json.dumps({"entries": [
-                {"id": "s1", "enabled": True, "time": "23:59", "days": every_day, "action": "arm"},
+                {"id": "s1", "enabled": True, "time": "23:59", "days": every_day, "action": "arm",
+                 "next_fire": "2099-01-02T23:59:00+01:00"},
             ]}),
         ),
     )

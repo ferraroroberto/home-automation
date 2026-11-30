@@ -80,13 +80,14 @@ the `Alarm state` line, not by a highlighted pill. Tapping Disarm also clears a
 trouble/alarm-memory condition. Every action shows an optimistic neutral
 frosted toast on tap, then re-renders from the panel's live state.
 
-**Weekly alarm schedules.** **Security tab → Automations → Schedules** (a
-sheet) holds multiple local weekly schedule entries. Each entry can be enabled,
-assigned to any weekday combination, given a time, and set to `Disarm`,
+**Alarm schedules.** **Security tab → Automations → Schedules** (a
+sheet) holds multiple local schedule entries. Each entry can be enabled,
+assigned to any weekday combination or, with **Just once**, one date, given a time, and set to `Disarm`,
 `Partial`, `Perimeter`, or `Full`. Saved schedules appear as compact summary
 rows; tap a row or **Add schedule** to edit in a dialog, where **Save** commits
 the change and closing discards it. The tray-owned webapp evaluates these entries
-server-side, fires each entry at most once per calendar day, and logs failed
+server-side, fires each entry at most once per calendar day (a one-off then
+switches itself off), retries a failed one for the rest of that day, and logs failed
 alarm commands without stopping the scheduler so a transient RISCO error can be
 retried on the next poll. The entries live in gitignored
 `config/security_schedules.json`; copy `config/security_schedules.sample.json`

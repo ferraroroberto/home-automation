@@ -1177,9 +1177,11 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** Schedules in Security › Automations
 - **Holds:**
-  - one row per schedule, Add schedule
-  - a line saying it arms or disarms at the set time on the chosen days
-- **Does:** a row and Add schedule open the schedule editor
+  - one row per schedule with when it runs and the day it next runs, Add schedule
+  - a line saying it arms or disarms at the set time on the chosen days, or just once
+- **Does:**
+  - a row and Add schedule open the schedule editor
+  - a one-off schedule turns itself off once it has run
 - **Leads to:** [Alarm schedule editor](#securityschedule-dialog-alarm-schedule-editor) (a schedule row or Add schedule)
 
 ### `security.schedule-dialog` Alarm schedule editor
@@ -1188,7 +1190,11 @@ flowchart LR
 - **Reach:**
   - Add schedule
   - a schedule row
-- **Holds:** Enabled, Time, Action, Days
+- **Holds:**
+  - Enabled and Time
+  - Days, or with Just once on a Date
+  - the next run, for a saved schedule that has one
+  - Action
 - **Does:** Save stores it; Delete schedule removes it
 
 ### `security.scene-pairings-sheet` Scene capture sheet
