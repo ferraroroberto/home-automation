@@ -97,6 +97,14 @@ that hands a write function its own fake device, session or client lifts the
 guard with the `device_writes_allowed` fixture; `tests/devices/test_actuation_guard.py`
 proves each write function refuses before any socket or subprocess call.
 
+No test can read one either, from inside its own process. `tests/conftest.py`
+installs `watch_off_host()` (`tests/e2e/_isolation.py`), which refuses every
+connection, datagram and `getaddrinfo` lookup that is not loopback, and fails the
+test that tried: product code treats a refused device as unreachable, so the
+refusal alone would pass unseen. Fake the read the failure names. On Windows the
+watch also wraps asyncio's Proactor, whose overlapped I/O raises no audit event.
+Child processes (`ping`, `netsh`, a spawned server) are not watched.
+
 Together that is ~1,170 tests across 93 modules. Treat the number
 as indicative and re-count rather than trusting it — add `--collect-only -q` to
 the run command below.

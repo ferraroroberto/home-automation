@@ -1,6 +1,7 @@
 """Suite-wide fixtures.
 
-The one job here: **never let a test write to the real activity stores.**
+Keeps a test run off everything live: the checkout's files, the devices, and the
+network beyond this machine. The activity stores need the most care.
 Producers mirror events into `src.telemetry` (#289), and the mirror is gated on
 a process-global `default_db_ready` flag that the API-test layer flips on.
 Without isolation, once that flag is set any later test's `append_activity`
@@ -21,12 +22,16 @@ from pathlib import Path
 
 import pytest
 
-from tests.e2e._isolation import watch_writes
+from tests.e2e._isolation import watch_off_host, watch_writes
 
 # No test of either suite may change the checkout's live files (.env, devices.json,
 # a non-sample file under config/): a test run on the primary checkout would
 # rewrite what the live app is using. Installed at import, so collection counts.
 _LIVE_WRITES = watch_writes()
+
+# Nor may a test reach a router, camera, plug or cloud: a read that is not faked
+# is refused, and the test that tried it fails.
+_OFF_HOST = watch_off_host()
 
 # The usage-log router (#906) binds its SQLite path when `app.webapp.server`
 # builds the app at import, before any fixture runs, so the redirect has to be
@@ -68,6 +73,15 @@ def _no_live_file_writes():
     changed = sorted(set(_LIVE_WRITES))
     _LIVE_WRITES.clear()
     assert not changed, f"this test changed the checkout's live files, point the store at tmp_path: {changed}"
+
+
+@pytest.fixture(autouse=True)
+def off_host_attempts():
+    """Fail the test that tried to leave this machine, even if the code under test caught it."""
+    yield _OFF_HOST
+    refused = sorted(set(_OFF_HOST))
+    _OFF_HOST.clear()
+    assert not refused, f"this test tried to leave the machine, fake that read: {refused}"
 
 
 @pytest.fixture(autouse=True)

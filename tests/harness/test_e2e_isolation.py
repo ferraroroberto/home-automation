@@ -9,7 +9,9 @@ path without a browser, so they run in the gate whatever the diff routes to.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -197,3 +199,72 @@ def test_the_served_instance_discovers_no_lan_device_and_opens_no_socket(tmp_pat
 
     assert result.returncode == 0, result.stderr
     assert "found [] []" in result.stdout
+
+
+# TEST-NET-1: reserved for documentation, so a broken watch reaches no device.
+_ELSEWHERE = ("192.0.2.1", 80)
+
+
+def _connect_blocking() -> None:
+    with socket.socket() as sock:
+        sock.settimeout(1)
+        sock.connect(_ELSEWHERE)
+
+
+def _send_datagram() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.sendto(b"x", _ELSEWHERE)
+
+
+def _connect_asyncio() -> None:
+    async def connect() -> None:
+        await asyncio.wait_for(asyncio.open_connection(*_ELSEWHERE), timeout=1)
+
+    asyncio.run(connect())
+
+
+def _send_datagram_asyncio() -> None:
+    async def send() -> None:
+        loop = asyncio.get_running_loop()
+        refused = loop.create_future()
+
+        class Protocol(asyncio.DatagramProtocol):
+            def error_received(self, exc: Exception) -> None:
+                refused.set_exception(exc)
+
+        transport, _ = await loop.create_datagram_endpoint(Protocol, local_addr=("0.0.0.0", 0))
+        try:
+            transport.sendto(b"x", _ELSEWHERE)
+            await asyncio.wait_for(refused, timeout=1)
+        finally:
+            transport.close()
+
+    asyncio.run(send())
+
+
+@pytest.mark.parametrize(
+    "reach",
+    [
+        _connect_blocking,
+        _send_datagram,
+        _connect_asyncio,
+        _send_datagram_asyncio,
+        lambda: socket.getaddrinfo("nowhere.invalid", 80),
+    ],
+    ids=["connect", "sendto", "asyncio-connect", "asyncio-sendto", "name-lookup"],
+)
+def test_a_test_that_leaves_this_machine_is_refused_and_noted(reach, off_host_attempts) -> None:
+    with pytest.raises(OSError, match="tests stay on this machine"):
+        reach()
+
+    assert [attempt.rsplit(" ", 1)[1] for attempt in off_host_attempts] == ["80"]
+    off_host_attempts.clear()  # provoked on purpose; the suite-wide fixture fails the rest
+
+
+def test_loopback_traffic_is_neither_refused_nor_noted(off_host_attempts) -> None:
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        socket.create_connection(server.getsockname(), timeout=1).close()
+
+    assert off_host_attempts == []
