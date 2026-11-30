@@ -21,6 +21,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.e2e._isolation import watch_writes
+
+# No test of either suite may change the checkout's live files (.env, devices.json,
+# a non-sample file under config/): a test run on the primary checkout would
+# rewrite what the live app is using. Installed at import, so collection counts.
+_LIVE_WRITES = watch_writes()
+
 # The usage-log router (#906) binds its SQLite path when `app.webapp.server`
 # builds the app at import, before any fixture runs, so the redirect has to be
 # in the environment before the first test module imports the server. One
@@ -55,6 +62,15 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_live_file_writes():
+    """Fail the test that changed a live file (what a test runs in a child process is not seen)."""
+    yield
+    changed = sorted(set(_LIVE_WRITES))
+    _LIVE_WRITES.clear()
+    assert not changed, f"this test changed the checkout's live files, point the store at tmp_path: {changed}"
+
+
+@pytest.fixture(autouse=True)
 def _isolate_activity_stores(tmp_path, monkeypatch) -> None:
     """Point telemetry + JSONL activity logs at per-test temp paths."""
     import src.activity_log as activity_log
@@ -79,6 +95,18 @@ def _isolate_device_files(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(tuya_client, "_DEVICE_FILE", tmp_path / "devices.json")
     monkeypatch.setattr(blind_automation, "SCHEDULES_PATH", tmp_path / "blind_schedules.json")
     monkeypatch.setattr(blind_automation, "ALARM_PREFS_PATH", tmp_path / "blind_alarm.json")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_presence_state(tmp_path, monkeypatch) -> None:
+    """Point the presence state file at a temp path.
+
+    Engines that fire an alarm action record it there, so any test that runs one
+    would otherwise rewrite the live app's presence state.
+    """
+    import src.presence.presence_engine as presence_engine
+
+    monkeypatch.setattr(presence_engine, "STATE_PATH", tmp_path / "presence_state.json")
 
 
 @pytest.fixture

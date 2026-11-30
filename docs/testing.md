@@ -131,8 +131,8 @@ dropped from what it inherits; and `load_dotenv` is off
 (`tests/e2e/_isolation.py`): any open, rename, create or delete of the checkout's
 `.env`, `devices.json` or a non-sample file under `config/` fails the run at
 teardown, naming the file, and a missing watch report is NOT CONFIRMED, never a
-pass. The test process, which reads the checkout's port, fails the same way if it
-changes one of those files. `tests/harness/test_e2e_isolation.py` holds the environment, the hook and
+pass. Both suites' own test process is held to the same files by
+`tests/conftest.py`: a test that changes one fails, naming it. `tests/harness/test_e2e_isolation.py` holds the environment, the hook and
 every store's default path without a browser. A new store takes its default path
 from `src.runtime_files.CONFIG_DIR`. What needs no configuration still answers for real:
 public weather, mDNS discovery and services on this host.

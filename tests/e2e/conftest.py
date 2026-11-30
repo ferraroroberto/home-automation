@@ -40,8 +40,8 @@ plugs run through):
 Whatever it boots, the disposable instance gets a config root of its own (a temp
 folder seeded from the ``config/*.sample.json`` twins), no credential from the
 shell and no ``.env``. It serves under an audit hook (``_isolation``): any touch
-of the checkout's live files by the instance, or any change to them by the test
-process, fails the run at teardown.
+of the checkout's live files by the instance fails the run at teardown. The test
+process is held to changing none of them by ``tests/conftest.py``.
 
 Dual projection: when ``--browser`` isn't passed the suite runs in two
 projections — **Chromium desktop** and **WebKit projected onto an iPhone
@@ -99,12 +99,7 @@ from tests.e2e._browser_sweep import (
     sweep_browser_helpers,
 )
 from tests.e2e._e2e_live_guard import require_disposable_instance
-from tests.e2e._isolation import (
-    checkout_env_names,
-    read_breaches,
-    seed_config_dir,
-    watch_writes,
-)
+from tests.e2e._isolation import checkout_env_names, read_breaches, seed_config_dir
 from tests.e2e._port_pool import pytest_runtest_makereport  # noqa: F401 — relabel hook
 from tests.e2e._port_pool import write_summary as port_pool_summary
 from tests.e2e._shared_context import SharedContexts
@@ -623,7 +618,6 @@ def base_url(request: pytest.FixtureRequest) -> Iterator[str]:
         kwargs["creationflags"] = (
             subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
         )
-    harness_writes = watch_writes()
     proc = subprocess.Popen(cmd, **kwargs)
 
     base = f"{scheme}://127.0.0.1:{port}"
@@ -652,7 +646,6 @@ def base_url(request: pytest.FixtureRequest) -> Iterator[str]:
             breaches = read_breaches(isolation_report)
         finally:
             shutil.rmtree(data_dir, ignore_errors=True)
-    assert not harness_writes, f"the test process changed live files: {sorted(set(harness_writes))}"
     assert not breaches, (
         "the autobooted webapp touched the checkout's live files -- take each "
         f"path from src.runtime_files.CONFIG_DIR: {breaches}"

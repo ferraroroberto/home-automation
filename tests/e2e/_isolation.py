@@ -5,8 +5,9 @@ disposable instance's own config root and environment (``conftest._autoboot_env`
 Run as ``python -m tests.e2e._isolation <report> <app.webapp.serve args>``, this
 module then serves the app under an audit hook that writes every open, rename,
 create or delete of a live file to ``<report>``, which the harness reads once the
-server has stopped. The test process itself reads the checkout's config (its
-port), so :func:`watch_writes` holds it to changing none of those files.
+server has stopped. A test process itself reads the checkout's config (its port),
+so ``tests/conftest.py`` holds it with :func:`watch_writes` to changing none of
+those files.
 
 Stdlib and python-dotenv only at module level: the hook has to be installed
 before any app module is imported.
