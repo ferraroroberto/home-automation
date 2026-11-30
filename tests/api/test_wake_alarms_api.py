@@ -9,13 +9,19 @@ store is a process-global in-memory dict, so tests clean up after themselves.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 from fastapi.testclient import TestClient
+
+from src.local_time import HOME_TZ
 
 
 def test_wake_alarms_round_trip(client: TestClient, monkeypatch, tmp_path) -> None:
     import src.wake_alarms as wake_alarms
 
     monkeypatch.setattr(wake_alarms, "WAKE_ALARMS_PATH", tmp_path / "wake_alarms.json")
+    # Saved before the one-shot's date, so it is not a late one.
+    monkeypatch.setattr("src._schedule_store.home_now", lambda: datetime(2026, 8, 1))
 
     body = client.get("/api/wake-alarms").json()
     assert body == {"enabled": False, "count": 0, "entries": []}
@@ -109,6 +115,23 @@ def test_voice_set_creates_and_speaks(client: TestClient, monkeypatch, tmp_path)
     # It landed in the persisted list.
     entries = client.get("/api/wake-alarms").json()["entries"]
     assert [e["time"] for e in entries] == ["07:00"]
+
+
+def test_voice_set_says_when_the_time_has_passed(
+    client: TestClient, monkeypatch, tmp_path
+) -> None:
+    import src.wake_alarms as wake_alarms
+
+    monkeypatch.setattr(wake_alarms, "WAKE_ALARMS_PATH", tmp_path / "wake_alarms.json")
+    # Judged a day later, "today" is past whatever time the suite runs.
+    later = datetime.now(HOME_TZ) + timedelta(days=1)
+    monkeypatch.setattr("src._schedule_store.home_now", lambda: later)
+
+    out = client.post("/api/wake-alarms/voice", json={"phrase": "7 am today"}).json()
+
+    assert out["ok"] is False
+    assert "will not ring" in out["speech"]
+    assert [e.enabled for e in wake_alarms.load_wake_alarms()] == [False]
 
 
 def test_voice_set_rejects_timeless_phrase(client: TestClient, monkeypatch, tmp_path) -> None:

@@ -165,7 +165,7 @@ def test_schedule_routes_return_summary_and_entries_only(client: TestClient, mon
     entry = ScheduleEntry(id="s1", enabled=True, time="07:30", operation_mode="Heat",
                           set_temperature=21.0)
     monkeypatch.setattr("app.webapp.routers.units.load_schedules", lambda: {"u1": [entry]})
-    monkeypatch.setattr("app.webapp.routers.units.set_schedules", lambda uid, entries: None)
+    monkeypatch.setattr("app.webapp.routers.units.set_schedules", lambda uid, entries: entries)
 
     got = client.get("/api/units/u1/schedule").json()
     put = client.put("/api/units/u1/schedule", json={"entries": [{"id": "s1", "time": "07:30"}]})
@@ -193,6 +193,22 @@ def test_schedule_route_round_trips_days(client: TestClient, tmp_path, monkeypat
     for body in (put.json(), client.get("/api/units/u1/schedule").json()):
         assert [e["days"] for e in body["entries"]] == [["sat", "sun"], list(DAYS)]
     assert hvac_automation.load_schedules()["u1"][0].days == ["sat", "sun"]
+
+
+def test_schedule_route_answers_with_a_late_one_off_switched_off(
+    client: TestClient, tmp_path, monkeypatch
+) -> None:
+    """The PUT answers with the list as stored, so the editor sees the change."""
+    from src.devices import hvac_automation
+
+    monkeypatch.setattr(hvac_automation, "SCHEDULES_PATH", tmp_path / "hvac_schedules.json")
+
+    put = client.put("/api/units/u1/schedule", json={"entries": [
+        {"id": "past", "time": "07:00", "date": "2020-01-02"},
+    ]}).json()
+
+    assert [e["enabled"] for e in put["entries"]] == [False]
+    assert put["count"] == 0
 
 
 def test_schedule_route_serves_dates_and_next_runs(client: TestClient, tmp_path, monkeypatch) -> None:

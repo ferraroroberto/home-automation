@@ -307,7 +307,9 @@ flowchart LR
   - the next run, for a saved alarm that has one
   - Label
   - a hint on how to set the same alarm by voice
-- **Does:** Save stores it; Delete wake alarm removes it
+- **Does:**
+  - Save stores it; Delete wake alarm removes it
+  - a one-off saved after its time is kept switched off, and a toast says it will not run
 - **States:** a new alarm has no Delete
 - **Why:** a wake alarm only rings at a time; it never arms or disarms the alarm system
 
@@ -436,6 +438,7 @@ flowchart LR
 - **Does:**
   - a row and Add schedule open the schedule editor
   - a one-off schedule turns itself off once it has run
+  - a one-off saved after its time is kept switched off, and a toast says it will not run
 - **States:** no schedules shows *No schedules yet.*
 - **Leads to:** [AC schedule editor](#acac-schedule-dialog-ac-schedule-editor) (a schedule row or Add schedule)
 
@@ -770,6 +773,7 @@ flowchart LR
   - a row and Add schedule open the schedule editor
   - Follow the automatic alarm applies as it is toggled
   - a one-off schedule turns itself off once it has run
+  - a one-off saved after its time is kept switched off, and a toast says it will not run
 - **Leads to:** [Blind schedule editor](#iotblind-schedule-dialog-blind-schedule-editor) (a schedule row or Add schedule)
 
 ### `iot.blind-schedule-dialog` Blind schedule editor
@@ -1189,6 +1193,7 @@ flowchart LR
 - **Does:**
   - a row and Add schedule open the schedule editor
   - a one-off schedule turns itself off once it has run
+  - a one-off saved after its time is kept switched off, and a toast says it will not run
 - **Leads to:** [Alarm schedule editor](#securityschedule-dialog-alarm-schedule-editor) (a schedule row or Add schedule)
 
 ### `security.schedule-dialog` Alarm schedule editor

@@ -27,7 +27,9 @@ import { icon } from './_vendored/icons/icons.js';
 import { createPoller } from './poll.js';
 import { friendlyError } from './format.js';
 import { denseListEditor } from './dense-editor.js';
-import { rowSummary, rowTail, scheduleEntry, scheduleFields } from './schedule-editor.js';
+import {
+  lateOneOffNotice, rowSummary, rowTail, scheduleEntry, scheduleFields,
+} from './schedule-editor.js';
 import { rowEl } from './row.js';
 import { sheet } from './sheet.js';
 import { renderNextUpNote } from './home.js';
@@ -119,6 +121,7 @@ const alarmEditor = denseListEditor({
     message: 'This wake alarm will be removed permanently.',
   },
   toasts: { saved: 'Wake alarms saved', failed: "Couldn't save wake alarms" },
+  notice: lateOneOffNotice,
   defaults: alarmDefaults,
   stage: function (source) {
     return { ...source, days: source.days.slice() };

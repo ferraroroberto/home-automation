@@ -194,6 +194,37 @@ def _one_off_and_next_run(
     expect(rows.nth(0).locator(".action-row-meta-text")).to_contain_text("Down · Once · ")
 
 
+def _late_one_off_says_why_it_will_not_run(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable, mock_tuya: Callable,
+) -> None:
+    """The server answers with a late one-off switched off, and the
+    open sheet says why on its own toast (the page's would be under it)."""
+    _boot(page, base_url, sample_units, mock_api, mock_energy, mock_tuya, [])
+
+    def switch_off(route: Route) -> None:
+        if route.request.method != "PUT":
+            route.fallback()
+            return
+        entries = [{**e, "enabled": False} for e in route.request.post_data_json["entries"]]
+        route.fulfill(status=200, content_type="application/json",
+                      body=json.dumps({"enabled": False, "count": 0, "entries": entries}))
+
+    page.route("**/api/blinds/schedules", switch_off)
+    _open_schedule_sheet(page)
+    page.locator("#blindScheduleAdd").click()
+    page.locator("#blindScheduleOnce").click()
+    page.locator("#blindScheduleDate").fill("2020-01-02")
+    page.locator("#blindScheduleSave").click()
+
+    expect(page.locator("#blindScheduleDialog")).to_be_hidden()
+    notice = page.locator("#blindSchedulesSheet .sheet-toast")
+    expect(notice).to_contain_text("has already passed: saved switched off, so it will not run")
+    expect(notice).to_be_in_viewport()
+    expect(page.locator("#blindSchedules .toggle")).to_have_attribute("aria-checked", "false")
+    assert_no_horizontal_overflow(page)
+
+
 def _blinds_follow_alarm_switch_saves(
     page: Page, base_url: str, sample_units: List[Dict],
     mock_api: Callable, mock_energy: Callable, mock_tuya: Callable,
@@ -253,12 +284,13 @@ def _schedule_row_text_is_flush_with_the_sheet_content_edge(
 def test_blind_schedules(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
-    """Blind schedules: list and add, row tap vs switch, one-off and next run, follow-alarm switch, row text inset."""
+    """Blind schedules: list and add, row tap vs switch, one-off and next run, late one-off notice, follow-alarm switch, row text inset."""
     run_flow(
         request, page, base_url,
         _blind_schedule_lists_and_adds_an_entry,
         _schedule_row_tap_opens_editor_and_switch_does_not,
         _one_off_and_next_run,
+        _late_one_off_says_why_it_will_not_run,
         _blinds_follow_alarm_switch_saves,
         _schedule_row_text_is_flush_with_the_sheet_content_edge,
     )

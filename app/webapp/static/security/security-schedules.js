@@ -19,7 +19,7 @@ import { rowEl } from '../row.js';
 import { friendlyError } from '../format.js';
 import { DAYS } from '../days.js';
 import {
-  dateWords, nextRun, rowSummary, rowTail, scheduleEntry, scheduleFields,
+  dateWords, lateOneOffNotice, nextRun, rowSummary, rowTail, scheduleEntry, scheduleFields,
 } from '../schedule-editor.js';
 
 function scheduleDefaults() {
@@ -117,6 +117,7 @@ const scheduleEditor = denseListEditor({
     message: 'This schedule will be removed permanently.',
   },
   toasts: { saved: 'Schedules saved', failed: "Couldn't save schedules" },
+  notice: lateOneOffNotice,
   defaults: scheduleDefaults,
   stage: function (source) {
     return { ...source, days: source.days.slice() };

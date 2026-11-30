@@ -402,6 +402,8 @@ def fired(monkeypatch, tmp_path):
 
     monkeypatch.setattr(store, "SCHEDULES_PATH", tmp_path / "security_schedules.json")
     monkeypatch.setattr(engine, "_apply_schedule", apply)
+    # Saves are judged before the dated runs below, so none of them is late.
+    monkeypatch.setattr("src._schedule_store.home_now", lambda: datetime(2026, 6, 1))
     return calls
 
 

@@ -105,6 +105,8 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """A fake house: two blinds, a presence roster, a schedule file, a recorder."""
     path = tmp_path / "blind_schedules.json"
     monkeypatch.setattr(B, "SCHEDULES_PATH", path)
+    # Saves are judged before the dated runs below, so none of them is late.
+    monkeypatch.setattr("src._schedule_store.home_now", lambda: datetime(2026, 10, 1))
     house = SimpleNamespace(people={"p1": "home"}, moves=[], path=path)
 
     async def _move(action, targets):

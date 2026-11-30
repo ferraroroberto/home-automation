@@ -486,8 +486,7 @@ async def get_schedule(unit_id: str) -> Dict[str, Any]:
 async def update_schedule(unit_id: str, request: Request) -> Dict[str, Any]:
     try:
         body = await request.json()
-        entries = _coerce_schedule_entries(body)
-        set_schedules(unit_id, entries)
+        entries = set_schedules(unit_id, _coerce_schedule_entries(body))
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001

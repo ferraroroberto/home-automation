@@ -12,7 +12,9 @@ import { buildToggle } from '../toggle.js';
 import { rowEl } from '../row.js';
 import { denseListEditor } from '../dense-editor.js';
 import { ALL_DAYS } from '../days.js';
-import { rowSummary, rowTail, scheduleEntry, scheduleFields } from '../schedule-editor.js';
+import {
+  lateOneOffNotice, rowSummary, rowTail, scheduleEntry, scheduleFields,
+} from '../schedule-editor.js';
 import { fmtTempShort, optionLabel, modeLabel, scheduleCount } from './unit-format.js';
 import { unitById, fillSelect, numOrNull } from './unit-fields.js';
 
@@ -161,6 +163,7 @@ const scheduleEditor = denseListEditor({
     message: 'This schedule will be removed permanently.',
   },
   toasts: { saved: 'Schedules saved', failed: "Couldn't save schedules" },
+  notice: lateOneOffNotice,
   defaults: scheduleDefaults,
   getEntries: function () { return currentScheduleEntries; },
   setEntries: function (entries) { currentScheduleEntries = entries; },
