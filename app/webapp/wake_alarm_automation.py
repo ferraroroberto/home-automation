@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional, Set
 
@@ -25,14 +25,14 @@ from dotenv import load_dotenv
 
 from app.webapp._env import _env_bool, _env_int
 from app.webapp._task_loop import run_loop
-from src._schedule_store import DailyFireLatch, FireLatchPolicy
+from src._schedule_store import DailyFireLatch, FireLatchPolicy, run_due_entries
 from src.activity_log import append_activity
+from src.local_time import HOME_TZ, to_home_wall
 from src.notify_config import build_alarm_notifier, notify_best_effort
 from src.wake_alarms import (
     WakeAlarmEntry,
     load_wake_alarms,
-    save_wake_alarms,
-    wake_alarm_due,
+    spend_wake_one_off,
 )
 from src.wake_timers import WakeTimerEntry, mark_expired
 
@@ -60,6 +60,7 @@ FIRE_LATCH_POLICY = FireLatchPolicy(
     file_name="wake_alarm_last_fire.json",
     window="grace",
     mark_before_fire=True,
+    look_back=True,
 )
 
 
@@ -126,29 +127,17 @@ async def test_fire_alarm(alarm_id: str) -> bool:
 
 
 async def tick(config: WakeAlarmConfig, state: _EngineState, now: Optional[datetime] = None) -> None:
-    """Fire every due alarm at most once per local date; expire due timers."""
+    """Fire every due alarm at most once per run date; expire due timers."""
 
-    instant = now or datetime.now()
-    today = instant.strftime("%Y-%m-%d")
-
-    alarms = load_wake_alarms()
-    updated = False
-    next_alarms = []
-    for entry in alarms:
-        due = entry.enabled and wake_alarm_due(entry, instant, config.fire_grace_s)
-        if entry.enabled:
-            state.latch.note_window(entry.id, today, due)
-        if due and not state.latch.fired(entry.id, today):
-            try:
-                await state.latch.fire_once(entry.id, today, lambda e=entry: _fire_alarm(e))
-            except Exception as exc:  # noqa: BLE001 — never kill the loop
-                logger.warning("⚠️ Wake alarm fire failed for %s: %s", entry.id, exc)
-            if entry.date:  # one-shot — disable after firing
-                entry = replace(entry, enabled=False)
-                updated = True
-        next_alarms.append(entry)
-    if updated:
-        save_wake_alarms(next_alarms)
+    instant = to_home_wall(now or datetime.now(HOME_TZ))
+    await run_due_entries(
+        load_wake_alarms(),
+        instant,
+        state.latch,
+        config.fire_grace_s,
+        fire=_fire_alarm,
+        spend=spend_wake_one_off,
+    )
 
     for timer in mark_expired(instant.timestamp()):
         try:

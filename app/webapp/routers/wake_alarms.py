@@ -17,19 +17,20 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app.webapp.routers._helpers import _json_body
+from app.webapp.routers._helpers import _entry_payload, _json_body
 from app.webapp.wake_alarm_automation import (
     dismiss_alarm,
     ringing_alarm_ids,
     test_fire_alarm,
 )
+from src.local_time import HOME_TZ
 from src.wake_alarms import (
     describe_alarm,
     load_wake_alarms,
-    next_fire,
     parse_spoken_alarm,
     set_wake_alarms,
     soonest_enabled,
+    upcoming,
 )
 from src.wake_timers import cancel_timer, create_timer, list_timers
 
@@ -40,12 +41,13 @@ router = APIRouter()
 
 def _alarms_payload(entries: List[Any]) -> Dict[str, Any]:
     ringing = ringing_alarm_ids()
+    now = datetime.now(HOME_TZ)
     active = [entry for entry in entries if entry.enabled]
     return {
         "enabled": bool(active),
         "count": len(active),
         "entries": [
-            {**asdict(entry), "ringing": entry.id in ringing} for entry in entries
+            {**_entry_payload(entry, now), "ringing": entry.id in ringing} for entry in entries
         ],
     }
 
@@ -104,7 +106,7 @@ async def voice_set_wake_alarm(
     """
 
     lang = _norm_lang(lang)
-    parsed = parse_spoken_alarm(payload.phrase, datetime.now(), lang=lang)
+    parsed = parse_spoken_alarm(payload.phrase, datetime.now(HOME_TZ), lang=lang)
     if parsed is None:
         speech = (
             "Perdona, no he entendido la hora para esa alarma."
@@ -141,7 +143,7 @@ async def voice_list_wake_alarms(lang: str = "en") -> Dict[str, Any]:
     """A spoken summary of the enabled wake alarms (HA "what wake alarms…")."""
 
     lang = _norm_lang(lang)
-    entries = [entry for entry in load_wake_alarms() if entry.enabled]
+    entries = upcoming(load_wake_alarms(), datetime.now(HOME_TZ))
     if not entries:
         speech = (
             "No tienes ninguna alarma configurada."
@@ -149,7 +151,6 @@ async def voice_list_wake_alarms(lang: str = "en") -> Dict[str, Any]:
             else "You have no wake alarms set."
         )
         return {"count": 0, "speech": speech}
-    entries.sort(key=lambda entry: next_fire(entry, datetime.now()))
     parts = [describe_alarm(entry, lang=lang) for entry in entries]
     if len(parts) == 1:
         body = parts[0]
@@ -173,7 +174,7 @@ async def voice_cancel_wake_alarm(lang: str = "en") -> Dict[str, Any]:
     lang = _norm_lang(lang)
     try:
         current = load_wake_alarms()
-        target = soonest_enabled(current, datetime.now())
+        target = soonest_enabled(current, datetime.now(HOME_TZ))
         if target is None:
             speech = (
                 "No tienes alarmas que cancelar."

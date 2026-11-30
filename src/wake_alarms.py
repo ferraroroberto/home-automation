@@ -10,24 +10,24 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src._schedule_store import (
-    clean_date,
-    clean_days,
-    clean_time,
+    DAYS,
+    ScheduleCore,
+    clean_core,
+    clean_entry_list,
     load_entry_list,
-    safe_id,
+    next_fire,
     save_entry_list,
+    spend_one_off,
 )
 from src._spoken_time import speak_clock, speak_day
 
 _CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 WAKE_ALARMS_PATH = _CONFIG_DIR / "wake_alarms.json"
-
-DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri")
 _WEEKEND = ("sat", "sun")
@@ -38,35 +38,19 @@ _DAY_FULL = {
 
 
 @dataclass(frozen=True)
-class WakeAlarmEntry:
-    """One wake-alarm entry — recurring (``days``) or one-shot (``date``).
+class WakeAlarmEntry(ScheduleCore):
+    """One wake-alarm entry, recurring or one-shot: ring with ``label``."""
 
-    ``date`` takes precedence when set: the alarm fires once on that local
-    date, then the caller (the background loop) disables it. Otherwise it
-    recurs weekly on ``days`` (defaults to every day when empty).
-    """
-
-    id: str
-    label: str = ""
-    enabled: bool = True
     time: str = "07:00"
-    days: List[str] | None = None
-    date: Optional[str] = None
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "days", list(self.days or DAYS))
+    label: str = ""
 
 
 def clean_entry(raw: dict, fallback_id: str) -> WakeAlarmEntry:
     """Coerce untrusted JSON/API data into a wake-alarm entry."""
 
     return WakeAlarmEntry(
-        id=safe_id(raw.get("id"), fallback_id),
+        **clean_core(raw, fallback_id, "07:00"),
         label=str(raw.get("label") or "").strip()[:80],
-        enabled=raw.get("enabled") is not False,
-        time=clean_time(raw.get("time"), "07:00"),
-        days=clean_days(raw.get("days")),
-        date=clean_date(raw.get("date")),
     )
 
 
@@ -87,60 +71,32 @@ def save_wake_alarms(entries: List[WakeAlarmEntry], path: Optional[Path] = None)
 def set_wake_alarms(raw_entries: List[dict], path: Optional[Path] = None) -> List[WakeAlarmEntry]:
     """Replace the wake-alarm list with normalized entries and return it."""
 
-    entries = [
-        clean_entry(item, f"alarm-{idx}")
-        for idx, item in enumerate(raw_entries, start=1)
-        if isinstance(item, dict)
-    ]
+    entries = clean_entry_list(raw_entries, clean_entry, "alarm")
     save_wake_alarms(entries, path)
     return entries
 
 
-def wake_alarm_due(entry: WakeAlarmEntry, now: datetime, grace_s: int) -> bool:
-    """True when ``now`` is inside this entry's local fire window."""
+def spend_wake_one_off(fired: WakeAlarmEntry) -> None:
+    """Switch off the one-shot ``fired``, unless it changed since it was read."""
 
-    hour, minute = (int(part) for part in entry.time.split(":", 1))
-    candidate_days = (now, now - timedelta(days=1))
-    if entry.date:
-        for schedule_day in candidate_days:
-            if schedule_day.strftime("%Y-%m-%d") != entry.date:
-                continue
-            fire_at = schedule_day.replace(hour=hour, minute=minute, second=0, microsecond=0)
-            delta = (now - fire_at).total_seconds()
-            if 0 <= delta < grace_s:
-                return True
-        return False
-    days = set(entry.days or [])
-    for schedule_day in candidate_days:
-        if schedule_day.strftime("%a").lower()[:3] not in days:
-            continue
-        fire_at = schedule_day.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        delta = (now - fire_at).total_seconds()
-        if 0 <= delta < grace_s:
-            return True
-    return False
+    updated = spend_one_off(load_wake_alarms(), fired)
+    if updated is not None:
+        save_wake_alarms(updated)
 
 
 # --------------------------------------------------------------------------- #
 # Next-occurrence helpers (voice "cancel my wake alarm" targets the soonest)
 # --------------------------------------------------------------------------- #
-def next_fire(entry: WakeAlarmEntry, now: datetime) -> datetime:
-    """Return the next local datetime this entry fires (its date/time for a
-    one-shot; the next matching weekday-at-time for a recurring entry)."""
+_NEVER = datetime.max.replace(tzinfo=timezone.utc)
 
-    hour, minute = (int(part) for part in entry.time.split(":", 1))
-    if entry.date:
-        base = datetime.strptime(entry.date, "%Y-%m-%d")
-        cand = base.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        return cand if cand >= now else datetime.max
-    days = set(entry.days or DAYS)
-    for offset in range(8):
-        cand = (now + timedelta(days=offset)).replace(
-            hour=hour, minute=minute, second=0, microsecond=0
-        )
-        if cand.strftime("%a").lower()[:3] in days and cand >= now:
-            return cand
-    return now  # unreachable for a well-formed entry, but never raise
+
+def upcoming(entries: List[WakeAlarmEntry], now: datetime) -> List[WakeAlarmEntry]:
+    """The enabled entries, soonest first; one with no run left comes last."""
+
+    return sorted(
+        (entry for entry in entries if entry.enabled),
+        key=lambda entry: next_fire(entry, now) or _NEVER,
+    )
 
 
 def soonest_enabled(
@@ -148,10 +104,7 @@ def soonest_enabled(
 ) -> Optional[WakeAlarmEntry]:
     """The enabled entry that fires next, or ``None`` when none are enabled."""
 
-    enabled = [entry for entry in entries if entry.enabled]
-    if not enabled:
-        return None
-    return min(enabled, key=lambda entry: next_fire(entry, now))
+    return next(iter(upcoming(entries, now)), None)
 
 
 def describe_alarm(entry: WakeAlarmEntry, lang: str = "en") -> str:

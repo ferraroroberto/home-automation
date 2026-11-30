@@ -39,6 +39,9 @@ def test_wake_alarms_round_trip(client: TestClient, monkeypatch, tmp_path) -> No
 
     reread = client.get("/api/wake-alarms").json()
     assert reread["entries"][1]["date"] == "2026-08-12"
+    # The next run is worked out on read: home wall time, none for a past date.
+    assert reread["entries"][0]["next_fire"][10:16] == "T07:00"
+    assert reread["entries"][1]["next_fire"] is None
 
 
 def test_wake_alarms_rejects_non_list(client: TestClient, monkeypatch, tmp_path) -> None:

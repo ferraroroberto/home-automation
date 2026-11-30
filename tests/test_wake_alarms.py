@@ -3,17 +3,18 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime
 
+from src import wake_alarms as store
+from src._schedule_store import DAYS, due_occurrence, next_fire
+from src.local_time import HOME_TZ
 from src.wake_alarms import (
-    DAYS,
     WakeAlarmEntry,
     clean_entry,
     describe_alarm,
     load_wake_alarms,
-    next_fire,
     parse_spoken_alarm,
     set_wake_alarms,
     soonest_enabled,
-    wake_alarm_due,
+    upcoming,
 )
 from src.wake_timers import cancel_timer, create_timer, list_timers, mark_expired
 
@@ -62,43 +63,40 @@ def test_wake_alarm_invalid_date_falls_back_to_recurring(tmp_path) -> None:
     assert entries[0].days == list(DAYS)
 
 
-def test_wake_alarm_due_respects_weekday_and_grace() -> None:
-    entry = WakeAlarmEntry(id="wake", time="07:00", days=["mon", "tue"])
+def test_wake_alarm_due_window() -> None:
+    import app.webapp.wake_alarm_automation as engine
 
-    assert wake_alarm_due(entry, datetime(2026, 6, 22, 7, 0, 30), 120) is True
-    assert wake_alarm_due(entry, datetime(2026, 6, 22, 7, 3, 0), 120) is False
-    assert wake_alarm_due(entry, datetime(2026, 6, 24, 7, 0, 30), 120) is False  # wrong weekday
+    def due(entry: WakeAlarmEntry, *when: int):
+        return due_occurrence(entry, datetime(*when), engine.FIRE_LATCH_POLICY, 120)
 
+    wake = WakeAlarmEntry(id="wake", time="07:00", days=["mon", "tue"])
+    assert due(wake, 2026, 6, 22, 7, 0, 30) == "2026-06-22"
+    assert due(wake, 2026, 6, 22, 7, 3, 0) is None
+    assert due(wake, 2026, 6, 24, 7, 0, 30) is None  # wrong weekday
 
-def test_wake_alarm_due_catches_late_night_window_after_midnight() -> None:
-    entry = WakeAlarmEntry(id="bedtime", time="23:59", days=["fri"])
+    bedtime = WakeAlarmEntry(id="bedtime", time="23:59", days=["fri"])
+    assert due(bedtime, 2026, 7, 4, 0, 0, 30) == "2026-07-03"
+    assert due(bedtime, 2026, 7, 4, 0, 1, 1) is None
 
-    assert wake_alarm_due(entry, datetime(2026, 7, 4, 0, 0, 30), 120) is True
-    assert wake_alarm_due(entry, datetime(2026, 7, 4, 0, 1, 1), 120) is False
-
-
-def test_wake_alarm_due_one_shot_ignores_days() -> None:
-    entry = WakeAlarmEntry(id="once", time="05:30", days=["mon"], date="2026-08-12")
-
-    assert wake_alarm_due(entry, datetime(2026, 8, 12, 5, 30, 10), 120) is True
-    assert wake_alarm_due(entry, datetime(2026, 8, 13, 5, 30, 10), 120) is False  # wrong date
-    assert wake_alarm_due(entry, datetime(2026, 8, 5, 5, 30, 10), 120) is False  # not mon-only path
+    once = WakeAlarmEntry(id="once", time="05:30", days=["mon"], date="2026-08-12")
+    assert due(once, 2026, 8, 12, 5, 30, 10) == "2026-08-12"
+    assert due(once, 2026, 8, 13, 5, 30, 10) is None
+    assert due(once, 2026, 8, 5, 5, 30, 10) is None
 
 
-def test_wake_alarm_tick_fires_once_and_disables_one_shot(monkeypatch) -> None:
+def test_wake_alarm_tick_fires_once_and_disables_one_shot(monkeypatch, tmp_path) -> None:
     import app.webapp.wake_alarm_automation as engine
 
     recurring = WakeAlarmEntry(id="daily", time="07:00", days=["mon"])
     one_shot = WakeAlarmEntry(id="once", time="07:00", days=["mon"], date="2026-06-22")
-    saved: list = []
     notified: list = []
 
     class _FakeNotifier:
         def send_text(self, message: str) -> None:
             notified.append(message)
 
-    monkeypatch.setattr(engine, "load_wake_alarms", lambda: [recurring, one_shot])
-    monkeypatch.setattr(engine, "save_wake_alarms", lambda entries: saved.append(entries))
+    monkeypatch.setattr(store, "WAKE_ALARMS_PATH", tmp_path / "wake_alarms.json")
+    store.save_wake_alarms([recurring, one_shot])
     monkeypatch.setattr(engine, "build_alarm_notifier", lambda: _FakeNotifier())
 
     config = engine.WakeAlarmConfig(enabled=True, poll_interval_s=15)
@@ -113,13 +111,25 @@ def test_wake_alarm_tick_fires_once_and_disables_one_shot(monkeypatch) -> None:
         assert state.latch.days == {"daily": "2026-06-22", "once": "2026-06-22"}
         assert {"daily", "once"} <= engine.ringing_alarm_ids()
         # Only the one-shot entry got persisted back disabled; recurring is untouched.
-        assert len(saved) == 1
-        saved_ids = {e.id: e.enabled for e in saved[0]}
-        assert saved_ids["once"] is False
-        assert saved_ids["daily"] is True
+        assert {e.id: e.enabled for e in load_wake_alarms()} == {"daily": True, "once": False}
     finally:
         engine.dismiss_alarm("daily")
         engine.dismiss_alarm("once")
+
+
+def test_a_one_shot_whose_ring_failed_is_spent_on_the_same_tick(monkeypatch, tmp_path) -> None:
+    import app.webapp.wake_alarm_automation as engine
+
+    async def broken(_entry) -> None:
+        raise RuntimeError("notify down")
+
+    monkeypatch.setattr(store, "WAKE_ALARMS_PATH", tmp_path / "wake_alarms.json")
+    monkeypatch.setattr(engine, "_fire_alarm", broken)
+    set_wake_alarms([{"id": "once", "time": "07:00", "date": "2026-06-22"}])
+    asyncio.run(
+        engine.tick(engine.WakeAlarmConfig(), engine._EngineState(), datetime(2026, 6, 22, 7, 0, 10))
+    )
+    assert load_wake_alarms()[0].enabled is False
 
 
 def test_dismiss_alarm_clears_ringing_state(monkeypatch) -> None:
@@ -199,13 +209,13 @@ def test_parse_spoken_alarm_rejects_timeless_phrase() -> None:
 def test_next_fire_recurring_and_one_shot() -> None:
     # Wednesday now; a Friday alarm fires this coming Friday.
     friday = WakeAlarmEntry(id="f", time="07:00", days=["fri"])
-    assert next_fire(friday, _NOW) == datetime(2026, 7, 3, 7, 0)
+    assert next_fire(friday, _NOW) == datetime(2026, 7, 3, 7, 0, tzinfo=HOME_TZ)
     # Today at a later hour still counts as today.
     later = WakeAlarmEntry(id="l", time="10:00", days=["wed"])
-    assert next_fire(later, _NOW) == datetime(2026, 7, 1, 10, 0)
+    assert next_fire(later, _NOW) == datetime(2026, 7, 1, 10, 0, tzinfo=HOME_TZ)
     # A one-shot fires on its own date.
     once = WakeAlarmEntry(id="o", time="05:30", date="2026-08-12")
-    assert next_fire(once, _NOW) == datetime(2026, 8, 12, 5, 30)
+    assert next_fire(once, _NOW) == datetime(2026, 8, 12, 5, 30, tzinfo=HOME_TZ)
 
 
 def test_soonest_enabled_picks_earliest_and_skips_disabled() -> None:
@@ -226,7 +236,7 @@ def test_soonest_enabled_ignores_past_one_shot() -> None:
         WakeAlarmEntry(id="future", time="08:00", date="2026-07-02"),
     ]
 
-    assert next_fire(entries[0], _NOW) == datetime.max
+    assert [e.id for e in upcoming(entries, _NOW)] == ["recurring", "future", "expired"]
     assert soonest_enabled(entries, _NOW).id == "recurring"
 
 

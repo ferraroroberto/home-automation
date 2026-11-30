@@ -274,7 +274,6 @@ def wake_world(monkeypatch: pytest.MonkeyPatch):
             raise RuntimeError("notify down")
 
     monkeypatch.setattr(wake, "load_wake_alarms", lambda: [entry])
-    monkeypatch.setattr(wake, "save_wake_alarms", lambda _entries: None)
     monkeypatch.setattr(wake, "_fire_alarm", _fire)
     monkeypatch.setattr(wake, "mark_expired", lambda _ts: [])
     return world
