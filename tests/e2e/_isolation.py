@@ -9,7 +9,7 @@ server has stopped. The server also runs with mDNS discovery switched off
 (:func:`block_lan_discovery`): lights and circuit meters are found with no
 configuration at all. A test process itself reads the checkout's config (its port),
 so ``tests/conftest.py`` holds it with :func:`watch_writes` to changing none of
-those files.
+those files, and with :func:`watch_off_host` to reaching nothing off this machine.
 
 Stdlib and python-dotenv only at module level: the hook has to be installed
 before any app module is imported.
@@ -17,6 +17,8 @@ before any app module is imported.
 
 from __future__ import annotations
 
+import functools
+import ipaddress
 import os
 import re
 import shutil
@@ -121,6 +123,67 @@ def watch_writes(root: Path = _REPO_ROOT) -> List[str]:
     changes: List[str] = []
     _add_hook(changes.append, root, writes_only=True)
     return changes
+
+
+def _is_off_host(host: object) -> bool:
+    """True for a name or address that leads off this machine."""
+    name = host.decode(errors="replace") if isinstance(host, bytes) else host
+    if not isinstance(name, str) or name in ("", "localhost"):
+        return False
+    try:
+        address = ipaddress.ip_address(name.split("%")[0])
+    except ValueError:
+        return True  # any other name takes a resolver to find
+    return not (address.is_loopback or address.is_unspecified)
+
+
+def _watch_proactor(check: Callable[[str, tuple], None]) -> None:
+    """Hold Windows' asyncio to ``check``: its overlapped I/O raises no audit event."""
+    from asyncio.windows_events import IocpProactor
+
+    connect, sendto = IocpProactor.connect, IocpProactor.sendto
+
+    def checked_connect(self, conn, address):
+        check("asyncio.connect", address)
+        return connect(self, conn, address)
+
+    def checked_sendto(self, conn, buf, flags=0, addr=None):
+        if addr is not None:
+            check("asyncio.sendto", addr)
+        return sendto(self, conn, buf, flags, addr)
+
+    IocpProactor.connect, IocpProactor.sendto = checked_connect, checked_sendto
+
+
+@functools.cache
+def watch_off_host() -> List[str]:
+    """Refuse this process's connections, datagrams and lookups that leave the machine.
+
+    Returns the list each refusal is noted in, by event and port and never by
+    address. The caller has to fail on that list: product code reads a refused
+    device as unreachable and carries on. Never removed, and installed once: a
+    conftest imported a second time gets the same list. Child processes are not
+    watched.
+    """
+    attempts: List[str] = []
+
+    def check(event: str, address: tuple) -> None:
+        host, port = address[0], address[1]
+        if _is_off_host(host):
+            attempts.append(f"{event} port {port}")
+            raise OSError(f"{event} refused: tests stay on this machine")
+
+    def hook(event: str, args: tuple) -> None:
+        if event in ("socket.connect", "socket.sendto", "socket.sendmsg"):
+            if isinstance(args[1], tuple):  # not a Unix path, nor a connected send
+                check(event, args[1])
+        elif event == "socket.getaddrinfo":
+            check(event, args[:2])
+
+    sys.addaudithook(hook)
+    if sys.platform == "win32":
+        _watch_proactor(check)
+    return attempts
 
 
 def block_lan_discovery() -> None:
