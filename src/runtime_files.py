@@ -1,4 +1,4 @@
-"""Guarded writes for paths a caller names.
+"""Where runtime files live, and guarded writes for paths a caller names.
 
 Runtime output (state, caches, logs, databases) lives in the gitignored
 ``config/``, ``webapp/`` and ``logs/`` folders at the repo root or beside the
@@ -8,17 +8,32 @@ goes through this module, which resolves the path and raises
 :class:`RuntimeWriteRefused` when it falls under one of :data:`CODE_FOLDERS`.
 The check runs on every call, so the guarantee holds at runtime instead of
 being asserted in a comment.
+
+:data:`CONFIG_DIR` and :data:`DEVICES_PATH` are where every store takes its
+default path from: the checkout's ``config/`` and root ``devices.json``, or the
+folder ``HOME_AUTOMATION_CONFIG_DIR`` names, so a disposable instance (the
+browser suite's, the design-review walk's) reads and writes none of the
+household's files. ``.env`` is not resolved here: that same instance switches
+``load_dotenv`` off with python-dotenv's ``PYTHON_DOTENV_DISABLED``. Both are
+resolved at import, so the variable is set before the process starts.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 from typing import IO, Any, Union
 
 logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+CONFIG_DIR_ENV = "HOME_AUTOMATION_CONFIG_DIR"
+_CONFIG_OVERRIDE = os.environ.get(CONFIG_DIR_ENV, "").strip()
+CONFIG_DIR = Path(_CONFIG_OVERRIDE) if _CONFIG_OVERRIDE else REPO_ROOT / "config"
+# The TinyTuya capture sits at the checkout root, not under config/.
+DEVICES_PATH = (CONFIG_DIR if _CONFIG_OVERRIDE else REPO_ROOT) / "devices.json"
 
 #: The ``code_folders`` of ``.fleet.toml`` ``[runtime_write_ratchet]``; a test keeps the two equal.
 CODE_FOLDERS = ("src", "app", "scripts", "assets")

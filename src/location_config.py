@@ -22,12 +22,11 @@ from pathlib import Path
 from typing import Optional
 
 from src._atomic_json import write_json_atomic
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger("melcloud.location_config")
 
-DEFAULT_CONFIG_PATH = (
-    Path(__file__).resolve().parent.parent / "config" / "location.json"
-)
+DEFAULT_CONFIG_PATH = CONFIG_DIR / "location.json"
 
 
 @dataclass

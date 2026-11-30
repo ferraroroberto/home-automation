@@ -32,6 +32,7 @@ import aiohttp
 from dotenv import load_dotenv
 
 from src._atomic_json import write_json_atomic
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger("tesla.auth")
 
@@ -46,7 +47,7 @@ TOKEN_URL = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token"  # noqa:
 SCOPES = "openid offline_access vehicle_device_data vehicle_location"
 PARTNER_SCOPES = "openid vehicle_device_data vehicle_location"
 
-DEFAULT_TOKENS_PATH = Path(__file__).resolve().parents[2] / "config" / "tesla_tokens.json"
+DEFAULT_TOKENS_PATH = CONFIG_DIR / "tesla_tokens.json"
 
 # Refresh this long before the access token's stated expiry, so a token never
 # expires between the check and the request that uses it.

@@ -19,9 +19,9 @@ from src._schedule_store import (
     save_entry_list,
 )
 from src.presence.presence_client import distance_m
+from src.runtime_files import CONFIG_DIR
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-PLACES_PATH = _CONFIG_DIR / "presence_places.json"
+PLACES_PATH = CONFIG_DIR / "presence_places.json"
 
 DEFAULT_RADIUS_M = 150.0
 UNKNOWN_PLACE = "Away — location unknown"

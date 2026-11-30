@@ -13,12 +13,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src._schedule_store import StoreUnreadableError, read_json, save_json
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-_CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
-PUSH_CONFIG_PATH = _CONFIG_DIR / "push_config.json"
-SUBSCRIPTIONS_PATH = _CONFIG_DIR / "push_subscriptions.json"
+PUSH_CONFIG_PATH = CONFIG_DIR / "push_config.json"
+SUBSCRIPTIONS_PATH = CONFIG_DIR / "push_subscriptions.json"
 
 # Seconds each Web Push POST may take (connect and read, each). pywebpush's
 # default is no timeout, and send_push is awaited by the alarm-scene and presence

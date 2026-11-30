@@ -18,8 +18,9 @@ _USAGE_PATH = "/api/usage/events"
 def refuse_unstubbed_writes(context: BrowserContext, refused: List[str]) -> None:
     """Answer every write no page stub claimed, so it never reaches the server.
 
-    The disposable instance runs on this checkout's real config and ``.env``,
-    so a write that reaches it can move a real device or rewrite a config file.
+    The disposable instance has no configuration of the household's, but a write
+    that reaches it could still move a device found without any, and the live
+    tray adopted with ``E2E_LIVE=1`` has all of it.
     A context route sits under every page route: it sees only what no stub
     answered, including what one passed on with ``route.fallback()``. Each
     refused write is recorded in ``refused`` as ``"METHOD /path"``.
@@ -101,8 +102,8 @@ def stub_network_api(page: Page) -> None:
 def stub_tesla_api(page: Page) -> None:
     """Keep the car card hidden unless a test installs ``mock_tesla``.
 
-    ``GET /api/tesla`` only reads the local store, but whether the boot sees a
-    configured car depends on the checkout's ``.env`` and token file; a fixed
+    ``GET /api/tesla`` only reads the local store, but whether the answering app
+    sees a configured car depends on its ``.env`` and token file; a fixed
     not-configured answer keeps every Devices test independent of that.
     """
 
@@ -129,8 +130,8 @@ def stub_scenes_api(page: Page) -> None:
     """Fixed Home scenes, and a run that never reaches the server.
 
     ``POST /api/scenes/{id}`` really moves the blinds, the AC and the alarm, so
-    no browser test may let one through; and the list follows the checkout's
-    ``config/home_scenes.json``, which a fixed answer keeps out of the shots.
+    no browser test may let one through; and the list follows the answering
+    app's ``home_scenes.json``, which a fixed answer keeps out of the shots.
     Tests that run a scene install their own route over this one.
     """
 

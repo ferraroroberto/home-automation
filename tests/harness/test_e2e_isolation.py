@@ -1,0 +1,157 @@
+"""The autobooted webapp must see none of the checkout's live configuration.
+
+Every ``GET`` the browser suite leaves unstubbed is served by the disposable
+instance; on the checkout's own ``config/`` and ``.env`` it would query real
+devices and accounts. The harness's teardown fails a run that touched a live
+file; these tests hold the environment, the watcher and every store's default
+path without a browser, so they run in the gate whatever the diff routes to.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from src._no_window import NO_WINDOW
+from src.runtime_files import CONFIG_DIR_ENV
+from tests.e2e._isolation import checkout_env_names, is_live_file, read_breaches
+from tests.e2e.conftest import _REPO_ROOT, _autoboot_env
+
+# Imports every app module under the harness's environment and reports each
+# module-level path still naming a live file.
+_LIVE_PATHS_SNIPPET = """
+import importlib, json, pkgutil, sys
+from pathlib import Path
+import app.webapp, src
+from tests.e2e._isolation import is_live_file
+
+for package in (src, app.webapp):
+    for found in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
+        importlib.import_module(found.name)
+
+# The vendored src.password keeps its checkout default and resolves the
+# override per call, so what it resolves to is checked, not the constant.
+from src.password import password_file
+live = ["src.password.password_file()"] if is_live_file(str(password_file())) else []
+exempt = {"src.password.DEFAULT_PATH", "src.automation_owner.DOTENV_PATH"}
+for name, module in list(sys.modules.items()):
+    if name.split(".")[0] not in ("src", "app"):
+        continue
+    for attribute, value in vars(module).items():
+        # DOTENV_PATH is read only once the engines are opted in, never here.
+        if f"{name}.{attribute}" not in exempt and isinstance(value, Path) and is_live_file(str(value)):
+            live.append(f"{name}.{attribute}")
+print(json.dumps(sorted(live)))
+"""
+
+_WATCH_SNIPPET = """
+import sys
+from pathlib import Path
+from tests.e2e._isolation import watch
+
+root, report = Path(sys.argv[1]), Path(sys.argv[2])
+watch(report, root)
+(root / "config" / "tariff.sample.json").read_text()
+(root / ".env").read_text()
+(root / "config" / "new.json").write_text("{}")
+"""
+
+
+_WATCH_WRITES_SNIPPET = """
+import json, os, sys
+from pathlib import Path
+from tests.e2e._isolation import watch_writes
+
+root = Path(sys.argv[1])
+changes = watch_writes(root)
+(root / ".env").read_text()
+(root / "config" / "state.json").read_text()
+(root / "config" / "new.json").write_text("{}")
+os.replace(root / "config" / "new.json", root / "config" / "state.json")
+print(json.dumps([c.replace(os.sep, "/") for c in changes]))
+"""
+
+
+def _run(code: str, env: dict, *args: str) -> str:
+    return subprocess.run(
+        [sys.executable, "-c", code, *args],
+        cwd=str(_REPO_ROOT), env=env, capture_output=True, text=True, check=True,
+        timeout=120, creationflags=NO_WINDOW,
+    ).stdout
+
+
+def test_autoboot_env_hands_over_no_credential_and_no_live_config(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("MELCLOUD_PASSWORD", "inherited")
+    monkeypatch.setenv("RISCO_PIN", "inherited")
+
+    env = _autoboot_env(tmp_path)
+
+    config_dir = Path(env[CONFIG_DIR_ENV])
+    assert config_dir.parent == tmp_path
+    assert env["PYTHON_DOTENV_DISABLED"] == "1"
+    assert env["HOME_AUTOMATION_NO_ACTUATE"] == "1"
+    leaked = [n for n in checkout_env_names() if env.get(n) == "inherited"]
+    assert not leaked and "MELCLOUD_PASSWORD" not in env and "RISCO_PIN" not in env
+    samples = {p.name.replace(".sample", "") for p in (_REPO_ROOT / "config").glob("*.sample.json")}
+    assert {p.name for p in config_dir.iterdir()} == samples
+
+
+def test_no_app_module_defaults_to_a_live_file_under_the_autoboot_env(tmp_path: Path) -> None:
+    """A new store that builds its own ``config/`` path fails here by name."""
+    live = json.loads(_run(_LIVE_PATHS_SNIPPET, _autoboot_env(tmp_path)))
+
+    assert live == [], f"take these from src.runtime_files.CONFIG_DIR: {live}"
+
+
+def test_the_watcher_reports_live_files_only(tmp_path: Path) -> None:
+    root, report = tmp_path / "checkout", tmp_path / "report.log"
+    (root / "config").mkdir(parents=True)
+    (root / "config" / "tariff.sample.json").write_text("{}")
+    (root / ".env").write_text("")
+
+    _run(_WATCH_SNIPPET, _autoboot_env(tmp_path / "run"), str(root), str(report))
+
+    touched = {line.split(" ", 1)[1].replace("\\", "/") for line in read_breaches(report)}
+    assert touched == {".env", "config/new.json"}
+
+
+def test_the_write_watch_reports_changes_and_lets_reads_pass(tmp_path: Path) -> None:
+    root = tmp_path / "checkout"
+    (root / "config").mkdir(parents=True)
+    (root / "config" / "state.json").write_text("{}")
+    (root / ".env").write_text("")
+
+    changes = json.loads(_run(_WATCH_WRITES_SNIPPET, _autoboot_env(tmp_path / "run"), str(root)))
+
+    assert changes == [
+        "open config/new.json", "os.rename config/new.json", "os.rename config/state.json",
+    ]
+
+
+def test_a_missing_watch_report_is_not_a_pass(tmp_path: Path) -> None:
+    with pytest.raises(RuntimeError, match="NOT CONFIRMED"):
+        read_breaches(tmp_path / "never-written.log")
+
+
+@pytest.mark.parametrize(
+    ("name", "live"),
+    [
+        (".env", True),
+        (".env.bak-1", True),
+        (".env.example", False),
+        ("devices.json", True),
+        ("config/webapp_config.json", True),
+        ("config/.automation-owner.lock", True),
+        ("config/webapp_config.sample.json", False),
+        ("config", False),
+        ("app/webapp/server.py", False),
+    ],
+)
+def test_which_checkout_files_count_as_live(name: str, live: bool) -> None:
+    assert is_live_file(str(_REPO_ROOT / name)) is live

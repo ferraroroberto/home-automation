@@ -29,9 +29,9 @@ from src._schedule_store import (
     safe_id,
     save_entry_list,
 )
+from src.runtime_files import CONFIG_DIR
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-PAIRINGS_PATH = _CONFIG_DIR / "alarm_scene_pairings.json"
+PAIRINGS_PATH = CONFIG_DIR / "alarm_scene_pairings.json"
 
 
 @dataclass(frozen=True)

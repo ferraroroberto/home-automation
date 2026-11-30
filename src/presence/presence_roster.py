@@ -30,10 +30,11 @@ from pathlib import Path
 from typing import Iterable, Optional, Tuple
 
 from src._schedule_store import read_json, save_json
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "presence_roster.json"
+DEFAULT_PATH = CONFIG_DIR / "presence_roster.json"
 
 
 def roster_path_for(state_path: Optional[Path]) -> Path:

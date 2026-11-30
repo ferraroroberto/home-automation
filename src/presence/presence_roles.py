@@ -14,8 +14,9 @@ from pathlib import Path
 from typing import Dict, Iterable, Optional
 
 from src.devices.display_names import load_display_names, set_display_name
+from src.runtime_files import CONFIG_DIR
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "presence_roles.json"
+DEFAULT_PATH = CONFIG_DIR / "presence_roles.json"
 
 
 def _normalize(text: str) -> str:

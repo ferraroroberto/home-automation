@@ -26,10 +26,11 @@ from dotenv import load_dotenv
 
 from src.notify import Notifier, NotifierError, TelegramConfig, build_notifier
 from src.pools import BACKGROUND, run_in
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger("notify_config")
 
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / "config" / "notify_config.json"
+DEFAULT_PATH = CONFIG_DIR / "notify_config.json"
 
 
 def load_notify_config(path: Optional[Path] = None) -> TelegramConfig:

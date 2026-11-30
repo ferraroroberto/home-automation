@@ -67,12 +67,11 @@ from typing import Any, Dict, List, Optional
 
 from src._atomic_json import write_json_atomic
 from src._schedule_store import read_json
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger("melcloud.pv_system_config")
 
-DEFAULT_CONFIG_PATH = (
-    Path(__file__).resolve().parents[2] / "config" / "pv_system.json"
-)
+DEFAULT_CONFIG_PATH = CONFIG_DIR / "pv_system.json"
 
 
 @dataclass

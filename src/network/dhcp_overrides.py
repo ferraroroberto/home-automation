@@ -21,8 +21,9 @@ from typing import Dict, Optional
 
 from src._mac import normalize_mac
 from src.devices.display_names import load_display_names, set_display_name
+from src.runtime_files import CONFIG_DIR
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "dhcp_overrides.json"
+DEFAULT_PATH = CONFIG_DIR / "dhcp_overrides.json"
 
 
 def load_dhcp_overrides(path: Optional[Path] = None) -> Dict[str, str]:

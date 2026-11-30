@@ -17,8 +17,9 @@ from pathlib import Path
 from typing import Optional
 
 from src._toggle_prefs import load_toggle_prefs, save_toggle_prefs
+from src.runtime_files import CONFIG_DIR
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "speedtest_prefs.json"
+DEFAULT_PATH = CONFIG_DIR / "speedtest_prefs.json"
 
 #: Local hour the nightly test is due (03:00 — nobody is streaming). Fixed on
 #: purpose: the setting is on/off, not a scheduler.

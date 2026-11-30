@@ -18,10 +18,11 @@ from typing import Dict, List, Optional
 
 from src._atomic_json import write_json_atomic
 from src._schedule_store import read_json
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "camera_presets.json"
+DEFAULT_PATH = CONFIG_DIR / "camera_presets.json"
 
 Preset = Dict[str, object]
 

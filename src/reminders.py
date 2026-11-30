@@ -23,9 +23,9 @@ from src._schedule_store import (
     save_entry_list,
 )
 from src._spoken_time import extract_date, extract_time, speak_clock, speak_day
+from src.runtime_files import CONFIG_DIR
 
-_CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
-REMINDERS_PATH = _CONFIG_DIR / "reminders.json"
+REMINDERS_PATH = CONFIG_DIR / "reminders.json"
 
 _TIME_RE = re.compile(r"^\d{2}:\d{2}$")
 

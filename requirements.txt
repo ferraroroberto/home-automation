@@ -16,7 +16,7 @@ tinytuya==1.18.1
 zeroconf>=0.132.0
 
 # Load credentials from .env
-python-dotenv>=1.0.0
+python-dotenv>=1.2.0
 
 # FastAPI + PWA control dashboard (the product)
 fastapi>=0.110.0

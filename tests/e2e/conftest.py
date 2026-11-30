@@ -37,6 +37,12 @@ plugs run through):
   the default mode, reached whenever :8447 isn't occupied (with or
   without ``E2E_LIVE`` set — there's nothing live to adopt).
 
+Whatever it boots, the disposable instance gets a config root of its own (a temp
+folder seeded from the ``config/*.sample.json`` twins), no credential from the
+shell and no ``.env``. It serves under an audit hook (``_isolation``): any touch
+of the checkout's live files by the instance fails the run at teardown. The test
+process is held to changing none of them by ``tests/conftest.py``.
+
 Dual projection: when ``--browser`` isn't passed the suite runs in two
 projections — **Chromium desktop** and **WebKit projected onto an iPhone
 14** (the iOS Mobile Safari engine family), so phone regressions surface
@@ -84,6 +90,7 @@ from playwright.sync_api import Browser, BrowserContext, Playwright, sync_playwr
 from app.webapp.event_loop import LOOP_FACTORY
 from src._no_window import NO_WINDOW
 from src.runtime_data import app_dir_env_var
+from src.runtime_files import CONFIG_DIR_ENV
 from tests._progress_log import note as progress_note
 from tests.e2e._browser_sweep import (
     STATE_WEDGED,
@@ -92,6 +99,7 @@ from tests.e2e._browser_sweep import (
     sweep_browser_helpers,
 )
 from tests.e2e._e2e_live_guard import require_disposable_instance
+from tests.e2e._isolation import checkout_env_names, read_breaches, seed_config_dir
 from tests.e2e._port_pool import pytest_runtest_makereport  # noqa: F401 — relabel hook
 from tests.e2e._port_pool import write_summary as port_pool_summary
 from tests.e2e._shared_context import SharedContexts
@@ -495,13 +503,22 @@ def _autoboot_env(data_dir: Path) -> Dict[str, str]:
     land on the owner's real runtime folder. The per-file ``*_DB_PATH``
     variables in ``_PER_FILE_DB_ENV_VARS`` are dropped from the inherited
     environment because each one outranks the directory variable.
+
+    The instance reads none of the household's configuration: its config root
+    is ``data_dir/config``, seeded here from the committed samples; every name
+    ``.env`` or ``.env.example`` lists is dropped from what it inherits; and
+    ``load_dotenv`` is switched off so the checkout's ``.env`` stays unread.
     """
-    inherited = {
-        k: v for k, v in os.environ.items() if k not in _PER_FILE_DB_ENV_VARS
-    }
+    dropped = _PER_FILE_DB_ENV_VARS | checkout_env_names()
+    inherited = {k: v for k, v in os.environ.items() if k not in dropped}
+    config_dir = seed_config_dir(data_dir / "config")
     return {
         **inherited,
         app_dir_env_var("home-automation"): str(data_dir),
+        CONFIG_DIR_ENV: str(config_dir),
+        # The one store with an override of its own (src/password.py).
+        "APP_PASSWORD_FILE": str(config_dir / "app_password.json"),
+        "PYTHON_DOTENV_DISABLED": "1",
         "PYTHONIOENCODING": "utf-8",
         "PYTHONUTF8": "1",
         # Never let the autobooted webapp hammer the real FusionSolar cloud — the
@@ -576,14 +593,13 @@ def base_url(request: pytest.FixtureRequest) -> Iterator[str]:
     port = _free_tcp_port()
     https = _CERT.exists() and _KEY.exists()
     scheme = "https" if https else "http"
-    cmd = [
-        sys.executable, "-m", "app.webapp.serve",
+    serve_args = [
         "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning",
         "--loop",
         LOOP_FACTORY,
     ]
     if https:
-        cmd += ["--ssl-keyfile", str(_KEY), "--ssl-certfile", str(_CERT)]
+        serve_args += ["--ssl-keyfile", str(_KEY), "--ssl-certfile", str(_CERT)]
 
     logs_dir = _REPO_ROOT / "webapp"
     logs_dir.mkdir(parents=True, exist_ok=True)
@@ -592,6 +608,8 @@ def base_url(request: pytest.FixtureRequest) -> Iterator[str]:
     )
     # Per-run runtime-data folder (#975); removed in the teardown below.
     data_dir = Path(tempfile.mkdtemp(prefix="ha_e2e_data_"))
+    isolation_report = data_dir / "isolation.log"
+    cmd = [sys.executable, "-m", "tests.e2e._isolation", str(isolation_report), *serve_args]
     kwargs: dict = dict(
         cwd=str(_REPO_ROOT), stdout=log_handle, stderr=subprocess.STDOUT,
         env=_autoboot_env(data_dir),
@@ -624,7 +642,14 @@ def base_url(request: pytest.FixtureRequest) -> Iterator[str]:
             log_handle.close()
         except Exception:
             pass
-        shutil.rmtree(data_dir, ignore_errors=True)
+        try:
+            breaches = read_breaches(isolation_report)
+        finally:
+            shutil.rmtree(data_dir, ignore_errors=True)
+    assert not breaches, (
+        "the autobooted webapp touched the checkout's live files -- take each "
+        f"path from src.runtime_files.CONFIG_DIR: {breaches}"
+    )
 
 
 # --------------------------------------------------------------- browser

@@ -42,7 +42,7 @@ _SCREENS = {
 
 
 # Reads the other `mock_*` fixtures leave to the booted app, which answers them
-# from this machine's gitignored config (cameras, reminders, home location), from
+# from its sample config (cameras, reminders, home location), from
 # the internet (weather) or from the checkout itself (build sha). Each is stubbed so the committed shots hold only
 # fixture data and read the same on every machine.
 _MACHINE_STATE = {

@@ -28,9 +28,9 @@ from src._schedule_store import (
     safe_id,
     save_entry_list,
 )
+from src.runtime_files import CONFIG_DIR
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-OVERRIDES_PATH = _CONFIG_DIR / "security_override.json"
+OVERRIDES_PATH = CONFIG_DIR / "security_override.json"
 
 # 1-3 is the only sane range the user asked for — a single retry disables a
 # detector on its very first (possibly genuine) alarm, and beyond 3 defeats

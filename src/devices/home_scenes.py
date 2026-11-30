@@ -20,11 +20,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src._schedule_store import StoreUnreadableError, read_json
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-HOME_SCENES_PATH = _CONFIG_DIR / "home_scenes.json"
+HOME_SCENES_PATH = CONFIG_DIR / "home_scenes.json"
 
 SCENE_IDS = ("leave", "arrive", "night")
 # The blind and alarm vocabularies of src.devices.blind_automation and

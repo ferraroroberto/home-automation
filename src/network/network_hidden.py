@@ -13,13 +13,10 @@ from typing import Optional, Set
 
 from src._mac import normalize_mac
 from src.devices.id_set_store import load_id_set, set_id_member
+from src.runtime_files import CONFIG_DIR
 
-DEVICE_DEFAULT_PATH = (
-    Path(__file__).resolve().parents[2] / "config" / "network_hidden.json"
-)
-WIFI_DEFAULT_PATH = (
-    Path(__file__).resolve().parents[2] / "config" / "network_wifi_hidden.json"
-)
+DEVICE_DEFAULT_PATH = CONFIG_DIR / "network_hidden.json"
+WIFI_DEFAULT_PATH = CONFIG_DIR / "network_wifi_hidden.json"
 
 
 def normalize_wifi_id(bssid: str | None = None, ssid: str | None = None) -> str:

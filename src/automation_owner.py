@@ -38,13 +38,11 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from src.runtime_files import make_dirs, open_runtime
+from src.runtime_files import CONFIG_DIR, make_dirs, open_runtime
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_LOCK_PATH = (
-    Path(__file__).resolve().parent.parent / "config" / ".automation-owner.lock"
-)
+DEFAULT_LOCK_PATH = CONFIG_DIR / ".automation-owner.lock"
 
 # The launcher-set switch. Only the tray's WebappManager and webapp.bat
 # — the two launchers of the live :8447 instance — set it on their child.

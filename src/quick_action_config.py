@@ -20,11 +20,11 @@ from pathlib import Path
 from typing import List, Optional
 
 from src._schedule_store import read_json
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-_CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
-QUICK_ACTIONS_PATH = _CONFIG_DIR / "quick_actions.json"
+QUICK_ACTIONS_PATH = CONFIG_DIR / "quick_actions.json"
 
 
 class QuickActionConfigError(RuntimeError):

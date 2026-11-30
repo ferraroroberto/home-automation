@@ -15,10 +15,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src._schedule_store import read_json, save_json
+from src.runtime_files import CONFIG_DIR
 from src.security.risco_client import EVENT_STAMP_CONVENTION, migrate_event_cursor
 
-_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-SESSION_PATH = _CONFIG_DIR / "security_override_session.json"
+SESSION_PATH = CONFIG_DIR / "security_override_session.json"
 
 
 @dataclass

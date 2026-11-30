@@ -52,10 +52,11 @@ from src.devices.camera_ffmpeg import (  # noqa: F401 — re-exported public sur
     start_record,
     stop_record,
 )
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "cameras.json"
+_CONFIG_PATH = CONFIG_DIR / "cameras.json"
 
 # A continuous PTZ move is auto-stopped after this long even if the client never
 # sends an explicit stop (a dropped pointerup on mobile must not run the motor
