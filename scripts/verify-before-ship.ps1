@@ -71,6 +71,13 @@
                             probe changed with no change to a test that imports it.
                             Prints MAC_NIGHTLY: unverified when the diff touches a
                             probe. Exit 3 is NOT CONFIRMED and fails.
+     10g. personal data ratchet — no tracked file's count of absolute local paths,
+                            personal email addresses, owner-handle values or
+                            machine-local term-list hits rises beyond
+                            .ratchets/personal-data.json (LICENSE excluded). Whole
+                            tree, never routed; exit 3 (a rule unknown, as with no
+                            term list, or a file unreadable) is NOT CONFIRMED and
+                            fails.
      11. pytest (non-e2e) — the fast backend suite (tests/, excluding tests/e2e);
                             stages 11-13 run inside the runtime write probe
                             (--snapshot before, --probe after), which fails on any
@@ -247,6 +254,8 @@ try {
     # Same exit-3 mapping for the probe fake ratchet (tests/ratchets/test_probe_fake_ratchet_gate.py).
     Invoke-Stage "probe fake ratchet" { & $py -m scripts.probe_fake_ratchet_gate }
     Invoke-Stage "glossary ratchet" { & $py "scripts/glossary_ratchet.py" }
+    # Exit 3 (a rule unknown or a file unreadable) is non-zero, so the stage fails on it.
+    Invoke-Stage "personal data ratchet" { & $py "scripts/personal_data_ratchet.py" }
     # Runtime write probe, first half: what already sits untracked or ignored under the
     # code folders, so the probe after the test runs names only what they wrote. The
     # script's own --snapshot/--probe modes; the static stage above goes through the wrapper.
