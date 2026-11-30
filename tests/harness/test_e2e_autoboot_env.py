@@ -72,8 +72,4 @@ def test_autoboot_env_resolves_every_runtime_db_under_the_data_dir(
     resolved = json.loads(out)
 
     for module, path in resolved.items():
-        parent = Path(path).parent
-        if module == "src.telemetry":
-            # Telemetry keeps its throwaway per-file override (#296).
-            continue
-        assert parent == data_dir, f"{module} resolved to {path}, outside {data_dir}"
+        assert Path(path).parent == data_dir, f"{module} resolved to {path}, outside {data_dir}"

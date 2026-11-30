@@ -5,7 +5,9 @@ disposable instance's own config root and environment (``conftest._autoboot_env`
 Run as ``python -m tests.e2e._isolation <report> <app.webapp.serve args>``, this
 module then serves the app under an audit hook that writes every open, rename,
 create or delete of a live file to ``<report>``, which the harness reads once the
-server has stopped. A test process itself reads the checkout's config (its port),
+server has stopped. The server also runs with mDNS discovery switched off
+(:func:`block_lan_discovery`): lights and circuit meters are found with no
+configuration at all. A test process itself reads the checkout's config (its port),
 so ``tests/conftest.py`` holds it with :func:`watch_writes` to changing none of
 those files.
 
@@ -121,6 +123,19 @@ def watch_writes(root: Path = _REPO_ROOT) -> List[str]:
     return changes
 
 
+def block_lan_discovery() -> None:
+    """Make this process's mDNS browse find nothing, without opening a socket.
+
+    The seeded sample config cannot keep an instance off Elgato lights or circuit
+    meters, which need none, and every parallel worker's instance would sweep and
+    read them. Call it before the device clients are imported: they bind
+    ``browse_mdns`` by name.
+    """
+    from src.network import lan_discovery
+
+    lan_discovery.browse_mdns = lambda service_type, on_service, timeout_s: None
+
+
 def read_breaches(report: Path) -> List[str]:
     """The distinct live-file touches in ``report``; raises if nothing was watched."""
     lines = report.read_text(encoding="utf-8").splitlines() if report.exists() else []
@@ -132,6 +147,7 @@ def read_breaches(report: Path) -> List[str]:
 def main(argv: List[str]) -> int:
     report, *serve_args = argv
     watch(Path(report))
+    block_lan_discovery()
     from app.webapp.serve import main as serve
 
     return serve(serve_args)

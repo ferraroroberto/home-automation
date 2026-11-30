@@ -28,8 +28,6 @@ PORT_POOL_HEADLINE = (
     "debugging the page."
 )
 
-_FAILED: list[str] = []
-
 
 def is_port_pool_failure(text: str) -> bool:
     return any(marker in text for marker in PORT_POOL_MARKERS)
@@ -43,15 +41,20 @@ def pytest_runtest_makereport(
     report = yield
     if report.failed and is_port_pool_failure(report.longreprtext):
         report.longrepr = f"{PORT_POOL_HEADLINE}\n\n{report.longreprtext}"
-        _FAILED.append(report.nodeid)
     return report
 
 
 def write_summary(terminalreporter: Any) -> None:
-    """Print the section that lists every test this session failed on the port pool."""
-    if not _FAILED:
+    """Print the section that lists every test this run failed on the port pool.
+
+    Read off the reports, not a counter: under pytest-xdist the failing test ran
+    in a worker, and the controller printing this has only its report.
+    """
+    reports = [*terminalreporter.stats.get("failed", []), *terminalreporter.stats.get("error", [])]
+    hit = [r.nodeid for r in reports if PORT_POOL_HEADLINE in r.longreprtext]
+    if not hit:
         return
     terminalreporter.write_sep("=", "PORT POOL EXHAUSTED", red=True, bold=True)
     terminalreporter.write_line(PORT_POOL_HEADLINE)
-    for nodeid in dict.fromkeys(_FAILED):
+    for nodeid in dict.fromkeys(hit):
         terminalreporter.write_line(f"  {nodeid}")

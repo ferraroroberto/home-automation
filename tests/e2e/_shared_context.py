@@ -128,6 +128,12 @@ class LeasingBrowser:
         return _Lease(self._shared, self._shared.acquire(args), args, self._origin)
 
 
+def add_stats(stats: dict[str, int]) -> None:
+    """Fold a pytest-xdist worker's counts into the controller's, which prints them."""
+    for name, value in stats.items():
+        STATS[name] += value
+
+
 def write_summary(terminalreporter: Any) -> None:
     total = STATS["created"] + STATS["reused"]
     if total:

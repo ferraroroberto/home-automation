@@ -155,3 +155,42 @@ def test_a_missing_watch_report_is_not_a_pass(tmp_path: Path) -> None:
 )
 def test_which_checkout_files_count_as_live(name: str, live: bool) -> None:
     assert is_live_file(str(_REPO_ROOT / name)) is live
+
+
+# Serves through the real wrapper with the server swapped for the two discoveries,
+# and fails the child the moment either of them opens a socket.
+_DISCOVERY_SNIPPET = """
+import sys, types
+from tests.e2e import _isolation
+
+
+def refuse_sockets(event, args):
+    if event == "socket.__new__":
+        raise RuntimeError("discovery opened a socket")
+
+
+def serve(argv):
+    sys.addaudithook(refuse_sockets)
+    from src.devices import elgato_client
+    from src.energy import athom_client
+
+    print("found", elgato_client._discover_sync(0.1), athom_client._discover_sync(0.1))
+    return 0
+
+
+fake = types.ModuleType("app.webapp.serve")
+fake.main = serve
+sys.modules["app.webapp.serve"] = fake
+sys.exit(_isolation.main([sys.argv[1]]))
+"""
+
+
+def test_the_served_instance_discovers_no_lan_device_and_opens_no_socket(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, "-c", _DISCOVERY_SNIPPET, str(tmp_path / "report.log")],
+        cwd=str(_REPO_ROOT), env=_autoboot_env(tmp_path / "data"), capture_output=True,
+        text=True, timeout=60, creationflags=NO_WINDOW,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "found [] []" in result.stdout

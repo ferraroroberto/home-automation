@@ -46,7 +46,9 @@ from tests.e2e._browser_sweep import (
 from tests.e2e.conftest import _REPO_ROOT, _driver_pid
 
 # One ledger per pytest session, keyed by the session's own temp root, so a
-# rerun never reads a stale file and two concurrent runs cannot collide.
+# rerun never reads a stale file and two concurrent runs cannot collide. Under
+# pytest-xdist the temp root is per worker, so the test's xdist_group keeps both
+# projections on one worker (the gate runs ``--dist loadgroup``).
 _LEDGER_NAME = "driver_pids_584.json"
 
 # The cwd probes read another process's PEB through kernel32, which exists only
@@ -109,6 +111,7 @@ def _driver_is_not_shared_across_projections(
     ledger.write_text(json.dumps(seen), encoding="utf-8")
 
 
+@pytest.mark.xdist_group("browser_isolation")
 def test_browser_process_isolation(
     playwright, page, browser_name: str, _driver_ledger: Path,
 ) -> None:
