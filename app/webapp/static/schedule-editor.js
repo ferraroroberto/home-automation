@@ -73,11 +73,11 @@ export function rowTail(entry) {
 
 const FIELDS_MARKUP =
   '<div class="row"><span>Enabled</span>' +
-    '<button data-part="Enabled" type="button" class="toggle" role="switch" aria-label="Enable schedule">' +
+    '<button data-track="schedule.enabled" data-part="Enabled" type="button" class="toggle" role="switch" aria-label="Enable schedule">' +
     toggleMarkup(false) + '</button></div>' +
   '<label class="row"><span>Time</span><input data-part="Time" type="time" class="input-native"></label>' +
   '<div class="row"><span>Just once</span>' +
-    '<button data-part="Once" type="button" class="toggle" role="switch" aria-label="Run just once">' +
+    '<button data-track="schedule.once" data-part="Once" type="button" class="toggle" role="switch" aria-label="Run just once">' +
     toggleMarkup(false) + '</button></div>' +
   '<label data-part="DateRow" class="row" hidden><span>Date</span>' +
     '<input data-part="Date" type="date" class="input-native"></label>' +
@@ -93,8 +93,6 @@ export function scheduleFields(config) {
     part[el.dataset.part] = el;
     el.id = config.prefix + el.dataset.part;
   });
-  part.Enabled.dataset.track = 'schedule.enabled';
-  part.Once.dataset.track = 'schedule.once';
 
   function renderDays(entry) {
     renderDayPicker(part.Days, entry.days, function (days) {

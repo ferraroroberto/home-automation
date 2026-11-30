@@ -42,7 +42,12 @@ from dotenv import load_dotenv
 from app.webapp._env import _env_bool, _env_int
 from app.webapp._task_loop import run_loop, spawn_background_task
 from src import telemetry
-from src._schedule_store import FIRE_SKIPPED, DailyFireLatch, FireLatchPolicy, due_occurrence
+from src._schedule_store import (
+    FIRE_SKIPPED,
+    DailyFireLatch,
+    FireLatchPolicy,
+    due_occurrence,
+)
 from src.devices.blind_automation import (
     BlindOutcome,
     BlindRetryReport,
