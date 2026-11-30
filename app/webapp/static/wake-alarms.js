@@ -27,6 +27,7 @@ import { createPoller } from './poll.js';
 import { localIsoDate, friendlyError } from './format.js';
 import { ALL_DAYS, daysSummary, renderDayPicker } from './days.js';
 import { denseListEditor } from './dense-editor.js';
+import { dateWords } from './schedule-editor.js';
 import { rowEl } from './row.js';
 import { sheet } from './sheet.js';
 import { renderNextUpNote } from './home.js';
@@ -65,17 +66,6 @@ function fmtRemaining(seconds) {
   const m = Math.floor(s / 60);
   const rem = s % 60;
   return m + ':' + (rem < 10 ? '0' : '') + rem;
-}
-
-// A one-shot alarm's date in words: Today, Tomorrow, else "Sat 11 Oct".
-function dateWords(iso) {
-  if (iso === localIsoDate()) return 'Today';
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  if (iso === localIsoDate(tomorrow)) return 'Tomorrow';
-  const day = new Date(iso + 'T00:00:00');
-  if (Number.isNaN(day.getTime())) return iso;
-  return day.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 // -------------------------------------------------------------- ringing UI

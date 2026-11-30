@@ -1,7 +1,8 @@
 /* Weekdays for the schedule editors.
  *
- * The alarm, blind and AC schedules and the wake alarms each pick the
- * days an entry runs on and summarise them on its row. Their stored shape is
+ * The shared schedule fields (schedule-editor.js) and the alarm, AC and
+ * wake-alarm editors each pick the days an entry runs on and summarise
+ * them on its row. Their stored shape is
  * the same list of day keys, Monday first, so the list, the summary and the
  * picker live here once.
  */

@@ -161,6 +161,39 @@ def _schedule_row_tap_opens_editor_and_switch_does_not(
     expect(page.locator("#blindScheduleTime")).to_have_value("21:30")
 
 
+def _one_off_and_next_run(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable, mock_tuya: Callable,
+) -> None:
+    """The shared schedule fields: a saved entry shows its next run, an edit
+    hides it, and Just once swaps the days for a date."""
+    puts = _boot(page, base_url, sample_units, mock_api, mock_energy, mock_tuya, [
+        {"id": "down", "enabled": True, "time": "21:30", "action": "close", "days": ["fri"],
+         "targets": [], "presence": "any", "date": None, "next_fire": "2099-01-02T21:30:00+01:00"},
+        {"id": "past", "enabled": True, "time": "22:30", "action": "close", "days": ["fri"],
+         "targets": [], "presence": "any", "date": "2020-01-02", "next_fire": None},
+    ])
+    _open_schedule_sheet(page)
+    rows = page.locator("#blindSchedules .action-row")
+    expect(rows.nth(0).locator(".action-row-meta-tail")).to_contain_text("Next: ")
+    expect(rows.nth(1).locator(".action-row-meta-tail")).to_have_text("Date passed")
+    assert_no_horizontal_overflow(page)
+
+    rows.nth(0).locator(".action-row-main").click()
+    expect(page.locator("#blindScheduleNext")).to_contain_text("21:30")
+    expect(page.locator("#blindScheduleDateRow")).to_be_hidden()
+    page.locator("#blindScheduleOnce").click()
+    expect(page.locator("#blindScheduleNext")).to_be_hidden()
+    expect(page.locator("#blindScheduleDaysBlock")).to_be_hidden()
+    page.locator("#blindScheduleDate").fill("2099-03-04")
+    assert_no_horizontal_overflow(page)
+    page.locator("#blindScheduleSave").click()
+    expect(page.locator("#blindScheduleDialog")).to_be_hidden()
+    assert puts[0]["entries"][0]["date"] == "2099-03-04"
+    assert puts[0]["entries"][0]["days"] == ["fri"]
+    expect(rows.nth(0).locator(".action-row-meta-text")).to_contain_text("Down · Once · ")
+
+
 def _blinds_follow_alarm_switch_saves(
     page: Page, base_url: str, sample_units: List[Dict],
     mock_api: Callable, mock_energy: Callable, mock_tuya: Callable,
@@ -220,11 +253,12 @@ def _schedule_row_text_is_flush_with_the_sheet_content_edge(
 def test_blind_schedules(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
-    """Blind schedules: list and add, row tap vs switch, follow-alarm switch, row text inset."""
+    """Blind schedules: list and add, row tap vs switch, one-off and next run, follow-alarm switch, row text inset."""
     run_flow(
         request, page, base_url,
         _blind_schedule_lists_and_adds_an_entry,
         _schedule_row_tap_opens_editor_and_switch_does_not,
+        _one_off_and_next_run,
         _blinds_follow_alarm_switch_saves,
         _schedule_row_text_is_flush_with_the_sheet_content_edge,
     )

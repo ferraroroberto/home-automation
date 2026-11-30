@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from app.webapp import blind_schedules as engine
-from src._schedule_store import StoreUnreadableError, daily_due
+from src._schedule_store import StoreUnreadableError
 from src.devices import blind_automation as B
 
 # 2026-10-05 is a Monday, 2026-10-10 a Saturday.
@@ -99,17 +99,6 @@ def test_presence_allows(condition: str, states: list, allowed) -> None:
     assert B.presence_allows(condition, states)[0] is allowed
 
 
-# -------------------------------------------------------------- due window
-def test_daily_due_window_and_days() -> None:
-    weekdays = ["mon", "tue", "wed", "thu", "fri"]
-    assert daily_due("08:00", MONDAY_0800, 120, weekdays)
-    assert not daily_due("08:00", SATURDAY_0800, 120, weekdays)
-    assert daily_due("08:00", SATURDAY_0800, 120)  # None = every day
-    assert not daily_due("08:00", MONDAY_0800.replace(minute=3), 120, weekdays)  # past grace
-    assert not daily_due("08:01", MONDAY_0800, 120, weekdays)  # not yet
-    assert not daily_due("nonsense", MONDAY_0800, 120)
-
-
 # ------------------------------------------------------------------ engine
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
@@ -178,6 +167,61 @@ def test_presence_miss_skips_for_the_day(world) -> None:
     _tick(state, MONDAY_0800.replace(second=59))  # leaving later does not trigger it
     assert world.moves == []
     assert state.latch.days["up"] == "2026-10-05"
+
+
+def test_one_off_fires_on_its_date_then_switches_itself_off(world) -> None:
+    B.set_blind_schedules(
+        [{"id": "once", "time": "08:00", "date": "2026-10-05", "days": ["sun"]},
+         {"id": "daily", "time": "21:00"}], world.path
+    )
+    state = engine._EngineState()
+    _tick(state, MONDAY_0800.replace(day=4))
+    assert world.moves == []
+    _tick(state, MONDAY_0800)
+    assert world.moves == [("open", ["blind-1", "blind-2"])]
+    assert [e.enabled for e in B.load_blind_schedules()] == [False, True]
+
+
+def test_skipped_one_off_is_spent_and_a_failed_one_retries(world, monkeypatch) -> None:
+    once = {"id": "once", "time": "08:00", "date": "2026-10-05"}
+    B.set_blind_schedules([{**once, "presence": "away"}], world.path)
+    _tick(engine._EngineState(), MONDAY_0800)
+    assert world.moves == [] and B.load_blind_schedules()[0].enabled is False
+
+    B.set_blind_schedules([{**once, "id": "again"}], world.path)
+    working = engine.move_blinds
+
+    async def _broken(*_a):
+        raise FileNotFoundError("devices.json")
+
+    state = engine._EngineState()
+    monkeypatch.setattr(engine, "move_blinds", _broken)
+    _tick(state, MONDAY_0800)
+    assert B.load_blind_schedules()[0].enabled is True
+    monkeypatch.setattr(engine, "move_blinds", working)
+    _tick(state, MONDAY_0800.replace(minute=1))
+    assert len(world.moves) == 1 and B.load_blind_schedules()[0].enabled is False
+
+
+def test_a_failed_switch_off_is_retried_without_a_second_move(world, monkeypatch) -> None:
+    B.set_blind_schedules([{"id": "once", "time": "08:00", "date": "2026-10-05"}], world.path)
+    state = engine._EngineState()
+    working = engine.spend_blind_one_off
+
+    def _locked(_entry):
+        raise OSError("file in use")
+
+    monkeypatch.setattr(engine, "spend_blind_one_off", _locked)
+    _tick(state, MONDAY_0800)
+    monkeypatch.setattr(engine, "spend_blind_one_off", working)
+    _tick(state, MONDAY_0800.replace(second=59))
+    assert len(world.moves) == 1 and B.load_blind_schedules()[0].enabled is False
+
+
+def test_engine_runs_on_home_time_whatever_the_clock_zone(world) -> None:
+    B.set_blind_schedules([{"id": "up", "time": "08:00"}], world.path)
+    _tick(engine._EngineState(), datetime(2026, 10, 5, 6, 0, 30, tzinfo=timezone.utc))
+    assert len(world.moves) == 1
 
 
 def test_unknown_presence_skips(world) -> None:

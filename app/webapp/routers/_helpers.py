@@ -5,12 +5,15 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, Type, Union
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from src._schedule_store import ScheduleCore, next_fire
+from src.local_time import HOME_TZ
 from src.notify_config import is_notify_configured
 from src.static_versioning import BuildInfo
 
@@ -112,13 +115,23 @@ def make_hidden_endpoint(
     return endpoint
 
 
+def _entry_payload(entry: Any, now: datetime) -> Dict[str, Any]:
+    """One list entry; a schedule also carries its read-only ``next_fire``."""
+    row = asdict(entry)
+    if isinstance(entry, ScheduleCore):
+        upcoming = next_fire(entry, now)
+        row["next_fire"] = upcoming.isoformat() if upcoming else None
+    return row
+
+
 def _enabled_list_payload(entries: List[Any]) -> Dict[str, Any]:
     """The ``{enabled, count, entries}`` body every self-contained list store returns."""
+    now = datetime.now(HOME_TZ)
     active = [entry for entry in entries if getattr(entry, "enabled", False)]
     return {
         "enabled": bool(active),
         "count": len(active),
-        "entries": [asdict(entry) for entry in entries],
+        "entries": [_entry_payload(entry, now) for entry in entries],
     }
 
 

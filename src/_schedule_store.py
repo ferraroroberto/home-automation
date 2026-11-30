@@ -5,10 +5,11 @@ JSON read/save pair (:func:`read_json` / :func:`save_json`), the
 list-of-entries load/save pair (:func:`load_entry_list` /
 :func:`save_entry_list`), the id/time/date/days field cleaners
 (:func:`safe_id`, :func:`clean_time`, :func:`clean_date`, :func:`clean_days`),
-the due-window check (:func:`daily_due`) and the persisted once-a-day fire
-latch (:class:`DailyFireLatch`, configured by a :class:`FireLatchPolicy`) the
-schedule engines fire through. Callers keep their own dataclass shape and
-entry-cleaning logic.
+the shared schedule entry (:class:`ScheduleCore`, :func:`clean_core`) with its
+due check (:func:`due_occurrence`) and next run (:func:`next_fire`), and the
+persisted once-a-day fire latch (:class:`DailyFireLatch`, configured by a
+:class:`FireLatchPolicy`) the schedule engines fire through. A feature's entry
+extends :class:`ScheduleCore` with its own action fields only.
 """
 
 from __future__ import annotations
@@ -17,8 +18,8 @@ import json
 import logging
 import re
 import time
-from dataclasses import asdict, dataclass
-from datetime import datetime
+from dataclasses import asdict, dataclass, replace
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import (
     Any,
@@ -34,6 +35,7 @@ from typing import (
 
 from src import activity_log
 from src._atomic_json import write_json_atomic
+from src.local_time import HOME_TZ, to_home_wall
 
 logger = logging.getLogger(__name__)
 
@@ -204,6 +206,132 @@ def clean_days(value: Any) -> List[str]:
     return seen or list(DAYS)
 
 
+@dataclass(frozen=True)
+class ScheduleCore:
+    """What every schedule entry shares: when it runs, and whether it is on.
+
+    ``date`` (``YYYY-MM-DD``) makes the entry a one-off: it runs on that local
+    date only and ``days`` is ignored. Otherwise it runs on ``days`` (empty or
+    ``None`` = every day).
+    """
+
+    id: str
+    enabled: bool = True
+    time: str = "08:00"
+    days: Optional[List[str]] = None
+    date: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "days", list(self.days) if self.days else list(DAYS))
+
+
+E = TypeVar("E", bound=ScheduleCore)
+
+
+def clean_core(raw: Dict[str, Any], fallback_id: str, default_time: str) -> Dict[str, Any]:
+    """The cleaned :class:`ScheduleCore` fields of an untrusted entry, as kwargs.
+
+    A stored entry with no ``date`` reads as a recurring one.
+    """
+
+    return {
+        "id": safe_id(raw.get("id"), fallback_id),
+        "enabled": raw.get("enabled") is not False,
+        "time": clean_time(raw.get("time"), default_time),
+        "days": clean_days(raw.get("days")),
+        "date": clean_date(raw.get("date")),
+    }
+
+
+def runs_on(entry: ScheduleCore, day: date) -> bool:
+    """Whether ``entry`` has a run on the local date ``day``."""
+
+    if entry.date:
+        return entry.date == day.isoformat()
+    return DAYS[day.weekday()] in (entry.days or DAYS)
+
+
+def _run_instant(entry: ScheduleCore, day: date) -> datetime:
+    """The UTC instant of ``entry``'s run on ``day``.
+
+    A wall time the spring change skips runs at the first instant that exists
+    after it; one the autumn change repeats runs at its first occurrence.
+    """
+
+    hour, minute = (int(part) for part in entry.time.split(":", 1))
+    wall = datetime(day.year, day.month, day.day, hour, minute)
+    while True:
+        instant = wall.replace(tzinfo=HOME_TZ).astimezone(timezone.utc)
+        if instant.astimezone(HOME_TZ).replace(tzinfo=None) == wall:
+            return instant
+        wall += timedelta(minutes=1)
+
+
+def due_occurrence(
+    entry: ScheduleCore, now: datetime, policy: FireLatchPolicy, grace_s: int
+) -> Optional[str]:
+    """The local date (``YYYY-MM-DD``) of ``entry``'s run that is due, or ``None``.
+
+    ``policy.window`` says how long a run stays due: ``"grace"`` for
+    ``grace_s`` seconds (never past local midnight), ``"rest_of_day"`` until
+    local midnight. With ``policy.look_back`` a run late yesterday also stays
+    due past midnight, up to ``grace_s`` seconds after its time. The latch is
+    marked with the returned date, so a run caught after midnight never spends
+    the next day's. Elapsed time is measured in UTC: same-zone subtraction is
+    wall-clock arithmetic and is an hour off across a DST change.
+    """
+
+    local = to_home_wall(now)
+    today = local.date()
+    candidates = [today]
+    if policy.look_back:
+        candidates.append(today - timedelta(days=1))
+    for day in candidates:
+        if not runs_on(entry, day):
+            continue
+        elapsed = (local.astimezone(timezone.utc) - _run_instant(entry, day)).total_seconds()
+        if elapsed < 0:
+            continue
+        if elapsed < grace_s or (policy.window == "rest_of_day" and day == today):
+            return day.isoformat()
+    return None
+
+
+def next_fire(entry: ScheduleCore, now: datetime) -> Optional[datetime]:
+    """``entry``'s next run as an aware home-zone datetime.
+
+    ``None`` when it has none: disabled, or a one-off whose run has passed.
+    """
+
+    if not entry.enabled:
+        return None
+    local = to_home_wall(now)
+    if entry.date:
+        days = [date.fromisoformat(entry.date)]
+    else:
+        # Today's run may have passed, so the same weekday a week on counts too.
+        days = [local.date() + timedelta(days=offset) for offset in range(8)]
+    for day in days:
+        if not runs_on(entry, day):
+            continue
+        instant = _run_instant(entry, day)
+        if instant >= local.astimezone(timezone.utc):
+            return instant.astimezone(HOME_TZ)
+    return None
+
+
+def spend_one_off(entries: Sequence[E], fired: ScheduleCore) -> Optional[List[E]]:
+    """``entries`` with the one-off ``fired`` switched off, or ``None`` if unchanged.
+
+    Pass a list read after the fire: an entry the owner edited meanwhile no
+    longer equals ``fired`` and is left alone, as is a recurring one.
+    """
+
+    if not fired.date or fired not in entries:
+        return None
+    return [replace(entry, enabled=False) if entry == fired else entry for entry in entries]
+
+
 def daily_due(
     time_hhmm: str, now: datetime, grace_s: int, days: Optional[List[str]] = None
 ) -> bool:
@@ -239,8 +367,9 @@ class FireLatchPolicy:
 
     ``window`` names the engine's due window, ``"grace"`` (a few minutes past
     HH:MM) or ``"rest_of_day"`` (until midnight, so a failure keeps retrying);
-    the engine's own due function enforces it. ``mark_before_fire`` spends the
-    day before the fire is attempted, so a failure is not retried; otherwise
+    the engine's due function enforces it. ``look_back`` keeps a run late
+    yesterday due past midnight (:func:`due_occurrence`). ``mark_before_fire``
+    spends the day before the fire is attempted, so a failure is not retried; otherwise
     only a fire that returns normally spends it. ``skip_consumes_day`` decides
     whether a fire that returns :data:`FIRE_SKIPPED` spends the day too.
     """
@@ -250,6 +379,7 @@ class FireLatchPolicy:
     window: Literal["grace", "rest_of_day"]
     mark_before_fire: bool = False
     skip_consumes_day: bool = False
+    look_back: bool = False
 
 
 FireDayState = Literal["unfired", "fired"]
@@ -311,9 +441,11 @@ class DailyFireLatch:
         return derive_fire_day_state(self._days.get(key), day) == "fired"
 
     def mark(self, key: str, day: str) -> None:
-        """Spend ``day`` for ``key`` and persist. Entries for other days are
-        dropped, since only the current day is ever compared."""
-        self._days = {k: v for k, v in self._days.items() if v == day}
+        """Spend ``day`` for ``key`` and persist. Keys last spent before the
+        previous day are dropped: a run caught just after midnight belongs to
+        yesterday, so yesterday and today are the dates ever compared."""
+        oldest = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        self._days = {k: v for k, v in self._days.items() if v >= oldest}
         self._days[key] = day
         self._save()
 

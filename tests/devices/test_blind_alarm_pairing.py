@@ -56,6 +56,10 @@ def test_schedule_day_window_is_earliest_up_to_latest_down() -> None:
     ]
     assert B.schedule_day_window(entries, "mon") == ("08:30", "21:30")
     assert B.schedule_day_window(entries, "sat") is None  # no Down on Saturday
+    # A one-off is an exception to the day, never its edge.
+    once = B.BlindScheduleEntry(id="once", time="14:00", date="2026-10-10", action="close")
+    assert B.schedule_day_window([*entries, once], "mon") == ("08:30", "21:30")
+    assert B.schedule_day_window([*entries, once], "sat") is None
     assert B.schedule_day_window([_entry("22:00", "open"), _entry("07:00", "close")], "mon") is None
 
 

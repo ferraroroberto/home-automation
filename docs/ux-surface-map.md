@@ -757,11 +757,12 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** Schedule in Devices › Blinds
 - **Holds:**
-  - one row per schedule, Add schedule
+  - one row per schedule with when it runs and the day it next runs, Add schedule
   - Follow the automatic alarm, with a line on when all blinds go down and up
 - **Does:**
   - a row and Add schedule open the schedule editor
   - Follow the automatic alarm applies as it is toggled
+  - a one-off schedule turns itself off once it has run
 - **Leads to:** [Blind schedule editor](#iotblind-schedule-dialog-blind-schedule-editor) (a schedule row or Add schedule)
 
 ### `iot.blind-schedule-dialog` Blind schedule editor
@@ -771,9 +772,12 @@ flowchart LR
   - Add schedule
   - a schedule row
 - **Holds:**
-  - Enabled, Time, Action Up or Down
+  - Enabled and Time
+  - Days, or with Just once on a Date
+  - the next run, for a saved schedule that has one
+  - Action Up or Down
   - Only when Always, Someone is home or Nobody is home
-  - Days and Blinds
+  - Blinds
 - **Does:** Save stores it; Delete schedule removes it
 
 ### `iot.tesla-history-sheet` Car history sheet
