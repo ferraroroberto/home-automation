@@ -66,7 +66,7 @@ Walked 2026-11-17 against build `0635828`, at widths 390, 1280, themes light, da
 | [Security](#security) | 12 |
 | [Cameras](#cameras) | 8 |
 | [People and presence](#people-and-presence) | 11 |
-| [Settings](#settings) | 13 |
+| [Settings](#settings) | 15 |
 
 ## App shell
 
@@ -85,7 +85,7 @@ flowchart LR
   s8["Restart sheet"]
   s9["Installed app"]
   s10["Push notification"]
-  s118["Sign-in error"]
+  s120["Sign-in error"]
   s11(["Home · Home"])
   s16(["AC · AC"])
   s23(["Energy · Energy"])
@@ -348,12 +348,12 @@ flowchart LR
   s20["Schedules page"]
   s21["Name page"]
   s22["AC schedule editor"]
-  s81["AC loading"]
-  s82["AC empty"]
-  s83["AC unavailable"]
-  s84["AC stale"]
-  s85["Offline unit row"]
-  s86["Offline unit sheet"]
+  s83["AC loading"]
+  s84["AC empty"]
+  s85["AC unavailable"]
+  s86["AC stale"]
+  s87["Offline unit row"]
+  s88["Offline unit sheet"]
   s0(["Section nav · App shell"])
   s11(["Home · Home"])
   s0 -->|"AC"| s16
@@ -519,11 +519,11 @@ flowchart LR
   s24["Chart tooltip"]
   s25["History filters sheet"]
   s26["All figures sheet"]
-  s87["Energy loading"]
-  s88["Energy stale"]
-  s89["Energy unavailable"]
-  s90["PV system empty"]
-  s91["Sun-position check empty"]
+  s89["Energy loading"]
+  s90["Energy stale"]
+  s91["Energy unavailable"]
+  s92["PV system empty"]
+  s93["Sun-position check empty"]
   s0(["Section nav · App shell"])
   s75(["Export compensation sheet · Settings"])
   s0 -->|"Energy"| s23
@@ -637,20 +637,20 @@ flowchart LR
   s35["Car history sheet"]
   s36["Voice satellites sheet"]
   s37["Recent interactions sheet"]
-  s92["Lights empty"]
-  s93["Lights stale"]
-  s94["Lights unavailable"]
-  s95["Plugs stale"]
-  s96["Circuits offline"]
-  s97["Circuit sheet for a meter"]
-  s102["PC fleet machines"]
-  s103["PC fleet unreachable"]
-  s104["Home Assistant VM not found"]
-  s105["Home Assistant VM loading"]
-  s106["Home Assistant VM stale"]
-  s107["Home Assistant VM unavailable"]
-  s119["Plugs empty"]
-  s120["Plugs unavailable"]
+  s94["Lights empty"]
+  s95["Lights stale"]
+  s96["Lights unavailable"]
+  s97["Plugs stale"]
+  s98["Circuits offline"]
+  s99["Circuit sheet for a meter"]
+  s104["PC fleet machines"]
+  s105["PC fleet unreachable"]
+  s106["Home Assistant VM not found"]
+  s107["Home Assistant VM loading"]
+  s108["Home Assistant VM stale"]
+  s109["Home Assistant VM unavailable"]
+  s121["Plugs empty"]
+  s122["Plugs unavailable"]
   s0(["Section nav · App shell"])
   s38(["Network sheet · Network"])
   s0 -->|"Devices"| s27
@@ -926,10 +926,10 @@ flowchart LR
   s44["Network group editor"]
   s45["Wi-Fi radio sheet"]
   s46["Which device is this"]
-  s98["Network stale"]
-  s99["Network unavailable"]
-  s100["Wi-Fi diagnostics unavailable"]
-  s101["Device with no live link"]
+  s100["Network stale"]
+  s101["Network unavailable"]
+  s102["Wi-Fi diagnostics unavailable"]
+  s103["Device with no live link"]
   s27(["Devices · Devices"])
   s3(["Confirm dialog · App shell"])
   s27 -->|"Internet or Attached devices"| s38
@@ -1092,9 +1092,9 @@ flowchart LR
   s53["Scene pairing editor"]
   s54["Override sheet"]
   s55["Override editor"]
-  s108["Security stale"]
-  s109["Security unavailable"]
-  s110["No detector matches"]
+  s110["Security stale"]
+  s111["Security unavailable"]
+  s112["No detector matches"]
   s0(["Section nav · App shell"])
   s11(["Home · Home"])
   s56(["Camera sheet · Cameras"])
@@ -1102,7 +1102,7 @@ flowchart LR
   s57(["Live view · Cameras"])
   s61(["Person sheet · People and presence"])
   s62(["Accounts sheet · People and presence"])
-  s80(["Activity log · Settings"])
+  s82(["Activity log · Settings"])
   s0 -->|"Security"| s47
   s11 -->|"an alarm chip"| s47
   s47 -->|"a detector row"| s49
@@ -1112,7 +1112,7 @@ flowchart LR
   s47 -->|"a camera row's video button"| s57
   s47 -->|"a person row"| s61
   s47 -->|"Accounts"| s62
-  s47 -->|"All events"| s80
+  s47 -->|"All events"| s82
   s47 -->|"Schedules"| s50
   s47 -->|"Scene capture"| s52
   s47 -->|"Override"| s54
@@ -1274,9 +1274,9 @@ flowchart LR
   s58["Camera zoom view"]
   s59["Preset name"]
   s60["Hold to move the camera"]
-  s111["Cameras empty"]
-  s112["Cameras stale"]
-  s113["Cameras unavailable"]
+  s113["Cameras empty"]
+  s114["Cameras stale"]
+  s115["Cameras unavailable"]
   s47(["Security · Security"])
   s47 -->|"a camera row"| s56
   s47 -->|"a camera thumbnail"| s58
@@ -1377,10 +1377,10 @@ flowchart LR
   s65["Place editor"]
   s66["Map picker"]
   s67["Presence automation sheet"]
-  s114["People empty"]
-  s115["People stale"]
-  s116["People unavailable"]
-  s117["Accounts sheet with a broken account"]
+  s116["People empty"]
+  s117["People stale"]
+  s118["People unavailable"]
+  s119["Accounts sheet with a broken account"]
   s10(["Push notification · App shell"])
   s47(["Security · Security"])
   s68(["Settings · Settings"])
@@ -1511,6 +1511,7 @@ flowchart LR
 | Home & people | **Home location** · **Places** · **Presence automation** | the home position editor, the places sheet, the presence automation sheet |
 | Energy | **PV system** · **Export compensation** · **Solar boost** · **Sun-position check** | the panel rows and horizon, the export rates, the boost coordinator, the sun check |
 | Voice | **Search engine** · **What can I say?** | the search engine sheet, the voice commands sheet |
+| Google | **Google Calendar**, its state as the value | the connection sheet |
 | Diagnostics | **Activity log** · **Record navigation log** | the activity log; the navigation log switch is in place |
 
 ```mermaid
@@ -1527,7 +1528,9 @@ flowchart LR
   s77["Sun-position check"]
   s78["Search engine sheet"]
   s79["What can I say"]
-  s80["Activity log"]
+  s80["Google connection group"]
+  s81["Google connection sheet"]
+  s82["Activity log"]
   s1(["Page head · App shell"])
   s23(["Energy · Energy"])
   s47(["Security · Security"])
@@ -1535,7 +1538,7 @@ flowchart LR
   s67(["Presence automation sheet · People and presence"])
   s1 -->|"gear"| s68
   s23 -->|"Export rate"| s75
-  s47 -->|"All events"| s80
+  s47 -->|"All events"| s82
   s68 -->|"Alarm"| s69
   s68 -->|"UPS power"| s70
   s68 -->|"Home location"| s71
@@ -1547,9 +1550,11 @@ flowchart LR
   s68 -->|"Sun-position check"| s77
   s68 -->|"Search engine"| s78
   s68 -->|"What can I say?"| s79
-  s68 -->|"Activity log"| s80
+  s68 -->|"Google Calendar"| s81
+  s68 -->|"Activity log"| s82
   s72 -->|"a panel row or Add panel row"| s73
   s72 -->|"a horizon row or Add horizon point"| s74
+  s80 -->|"Google Calendar"| s81
 ```
 
 ### `settings.root` Settings
@@ -1564,6 +1569,7 @@ flowchart LR
   - Home & people, Home location, Places, Presence automation
   - Energy, PV system, Export compensation, Solar boost, Sun-position check
   - Voice, Search engine, What can I say?
+  - Google, Google Calendar
   - Diagnostics, Activity log, a Record navigation log switch
 - **Does:**
   - Text size changes the type scale for this device only
@@ -1582,6 +1588,7 @@ flowchart LR
   - [Sun-position check](#energysun-overlay-sheet-sun-position-check) (Sun-position check)
   - [Search engine sheet](#settingssearxng-sheet-search-engine-sheet) (Search engine)
   - [What can I say](#settingsvoice-sheet-what-can-i-say) (What can I say?)
+  - [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) (Google Calendar)
   - [Activity log](#sharedactivity-dialog-activity-log) (Activity log)
 
 ### `settings.notify-alarm-sheet` Alarm notifications
@@ -1701,6 +1708,30 @@ flowchart LR
 - **Does:** only reads; Done closes
 - **States:** loading shows *Loading the voice commands…*
 
+### `settings.google` Google connection group
+
+- **Root:** `data-surface`
+- **Reach:** Settings › Google
+- **Holds:** one row per Google grant, here Google Calendar, with its state
+- **Does:**
+  - reads the state each time Settings opens, never on a poll
+  - a row opens the connection sheet
+- **States:**
+  - the row shows *Checking…* while the answer is awaited, and opens nothing then
+  - *Connected* is a plain value; *Missing*, *Expired* and *Unknown* are chips
+  - a read that fails or is refused shows *Unknown*, never *Connected*
+- **Leads to:** [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) (Google Calendar)
+
+### `settings.google-detail` Google connection sheet
+
+- **Root:** `data-surface`
+- **Reach:** Google Calendar in Settings › Google
+- **Holds:**
+  - Status, Account (masked), Permissions, Last used
+  - when not connected, why, and the consent command to run on the computer the app runs on
+- **Does:** only reads; Done closes
+- **Why:** the consent is a browser sign-in on the host, so the sheet names the command and offers no button
+
 ### `shared.activity-dialog` Activity log
 
 - **Root:** `data-surface`
@@ -1794,6 +1825,8 @@ flowchart LR
 | [Settings](#settingsroot-settings) | Sun-position check | [Sun-position check](#energysun-overlay-sheet-sun-position-check) |
 | [Settings](#settingsroot-settings) | Search engine | [Search engine sheet](#settingssearxng-sheet-search-engine-sheet) |
 | [Settings](#settingsroot-settings) | What can I say? | [What can I say](#settingsvoice-sheet-what-can-i-say) |
+| [Settings](#settingsroot-settings) | Google Calendar | [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) |
 | [Settings](#settingsroot-settings) | Activity log | [Activity log](#sharedactivity-dialog-activity-log) |
 | [PV system sheet](#energypv-system-sheet-pv-system-sheet) | a panel row or Add panel row | [Panel row editor](#energypv-array-dialog-panel-row-editor) |
 | [PV system sheet](#energypv-system-sheet-pv-system-sheet) | a horizon row or Add horizon point | [Horizon point editor](#energypv-horizon-dialog-horizon-point-editor) |
+| [Google connection group](#settingsgoogle-google-connection-group) | Google Calendar | [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) |

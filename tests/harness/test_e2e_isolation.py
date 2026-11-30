@@ -31,7 +31,10 @@ from tests.e2e._isolation import is_live_file
 
 for package in (src, app.webapp):
     for found in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
-        importlib.import_module(found.name)
+        # A __main__ is a command, not a module: importing it runs the command
+        # (the vendored google_oauth one is the consent) and holds no path.
+        if not found.name.endswith(".__main__"):
+            importlib.import_module(found.name)
 
 # The vendored src.password keeps its checkout default and resolves the
 # override per call, so what it resolves to is checked, not the constant.

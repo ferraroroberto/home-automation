@@ -75,6 +75,14 @@ login) to run the core HVAC product; fill in the other blocks only for the
 features you actually use, per [Feature reference](#feature-reference) for
 what each group enables.
 
+Google Calendar (voice events) needs no `.env` key. Put the fleet's shared OAuth
+client at `~/.config/fleet/google/oauth_client.json`, then run the consent once
+from this folder ([setup](docs/timers-reminders-calendar.md#calendar)):
+
+```powershell
+.venv\Scripts\python.exe -m src.google_oauth --token config\google_calendar_token.json --scope calendar.events
+```
+
 ## Run the webapp (the product)
 
 ### Via the tray (the always-on way)

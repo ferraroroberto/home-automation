@@ -14,6 +14,7 @@
 'use strict';
 
 import { sheet } from './sheet.js';
+import { wireGoogle } from './google.js';
 
 const sheets = {};
 const openHooks = {};
@@ -36,6 +37,7 @@ export function openSettingsSheet(id, trigger) {
 }
 
 export function wireSettings() {
+  wireGoogle();
   document.querySelectorAll('dialog.settings-sheet').forEach(function (dialog) {
     sheets[dialog.id] = sheet(dialog, {
       model: 'instant',

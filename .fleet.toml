@@ -93,6 +93,10 @@ synthetic_host = { src = "tests/host/_synthetic_host.py", sha = "f911e1c5adc679f
 personal_data_ratchet = { src = "scripts/personal_data_ratchet.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "scripts/personal_data_ratchet.py" }
 fleet_glossary = { src = "docs/fleet-glossary.md", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "docs/fleet-glossary.md" }
 glossary_ratchet = { src = "scripts/glossary_ratchet.py", sha = "dae54909419be4d63b1aca69552535eed3187073", dest = "scripts/glossary_ratchet.py" }
+fleet_root = { src = "src/fleet_root.py", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "src/fleet_root.py" }
+google_oauth = { src = "src/google_oauth", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "src/google_oauth" }
+google_connection_routes = { src = "src/google_connection_routes.py", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "src/google_connection_routes.py" }
+google-connection = { src = "app/webapp/static/_vendored/google-connection", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "app/webapp/static/_vendored/google-connection" }
 
 [static_ratchet]
 enabled  = true
@@ -299,7 +303,9 @@ baseline = ".ratchets/ux-surface.json"
 map      = "docs/ux-surfaces.yaml"
 page     = "docs/ux-surface-map.md"
 paths    = ["app/webapp/static/**"]
-exclude  = ["app/webapp/static/vendor/**"]
+# The vendored Google group's .html is a markup skeleton nothing serves; its
+# data-surface is the one views/settings.html carries.
+exclude  = ["app/webapp/static/vendor/**", "app/webapp/static/_vendored/google-connection/google-connection.html"]
 
 # [shot_baseline] -- the scaffold's screenshot baseline. tests/e2e/test_shot_baseline.py
 # captures the home, AC, energy and security tabs (phone and desktop, light and dark,

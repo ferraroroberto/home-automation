@@ -100,6 +100,7 @@ areas:
       | Home & people | **Home location** · **Places** · **Presence automation** | the home position editor, the places sheet, the presence automation sheet |
       | Energy | **PV system** · **Export compensation** · **Solar boost** · **Sun-position check** | the panel rows and horizon, the export rates, the boost coordinator, the sun check |
       | Voice | **Search engine** · **What can I say?** | the search engine sheet, the voice commands sheet |
+      | Google | **Google Calendar**, its state as the value | the connection sheet |
       | Diagnostics | **Activity log** · **Record navigation log** | the activity log; the navigation log switch is in place |
 
 surfaces:
@@ -1219,6 +1220,7 @@ surfaces:
       - Home & people, Home location, Places, Presence automation
       - Energy, PV system, Export compensation, Solar boost, Sun-position check
       - Voice, Search engine, What can I say?
+      - Google, Google Calendar
       - Diagnostics, Activity log, a Record navigation log switch
     does:
       - Text size changes the type scale for this device only
@@ -1248,6 +1250,8 @@ surfaces:
         via: Search engine
       - to: settings.voice-sheet
         via: What can I say?
+      - to: settings.google-detail
+        via: Google Calendar
       - to: shared.activity-dialog
         via: Activity log
   - id: settings.notify-alarm-sheet
@@ -1390,6 +1394,36 @@ surfaces:
       - only reads; Done closes
     states:
       - loading shows *Loading the voice commands…*
+  - id: settings.google
+    area: settings
+    title: Google connection group
+    root: data-surface
+    reach:
+      - Settings › Google
+    holds:
+      - one row per Google grant, here Google Calendar, with its state
+    does:
+      - reads the state each time Settings opens, never on a poll
+      - a row opens the connection sheet
+    states:
+      - the row shows *Checking…* while the answer is awaited, and opens nothing then
+      - "*Connected* is a plain value; *Missing*, *Expired* and *Unknown* are chips"
+      - a read that fails or is refused shows *Unknown*, never *Connected*
+    links:
+      - to: settings.google-detail
+        via: Google Calendar
+  - id: settings.google-detail
+    area: settings
+    title: Google connection sheet
+    root: data-surface
+    reach:
+      - Google Calendar in Settings › Google
+    holds:
+      - Status, Account (masked), Permissions, Last used
+      - when not connected, why, and the consent command to run on the computer the app runs on
+    does:
+      - only reads; Done closes
+    why: the consent is a browser sign-in on the host, so the sheet names the command and offers no button
   - id: shared.activity-dialog
     area: settings
     title: Activity log

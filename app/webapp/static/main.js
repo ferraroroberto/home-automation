@@ -26,6 +26,7 @@ import { initBuildWatch } from './_vendored/build-watch/build-watch.js';
 import { api, jsonApi, setSignInHandler } from './api.js';
 import { wireTabs } from './tabs.js';
 import { wireSettings } from './settings.js';
+import { onGoogleTab } from './google.js';
 import { installNavDebug, isNavDebugEnabled, setNavDebugEnabled } from './nav-debug.js';
 import { setToggleState, wireToggle } from './toggle.js';
 import {
@@ -214,7 +215,7 @@ setSignInHandler(loadUnits);
   wireTabs(function (tab) {
     // dynamic-id-exempt: `tab` is one of the fixed nav tab keys, never user content
     usage.trackView(tab);
-    onUnitsTab(tab); onEnergyTab(tab); onPlugsTab(tab); onCircuitsTab(tab); onUpsTab(tab); onPcFleetTab(tab); onVmTab(tab); onTeslaTab(tab); onSearxngTab(tab); onHaTab(tab); onLightsTab(tab); onBlindSchedulesTab(tab); onNetworkTab(tab); onSecurityTab(tab); onCamerasTab(tab); onWakeAlarmsTab(tab); onRemindersTab(tab);
+    onUnitsTab(tab); onEnergyTab(tab); onPlugsTab(tab); onCircuitsTab(tab); onUpsTab(tab); onPcFleetTab(tab); onVmTab(tab); onTeslaTab(tab); onSearxngTab(tab); onHaTab(tab); onLightsTab(tab); onBlindSchedulesTab(tab); onNetworkTab(tab); onSecurityTab(tab); onCamerasTab(tab); onWakeAlarmsTab(tab); onRemindersTab(tab); onGoogleTab(tab);
   });
 
   // AC units only matter on Home and AC (their rows), so poll them

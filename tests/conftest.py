@@ -109,6 +109,22 @@ def _isolate_presence_state(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(presence_engine, "STATE_PATH", tmp_path / "presence_state.json")
 
 
+@pytest.fixture(autouse=True)
+def _no_live_google(monkeypatch) -> None:
+    """No test may load a Google library through ``src.google_oauth``.
+
+    The checkout's ``config/`` can hold a real calendar token, and every real
+    refresh, service and consent starts by importing one of those libraries. A
+    test with fakes passes its own loader and builder, so it never gets here.
+    """
+    import src.google_oauth.errors as google_errors
+
+    def _refuse(name: str):
+        raise ImportError(f"{name}: no live Google in tests")
+
+    monkeypatch.setattr(google_errors, "import_module", _refuse)
+
+
 @pytest.fixture
 def device_writes_allowed(monkeypatch) -> None:
     """Lift the device-write guard for a test that fakes the device or session layer itself.
