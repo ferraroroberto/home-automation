@@ -20,7 +20,12 @@ import pytest
 
 from src._no_window import NO_WINDOW
 from src.runtime_files import CONFIG_DIR_ENV
-from tests.e2e._isolation import checkout_env_names, is_live_file, read_breaches, watch_off_host
+from tests.e2e._isolation import (
+    checkout_env_names,
+    is_live_file,
+    read_breaches,
+    watch_off_host,
+)
 from tests.e2e.conftest import _REPO_ROOT, _autoboot_env
 
 # Imports every app module under the harness's environment and reports each
