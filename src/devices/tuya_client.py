@@ -25,10 +25,18 @@ from tinytuya import scanner as tuya_scanner
 
 from src._atomic_json import write_json_atomic
 from src._backoff import BackoffTracker
-from src._schedule_store import StoreUnreadableError
-from src._schedule_store import read_json as _read_store_json
 from src.devices.actuation_guard import refuse_if_blocked
-from src.runtime_files import CONFIG_DIR, DEVICES_PATH
+from src.devices.tuya_cover_types import (
+    COVER_TYPES,
+    contradicted,
+    cover_types,
+    declared_cover_types,
+    detect_cover_type,
+    known_cover_type,
+    product_cover_type,
+    remember_cover_type,
+)
+from src.runtime_files import DEVICES_PATH
 
 logger = logging.getLogger("tuya")
 
@@ -89,23 +97,6 @@ def _record_backoff_success(device_id: str) -> None:
 
 _SWITCH_CODES = ("switch_1", "switch", "switch_led")
 _COVER_CONTROL_CODES = ("control", "control_back", "mach_operate")
-# The value set a blind takes on its control DPS is local, not the cloud
-# schema's: a ``control`` DPS listed as the open / stop / close enum
-# can answer ``'1'`` over the LAN and silently ignore a written ``'close'``.
-# So each device's set is detected from its own ``status()`` exactly as
-# TinyTuya's ``CoverDevice`` does — its ``COVER_TYPES`` value sets, matched
-# in its priority order (overlapping values resolve to the commoner type) —
-# and cached per device id, persisted to ``_COVER_TYPES_FILE`` (gitignored) so
-# a restart keeps it.
-_COVER_TYPES: dict[int, dict[str, Any]] = tinytuya.CoverDevice.COVER_TYPES
-_COVER_TYPE_PRIORITY = (1, 8, 3, 4, 5, 7, 2, 6)
-_cover_types: dict[str, int] = {}
-_COVER_TYPES_FILE = CONFIG_DIR / "tuya_cover_types.json"
-# Guards the cover-type store's load-modify-save in _remember_cover_type: the
-# webapp polls every blind concurrently on worker threads, so two blinds
-# learning their type in the same poll can each load the same old contents
-# and the second write drops the first blind's entry.
-_cover_types_file_lock = threading.Lock()
 _BRIGHTNESS_CODES = ("bright_value", "bright_value_v2", "bright_value_1")
 # Tuya's documented raw brightness range per code, used only when a device's
 # mapping does not state its own min/max.
@@ -158,6 +149,7 @@ class TuyaMapping:
     unit: Optional[str] = None
     min: Optional[int] = None
     max: Optional[int] = None
+    options: tuple[Any, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -250,6 +242,7 @@ def _mapping(device: dict[str, Any]) -> dict[str, TuyaMapping]:
         if not code:
             continue
         values = entry.get("values") if isinstance(entry.get("values"), dict) else {}
+        options = values.get("range")
         scale_raw = values.get("scale", 0)
         try:
             scale = int(scale_raw)
@@ -263,6 +256,7 @@ def _mapping(device: dict[str, Any]) -> dict[str, TuyaMapping]:
             unit=values.get("unit"),
             min=_int_or_none(values.get("min")),
             max=_int_or_none(values.get("max")),
+            options=tuple(options) if isinstance(options, list) else (),
         )
     return result
 
@@ -631,9 +625,11 @@ def read_device_state(device_id: str) -> dict[str, Any]:
 
     cover = _first_mapping(metadata.raw, _COVER_CONTROL_CODES)
     if cover and cover.dps in dps:
-        type_id = _detect_cover_type(dps[cover.dps])
+        type_id = product_cover_type(metadata.raw) or detect_cover_type(
+            dps[cover.dps], cover.options, known_cover_type(device_id)
+        )
         if type_id is not None:
-            _remember_cover_type(device_id, type_id, dps[cover.dps])
+            remember_cover_type(device_id, type_id, dps[cover.dps])
 
     result: dict[str, Any] = {
         "device_id": device_id,
@@ -722,105 +718,33 @@ def set_brightness(device_id: str, pct: int) -> dict[str, Any]:
     return response if isinstance(response, dict) else {"response": response}
 
 
-def _detect_cover_type(current: Any) -> Optional[int]:
-    """The cover type whose detect set holds ``current``, or None (never a guess)."""
-    if current is None:
-        return None
-    for type_id in _COVER_TYPE_PRIORITY:
-        if current in _COVER_TYPES[type_id]["detect_values"]:
-            return type_id
-    return None
+def _cover_type(
+    device_id: str, device: tinytuya.Device, raw: dict[str, Any], control: TuyaMapping
+) -> int:
+    """This blind's cover type: settled by its product, else cached, else
+    persisted from an earlier process, else detected from one ``status()`` read.
 
-
-def _parse_cover_types(raw: Any) -> dict[str, int]:
-    """Validate a parsed cover-type store body into ``{device_id: type_id}``."""
-    if not isinstance(raw, dict):
-        logger.warning("⚠️ Tuya cover-type store %s is not an object — ignored", _COVER_TYPES_FILE)
-        return {}
-    return {
-        str(device_id): int(type_id)
-        for device_id, type_id in raw.items()
-        if str(type_id).isdigit() and int(type_id) in _COVER_TYPES
-    }
-
-
-def _load_cover_types() -> dict[str, int]:
-    """The persisted ``{device_id: cover type}`` store; empty when absent or unusable.
-
-    Unreadable or malformed content is ignored (logged), never overwritten
-    blind: the blind is simply detected live as before. Only safe for the
-    *read* path — :func:`_remember_cover_type`'s read-modify-write must tell
-    "unreadable" apart from "genuinely empty" instead (see there).
+    A known type the declared values rule out is detected again. Raises
+    :class:`TuyaCoverTypeUnknown` (logged) when the control DPS holds no value
+    from any known set — never a guess — and learns nothing, so a later
+    command re-reads it.
     """
-    try:
-        raw = _read_store_json(_COVER_TYPES_FILE, {})
-    except StoreUnreadableError as exc:
-        logger.warning("⚠️ Tuya cover-type store %s unreadable: %s", _COVER_TYPES_FILE, exc)
-        return {}
-    return _parse_cover_types(raw)
-
-
-def _remember_cover_type(device_id: str, type_id: int, reading: Any) -> None:
-    """Cache this blind's cover type and persist it so a restart keeps it.
-
-    A blind can read ``'3'`` — in no TinyTuya detect set — when a fresh process
-    looks at it, leaving a detection read nothing to match. The type is a
-    fixed property of the hardware: learn it from any status that does show a
-    known value (the passive poll reads one anyway), and keep it across restarts.
-
-    The whole load-modify-save is serialised by ``_cover_types_file_lock``
-    (concurrent blinds learning their type in the same poll must not clobber
-    each other) and skips the persist entirely — keeping only the in-memory
-    cache — when the store exists but can't be read, rather than folding that
-    failure into "empty" and writing it back over every other blind's type.
-    """
-    if _cover_types.get(device_id) == type_id:
-        return
-    _cover_types[device_id] = type_id
-    logger.info("ℹ️ Tuya cover %s is cover type %d (DPS reads %r)", device_id, type_id, reading)
-    with _cover_types_file_lock:
-        try:
-            raw = _read_store_json(_COVER_TYPES_FILE, {})
-        except StoreUnreadableError as exc:
-            logger.warning(
-                "⚠️ Tuya cover-type store %s unreadable — skipping persist for %s "
-                "(kept in memory only): %s",
-                _COVER_TYPES_FILE, device_id, exc,
-            )
-            return
-        stored = _parse_cover_types(raw)
-        if stored.get(device_id) == type_id:
-            return
-        stored[device_id] = type_id
-        try:
-            write_json_atomic(_COVER_TYPES_FILE, stored)
-        except OSError as exc:
-            logger.warning("⚠️ Could not persist Tuya cover type for %s: %s", device_id, exc)
-
-
-def _cover_type(device_id: str, device: tinytuya.Device, dps: str) -> int:
-    """This blind's TinyTuya cover type: cached, else persisted from an earlier
-    process, else detected from one ``status()`` read.
-
-    Raises :class:`TuyaCoverTypeUnknown` (logged) when the control DPS holds
-    no value from any known set — never a guess — and leaves the cache empty
-    so a later command re-reads it.
-    """
-    cached = _cover_types.get(device_id)
-    if cached is not None:
-        return cached
-    persisted = _load_cover_types().get(device_id)
-    if persisted is not None:
-        _cover_types[device_id] = persisted
-        return persisted
+    dps = control.dps
+    product = product_cover_type(raw)
+    if product is not None:
+        return product
+    known = known_cover_type(device_id)
+    if known is not None and not contradicted(known, control.options):
+        cover_types[device_id] = known
+        return known
     response = device.status()
     _raise_for_tinytuya_error(response, f"Read Tuya cover status {device_id}")
     if not isinstance(response, dict) or not isinstance(response.get("dps"), dict):
         raise TuyaCommandError(f"Read Tuya cover status {device_id} returned no DPS payload")
     current = response["dps"].get(dps)
-    type_id = _detect_cover_type(current)
+    type_id = detect_cover_type(current, control.options)
     if type_id is not None:
-        _remember_cover_type(device_id, type_id, current)
+        remember_cover_type(device_id, type_id, current)
         return type_id
     logger.error(
         "❌ Tuya cover %s: unknown cover type, DPS %s reads %r — nothing written",
@@ -853,13 +777,15 @@ def set_cover(device_id: str, action: Literal["open", "close", "stop"]) -> dict[
     device = _connect(device_id)
     logger.info("ℹ️ Sending Tuya cover action %s to %s", action, device_id)
     try:
-        cover_type = _cover_type(device_id, device, control.dps)
+        cover_type = _cover_type(device_id, device, metadata.raw, control)
     except TuyaCoverTypeUnknown:
         raise  # the blind answered: not a reachability failure
     except TuyaCommandError:
         _record_backoff_failure(device_id)
         raise
-    value = _COVER_TYPES[cover_type].get(action)
+    value = COVER_TYPES[cover_type].get(action)
+    if cover_type in declared_cover_types(control.options) and value not in control.options:
+        value = None
     if value is None:
         raise TuyaCommandError(f"Device {device_id} cover type {cover_type} has no {action} value")
     logger.info(
