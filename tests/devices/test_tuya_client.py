@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from src.devices import tuya_client as T
+from src.devices import tuya_cover_types as C
 
 # Every test here hands the client a temp device file and a fake TinyTuya
 # device, and conftest keeps the real devices.json out of reach, so the
@@ -468,10 +469,10 @@ def _fake_link(monkeypatch: pytest.MonkeyPatch, reply: object, status: object = 
 @pytest.fixture(autouse=True)
 def _clear_cover_types(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Isolate the per-device cover-type cache and its on-disk store between tests."""
-    monkeypatch.setattr(T, "_COVER_TYPES_FILE", tmp_path / "tuya_cover_types.json")
-    T._cover_types.clear()
+    monkeypatch.setattr(C, "COVER_TYPES_FILE", tmp_path / "tuya_cover_types.json")
+    C.cover_types.clear()
     yield
-    T._cover_types.clear()
+    C.cover_types.clear()
 
 
 def test_set_cover_raises_when_the_blind_does_not_answer(
@@ -582,7 +583,7 @@ def test_set_cover_refuses_to_guess_an_unknown_cover_type(
 
     assert tinytuya.CONTROL not in [cmd for cmd, _ in frames]
     assert "cover type" in caplog.text
-    assert "blind-x" not in T._cover_types  # a later status may resolve it
+    assert "blind-x" not in C.cover_types  # a later status may resolve it
 
 
 def test_set_cover_unsupported_action_for_the_type_is_refused(
@@ -604,7 +605,7 @@ def test_set_cover_unsupported_action_for_the_type_is_refused(
 # ------------------------------------------------- cover type survives restarts (#965)
 def _restart() -> None:
     """A webapp restart: the in-memory cache is gone, the disk store is not."""
-    T._cover_types.clear()
+    C.cover_types.clear()
 
 
 def test_a_poll_teaches_the_cover_type_and_a_restart_keeps_it(
@@ -664,7 +665,7 @@ def test_a_blind_reading_an_unknown_value_with_no_known_type_is_still_refused(
     with pytest.raises(T.TuyaCoverTypeUnknown):
         T.set_cover("blind-x", "open")
     assert tinytuya.CONTROL not in [cmd for cmd, _ in frames]
-    assert not T._COVER_TYPES_FILE.exists()
+    assert not C.COVER_TYPES_FILE.exists()
 
 
 def test_a_poll_reading_an_unknown_value_learns_nothing(
@@ -675,8 +676,8 @@ def test_a_poll_reading_an_unknown_value_learns_nothing(
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
     _fake_link(monkeypatch, {"dps": {"1": "4"}}, status={"dps": {"1": "4"}})
     T.read_device_state("blind-x")
-    assert T._cover_types == {}
-    assert not T._COVER_TYPES_FILE.exists()
+    assert C.cover_types == {}
+    assert not C.COVER_TYPES_FILE.exists()
 
 
 @pytest.mark.parametrize("stored", ['{"blind-x": "99"}', '{"blind-x": "x"}', "[1, 2]", "not json"])
@@ -689,7 +690,7 @@ def test_a_bad_cover_type_store_falls_back_to_detection(
     path = tmp_path / "devices.json"
     _write_blind(path)
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
-    T._COVER_TYPES_FILE.write_text(stored, encoding="utf-8")
+    C.COVER_TYPES_FILE.write_text(stored, encoding="utf-8")
     frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": "2"}})
 
     T.set_cover("blind-x", "close")
@@ -707,9 +708,9 @@ def test_concurrent_blinds_learning_type_do_not_drop_each_others_entry(
     entry. Fails on pre-fix code: only one of the two entries survives.
     """
     store = tmp_path / "tuya_cover_types.json"
-    monkeypatch.setattr(T, "_COVER_TYPES_FILE", store)
+    monkeypatch.setattr(C, "COVER_TYPES_FILE", store)
 
-    real_write = T.write_json_atomic
+    real_write = C.write_json_atomic
     a_ready_to_write = threading.Event()
     b_done = threading.Event()
 
@@ -721,15 +722,15 @@ def test_concurrent_blinds_learning_type_do_not_drop_each_others_entry(
             b_done.wait(timeout=2)
         real_write(path, data)
 
-    monkeypatch.setattr(T, "write_json_atomic", hooked_write)
+    monkeypatch.setattr(C, "write_json_atomic", hooked_write)
 
     def run_b() -> None:
         assert a_ready_to_write.wait(timeout=2)
-        T._remember_cover_type("blind-b", 1, "1")
+        C.remember_cover_type("blind-b", 1, "1")
         b_done.set()
 
     thread_a = threading.Thread(
-        target=lambda: T._remember_cover_type("blind-a", 1, "1"), name="blind-a"
+        target=lambda: C.remember_cover_type("blind-a", 1, "1"), name="blind-a"
     )
     thread_b = threading.Thread(target=run_b, name="blind-b")
     thread_a.start()
@@ -750,18 +751,18 @@ def test_remember_cover_type_skips_persist_when_store_unreadable(
     """
     store = tmp_path / "tuya_cover_types.json"
     store.write_text('{"other-blind": 1}', encoding="utf-8")
-    monkeypatch.setattr(T, "_COVER_TYPES_FILE", store)
+    monkeypatch.setattr(C, "COVER_TYPES_FILE", store)
 
     def boom(path, default):
-        raise T.StoreUnreadableError("simulated transient read failure")
+        raise C.StoreUnreadableError("simulated transient read failure")
 
-    monkeypatch.setattr(T, "_read_store_json", boom)
-    T._cover_types.clear()
+    monkeypatch.setattr(C, "_read_store_json", boom)
+    C.cover_types.clear()
 
     with caplog.at_level("WARNING", logger=T.logger.name):
-        T._remember_cover_type("blind-x", 1, "1")
+        C.remember_cover_type("blind-x", 1, "1")
 
-    assert T._cover_types["blind-x"] == 1  # kept in memory regardless
+    assert C.cover_types["blind-x"] == 1  # kept in memory regardless
     on_disk = json.loads(store.read_text(encoding="utf-8"))
     assert on_disk == {"other-blind": 1}  # untouched on disk — nothing overwritten
     assert "unreadable" in caplog.text
@@ -786,7 +787,7 @@ def test_stop_on_a_known_123_product_writes_3(
     path = tmp_path / "devices.json"
     _write_blind(path, values=_WORDS, product_id="TtXKwTMwiPpURWLJ")
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
-    T._COVER_TYPES_FILE.write_text('{"blind-x": 3}', encoding="utf-8")
+    C.COVER_TYPES_FILE.write_text('{"blind-x": 3}', encoding="utf-8")
     frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": resting}})
 
     for action in ("open", "close", "stop"):
@@ -870,7 +871,7 @@ def test_declared_values_decide_an_ambiguous_reading(
     _write_blind(path, values={"range": values})
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
     if stored is not None:
-        T._COVER_TYPES_FILE.write_text(json.dumps({"blind-x": stored}), encoding="utf-8")
+        C.COVER_TYPES_FILE.write_text(json.dumps({"blind-x": stored}), encoding="utf-8")
     frames = _fake_link(monkeypatch, {"dps": {"1": current}})
 
     for action in ("open", "close", "stop"):
