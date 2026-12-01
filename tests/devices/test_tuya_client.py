@@ -427,13 +427,16 @@ def test_set_brightness_rejects_a_device_without_brightness(
 
 
 # ------------------------------------------------------------- set_cover (#899)
-def _write_blind(path: Path, code: str = "control") -> None:
+def _write_blind(
+    path: Path, code: str = "control", values: object = None, product_id: str = "test-product"
+) -> None:
     _write_devices(
         path,
         [{
             "id": "blind-x", "name": "Test Blind", "key": "0123456789abcdef",
             "ip": "10.9.9.9", "version": "3.3",
-            "mapping": {"1": {"code": code, "type": "Enum"}},
+            "product_id": product_id,
+            "mapping": {"1": {"code": code, "type": "Enum", "values": values}},
         }],
     )
 
@@ -512,7 +515,9 @@ def test_set_cover_writes_the_mapped_dps_in_one_frame(
     "current, action, value",
     [
         # Type 3, string-numeric: the blinds that ignored 'close' after #899 (#901).
-        ("1", "open", "1"), ("1", "close", "2"), ("1", "stop", "0"),
+        ("1", "open", "1"), ("1", "close", "2"), ("0", "stop", "0"),
+        # The 1_2_3 set: same moves, another stop.
+        ("3", "open", "1"), ("3", "close", "2"), ("3", "stop", "3"),
         ("2", "open", "1"), ("0", "close", "2"),
         # Type 1, Tuya's own enum.
         ("open", "close", "close"), ("stop", "open", "open"), ("close", "stop", "stop"),
@@ -548,7 +553,7 @@ def test_set_cover_detects_the_cover_type_once_per_device(
     path = tmp_path / "devices.json"
     _write_blind(path)
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
-    frames = _fake_link(monkeypatch, {"dps": {"1": "2"}}, status={"dps": {"1": "1"}})
+    frames = _fake_link(monkeypatch, {"dps": {"1": "2"}}, status={"dps": {"1": "0"}})
 
     T.set_cover("blind-x", "close")
     T.set_cover("blind-x", "open")
@@ -605,7 +610,7 @@ def _restart() -> None:
 def test_a_poll_teaches_the_cover_type_and_a_restart_keeps_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A blind that reads '3' at rest must not lose its type to a restart (#965).
+    """A blind that reads an unknown value at rest must not lose its type to a restart (#965).
 
     The passive poll already reads the blind's status; a known control value
     there is recorded and persisted, so after the restart the first command
@@ -616,11 +621,11 @@ def test_a_poll_teaches_the_cover_type_and_a_restart_keeps_it(
     path = tmp_path / "devices.json"
     _write_blind(path)
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
-    _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": "1"}})
+    _fake_link(monkeypatch, {"dps": {"1": "0"}}, status={"dps": {"1": "0"}})
     T.read_device_state("blind-x")  # learned while the blind was mid-cycle
 
     _restart()
-    frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": "3"}})
+    frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": "4"}})
     T.set_cover("blind-x", "close")
     T.set_cover("blind-x", "stop")
 
@@ -640,21 +645,21 @@ def test_a_detected_cover_type_is_persisted_for_the_next_process(
     T.set_cover("blind-x", "open")
 
     _restart()
-    frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": "3"}})
+    frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": "4"}})
     T.set_cover("blind-x", "open")
     assert frames == [(tinytuya.CONTROL, {"1": "1"})]
 
 
-def test_a_blind_reading_3_with_no_known_type_is_still_refused(
+def test_a_blind_reading_an_unknown_value_with_no_known_type_is_still_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """'3' is in no TinyTuya detect set and its meaning is unproven: never a guess."""
+    """A value in no known set is never a guess."""
     import tinytuya
 
     path = tmp_path / "devices.json"
     _write_blind(path)
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
-    frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": "3"}})
+    frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": "4"}})
 
     with pytest.raises(T.TuyaCoverTypeUnknown):
         T.set_cover("blind-x", "open")
@@ -668,7 +673,7 @@ def test_a_poll_reading_an_unknown_value_learns_nothing(
     path = tmp_path / "devices.json"
     _write_blind(path)
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
-    _fake_link(monkeypatch, {"dps": {"1": "3"}}, status={"dps": {"1": "3"}})
+    _fake_link(monkeypatch, {"dps": {"1": "4"}}, status={"dps": {"1": "4"}})
     T.read_device_state("blind-x")
     assert T._cover_types == {}
     assert not T._COVER_TYPES_FILE.exists()
@@ -760,3 +765,130 @@ def test_remember_cover_type_skips_persist_when_store_unreadable(
     on_disk = json.loads(store.read_text(encoding="utf-8"))
     assert on_disk == {"other-blind": 1}  # untouched on disk — nothing overwritten
     assert "unreadable" in caplog.text
+
+
+# ------------------------------------------- stop value per cover type (#1337)
+_WORDS = {"range": ["open", "stop", "close"]}
+
+
+def _controls(frames: list) -> list:
+    import tinytuya
+
+    return [data for cmd, data in frames if cmd == tinytuya.CONTROL]
+
+
+@pytest.mark.parametrize("resting", ["1", "2", "3"])
+def test_stop_on_a_known_123_product_writes_3(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, resting: str
+) -> None:
+    """The reported blinds: the cloud range lists words, the LAN speaks 1/2/3, and an
+    earlier process persisted type 3, whose '0' the blind acks and ignores."""
+    path = tmp_path / "devices.json"
+    _write_blind(path, values=_WORDS, product_id="TtXKwTMwiPpURWLJ")
+    monkeypatch.setattr(T, "_DEVICE_FILE", path)
+    T._COVER_TYPES_FILE.write_text('{"blind-x": 3}', encoding="utf-8")
+    frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": resting}})
+
+    for action in ("open", "close", "stop"):
+        T.set_cover("blind-x", action)
+    T.read_device_state("blind-x")
+    T.set_cover("blind-x", "stop")
+
+    assert _controls(frames) == [{"1": "1"}, {"1": "2"}, {"1": "3"}, {"1": "3"}]
+
+
+def test_a_cloud_range_the_blind_does_not_speak_is_not_written(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A range of words never replaces the numbers a blind reports (#901)."""
+    path = tmp_path / "devices.json"
+    _write_blind(path, values=_WORDS)
+    monkeypatch.setattr(T, "_DEVICE_FILE", path)
+    frames = _fake_link(monkeypatch, {"dps": {"1": "1"}}, status={"dps": {"1": "0"}})
+
+    for action in ("open", "close", "stop"):
+        T.set_cover("blind-x", action)
+
+    assert _controls(frames) == [{"1": "1"}, {"1": "2"}, {"1": "0"}]
+
+
+@pytest.mark.parametrize("current", ["1", "2"])
+def test_stop_is_refused_while_the_numeric_set_is_unproven(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, current: str
+) -> None:
+    """'1' / '2' fit both numeric sets: moves go out, a stop is never guessed."""
+    path = tmp_path / "devices.json"
+    _write_blind(path)
+    monkeypatch.setattr(T, "_DEVICE_FILE", path)
+    frames = _fake_link(monkeypatch, {"dps": {"1": current}})
+
+    T.set_cover("blind-x", "open")
+    with pytest.raises(T.TuyaCommandError, match="no stop value"):
+        T.set_cover("blind-x", "stop")
+
+    assert _controls(frames) == [{"1": "1"}]
+
+
+@pytest.mark.parametrize("proof", ["0", "3"])
+def test_a_poll_proves_the_numeric_stop_and_keeps_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, proof: str
+) -> None:
+    """Reading '0' or '3' once settles the stop; a later '1' does not unsettle it."""
+    path = tmp_path / "devices.json"
+    _write_blind(path)
+    monkeypatch.setattr(T, "_DEVICE_FILE", path)
+    for reading in ("1", proof, "1"):
+        frames = _fake_link(monkeypatch, {"dps": {"1": reading}})
+        T.read_device_state("blind-x")
+        _restart()
+
+    T.set_cover("blind-x", "stop")
+
+    assert _controls(frames) == [{"1": proof}]
+
+
+@pytest.mark.parametrize(
+    "values, current, stored, expected",
+    [
+        # 'stop' is in the open/close, up/down and on/off sets.
+        (["up", "down", "stop"], "stop", None, ["up", "down", "stop"]),
+        (["up", "down", "stop"], "stop", 1, ["up", "down", "stop"]),
+        (["on", "off", "stop"], "stop", None, ["on", "off", "stop"]),
+        (["open", "stop", "close"], "stop", 7, ["open", "close", "stop"]),
+        # '1' and '2' are in both numeric sets.
+        (["1", "2", "3"], "1", None, ["1", "2", "3"]),
+        (["1", "2", "3"], "1", 3, ["1", "2", "3"]),
+        (["0", "1", "2"], "2", 101, ["1", "2", "0"]),
+    ],
+)
+def test_declared_values_decide_an_ambiguous_reading(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    values: list, current: str, stored: object, expected: list,
+) -> None:
+    """The declared range picks the type, over a type an earlier reading stored wrongly."""
+    path = tmp_path / "devices.json"
+    _write_blind(path, values={"range": values})
+    monkeypatch.setattr(T, "_DEVICE_FILE", path)
+    if stored is not None:
+        T._COVER_TYPES_FILE.write_text(json.dumps({"blind-x": stored}), encoding="utf-8")
+    frames = _fake_link(monkeypatch, {"dps": {"1": current}})
+
+    for action in ("open", "close", "stop"):
+        T.set_cover("blind-x", action)
+
+    assert [data["1"] for data in _controls(frames)] == expected
+
+
+def test_a_blind_declaring_no_stop_is_refused_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = tmp_path / "devices.json"
+    _write_blind(path, values={"range": ["open", "close"]})
+    monkeypatch.setattr(T, "_DEVICE_FILE", path)
+    frames = _fake_link(monkeypatch, {"dps": {"1": "open"}})
+
+    T.set_cover("blind-x", "close")
+    with pytest.raises(T.TuyaCommandError, match="no stop value"):
+        T.set_cover("blind-x", "stop")
+
+    assert _controls(frames) == [{"1": "close"}]

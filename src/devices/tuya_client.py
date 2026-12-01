@@ -97,8 +97,25 @@ _COVER_CONTROL_CODES = ("control", "control_back", "mach_operate")
 # in its priority order (overlapping values resolve to the commoner type) —
 # and cached per device id, persisted to ``_COVER_TYPES_FILE`` (gitignored) so
 # a restart keeps it.
-_COVER_TYPES: dict[int, dict[str, Any]] = tinytuya.CoverDevice.COVER_TYPES
-_COVER_TYPE_PRIORITY = (1, 8, 3, 4, 5, 7, 2, 6)
+#
+# TinyTuya's table has no ``1_2_3`` set (localtuya's name for open / close /
+# stop), which shares ``'1'`` and ``'2'`` with its type 3 and differs only in
+# the stop value: a blind of one set acks and ignores the other's. A blind that
+# has shown only ``'1'`` / ``'2'`` is therefore numeric with an unproven stop,
+# and is refused a stop until it reads ``'0'`` or ``'3'``.
+_COVER_TYPE_123 = 101
+_COVER_TYPE_NUMERIC = 102
+_COVER_TYPES: dict[int, dict[str, Any]] = {
+    **tinytuya.CoverDevice.COVER_TYPES,
+    _COVER_TYPE_123: {"open": "1", "close": "2", "stop": "3", "detect_values": ["1", "2", "3"]},
+    _COVER_TYPE_NUMERIC: {"open": "1", "close": "2", "stop": None, "detect_values": ["1", "2"]},
+}
+_COVER_TYPE_PRIORITY = (1, 8, _COVER_TYPE_NUMERIC, 3, _COVER_TYPE_123, 4, 5, 7, 2, 6)
+# Products whose local value set is settled by what their blinds accept and
+# report, because a resting ``'1'`` / ``'2'`` can never tell it. This one
+# reports only ``'1'``, ``'2'`` and ``'3'``, and after an acked ``'0'`` its DPS
+# still shows the previous move.
+_PRODUCT_COVER_TYPES: dict[str, int] = {"TtXKwTMwiPpURWLJ": _COVER_TYPE_123}
 _cover_types: dict[str, int] = {}
 _COVER_TYPES_FILE = CONFIG_DIR / "tuya_cover_types.json"
 # Guards the cover-type store's load-modify-save in _remember_cover_type: the
@@ -158,6 +175,7 @@ class TuyaMapping:
     unit: Optional[str] = None
     min: Optional[int] = None
     max: Optional[int] = None
+    options: tuple[Any, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -250,6 +268,7 @@ def _mapping(device: dict[str, Any]) -> dict[str, TuyaMapping]:
         if not code:
             continue
         values = entry.get("values") if isinstance(entry.get("values"), dict) else {}
+        options = values.get("range")
         scale_raw = values.get("scale", 0)
         try:
             scale = int(scale_raw)
@@ -263,6 +282,7 @@ def _mapping(device: dict[str, Any]) -> dict[str, TuyaMapping]:
             unit=values.get("unit"),
             min=_int_or_none(values.get("min")),
             max=_int_or_none(values.get("max")),
+            options=tuple(options) if isinstance(options, list) else (),
         )
     return result
 
@@ -631,7 +651,9 @@ def read_device_state(device_id: str) -> dict[str, Any]:
 
     cover = _first_mapping(metadata.raw, _COVER_CONTROL_CODES)
     if cover and cover.dps in dps:
-        type_id = _detect_cover_type(dps[cover.dps])
+        type_id = _product_cover_type(metadata.raw) or _detect_cover_type(
+            dps[cover.dps], cover.options, _known_cover_type(device_id)
+        )
         if type_id is not None:
             _remember_cover_type(device_id, type_id, dps[cover.dps])
 
@@ -722,14 +744,55 @@ def set_brightness(device_id: str, pct: int) -> dict[str, Any]:
     return response if isinstance(response, dict) else {"response": response}
 
 
-def _detect_cover_type(current: Any) -> Optional[int]:
-    """The cover type whose detect set holds ``current``, or None (never a guess)."""
+def _product_cover_type(device: dict[str, Any]) -> Optional[int]:
+    """The settled cover type of this blind's product, if it has one."""
+    return _PRODUCT_COVER_TYPES.get(str(device.get("product_id") or device.get("productId") or ""))
+
+
+def _declared_cover_types(declared: tuple[Any, ...]) -> list[int]:
+    """The cover types a DPS's declared values allow: those whose stop is
+    declared too, else those whose open and close are."""
+    moves = [
+        t for t in _COVER_TYPE_PRIORITY
+        if _COVER_TYPES[t]["open"] in declared and _COVER_TYPES[t]["close"] in declared
+    ]
+    return [t for t in moves if _COVER_TYPES[t]["stop"] in declared] or moves
+
+
+def _contradicted(type_id: int, declared: tuple[Any, ...]) -> bool:
+    """Whether the declared values rule ``type_id`` out.
+
+    Values sharing nothing with the type say nothing about it: a cloud schema
+    can list action words for a blind that speaks numbers over the LAN.
+    """
+    shared = any(value in declared for value in _COVER_TYPES[type_id]["detect_values"])
+    return shared and type_id not in _declared_cover_types(declared)
+
+
+def _detect_cover_type(
+    current: Any, declared: tuple[Any, ...] = (), known: Optional[int] = None
+) -> Optional[int]:
+    """The cover type ``current`` shows, or None (never a guess).
+
+    Types share values, so one reading can be ambiguous. Declared values the
+    reading belongs to decide; otherwise a ``known`` type the reading fits is
+    kept, and the priority order is the last resort.
+    """
     if current is None:
         return None
-    for type_id in _COVER_TYPE_PRIORITY:
-        if current in _COVER_TYPES[type_id]["detect_values"]:
-            return type_id
-    return None
+    matches = [t for t in _COVER_TYPE_PRIORITY if current in _COVER_TYPES[t]["detect_values"]]
+    if current in declared:
+        allowed = _declared_cover_types(declared)
+        matches = [t for t in matches if t in allowed]
+    if known in matches:
+        return known
+    return matches[0] if matches else None
+
+
+def _known_cover_type(device_id: str) -> Optional[int]:
+    """This blind's cover type from the cache, else the persisted store."""
+    cached = _cover_types.get(device_id)
+    return cached if cached is not None else _load_cover_types().get(device_id)
 
 
 def _parse_cover_types(raw: Any) -> dict[str, int]:
@@ -763,7 +826,7 @@ def _load_cover_types() -> dict[str, int]:
 def _remember_cover_type(device_id: str, type_id: int, reading: Any) -> None:
     """Cache this blind's cover type and persist it so a restart keeps it.
 
-    A blind can read ``'3'`` — in no TinyTuya detect set — when a fresh process
+    A blind can read a value in no detect set when a fresh process
     looks at it, leaving a detection read nothing to match. The type is a
     fixed property of the hardware: learn it from any status that does show a
     known value (the passive poll reads one anyway), and keep it across restarts.
@@ -798,27 +861,31 @@ def _remember_cover_type(device_id: str, type_id: int, reading: Any) -> None:
             logger.warning("⚠️ Could not persist Tuya cover type for %s: %s", device_id, exc)
 
 
-def _cover_type(device_id: str, device: tinytuya.Device, dps: str) -> int:
-    """This blind's TinyTuya cover type: cached, else persisted from an earlier
-    process, else detected from one ``status()`` read.
+def _cover_type(
+    device_id: str, device: tinytuya.Device, raw: dict[str, Any], control: TuyaMapping
+) -> int:
+    """This blind's cover type: settled by its product, else cached, else
+    persisted from an earlier process, else detected from one ``status()`` read.
 
-    Raises :class:`TuyaCoverTypeUnknown` (logged) when the control DPS holds
-    no value from any known set — never a guess — and leaves the cache empty
-    so a later command re-reads it.
+    A known type the declared values rule out is detected again. Raises
+    :class:`TuyaCoverTypeUnknown` (logged) when the control DPS holds no value
+    from any known set — never a guess — and learns nothing, so a later
+    command re-reads it.
     """
-    cached = _cover_types.get(device_id)
-    if cached is not None:
-        return cached
-    persisted = _load_cover_types().get(device_id)
-    if persisted is not None:
-        _cover_types[device_id] = persisted
-        return persisted
+    dps = control.dps
+    product = _product_cover_type(raw)
+    if product is not None:
+        return product
+    known = _known_cover_type(device_id)
+    if known is not None and not _contradicted(known, control.options):
+        _cover_types[device_id] = known
+        return known
     response = device.status()
     _raise_for_tinytuya_error(response, f"Read Tuya cover status {device_id}")
     if not isinstance(response, dict) or not isinstance(response.get("dps"), dict):
         raise TuyaCommandError(f"Read Tuya cover status {device_id} returned no DPS payload")
     current = response["dps"].get(dps)
-    type_id = _detect_cover_type(current)
+    type_id = _detect_cover_type(current, control.options)
     if type_id is not None:
         _remember_cover_type(device_id, type_id, current)
         return type_id
@@ -853,13 +920,15 @@ def set_cover(device_id: str, action: Literal["open", "close", "stop"]) -> dict[
     device = _connect(device_id)
     logger.info("ℹ️ Sending Tuya cover action %s to %s", action, device_id)
     try:
-        cover_type = _cover_type(device_id, device, control.dps)
+        cover_type = _cover_type(device_id, device, metadata.raw, control)
     except TuyaCoverTypeUnknown:
         raise  # the blind answered: not a reachability failure
     except TuyaCommandError:
         _record_backoff_failure(device_id)
         raise
     value = _COVER_TYPES[cover_type].get(action)
+    if cover_type in _declared_cover_types(control.options) and value not in control.options:
+        value = None
     if value is None:
         raise TuyaCommandError(f"Device {device_id} cover type {cover_type} has no {action} value")
     logger.info(
