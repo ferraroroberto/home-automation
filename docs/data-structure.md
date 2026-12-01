@@ -4,7 +4,7 @@
 
 ## The databases
 
-`src/data_structure.py` lists them, each path read from the module that writes the file, so every env override applies to the viewer too.
+`src/data_structure/__init__.py` lists them, each path read from the module that writes the file, so every env override applies to the viewer too.
 
 | Row | File | Written by |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ A new database gets a row here and in `databases()` in the same change.
 
 ## Read-only
 
-The reader (`src/schema_routes.py`, vendored from `project-scaffolding`) opens each file read-only, selects no row, sends no path, default, view or index SQL, and creates no file beside a database. A file that is missing, busy or unreadable reads **Unknown** with the reason, never as a database with no tables: a feature that has never run (Tesla sampling off, no Wi-Fi survey taken) shows this way.
+The reader (`src/data_structure/schema_routes.py`, vendored from `project-scaffolding`) opens each file read-only, selects no row, sends no path, default, view or index SQL, and creates no file beside a database. A file that is missing, busy or unreadable reads **Unknown** with the reason, never as a database with no tables: a feature that has never run (Tesla sampling off, no Wi-Fi survey taken) shows this way.
 
 `GET /api/schema` sits behind the same bearer middleware as every `/api` route and is asked only when Settings opens, never polled.
 

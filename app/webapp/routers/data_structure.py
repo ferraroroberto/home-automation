@@ -12,8 +12,8 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, Response
 
 from src.data_structure import databases
+from src.data_structure.schema_routes import database_payload
 from src.pools import ON_DEMAND, run_in
-from src.schema_routes import database_payload
 
 router = APIRouter()
 
