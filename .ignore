@@ -6,6 +6,8 @@
 /app/webapp/static/_vendored/build-watch
 /app/webapp/static/_vendored/button
 /app/webapp/static/_vendored/color-scheme
+/app/webapp/static/_vendored/data-structure
+/app/webapp/static/_vendored/google-connection
 /app/webapp/static/_vendored/home-head
 /app/webapp/static/_vendored/icon-button
 /app/webapp/static/_vendored/icons
@@ -53,6 +55,10 @@
 /scripts/windows_only_ratchet.py
 /src/build_info.py
 /src/compression.py
+/src/data_structure/schema_routes.py
+/src/fleet_root.py
+/src/google_connection_routes.py
+/src/google_oauth
 /src/health_routes.py
 /src/login_alert.py
 /src/login_lockout.py
