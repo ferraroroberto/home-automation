@@ -23,7 +23,7 @@ from tests.e2e._geometry import assert_no_horizontal_overflow
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.stubs import google_connection_body
 
-GROUPS = ["Display", "Notifications", "Home & people", "Energy", "Voice", "Google", "Diagnostics"]
+GROUPS = ["Display", "Notifications", "Home & people", "Energy", "Voice", "Google", "Data structure", "Diagnostics"]
 
 
 # The sheets this test is the first (or only) to open; the rest are captured by
@@ -136,6 +136,84 @@ def _google_row_states_its_connection_and_the_sheet_how_to_reconnect(
     expect(sheet.locator(".google-connection-command")).to_contain_text("--scope calendar.events")
     surface(page, "settings.google-detail")
     sheet.get_by_role("button", name="Done").click()
+    expect(sheet).to_be_hidden()
+
+
+def _column(name: str, pk: int = 0) -> Dict:
+    return {"name": name, "type": "INTEGER", "pk": pk, "not_null": False, "generated": False}
+
+
+_DATABASES = [
+    {"id": "energy", "label": "Energy history", "state": "ok", "reason": None,
+     "tables": [
+         {"name": "meters", "kind": "table", "indexes": [], "columns": [_column("id", 1)]},
+         {"name": "samples", "kind": "table", "indexes": [],
+          "columns": [_column("id", 1), _column("meter_id")]},
+     ],
+     "links": [{"from": "samples", "columns": ["meter_id"], "to": "meters", "to_columns": ["id"],
+                "kind": "inferred", "one": False, "optional": True, "known": True}]},
+    {"id": "tesla", "label": "Tesla history", "state": "unknown", "reason": "missing",
+     "tables": None, "links": None},
+]
+
+# A plain-http page has no clipboard API. The copy event says what was taken.
+_NO_CLIPBOARD_API = """() => {
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  document.addEventListener('copy', () => { window.__copied = document.activeElement.value || ''; });
+}"""
+
+
+def _data_structure_rows_open_a_sheet_and_copy_mermaid_without_a_clipboard_api(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable,
+) -> None:
+    """The viewer's own behaviour is proven in project-scaffolding; this proves
+    the app's wiring leaves it whole. ``/api/schema`` is stubbed."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    mock_api(sample_units)
+    mock_energy()
+    page.route("**/api/schema", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps({"databases": _DATABASES}),
+    ))
+    boot_home(page, base_url)
+    open_settings(page)
+
+    rows = page.locator("#dataStructure .data-structure-row")
+    expect(rows).to_have_count(2)
+    expect(rows.first).to_contain_text("2 tables")
+    expect(rows.last).to_contain_text("Unknown")
+    box = rows.first.bounding_box()
+    assert box is not None and box["height"] >= 44, box
+    assert_no_horizontal_overflow(page)
+    surface(page, "settings.data-structure")
+
+    rows.first.click()
+    sheet = page.locator("dialog.data-structure-sheet")
+    expect(sheet).to_contain_text("samples")
+    page.evaluate(_NO_CLIPBOARD_API)
+    sheet.locator(".schema-copy").click()
+    page.wait_for_function("() => (window.__copied || '').startsWith('erDiagram')")
+    sheet.locator('[data-view="diagram"]').click()
+    expect(sheet.locator(".schema-box")).to_have_count(2)
+    surface(page, "settings.data-structure-sheet")
+    viewport = page.viewport_size
+    assert viewport is not None
+    for part in (sheet, sheet.locator(".schema-done")):
+        box = part.bounding_box()
+        assert box is not None and box["x"] >= 0 and box["y"] >= 0, box
+        assert box["x"] + box["width"] <= viewport["width"], box
+        assert box["y"] + box["height"] <= viewport["height"], box
+    assert page.evaluate("(b => b.scrollWidth <= b.clientWidth)(document.querySelector('.schema-body'))")
+
+    sheet.locator('.schema-box[data-table="samples"]').click()
+    expect(sheet.locator(".schema-title")).to_have_text("samples")
+    expect(sheet.locator(".schema-link")).to_contain_text("Inferred from the column name")
+    sheet.locator(".schema-done").click()
+    expect(sheet).to_be_hidden()
+
+    rows.last.click()
+    expect(sheet).to_contain_text("does not exist yet, or was moved")
+    sheet.locator(".schema-close").click()
     expect(sheet).to_be_hidden()
 
 
@@ -446,11 +524,12 @@ def _large_text_does_not_overflow_the_phone_viewport(
 def test_settings(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
-    """Settings: inset groups and every row's sheet, boost coordinator card, PV system card, text size."""
+    """Settings: inset groups and every row's sheet, data structure, boost coordinator card, PV system card, text size."""
     run_flow(
         request, page, base_url,
         _settings_is_inset_groups_and_every_row_opens_its_sheet,
         _google_row_states_its_connection_and_the_sheet_how_to_reconnect,
+        _data_structure_rows_open_a_sheet_and_copy_mermaid_without_a_clipboard_api,
         _stored_values_read_in_the_summary_and_populate_the_fields,
         _editing_the_settle_interval_and_margin_persists_and_updates_the_summary,
         _out_of_range_values_are_refused_and_rolled_back,

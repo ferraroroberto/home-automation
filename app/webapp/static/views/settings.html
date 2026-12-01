@@ -152,6 +152,12 @@
       <h3 id="settingsGoogleHead" class="settings-overline">Google</h3>
       <section class="card action-list settings-group" id="googleConnection" aria-labelledby="settingsGoogleHead" data-surface="settings.google"></section>
 
+      <!-- Data structure: the app's own SQLite files, one row each. The
+           vendored component builds the rows and their sheet;
+           data-structure.js asks when Settings opens. -->
+      <h3 id="settingsDataStructureHead" class="settings-overline">Data structure</h3>
+      <section class="card action-list settings-group" id="dataStructure" aria-labelledby="settingsDataStructureHead" data-surface="settings.data-structure"></section>
+
       <h3 id="settingsDiagnosticsHead" class="settings-overline">Diagnostics</h3>
       <section class="card action-list settings-group" aria-labelledby="settingsDiagnosticsHead">
         <ul class="action-rows settings-links">

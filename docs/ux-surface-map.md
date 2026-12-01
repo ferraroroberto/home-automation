@@ -66,7 +66,7 @@ Walked 2026-11-17 against build `0635828`, at widths 390, 1280, themes light, da
 | [Security](#security) | 12 |
 | [Cameras](#cameras) | 8 |
 | [People and presence](#people-and-presence) | 11 |
-| [Settings](#settings) | 15 |
+| [Settings](#settings) | 17 |
 
 ## App shell
 
@@ -85,7 +85,7 @@ flowchart LR
   s8["Restart sheet"]
   s9["Installed app"]
   s10["Push notification"]
-  s120["Sign-in error"]
+  s122["Sign-in error"]
   s11(["Home · Home"])
   s16(["AC · AC"])
   s23(["Energy · Energy"])
@@ -348,12 +348,12 @@ flowchart LR
   s20["Schedules page"]
   s21["Name page"]
   s22["AC schedule editor"]
-  s83["AC loading"]
-  s84["AC empty"]
-  s85["AC unavailable"]
-  s86["AC stale"]
-  s87["Offline unit row"]
-  s88["Offline unit sheet"]
+  s85["AC loading"]
+  s86["AC empty"]
+  s87["AC unavailable"]
+  s88["AC stale"]
+  s89["Offline unit row"]
+  s90["Offline unit sheet"]
   s0(["Section nav · App shell"])
   s11(["Home · Home"])
   s0 -->|"AC"| s16
@@ -519,11 +519,11 @@ flowchart LR
   s24["Chart tooltip"]
   s25["History filters sheet"]
   s26["All figures sheet"]
-  s89["Energy loading"]
-  s90["Energy stale"]
-  s91["Energy unavailable"]
-  s92["PV system empty"]
-  s93["Sun-position check empty"]
+  s91["Energy loading"]
+  s92["Energy stale"]
+  s93["Energy unavailable"]
+  s94["PV system empty"]
+  s95["Sun-position check empty"]
   s0(["Section nav · App shell"])
   s75(["Export compensation sheet · Settings"])
   s0 -->|"Energy"| s23
@@ -637,20 +637,20 @@ flowchart LR
   s35["Car history sheet"]
   s36["Voice satellites sheet"]
   s37["Recent interactions sheet"]
-  s94["Lights empty"]
-  s95["Lights stale"]
-  s96["Lights unavailable"]
-  s97["Plugs stale"]
-  s98["Circuits offline"]
-  s99["Circuit sheet for a meter"]
-  s104["PC fleet machines"]
-  s105["PC fleet unreachable"]
-  s106["Home Assistant VM not found"]
-  s107["Home Assistant VM loading"]
-  s108["Home Assistant VM stale"]
-  s109["Home Assistant VM unavailable"]
-  s121["Plugs empty"]
-  s122["Plugs unavailable"]
+  s96["Lights empty"]
+  s97["Lights stale"]
+  s98["Lights unavailable"]
+  s99["Plugs stale"]
+  s100["Circuits offline"]
+  s101["Circuit sheet for a meter"]
+  s106["PC fleet machines"]
+  s107["PC fleet unreachable"]
+  s108["Home Assistant VM not found"]
+  s109["Home Assistant VM loading"]
+  s110["Home Assistant VM stale"]
+  s111["Home Assistant VM unavailable"]
+  s123["Plugs empty"]
+  s124["Plugs unavailable"]
   s0(["Section nav · App shell"])
   s38(["Network sheet · Network"])
   s0 -->|"Devices"| s27
@@ -926,10 +926,10 @@ flowchart LR
   s44["Network group editor"]
   s45["Wi-Fi radio sheet"]
   s46["Which device is this"]
-  s100["Network stale"]
-  s101["Network unavailable"]
-  s102["Wi-Fi diagnostics unavailable"]
-  s103["Device with no live link"]
+  s102["Network stale"]
+  s103["Network unavailable"]
+  s104["Wi-Fi diagnostics unavailable"]
+  s105["Device with no live link"]
   s27(["Devices · Devices"])
   s3(["Confirm dialog · App shell"])
   s27 -->|"Internet or Attached devices"| s38
@@ -1092,9 +1092,9 @@ flowchart LR
   s53["Scene pairing editor"]
   s54["Override sheet"]
   s55["Override editor"]
-  s110["Security stale"]
-  s111["Security unavailable"]
-  s112["No detector matches"]
+  s112["Security stale"]
+  s113["Security unavailable"]
+  s114["No detector matches"]
   s0(["Section nav · App shell"])
   s11(["Home · Home"])
   s56(["Camera sheet · Cameras"])
@@ -1102,7 +1102,7 @@ flowchart LR
   s57(["Live view · Cameras"])
   s61(["Person sheet · People and presence"])
   s62(["Accounts sheet · People and presence"])
-  s82(["Activity log · Settings"])
+  s84(["Activity log · Settings"])
   s0 -->|"Security"| s47
   s11 -->|"an alarm chip"| s47
   s47 -->|"a detector row"| s49
@@ -1112,7 +1112,7 @@ flowchart LR
   s47 -->|"a camera row's video button"| s57
   s47 -->|"a person row"| s61
   s47 -->|"Accounts"| s62
-  s47 -->|"All events"| s82
+  s47 -->|"All events"| s84
   s47 -->|"Schedules"| s50
   s47 -->|"Scene capture"| s52
   s47 -->|"Override"| s54
@@ -1274,9 +1274,9 @@ flowchart LR
   s58["Camera zoom view"]
   s59["Preset name"]
   s60["Hold to move the camera"]
-  s113["Cameras empty"]
-  s114["Cameras stale"]
-  s115["Cameras unavailable"]
+  s115["Cameras empty"]
+  s116["Cameras stale"]
+  s117["Cameras unavailable"]
   s47(["Security · Security"])
   s47 -->|"a camera row"| s56
   s47 -->|"a camera thumbnail"| s58
@@ -1377,10 +1377,10 @@ flowchart LR
   s65["Place editor"]
   s66["Map picker"]
   s67["Presence automation sheet"]
-  s116["People empty"]
-  s117["People stale"]
-  s118["People unavailable"]
-  s119["Accounts sheet with a broken account"]
+  s118["People empty"]
+  s119["People stale"]
+  s120["People unavailable"]
+  s121["Accounts sheet with a broken account"]
   s10(["Push notification · App shell"])
   s47(["Security · Security"])
   s68(["Settings · Settings"])
@@ -1530,7 +1530,9 @@ flowchart LR
   s79["What can I say"]
   s80["Google connection group"]
   s81["Google connection sheet"]
-  s82["Activity log"]
+  s82["Data structure group"]
+  s83["Data structure sheet"]
+  s84["Activity log"]
   s1(["Page head · App shell"])
   s23(["Energy · Energy"])
   s47(["Security · Security"])
@@ -1538,7 +1540,7 @@ flowchart LR
   s67(["Presence automation sheet · People and presence"])
   s1 -->|"gear"| s68
   s23 -->|"Export rate"| s75
-  s47 -->|"All events"| s82
+  s47 -->|"All events"| s84
   s68 -->|"Alarm"| s69
   s68 -->|"UPS power"| s70
   s68 -->|"Home location"| s71
@@ -1551,10 +1553,12 @@ flowchart LR
   s68 -->|"Search engine"| s78
   s68 -->|"What can I say?"| s79
   s68 -->|"Google Calendar"| s81
-  s68 -->|"Activity log"| s82
+  s68 -->|"the Data structure group"| s82
+  s68 -->|"Activity log"| s84
   s72 -->|"a panel row or Add panel row"| s73
   s72 -->|"a horizon row or Add horizon point"| s74
   s80 -->|"Google Calendar"| s81
+  s82 -->|"a database row"| s83
 ```
 
 ### `settings.root` Settings
@@ -1570,6 +1574,7 @@ flowchart LR
   - Energy, PV system, Export compensation, Solar boost, Sun-position check
   - Voice, Search engine, What can I say?
   - Google, Google Calendar
+  - Data structure, one row per database
   - Diagnostics, Activity log, a Record navigation log switch
 - **Does:**
   - Text size changes the type scale for this device only
@@ -1589,6 +1594,7 @@ flowchart LR
   - [Search engine sheet](#settingssearxng-sheet-search-engine-sheet) (Search engine)
   - [What can I say](#settingsvoice-sheet-what-can-i-say) (What can I say?)
   - [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) (Google Calendar)
+  - [Data structure group](#settingsdata-structure-data-structure-group) (the Data structure group)
   - [Activity log](#sharedactivity-dialog-activity-log) (Activity log)
 
 ### `settings.notify-alarm-sheet` Alarm notifications
@@ -1732,6 +1738,34 @@ flowchart LR
 - **Does:** only reads; Done closes
 - **Why:** the consent is a browser sign-in on the host, so the sheet names the command and offers no button
 
+### `settings.data-structure` Data structure group
+
+- **Root:** `data-surface`
+- **Reach:** Settings › Data structure
+- **Holds:** one row per database (energy history, activity and readings, network history, Wi-Fi survey, Tesla history, usage log): how many tables it has, or Unknown
+- **Does:**
+  - a tap opens that database's sheet
+  - the files are read each time Settings opens, never on a poll
+- **States:**
+  - Checking… while an answer is awaited, when the row opens nothing
+  - Unknown when the database could not be read; never an empty one
+- **Leads to:** [Data structure sheet](#settingsdata-structure-sheet-data-structure-sheet) (a database row)
+
+### `settings.data-structure-sheet` Data structure sheet
+
+- **Root:** `data-surface`
+- **Reach:** Settings › Data structure › a database
+- **Holds:**
+  - the tables as a list or a diagram of their links
+  - one table with its neighbours, columns, links and indexes
+  - Copy Mermaid, and Try again when the database could not be read
+- **Does:**
+  - a tap on a table opens it with the tables it links to; the back arrow returns to all tables
+  - shows structure only, never a row of data
+- **States:**
+  - a declared link is solid; one inferred from a column name is dashed and says so
+  - a database that could not be read says why
+
 ### `shared.activity-dialog` Activity log
 
 - **Root:** `data-surface`
@@ -1826,7 +1860,9 @@ flowchart LR
 | [Settings](#settingsroot-settings) | Search engine | [Search engine sheet](#settingssearxng-sheet-search-engine-sheet) |
 | [Settings](#settingsroot-settings) | What can I say? | [What can I say](#settingsvoice-sheet-what-can-i-say) |
 | [Settings](#settingsroot-settings) | Google Calendar | [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) |
+| [Settings](#settingsroot-settings) | the Data structure group | [Data structure group](#settingsdata-structure-data-structure-group) |
 | [Settings](#settingsroot-settings) | Activity log | [Activity log](#sharedactivity-dialog-activity-log) |
 | [PV system sheet](#energypv-system-sheet-pv-system-sheet) | a panel row or Add panel row | [Panel row editor](#energypv-array-dialog-panel-row-editor) |
 | [PV system sheet](#energypv-system-sheet-pv-system-sheet) | a horizon row or Add horizon point | [Horizon point editor](#energypv-horizon-dialog-horizon-point-editor) |
 | [Google connection group](#settingsgoogle-google-connection-group) | Google Calendar | [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) |
+| [Data structure group](#settingsdata-structure-data-structure-group) | a database row | [Data structure sheet](#settingsdata-structure-sheet-data-structure-sheet) |
