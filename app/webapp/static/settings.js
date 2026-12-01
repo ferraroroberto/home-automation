@@ -14,7 +14,8 @@
 'use strict';
 
 import { sheet } from './sheet.js';
-import { wireGoogle } from './google.js';
+import { onGoogleTab, wireGoogle } from './google.js';
+import { onDataStructureTab, wireDataStructure } from './data-structure.js';
 
 const sheets = {};
 const openHooks = {};
@@ -36,8 +37,15 @@ export function openSettingsSheet(id, trigger) {
   (openHooks[id] || []).forEach(function (fn) { fn(); });
 }
 
+// The Settings groups read from the server each time the pane opens.
+export function onSettingsTab(tab) {
+  onGoogleTab(tab);
+  onDataStructureTab(tab);
+}
+
 export function wireSettings() {
   wireGoogle();
+  wireDataStructure();
   document.querySelectorAll('dialog.settings-sheet').forEach(function (dialog) {
     sheets[dialog.id] = sheet(dialog, {
       model: 'instant',

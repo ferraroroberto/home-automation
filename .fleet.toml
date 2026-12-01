@@ -76,6 +76,8 @@ request_budget_scan = { src = "scripts/request_budget_scan.py", sha = "5ba99b0a0
 request_timing = { src = "src/request_timing.py", sha = "4952ab7d1b1528548ebedaff72e2222fb0c27447", dest = "src/request_timing.py" }
 windows_only_ratchet = { src = "scripts/windows_only_ratchet.py", sha = "48db2132dab2dfc38b6154948ca17fd1f4b9232f", dest = "scripts/windows_only_ratchet.py" }
 probe_fake_ratchet = { src = "scripts/probe_fake_ratchet.py", sha = "d650fd33d779c20a27a13456156b87924b6c097c", dest = "scripts/probe_fake_ratchet.py" }
+schema_routes = { src = "src/schema_routes.py", sha = "4bb5c213ef9a821b389ee5ee350b32205213e82d", dest = "src/data_structure/schema_routes.py" }
+data-structure = { src = "app/webapp/static/_vendored/data-structure", sha = "4bb5c213ef9a821b389ee5ee350b32205213e82d", dest = "app/webapp/static/_vendored/data-structure" }
 
 # [static_ratchet] -- the scaffold's baseline-and-ratchet static analysis. The gate
 # (scripts/verify-before-ship.ps1) runs scripts/static_ratchet.py, which fails on a

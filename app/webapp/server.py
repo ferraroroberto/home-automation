@@ -45,6 +45,7 @@ with the router set, as an exhaustive per-endpoint table would.
     actions            → /api/actions/{action_id}           (generalized action alias)
     scenes             → /api/scenes*                     (list and run home scenes)
     usage_log          → /api/usage/events, /api/usage/summary  (vendored local-only view/tap log)
+    data_structure     → /api/schema                      (the SQLite databases' tables and links, structure only)
 
 Run with::
 
@@ -90,6 +91,7 @@ from app.webapp.routers import (
     calendar_events,
     cameras,
     circuits,
+    data_structure,
     dhcp_plan,
     energy,
     ha,
@@ -131,12 +133,13 @@ from app.webapp.wake_alarm_automation import start_wake_alarms
 from src import telemetry
 from src.automation_owner import AutomationOwnership, automation_engines_opt_in
 from src.compression import StreamSafeGZipMiddleware
+from src.data_structure import usage_db_path
 from src.devices.camera_token import verify as _verify_camera_token
 from src.google_connection_routes import GoogleConnection, google_connection_router
 from src.presence import calendar_write
 from src.push_notifications import validate_push_config
 from src.request_timing import RequestTimingMiddleware, default_executor
-from src.runtime_data import runtime_data_dir, runtime_db_path
+from src.runtime_data import runtime_data_dir
 from src.self_restart import RestartTarget, restart_router
 from src.usage_log import usage_router
 from src.webapp_config import load_webapp_config
@@ -393,7 +396,7 @@ def create_app() -> FastAPI:
         security_override, security_notify, network, dhcp_plan, presence,
         presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,
         wake_alarms, reminders, calendar_events, voice_commands, web_search, pc_fleet,
-        actions, scenes,
+        actions, scenes, data_structure,
     ):
         app.include_router(module.router)
     # The Settings "Google" row. Opening Settings probes Google once, read-only.
@@ -410,10 +413,7 @@ def create_app() -> FastAPI:
     # Which views and controls get used, and on which device class, so a design
     # review reads frequencies instead of asking.
     # Local SQLite only, behind BearerTokenMiddleware like every /api route.
-    # USAGE_LOG_DB_PATH keeps test and e2e boots off the real file.
-    app.include_router(usage_router(
-        runtime_db_path("home-automation", "usage.sqlite3", env_var="USAGE_LOG_DB_PATH")
-    ))
+    app.include_router(usage_router(usage_db_path()))
 
     # The build readout's restart sheet: runs this repo's own `tray.bat --restart`.
     # Same bearer gate as every other /api write; loopback bypasses it like the rest.

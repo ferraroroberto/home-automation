@@ -170,6 +170,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | Home Assistant VM and the custom integration | [`docs/home-assistant-vm.md`](docs/home-assistant-vm.md) · [`docs/home-assistant-integration/`](docs/home-assistant-integration/README.md) |
 | Search engine (SearXNG) — voice web-search backend | [`docs/search-engine.md`](docs/search-engine.md) |
 | Activity log and usage log | [`docs/activity-usage-logs.md`](docs/activity-usage-logs.md) |
+| Data structure: Settings shows each database's tables, links diagram and Copy Mermaid, structure only | [`docs/data-structure.md`](docs/data-structure.md) |
 | HTTPS (Tailscale cert), PWA install, token + password auth, restart from the build readout | [`docs/webapp-access.md`](docs/webapp-access.md) |
 | Home scenes: one-tap Leave / Arrive / Night (blinds, AC, alarm) | [`docs/home-scenes.md`](docs/home-scenes.md) |
 | Generalized action alias (Stream Deck and similar callers) | [`docs/action-alias.md`](docs/action-alias.md) |

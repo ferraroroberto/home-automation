@@ -16,7 +16,7 @@
     {"key": "app/webapp/routers/misc.py", "counts": {"term-app": 1}},
     {"key": "app/webapp/routers/pc_fleet.py", "counts": {"term-domain": 4}},
     {"key": "app/webapp/routers/presence.py", "counts": {"term-app": 1}},
-    {"key": "app/webapp/server.py", "counts": {"term-app": 2}},
+    {"key": "app/webapp/server.py", "counts": {"term-app": 1}},
     {"key": "app/webapp/static/devices/pc-fleet.js", "counts": {"term-domain": 8}},
     {"key": "app/webapp/static/format.js", "counts": {"term-app": 1}},
     {"key": "app/webapp/static/index.html", "counts": {"term-app": 3}},
