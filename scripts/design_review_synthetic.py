@@ -12,6 +12,8 @@ stdin closes and tears the webapp down.
 As in the e2e autoboot, mDNS discovery is switched off
 (``tests/e2e/_isolation.py::block_lan_discovery``), so ``/api/lights`` and
 ``/api/circuits`` never sweep the LAN or read a device.
+The UPS read is pinned to one fixed reading (``tests/e2e/_isolation.py::pin_ups_reading``),
+so the host's own battery never shows and the runtime label is the same on every run.
 
 Never points at the live tray on :8447. The environment is imported, not copied,
 so a new engine switch added to the autoboot is off here too.
@@ -47,9 +49,10 @@ def _serve(port: int, ssl_files: Optional[Tuple[str, str]]) -> int:
     """Child process: switch the mDNS sweep off, then serve the app."""
     from app.webapp.event_loop import selector_loop_factory
     from app.webapp.serve import run
-    from tests.e2e._isolation import block_lan_discovery
+    from tests.e2e._isolation import block_lan_discovery, pin_ups_reading
 
     block_lan_discovery()
+    pin_ups_reading()
     certfile, keyfile = ssl_files if ssl_files else (None, None)
     run(
         "127.0.0.1", port, certfile=certfile, keyfile=keyfile,
