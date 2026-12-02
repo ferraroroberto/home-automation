@@ -44,9 +44,13 @@ def test_no_store_re_declares_the_marker_or_stores_ids_as_display_names() -> Non
     declare their own ``"1"`` marker; this fails the next module that does it again.
     """
     marker = re.compile(r"^_[A-Z_]*MARKER\s*=", re.MULTILINE)
+    # The vendored bundle's build-complete file name, copied verbatim and not an id set.
+    vendored = {"src/js_bundle.py"}
     offenders = []
     for root in ("src", "app"):
         for path in (REPO_ROOT / root).rglob("*.py"):
+            if path.relative_to(REPO_ROOT).as_posix() in vendored:
+                continue
             if marker.search(path.read_text(encoding="utf-8")):
                 offenders.append(path.relative_to(REPO_ROOT).as_posix())
     assert not offenders, f"re-declared id-set marker (use src/devices/id_set_store.py): {offenders}"
