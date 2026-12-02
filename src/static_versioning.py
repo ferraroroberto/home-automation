@@ -232,9 +232,15 @@ class BuildInfo:
             timespec="seconds"
         )
 
-    def stamp_html(self, html: str) -> str:
-        """Stamp the asset URLs in index.html with the fleet hash."""
-        return rewrite_index_html(html, self.asset_hashes)
+    def stamp_html(self, html: str, extra_assets: Iterable[str] = ()) -> str:
+        """Stamp the asset URLs in index.html with the fleet hash.
+
+        ``extra_assets`` are static-dir-relative paths served from outside the
+        hashed tree (the module bundle) that take the same stamp.
+        """
+        hashes = dict(self.asset_hashes)
+        hashes.update({name: self.fleet_hash for name in extra_assets})
+        return rewrite_index_html(html, hashes)
 
     def stamp_js(self, body: str, source_path: Path) -> str:
         """Stamp the relative ``import`` URLs in a served JS module.

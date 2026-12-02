@@ -99,6 +99,7 @@ fleet_root = { src = "src/fleet_root.py", sha = "c89a673b2ef53cb417f321239b22764
 google_oauth = { src = "src/google_oauth", sha = "c89a673b2ef53cb417f321239b2276457d7736ce", dest = "src/google_oauth" }
 google_connection_routes = { src = "src/google_connection_routes.py", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "src/google_connection_routes.py" }
 google-connection = { src = "app/webapp/static/_vendored/google-connection", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "app/webapp/static/_vendored/google-connection" }
+js_bundle = { src = "src/js_bundle.py", sha = "1dc362898bbb4a31ced1a794af39b5c97b2af907", dest = "src/js_bundle.py" }
 
 [static_ratchet]
 enabled  = true
