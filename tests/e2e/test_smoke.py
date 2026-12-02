@@ -140,6 +140,58 @@ def _failed_restart_is_shown_with_its_reason_and_never_as_success(
     expect(sheet.get_by_role("button", name="Try again")).to_be_enabled()
 
 
+def _stub_startup_check(page: Page, answer: dict) -> list:
+    """Route the startup-update endpoints; return the POST bodies the page sent."""
+    posts: list = []
+
+    def startup(route) -> None:
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(answer))
+
+    def pull(route) -> None:
+        posts.append("pull")
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"state": "pulled", "sha": "abc1234"}))
+
+    page.route("**/api/restart/startup-check", startup)
+    page.route("**/api/restart/pull", pull)
+    return posts
+
+
+@pytest.mark.chromium_only
+def _a_behind_checkout_offers_pull_and_restart_and_restarts_only_on_the_tap(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable
+) -> None:
+    mock_api(sample_units)
+    restarts = _stub_restart(page, record={"state": "ok", "exit_code": 0})
+    pulls = _stub_startup_check(page, {
+        "state": "behind", "behind": 2, "ahead": 0, "branch": "main", "subjects": [],
+        "auto_update": False, "checked_at": "2026-02-01T09:00:00", "target": "app",
+    })
+    _boot(page, base_url)
+
+    toast = page.locator('[data-surface="app.startup-update"]')
+    expect(toast).to_contain_text("Update available")
+    # The page only offers: nothing has been pulled or restarted yet.
+    assert pulls == [] and restarts == []
+
+    page.evaluate("window.__beforeRestart = true")
+    toast.get_by_role("button", name="Pull and restart").click()
+    page.wait_for_function("window.__beforeRestart === undefined", timeout=15_000)
+    assert pulls == ["pull"]
+    assert restarts == [{"target": "app"}]
+
+
+@pytest.mark.chromium_only
+def _an_up_to_date_or_unchecked_app_shows_no_startup_toast(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable
+) -> None:
+    mock_api(sample_units)
+    _stub_startup_check(page, {"state": "up-to-date", "behind": 0, "auto_update": False, "target": "app"})
+    _boot(page, base_url)
+    page.wait_for_selector("#acUnits .ac-row", state="attached")
+    page.wait_for_timeout(500)
+    expect(page.locator('[data-surface="app.startup-update"]')).to_have_count(0)
+
+
 def test_app_boots_and_renders_unit_rows(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
@@ -150,4 +202,6 @@ def test_app_boots_and_renders_unit_rows(
         _renders_unit_rows_with_their_anatomy,
         _build_readout_restarts_the_app_and_reloads_on_the_new_build,
         _failed_restart_is_shown_with_its_reason_and_never_as_success,
+        _a_behind_checkout_offers_pull_and_restart_and_restarts_only_on_the_tap,
+        _an_up_to_date_or_unchecked_app_shows_no_startup_toast,
     )

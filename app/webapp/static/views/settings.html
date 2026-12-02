@@ -158,6 +158,25 @@
       <h3 id="settingsDataStructureHead" class="settings-overline">Data structure</h3>
       <section class="card action-list settings-group" id="dataStructure" aria-labelledby="settingsDataStructureHead" data-surface="settings.data-structure"></section>
 
+      <!-- The vendored auto-update row: bindAutoUpdate (settings.js) shows it
+           once the server answers its setting. It only pulls at startup; the
+           restart stays the owner's tap. -->
+      <h3 id="settingsUpdatesHead" class="settings-overline">Updates</h3>
+      <section class="card action-list settings-group" aria-labelledby="settingsUpdatesHead">
+        <ul class="action-rows settings-links">
+          <li class="action-row settings-switch-row settings-row auto-update-row" id="autoUpdateRow" hidden>
+            <svg class="icon settings-link-icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+            <span class="action-row-text">
+              <span id="autoUpdateLabel" class="action-row-title">Update automatically</span>
+              <span class="action-row-meta" aria-live="polite" data-auto-update-hint>Pulls a new version when the app starts. You still choose when to restart.</span>
+            </span>
+            <button data-track="settings.auto-update" type="button" class="toggle" role="switch" aria-checked="false" aria-labelledby="autoUpdateLabel" data-auto-update-toggle>
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
       <h3 id="settingsDiagnosticsHead" class="settings-overline">Diagnostics</h3>
       <section class="card action-list settings-group" aria-labelledby="settingsDiagnosticsHead">
         <ul class="action-rows settings-links">

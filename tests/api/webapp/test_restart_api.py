@@ -117,3 +117,27 @@ def test_a_route_behind_the_guard_refuses_when_the_middleware_is_missing(tmp_pat
     ))
     res = TestClient(unguarded).post("/api/restart", json={"target": "app"}, headers=ORIGIN)
     assert res.status_code == 401
+
+
+def test_real_app_names_its_own_recipe_as_the_startup_target(client: TestClient) -> None:
+    # Without the lifespan the check has not run, which reads `not-started`,
+    # never in sync; the declared target is what the startup toast restarts.
+    res = client.get("/api/restart/startup-check")
+    assert res.status_code == 200
+    assert res.json() == {"state": "not-started", "target": "app"}
+
+
+def test_update_automatically_is_off_until_turned_on_and_is_kept(tmp_path: Path) -> None:
+    local = TestClient(_guarded_app(tmp_path, []), client=("127.0.0.1", 1234))
+    assert local.get("/api/restart/auto-update").json() == {"enabled": False}
+
+    assert local.post("/api/restart/auto-update", json={"enabled": True}, headers=ORIGIN).json() == {"enabled": True}
+    assert local.get("/api/restart/auto-update").json() == {"enabled": True}
+
+
+def test_update_automatically_is_refused_to_a_remote_caller_without_the_token(tmp_path: Path) -> None:
+    remote = TestClient(_guarded_app(tmp_path, []), client=REMOTE)
+    assert remote.get("/api/restart/auto-update").status_code == 401
+    assert remote.post("/api/restart/auto-update", json={"enabled": True}, headers=ORIGIN).status_code == 401
+    local = TestClient(_guarded_app(tmp_path, []), client=("127.0.0.1", 1234))
+    assert local.get("/api/restart/auto-update").json() == {"enabled": False}

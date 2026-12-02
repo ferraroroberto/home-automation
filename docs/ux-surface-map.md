@@ -57,7 +57,7 @@ Walked 2026-11-17 against build `0635828`, at widths 390, 1280, themes light, da
 
 | Area | Surfaces |
 |---|---|
-| [App shell](#app-shell) | 12 |
+| [App shell](#app-shell) | 13 |
 | [Home](#home) | 5 |
 | [AC](#ac) | 13 |
 | [Energy](#energy) | 9 |
@@ -83,26 +83,27 @@ flowchart LR
   s6["Closing a sheet"]
   s7["Build readout"]
   s8["Restart sheet"]
-  s9["Installed app"]
-  s10["Push notification"]
-  s122["Sign-in error"]
-  s11(["Home · Home"])
-  s16(["AC · AC"])
-  s23(["Energy · Energy"])
-  s27(["Devices · Devices"])
-  s47(["Security · Security"])
-  s68(["Settings · Settings"])
-  s67(["Presence automation sheet · People and presence"])
-  s38(["Network sheet · Network"])
-  s0 -->|"Home"| s11
-  s0 -->|"AC"| s16
-  s0 -->|"Energy"| s23
-  s0 -->|"Devices"| s27
-  s0 -->|"Security"| s47
-  s1 -->|"gear"| s68
-  s10 -->|"Enable notifications"| s67
-  s11 -->|"a scene row"| s3
-  s38 -->|"Reboot"| s3
+  s9["Startup update toast"]
+  s10["Installed app"]
+  s11["Push notification"]
+  s123["Sign-in error"]
+  s12(["Home · Home"])
+  s17(["AC · AC"])
+  s24(["Energy · Energy"])
+  s28(["Devices · Devices"])
+  s48(["Security · Security"])
+  s69(["Settings · Settings"])
+  s68(["Presence automation sheet · People and presence"])
+  s39(["Network sheet · Network"])
+  s0 -->|"Home"| s12
+  s0 -->|"AC"| s17
+  s0 -->|"Energy"| s24
+  s0 -->|"Devices"| s28
+  s0 -->|"Security"| s48
+  s1 -->|"gear"| s69
+  s11 -->|"Enable notifications"| s68
+  s12 -->|"a scene row"| s3
+  s39 -->|"Reboot"| s3
 ```
 
 ### `app.nav` Section nav
@@ -201,6 +202,20 @@ flowchart LR
 - **States:** failed, timed out, not confirmed, or refused, each shown as its own message and never as a success
 - **Why:** restarting from the phone needs no terminal, and an unknown result must never read as a restart that worked
 
+### `app.startup-update` Startup update toast
+
+- **Root:** `data-surface`
+- **Reach:** shown once when the page opens and the server's check at its own start found the checkout behind
+- **Holds:**
+  - Update available with Pull and restart, or Update downloaded with Restart when Update automatically already pulled
+  - a dismiss that holds until the server checks again (a new process)
+- **Does:** Pull and restart pulls if needed, restarts through the declared tray recipe, polls until the new build answers and reloads
+- **States:**
+  - a pull that was refused or failed is said as such, with no restart button
+  - with Update automatically on, a checkout that cannot be pulled (ahead, diverged, dirty, on another branch, unknown) says so; with it off nothing shows
+  - an unknown or still-running check is never shown as in sync, and shows no toast
+- **Why:** an app that sat behind main says so without a tap, and only the owner's tap restarts it, so a phone is never moved to new code unasked
+
 ### `app.install-shell` Installed app
 
 - **Root:** none — the manifest, icons and standalone display, with no element of their own
@@ -232,25 +247,25 @@ The default tab. A glance at whether the house is fine, the three scenes, the cl
 
 ```mermaid
 flowchart LR
-  s11["Home"]
-  s12["Ringing banner"]
-  s13["Wake alarm editor"]
-  s14["Timer sheet"]
-  s15["Reminder editor"]
+  s12["Home"]
+  s13["Ringing banner"]
+  s14["Wake alarm editor"]
+  s15["Timer sheet"]
+  s16["Reminder editor"]
   s0(["Section nav · App shell"])
   s3(["Confirm dialog · App shell"])
-  s17(["Unit sheet · AC"])
-  s16(["AC · AC"])
-  s47(["Security · Security"])
-  s0 -->|"Home"| s11
-  s11 -->|"a scene row"| s3
-  s11 -->|"a Climate row"| s17
-  s11 -->|"All AC units"| s16
-  s11 -->|"an alarm chip"| s47
-  s11 -->|"Add alarm"| s13
-  s11 -->|"Start timer"| s14
-  s11 -->|"Add reminder"| s15
-  s11 -->|"a ringing alarm"| s12
+  s18(["Unit sheet · AC"])
+  s17(["AC · AC"])
+  s48(["Security · Security"])
+  s0 -->|"Home"| s12
+  s12 -->|"a scene row"| s3
+  s12 -->|"a Climate row"| s18
+  s12 -->|"All AC units"| s17
+  s12 -->|"an alarm chip"| s48
+  s12 -->|"Add alarm"| s14
+  s12 -->|"Start timer"| s15
+  s12 -->|"Add reminder"| s16
+  s12 -->|"a ringing alarm"| s13
 ```
 
 ### `home.cards` Home
@@ -341,30 +356,30 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s16["AC"]
-  s17["Unit sheet"]
-  s18["Vanes page"]
-  s19["Temperature rule page"]
-  s20["Schedules page"]
-  s21["Name page"]
-  s22["AC schedule editor"]
-  s85["AC loading"]
-  s86["AC empty"]
-  s87["AC unavailable"]
-  s88["AC stale"]
-  s89["Offline unit row"]
-  s90["Offline unit sheet"]
+  s17["AC"]
+  s18["Unit sheet"]
+  s19["Vanes page"]
+  s20["Temperature rule page"]
+  s21["Schedules page"]
+  s22["Name page"]
+  s23["AC schedule editor"]
+  s86["AC loading"]
+  s87["AC empty"]
+  s88["AC unavailable"]
+  s89["AC stale"]
+  s90["Offline unit row"]
+  s91["Offline unit sheet"]
   s0(["Section nav · App shell"])
-  s11(["Home · Home"])
-  s0 -->|"AC"| s16
-  s11 -->|"a Climate row"| s17
-  s11 -->|"All AC units"| s16
-  s16 -->|"a unit row"| s17
-  s17 -->|"Vanes"| s18
-  s17 -->|"Temperature rule"| s19
-  s17 -->|"Schedules"| s20
-  s17 -->|"Name"| s21
-  s20 -->|"a schedule row or Add schedule"| s22
+  s12(["Home · Home"])
+  s0 -->|"AC"| s17
+  s12 -->|"a Climate row"| s18
+  s12 -->|"All AC units"| s17
+  s17 -->|"a unit row"| s18
+  s18 -->|"Vanes"| s19
+  s18 -->|"Temperature rule"| s20
+  s18 -->|"Schedules"| s21
+  s18 -->|"Name"| s22
+  s21 -->|"a schedule row or Add schedule"| s23
 ```
 
 ### `ac.units` AC
@@ -515,21 +530,21 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s23["Energy"]
-  s24["Chart tooltip"]
-  s25["History filters sheet"]
-  s26["All figures sheet"]
-  s91["Energy loading"]
-  s92["Energy stale"]
-  s93["Energy unavailable"]
-  s94["PV system empty"]
-  s95["Sun-position check empty"]
+  s24["Energy"]
+  s25["Chart tooltip"]
+  s26["History filters sheet"]
+  s27["All figures sheet"]
+  s92["Energy loading"]
+  s93["Energy stale"]
+  s94["Energy unavailable"]
+  s95["PV system empty"]
+  s96["Sun-position check empty"]
   s0(["Section nav · App shell"])
-  s75(["Export compensation sheet · Settings"])
-  s0 -->|"Energy"| s23
-  s23 -->|"Filters & sort"| s25
-  s23 -->|"All figures"| s26
-  s23 -->|"Export rate"| s75
+  s76(["Export compensation sheet · Settings"])
+  s0 -->|"Energy"| s24
+  s24 -->|"Filters & sort"| s26
+  s24 -->|"All figures"| s27
+  s24 -->|"Export rate"| s76
 ```
 
 ### `energy.overview` Energy
@@ -626,46 +641,46 @@ Every local device on one tab: Power, Lights, Blinds, Plugs, Circuits, the Car, 
 
 ```mermaid
 flowchart LR
-  s27["Devices"]
-  s28["UPS sheet"]
-  s29["Light sheet"]
-  s30["Light editor"]
-  s31["Plug editor"]
-  s32["Circuit editor"]
-  s33["Blind schedule sheet"]
-  s34["Blind schedule editor"]
-  s35["Car history sheet"]
-  s36["Voice satellites sheet"]
-  s37["Recent interactions sheet"]
-  s96["Lights empty"]
-  s97["Lights stale"]
-  s98["Lights unavailable"]
-  s99["Plugs stale"]
-  s100["Circuits offline"]
-  s101["Circuit sheet for a meter"]
-  s106["PC fleet machines"]
-  s107["PC fleet unreachable"]
-  s108["Home Assistant VM not found"]
-  s109["Home Assistant VM loading"]
-  s110["Home Assistant VM stale"]
-  s111["Home Assistant VM unavailable"]
-  s123["Plugs empty"]
-  s124["Plugs unavailable"]
+  s28["Devices"]
+  s29["UPS sheet"]
+  s30["Light sheet"]
+  s31["Light editor"]
+  s32["Plug editor"]
+  s33["Circuit editor"]
+  s34["Blind schedule sheet"]
+  s35["Blind schedule editor"]
+  s36["Car history sheet"]
+  s37["Voice satellites sheet"]
+  s38["Recent interactions sheet"]
+  s97["Lights empty"]
+  s98["Lights stale"]
+  s99["Lights unavailable"]
+  s100["Plugs stale"]
+  s101["Circuits offline"]
+  s102["Circuit sheet for a meter"]
+  s107["PC fleet machines"]
+  s108["PC fleet unreachable"]
+  s109["Home Assistant VM not found"]
+  s110["Home Assistant VM loading"]
+  s111["Home Assistant VM stale"]
+  s112["Home Assistant VM unavailable"]
+  s124["Plugs empty"]
+  s125["Plugs unavailable"]
   s0(["Section nav · App shell"])
-  s38(["Network sheet · Network"])
-  s0 -->|"Devices"| s27
-  s27 -->|"the UPS row"| s28
-  s27 -->|"a light row"| s29
-  s27 -->|"a plug row"| s31
-  s27 -->|"a circuit row"| s32
-  s27 -->|"Schedule"| s33
-  s27 -->|"History"| s35
-  s27 -->|"Voice satellites"| s36
-  s27 -->|"Recent interactions"| s37
-  s27 -->|"Internet or Attached devices"| s38
-  s29 -->|"Name and details"| s30
-  s29 -->|"Name and details (a Tuya light)"| s31
-  s33 -->|"a schedule row or Add schedule"| s34
+  s39(["Network sheet · Network"])
+  s0 -->|"Devices"| s28
+  s28 -->|"the UPS row"| s29
+  s28 -->|"a light row"| s30
+  s28 -->|"a plug row"| s32
+  s28 -->|"a circuit row"| s33
+  s28 -->|"Schedule"| s34
+  s28 -->|"History"| s36
+  s28 -->|"Voice satellites"| s37
+  s28 -->|"Recent interactions"| s38
+  s28 -->|"Internet or Attached devices"| s39
+  s30 -->|"Name and details"| s31
+  s30 -->|"Name and details (a Tuya light)"| s32
+  s34 -->|"a schedule row or Add schedule"| s35
 ```
 
 ### `iot.devices` Devices
@@ -917,31 +932,31 @@ One sheet holds the router and access point health, the Wi-Fi diagnostics, the w
 
 ```mermaid
 flowchart LR
-  s38["Network sheet"]
-  s39["Wi-Fi diagnostics card"]
-  s40["Walk test card"]
-  s41["Attached devices card"]
-  s42["DHCP reservation plan card"]
-  s43["Network device editor"]
-  s44["Network group editor"]
-  s45["Wi-Fi radio sheet"]
-  s46["Which device is this"]
-  s102["Network stale"]
-  s103["Network unavailable"]
-  s104["Wi-Fi diagnostics unavailable"]
-  s105["Device with no live link"]
-  s27(["Devices · Devices"])
+  s39["Network sheet"]
+  s40["Wi-Fi diagnostics card"]
+  s41["Walk test card"]
+  s42["Attached devices card"]
+  s43["DHCP reservation plan card"]
+  s44["Network device editor"]
+  s45["Network group editor"]
+  s46["Wi-Fi radio sheet"]
+  s47["Which device is this"]
+  s103["Network stale"]
+  s104["Network unavailable"]
+  s105["Wi-Fi diagnostics unavailable"]
+  s106["Device with no live link"]
+  s28(["Devices · Devices"])
   s3(["Confirm dialog · App shell"])
-  s27 -->|"Internet or Attached devices"| s38
-  s38 -->|"Wi-Fi diagnostics"| s39
-  s38 -->|"Walk test"| s40
-  s38 -->|"Attached devices"| s41
-  s38 -->|"DHCP reservation plan"| s42
-  s38 -->|"Reboot"| s3
-  s39 -->|"a radio row"| s45
-  s40 -->|"Pick device"| s46
-  s41 -->|"a device row"| s43
-  s41 -->|"My groups"| s44
+  s28 -->|"Internet or Attached devices"| s39
+  s39 -->|"Wi-Fi diagnostics"| s40
+  s39 -->|"Walk test"| s41
+  s39 -->|"Attached devices"| s42
+  s39 -->|"DHCP reservation plan"| s43
+  s39 -->|"Reboot"| s3
+  s40 -->|"a radio row"| s46
+  s41 -->|"Pick device"| s47
+  s42 -->|"a device row"| s44
+  s42 -->|"My groups"| s45
 ```
 
 ### `iot.network-sheet` Network sheet
@@ -1083,42 +1098,42 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s47["Security"]
-  s48["Detectors filters sheet"]
-  s49["Detector sheet"]
-  s50["Alarm schedules sheet"]
-  s51["Alarm schedule editor"]
-  s52["Scene capture sheet"]
-  s53["Scene pairing editor"]
-  s54["Override sheet"]
-  s55["Override editor"]
-  s112["Security stale"]
-  s113["Security unavailable"]
-  s114["No detector matches"]
+  s48["Security"]
+  s49["Detectors filters sheet"]
+  s50["Detector sheet"]
+  s51["Alarm schedules sheet"]
+  s52["Alarm schedule editor"]
+  s53["Scene capture sheet"]
+  s54["Scene pairing editor"]
+  s55["Override sheet"]
+  s56["Override editor"]
+  s113["Security stale"]
+  s114["Security unavailable"]
+  s115["No detector matches"]
   s0(["Section nav · App shell"])
-  s11(["Home · Home"])
-  s56(["Camera sheet · Cameras"])
-  s58(["Camera zoom view · Cameras"])
-  s57(["Live view · Cameras"])
-  s61(["Person sheet · People and presence"])
-  s62(["Accounts sheet · People and presence"])
-  s84(["Activity log · Settings"])
-  s0 -->|"Security"| s47
-  s11 -->|"an alarm chip"| s47
-  s47 -->|"a detector row"| s49
-  s47 -->|"Filters & sort"| s48
-  s47 -->|"a camera row"| s56
-  s47 -->|"a camera thumbnail"| s58
-  s47 -->|"a camera row's video button"| s57
-  s47 -->|"a person row"| s61
-  s47 -->|"Accounts"| s62
-  s47 -->|"All events"| s84
-  s47 -->|"Schedules"| s50
-  s47 -->|"Scene capture"| s52
-  s47 -->|"Override"| s54
-  s50 -->|"a schedule row or Add schedule"| s51
-  s52 -->|"a pairing row or Add pairing"| s53
-  s54 -->|"an override row or Add override"| s55
+  s12(["Home · Home"])
+  s57(["Camera sheet · Cameras"])
+  s59(["Camera zoom view · Cameras"])
+  s58(["Live view · Cameras"])
+  s62(["Person sheet · People and presence"])
+  s63(["Accounts sheet · People and presence"])
+  s85(["Activity log · Settings"])
+  s0 -->|"Security"| s48
+  s12 -->|"an alarm chip"| s48
+  s48 -->|"a detector row"| s50
+  s48 -->|"Filters & sort"| s49
+  s48 -->|"a camera row"| s57
+  s48 -->|"a camera thumbnail"| s59
+  s48 -->|"a camera row's video button"| s58
+  s48 -->|"a person row"| s62
+  s48 -->|"Accounts"| s63
+  s48 -->|"All events"| s85
+  s48 -->|"Schedules"| s51
+  s48 -->|"Scene capture"| s53
+  s48 -->|"Override"| s55
+  s51 -->|"a schedule row or Add schedule"| s52
+  s53 -->|"a pairing row or Add pairing"| s54
+  s55 -->|"an override row or Add override"| s56
 ```
 
 ### `security.pane` Security
@@ -1269,21 +1284,21 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s56["Camera sheet"]
-  s57["Live view"]
-  s58["Camera zoom view"]
-  s59["Preset name"]
-  s60["Hold to move the camera"]
-  s115["Cameras empty"]
-  s116["Cameras stale"]
-  s117["Cameras unavailable"]
-  s47(["Security · Security"])
-  s47 -->|"a camera row"| s56
-  s47 -->|"a camera thumbnail"| s58
-  s47 -->|"a camera row's video button"| s57
-  s56 -->|"Open live view"| s57
-  s57 -->|"Save a preset"| s59
-  s57 -->|"the pad"| s60
+  s57["Camera sheet"]
+  s58["Live view"]
+  s59["Camera zoom view"]
+  s60["Preset name"]
+  s61["Hold to move the camera"]
+  s116["Cameras empty"]
+  s117["Cameras stale"]
+  s118["Cameras unavailable"]
+  s48(["Security · Security"])
+  s48 -->|"a camera row"| s57
+  s48 -->|"a camera thumbnail"| s59
+  s48 -->|"a camera row's video button"| s58
+  s57 -->|"Open live view"| s58
+  s58 -->|"Save a preset"| s60
+  s58 -->|"the pad"| s61
 ```
 
 ### `security.camera-dialog` Camera sheet
@@ -1370,28 +1385,28 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s61["Person sheet"]
-  s62["Accounts sheet"]
-  s63["Renew iCloud trust"]
-  s64["Places sheet"]
-  s65["Place editor"]
-  s66["Map picker"]
-  s67["Presence automation sheet"]
-  s118["People empty"]
-  s119["People stale"]
-  s120["People unavailable"]
-  s121["Accounts sheet with a broken account"]
-  s10(["Push notification · App shell"])
-  s47(["Security · Security"])
-  s68(["Settings · Settings"])
-  s10 -->|"Enable notifications"| s67
-  s47 -->|"a person row"| s61
-  s47 -->|"Accounts"| s62
-  s62 -->|"Renew trust"| s63
-  s64 -->|"a place row or Add place"| s65
-  s65 -->|"Pick on map"| s66
-  s68 -->|"Places"| s64
-  s68 -->|"Presence automation"| s67
+  s62["Person sheet"]
+  s63["Accounts sheet"]
+  s64["Renew iCloud trust"]
+  s65["Places sheet"]
+  s66["Place editor"]
+  s67["Map picker"]
+  s68["Presence automation sheet"]
+  s119["People empty"]
+  s120["People stale"]
+  s121["People unavailable"]
+  s122["Accounts sheet with a broken account"]
+  s11(["Push notification · App shell"])
+  s48(["Security · Security"])
+  s69(["Settings · Settings"])
+  s11 -->|"Enable notifications"| s68
+  s48 -->|"a person row"| s62
+  s48 -->|"Accounts"| s63
+  s63 -->|"Renew trust"| s64
+  s65 -->|"a place row or Add place"| s66
+  s66 -->|"Pick on map"| s67
+  s69 -->|"Places"| s65
+  s69 -->|"Presence automation"| s68
 ```
 
 ### `security.presence-dialog` Person sheet
@@ -1516,49 +1531,49 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s68["Settings"]
-  s69["Alarm notifications"]
-  s70["UPS notifications"]
-  s71["Home location"]
-  s72["PV system sheet"]
-  s73["Panel row editor"]
-  s74["Horizon point editor"]
-  s75["Export compensation sheet"]
-  s76["Solar boost sheet"]
-  s77["Sun-position check"]
-  s78["Search engine sheet"]
-  s79["What can I say"]
-  s80["Google connection group"]
-  s81["Google connection sheet"]
-  s82["Data structure group"]
-  s83["Data structure sheet"]
-  s84["Activity log"]
+  s69["Settings"]
+  s70["Alarm notifications"]
+  s71["UPS notifications"]
+  s72["Home location"]
+  s73["PV system sheet"]
+  s74["Panel row editor"]
+  s75["Horizon point editor"]
+  s76["Export compensation sheet"]
+  s77["Solar boost sheet"]
+  s78["Sun-position check"]
+  s79["Search engine sheet"]
+  s80["What can I say"]
+  s81["Google connection group"]
+  s82["Google connection sheet"]
+  s83["Data structure group"]
+  s84["Data structure sheet"]
+  s85["Activity log"]
   s1(["Page head · App shell"])
-  s23(["Energy · Energy"])
-  s47(["Security · Security"])
-  s64(["Places sheet · People and presence"])
-  s67(["Presence automation sheet · People and presence"])
-  s1 -->|"gear"| s68
-  s23 -->|"Export rate"| s75
-  s47 -->|"All events"| s84
-  s68 -->|"Alarm"| s69
-  s68 -->|"UPS power"| s70
-  s68 -->|"Home location"| s71
-  s68 -->|"Places"| s64
-  s68 -->|"Presence automation"| s67
-  s68 -->|"PV system"| s72
-  s68 -->|"Export compensation"| s75
-  s68 -->|"Solar boost"| s76
-  s68 -->|"Sun-position check"| s77
-  s68 -->|"Search engine"| s78
-  s68 -->|"What can I say?"| s79
-  s68 -->|"Google Calendar"| s81
-  s68 -->|"the Data structure group"| s82
-  s68 -->|"Activity log"| s84
-  s72 -->|"a panel row or Add panel row"| s73
-  s72 -->|"a horizon row or Add horizon point"| s74
-  s80 -->|"Google Calendar"| s81
-  s82 -->|"a database row"| s83
+  s24(["Energy · Energy"])
+  s48(["Security · Security"])
+  s65(["Places sheet · People and presence"])
+  s68(["Presence automation sheet · People and presence"])
+  s1 -->|"gear"| s69
+  s24 -->|"Export rate"| s76
+  s48 -->|"All events"| s85
+  s69 -->|"Alarm"| s70
+  s69 -->|"UPS power"| s71
+  s69 -->|"Home location"| s72
+  s69 -->|"Places"| s65
+  s69 -->|"Presence automation"| s68
+  s69 -->|"PV system"| s73
+  s69 -->|"Export compensation"| s76
+  s69 -->|"Solar boost"| s77
+  s69 -->|"Sun-position check"| s78
+  s69 -->|"Search engine"| s79
+  s69 -->|"What can I say?"| s80
+  s69 -->|"Google Calendar"| s82
+  s69 -->|"the Data structure group"| s83
+  s69 -->|"Activity log"| s85
+  s73 -->|"a panel row or Add panel row"| s74
+  s73 -->|"a horizon row or Add horizon point"| s75
+  s81 -->|"Google Calendar"| s82
+  s83 -->|"a database row"| s84
 ```
 
 ### `settings.root` Settings
@@ -1575,10 +1590,12 @@ flowchart LR
   - Voice, Search engine, What can I say?
   - Google, Google Calendar
   - Data structure, one row per database
+  - Updates, an Update automatically switch
   - Diagnostics, Activity log, a Record navigation log switch
 - **Does:**
   - Text size changes the type scale for this device only
   - a row opens its sheet
+  - Update automatically is off until turned on and is kept by the server, not per device; with it on the app pulls a newer version when it starts and never restarts itself. The row stays hidden until the server answers the setting
   - Record navigation log posts each navigation event to the server's log, for diagnosing a phone-only layout bug; it persists across launches
 - **Why:** Settings is a pane, not a tab, so the five tabs fit a bottom bar and the gear is one tap from everywhere
 - **Leads to:**
