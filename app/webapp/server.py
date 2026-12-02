@@ -245,6 +245,15 @@ def ensure_webapp_log_handler() -> None:
         logger.warning("⚠️  Could not open %s: %s", _WEBAPP_LOG_PATH, exc)
 
 
+async def _cancel_all(tasks: list[asyncio.Task]) -> None:
+    """Cancel every task, then wait for each to finish."""
+    for task in tasks:
+        task.cancel()
+    for task in tasks:
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Own background tasks for the process life."""
@@ -340,11 +349,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        for task in tasks:
-            task.cancel()
-        for task in tasks:
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+        await _cancel_all(tasks)
         if ownership is not None:
             ownership.release()
         await app.state.outbound_http.close()
