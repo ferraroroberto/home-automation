@@ -122,7 +122,7 @@ from app.webapp.routers import (
     weather,
     web_search,
 )
-from app.webapp.routers._helpers import BUILD_INFO, STATIC_DIR
+from app.webapp.routers._helpers import BUILD_INFO, JS_BUNDLE, LONG_CACHE, STATIC_DIR
 from app.webapp.sampler import start_sampler
 from app.webapp.searxng_watchdog import start_searxng_watchdog
 from app.webapp.security_automation import start_security_schedules
@@ -150,7 +150,6 @@ logger = logging.getLogger(__name__)
 # the query string makes the URL change on every edit, so a stale copy
 # can never be served. Icons + manifest revalidate daily — they almost
 # never change but we don't want a year of staleness either.
-_LONG_CACHE = "public, max-age=31536000, immutable"
 _DAY_CACHE = "public, max-age=86400"
 _IMMUTABLE_SUFFIXES = frozenset({".js", ".css"})
 _DAILY_SUFFIXES = frozenset({".webmanifest", ".png", ".ico"})
@@ -189,14 +188,14 @@ class CachingStaticFiles(StaticFiles):
                 content=BUILD_INFO.stamp_js(body, path),
                 status_code=status_code,
                 media_type=media_type or "text/javascript",
-                headers={"Cache-Control": _LONG_CACHE},
+                headers={"Cache-Control": LONG_CACHE},
             )
 
         response = super().file_response(
             full_path, stat_result, scope, status_code
         )
         if suffix in _IMMUTABLE_SUFFIXES:
-            response.headers["Cache-Control"] = _LONG_CACHE
+            response.headers["Cache-Control"] = LONG_CACHE
         elif suffix in _DAILY_SUFFIXES:
             response.headers["Cache-Control"] = _DAY_CACHE
         return response
@@ -246,9 +245,20 @@ def ensure_webapp_log_handler() -> None:
         logger.warning("⚠️  Could not open %s: %s", _WEBAPP_LOG_PATH, exc)
 
 
+async def _cancel_all(tasks: list[asyncio.Task]) -> None:
+    """Cancel every task, then wait for each to finish."""
+    for task in tasks:
+        task.cancel()
+    for task in tasks:
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Own background tasks for the process life."""
+    # A background thread: start-up never waits on the first (cold) esbuild run.
+    JS_BUNDLE.start()
     # Initialize the unified telemetry store first, so producers (alarm/power/
     # presence/plug/RISCO) mirror their events into it from the first request.
     # Done in lifespan (not create_app) so importing the app for tests
@@ -339,11 +349,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        for task in tasks:
-            task.cancel()
-        for task in tasks:
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+        await _cancel_all(tasks)
         if ownership is not None:
             ownership.release()
         await app.state.outbound_http.close()
@@ -382,6 +388,8 @@ def create_app() -> FastAPI:
     app.state.webapp_config = webapp_cfg
     app.state.login_lockout = auth.build_login_lockout()
 
+    # Before the /static mount, which would otherwise answer this prefix itself.
+    app.include_router(misc.bundle_router)
     if STATIC_DIR.exists():
         app.mount(
             "/static",

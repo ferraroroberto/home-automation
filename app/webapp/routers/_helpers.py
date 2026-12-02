@@ -13,8 +13,10 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from src._schedule_store import ScheduleCore, next_fire
+from src.js_bundle import JsBundleHost
 from src.local_time import HOME_TZ
 from src.notify_config import is_notify_configured
+from src.runtime_data import runtime_data_dir
 from src.static_versioning import BuildInfo
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,17 @@ STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 # Build identity, computed once at import — the tray restarts on every
 # code edit, so a fresh process always reflects the deployed code.
 BUILD_INFO = BuildInfo(STATIC_DIR, PROJECT_ROOT)
+
+# The entry's ES-module graph as a few files, built in the background once the
+# lifespan starts it; until then (and when Node is missing) the page loads the
+# separate modules. The cache lives under the runtime root, never in the tree.
+# term-app-exempt: the runtime-data folder slug every store here resolves its file under
+_BUNDLE_CACHE = runtime_data_dir("home-automation") / "js-bundle"
+JS_BUNDLE = JsBundleHost(STATIC_DIR, _BUNDLE_CACHE, BUILD_INFO.fleet_hash)
+
+# Hash-stamped assets: the fleet hash in the URL changes on every edit, so a copy
+# can never be stale and may be kept for a year.
+LONG_CACHE = "public, max-age=31536000, immutable"
 
 
 class DisplayNamePayload(BaseModel):

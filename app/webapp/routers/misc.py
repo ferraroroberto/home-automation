@@ -16,10 +16,13 @@ from typing import Any, List, Tuple
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
-from app.webapp.routers._helpers import BUILD_INFO, STATIC_DIR
+from app.webapp.routers._helpers import BUILD_INFO, JS_BUNDLE, LONG_CACHE, STATIC_DIR
 from src.health_routes import health_router
+from src.js_bundle import BUNDLE_DIR
 
 router = APIRouter()
+# Mounted ahead of /static, whose own mount would answer this prefix first.
+bundle_router = APIRouter()
 # The fleet's standard liveness and build identity routes (vendored).
 router.include_router(health_router(service="home-automation-webapp", identity=BUILD_INFO.as_dict()))
 
@@ -71,29 +74,43 @@ def _keys_unchanged(keys: List[_FileKey]) -> bool:
         return False
 
 
+@bundle_router.get(f"/static/{BUNDLE_DIR}/{{name}}")
+async def js_bundle_file(name: str) -> Response:
+    hit = JS_BUNDLE.file(name)
+    if hit is None:
+        return Response(status_code=404)
+    return Response(hit[0], media_type=hit[1], headers={"Cache-Control": LONG_CACHE})
+
+
 def _stamped_index(app: Any) -> Tuple[str, str]:
     """The stamped index.html and its ETag, re-rendered only on change.
 
     The body is cached on the app, keyed on the path, mtime and size of
     index.html and of every view partial it includes, so an edit on disk is
     picked up on the next load without a restart; the asset hashes it is
-    stamped with are fixed per process. The ETag is taken over the stamped
+    stamped with are fixed per process. The module bundle lands after start, so
+    whether it is loaded is part of the key. The ETag is taken over the stamped
     body, which embeds the build fleet hash.
     """
     index_path = STATIC_DIR / "index.html"
+    bundled = JS_BUNDLE.bundle is not None
     cached = getattr(app.state, "index_cache", None)
     if cached is not None:
         keys = cached[0]
         # keys[0] is index.html itself, so a different STATIC_DIR misses too.
-        if keys[0][0] == str(index_path) and _keys_unchanged(keys):
+        if keys[0][0] == str(index_path) and cached[3] == bundled and _keys_unchanged(keys):
             return cached[1], cached[2]
     try:
         expanded, keys = _expanded_index(index_path)
     except OSError:
         raise HTTPException(status_code=500, detail="index.html missing")
-    stamped = BUILD_INFO.stamp_html(expanded)
+    # The bundle's files are not in the asset hashes, so they are named here to
+    # take the same ?v= as every other module URL.
+    bundle = JS_BUNDLE.bundle
+    served = [f"{BUNDLE_DIR}/{name}" for name in bundle.files if name.endswith(".js")] if bundle else []
+    stamped = BUILD_INFO.stamp_html(JS_BUNDLE.render_shell(expanded), extra_assets=served)
     etag = '"' + hashlib.sha256(stamped.encode("utf-8")).hexdigest()[:20] + '"'
-    app.state.index_cache = (keys, stamped, etag)
+    app.state.index_cache = (keys, stamped, etag, bundled)
     return stamped, etag
 
 
