@@ -21,9 +21,10 @@ import { icon } from './_vendored/icons/icons.js';
 import { bindTextSize } from './_vendored/text-size/text-size.js';
 import { buildReadoutText } from './_vendored/page-foot/page-foot.js';
 import { initRestartSheet } from './_vendored/page-foot/restart-sheet.js';
+import { initStartupUpdate } from './_vendored/page-foot/startup-update.js';
 import { initUsageLog } from './_vendored/usage-log/usage-log.js';
 import { initBuildWatch } from './_vendored/build-watch/build-watch.js';
-import { api, jsonApi, setSignInHandler } from './api.js';
+import { jsonApi, postJsonResult, setSignInHandler } from './api.js';
 import { wireTabs } from './tabs.js';
 import { onSettingsTab, wireSettings } from './settings.js';
 import { installNavDebug, isNavDebugEnabled, setNavDebugEnabled } from './nav-debug.js';
@@ -78,25 +79,6 @@ async function fetchVersion() {
   } catch (_) {
     els.buildReadout.textContent = '';
   }
-}
-
-// The sheet's POST reads the status itself (a refusal is an answer, not an
-// error), and carries the bearer through `api` like every other call.
-async function postRestart(url, body) {
-  let res;
-  try {
-    res = await api(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch (exc) {
-    if (exc && exc.message === 'auth required') return { status: 401, body: null };
-    throw exc;
-  }
-  let data = null;
-  try { data = await res.json(); } catch (_) { data = null; }
-  return { status: res.status, body: data };
 }
 
 // --------------------------------------------------------------- theme toggle
@@ -229,9 +211,13 @@ setSignInHandler(loadUnits);
   // Once per page: the vendored build-watch below re-reads /api/version and
   // offers the reload when the server moves to another build.
   fetchVersion();
-  initRestartSheet({ fetchJson: jsonApi, postJson: postRestart });
+  initRestartSheet({ fetchJson: jsonApi, postJson: postJsonResult });
 })();
 
 // "New version available · Reload" when a deploy lands under an open page;
 // /api/version is auth-gated, so it reads through the bearer-token jsonApi.
 initBuildWatch({ fetchJson: jsonApi });
+
+// The server checks for an update once per process start: a behind checkout
+// offers "Pull and restart", and only the owner's tap restarts.
+initStartupUpdate({ fetchJson: jsonApi, postJson: postJsonResult });

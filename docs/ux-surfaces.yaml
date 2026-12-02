@@ -231,6 +231,22 @@ surfaces:
     states:
       - failed, timed out, not confirmed, or refused, each shown as its own message and never as a success
     why: restarting from the phone needs no terminal, and an unknown result must never read as a restart that worked
+  - id: app.startup-update
+    area: app
+    title: Startup update toast
+    root: data-surface
+    reach:
+      - shown once when the page opens and the server's check at its own start found the checkout behind
+    holds:
+      - Update available with Pull and restart, or Update downloaded with Restart when Update automatically already pulled
+      - a dismiss that holds until the server checks again (a new process)
+    does:
+      - Pull and restart pulls if needed, restarts through the declared tray recipe, polls until the new build answers and reloads
+    states:
+      - a pull that was refused or failed is said as such, with no restart button
+      - with Update automatically on, a checkout that cannot be pulled (ahead, diverged, dirty, on another branch, unknown) says so; with it off nothing shows
+      - an unknown or still-running check is never shown as in sync, and shows no toast
+    why: an app that sat behind main says so without a tap, and only the owner's tap restarts it, so a phone is never moved to new code unasked
   - id: app.install-shell
     area: app
     title: Installed app
@@ -1222,10 +1238,12 @@ surfaces:
       - Voice, Search engine, What can I say?
       - Google, Google Calendar
       - Data structure, one row per database
+      - Updates, an Update automatically switch
       - Diagnostics, Activity log, a Record navigation log switch
     does:
       - Text size changes the type scale for this device only
       - a row opens its sheet
+      - Update automatically is off until turned on and is kept by the server, not per device; with it on the app pulls a newer version when it starts and never restarts itself. The row stays hidden until the server answers the setting
       - Record navigation log posts each navigation event to the server's log, for diagnosing a phone-only layout bug; it persists across launches
     why: Settings is a pane, not a tab, so the five tabs fit a bottom bar and the gear is one tap from everywhere
     links:

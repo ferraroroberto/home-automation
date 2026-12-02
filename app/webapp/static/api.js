@@ -115,3 +115,23 @@ export async function jsonApi(path, opts) {
   }
   return body;
 }
+
+// The vendored restart and auto-update POSTs read the status themselves (a
+// refusal is an answer, not an error); this carries the bearer through `api`
+// like every other call.
+export async function postJsonResult(url, body) {
+  let res;
+  try {
+    res = await api(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (exc) {
+    if (exc && exc.message === 'auth required') return { status: 401, body: null };
+    throw exc;
+  }
+  let data = null;
+  try { data = await res.json(); } catch (_) { data = null; }
+  return { status: res.status, body: data };
+}

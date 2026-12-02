@@ -427,6 +427,8 @@ def create_app() -> FastAPI:
     # Same bearer gate as every other /api write; loopback bypasses it like the rest.
     app.include_router(restart_router(
         targets=[RestartTarget("app", "Restart app", RESTART_COMMAND)],
+        # The startup toast restarts only this declared recipe, never one the page names.
+        startup_target="app",
         status_dir=runtime_data_dir("home-automation") / "restart",
         guard=require_authenticated,
     ))

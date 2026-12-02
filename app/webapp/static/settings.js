@@ -16,9 +16,12 @@
 import { sheet } from './sheet.js';
 import { onGoogleTab, wireGoogle } from './google.js';
 import { onDataStructureTab, wireDataStructure } from './data-structure.js';
+import { jsonApi, postJsonResult } from './api.js';
+import { bindAutoUpdate } from './_vendored/auto-update/auto-update.js';
 
 const sheets = {};
 const openHooks = {};
+let autoUpdateBound = false;
 
 function rowFor(id) {
   return document.querySelector('#paneSettings [data-settings-sheet="' + id + '"]');
@@ -41,6 +44,12 @@ export function openSettingsSheet(id, trigger) {
 export function onSettingsTab(tab) {
   onGoogleTab(tab);
   onDataStructureTab(tab);
+  // Bound once, on the first look: the row reads its setting from the server
+  // and stays hidden until it answers.
+  if (tab === 'settings' && !autoUpdateBound) {
+    autoUpdateBound = true;
+    bindAutoUpdate(document.getElementById('autoUpdateRow'), { fetchJson: jsonApi, postJson: postJsonResult });
+  }
 }
 
 export function wireSettings() {
