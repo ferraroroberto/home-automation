@@ -32,9 +32,9 @@ BUILD_INFO = BuildInfo(STATIC_DIR, PROJECT_ROOT)
 # The entry's ES-module graph as a few files, built in the background once the
 # lifespan starts it; until then (and when Node is missing) the page loads the
 # separate modules. The cache lives under the runtime root, never in the tree.
-JS_BUNDLE = JsBundleHost(
-    STATIC_DIR, runtime_data_dir("home-automation") / "js-bundle", BUILD_INFO.fleet_hash
-)
+# term-app-exempt: the runtime-data folder slug every store here resolves its file under
+_BUNDLE_CACHE = runtime_data_dir("home-automation") / "js-bundle"
+JS_BUNDLE = JsBundleHost(STATIC_DIR, _BUNDLE_CACHE, BUILD_INFO.fleet_hash)
 
 # Hash-stamped assets: the fleet hash in the URL changes on every edit, so a copy
 # can never be stale and may be kept for a year.
