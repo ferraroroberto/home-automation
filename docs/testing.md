@@ -246,8 +246,9 @@ themes. Call it directly in the test body, after the assertions and any `shot()`
 in the first test that opens each dialog, sheet or state; the name is unique per
 app. In capture mode the vendored hook deselects every test without a `surface(`
 call. The walk runs on `scripts/design_review_synthetic.py`, a disposable webapp
-with the suite's isolated environment (above) and mDNS discovery off,
-never the tray. `pytest tests/e2e --e2e-autoboot` boots the suite's own
+with the suite's isolated environment (above), mDNS discovery off and the UPS read
+pinned to one fixed hour-long reading (`pin_ups_reading`), so the host's battery
+never shows and the runtime label is identical on every run, never the tray. `pytest tests/e2e --e2e-autoboot` boots the suite's own
 disposable instance even while the tray owns this checkout's port, which the
 live-instance guard would otherwise refuse.
 

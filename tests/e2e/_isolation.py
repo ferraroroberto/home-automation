@@ -199,6 +199,42 @@ def block_lan_discovery() -> None:
     lan_discovery.browse_mdns = lambda service_type, on_service, timeout_s: None
 
 
+# One hour exactly: the PWA renders it as a fixed "1 h 00 min", so the label
+# cannot cross the hour boundary between two runs the way a live reading does.
+SYNTHETIC_UPS_RUNTIME_S = 3600
+
+
+def pin_ups_reading() -> None:
+    """Make this process's UPS read return one fixed, healthy reading.
+
+    The host's own battery or NUT UPS would otherwise be read, and its runtime
+    drifts: a label reading ``1 h 05 min`` in one run and ``59 min`` in the next
+    changes a screen's control inventory on an unchanged tree. Every module that
+    bound ``fetch_ups_state`` by name is rebound, so the order of imports does
+    not matter.
+    """
+    from src.energy import ups_client
+
+    original = ups_client.fetch_ups_state
+
+    def fixed_reading() -> ups_client.UpsState:
+        return ups_client.UpsState(
+            available=True,
+            source="synthetic",
+            name="synthetic-ups",
+            status="online",
+            mains_online=True,
+            battery_charge_pct=100.0,
+            runtime_seconds=SYNTHETIC_UPS_RUNTIME_S,
+            alarms=(),
+            updated_at="2000-01-01T00:00:00+00:00",
+        )
+
+    for module in list(sys.modules.values()):
+        if getattr(module, "fetch_ups_state", None) is original:
+            module.fetch_ups_state = fixed_reading
+
+
 def read_breaches(report: Path) -> List[str]:
     """The distinct live-file touches in ``report``; raises if nothing was watched."""
     lines = report.read_text(encoding="utf-8").splitlines() if report.exists() else []
