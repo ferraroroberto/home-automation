@@ -3,6 +3,7 @@
 /app/tray/watchdog.py
 /app/webapp/serve.py
 /app/webapp/static/_vendored/action-row
+/app/webapp/static/_vendored/auto-update
 /app/webapp/static/_vendored/build-watch
 /app/webapp/static/_vendored/button
 /app/webapp/static/_vendored/color-scheme
@@ -17,7 +18,9 @@
 /app/webapp/static/_vendored/poll
 /app/webapp/static/_vendored/rec-wave
 /app/webapp/static/_vendored/segmented
+/app/webapp/static/_vendored/settings-group
 /app/webapp/static/_vendored/sign-in
+/app/webapp/static/_vendored/switch
 /app/webapp/static/_vendored/text-size
 /app/webapp/static/_vendored/toast
 /app/webapp/static/_vendored/usage-log
@@ -60,6 +63,7 @@
 /src/google_connection_routes.py
 /src/google_oauth
 /src/health_routes.py
+/src/js_bundle.py
 /src/login_alert.py
 /src/login_lockout.py
 /src/notify
