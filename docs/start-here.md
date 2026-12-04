@@ -1,6 +1,6 @@
-# Start here: install and run home-automation
+# Start here: install and run the app
 
-This page takes home-automation from a fresh clone to a running app, one step at a time. Each step has a command, a check that it worked, and what to do if it did not. How the app works once it runs: [quick-reference.md](quick-reference.md).
+This page takes the app from a fresh clone to a running app, one step at a time. Each step has a command, a check that it worked, and what to do if it did not. How the app works once it runs: [quick-reference.md](quick-reference.md).
 
 Steps 1 to 6 give a working app on this PC. Steps 7 to 10 add sign-in, phone access and start at login. Every step from 11 on is optional: do only those for the equipment you have.
 
@@ -20,9 +20,11 @@ py -3.14 --version
 
 ## 2. Clone the repository
 
+Replace `<repository-url>` with the address the repository page's **Code** button shows.
+
 ```powershell
-git clone https://github.com/ferraroroberto/home-automation
-cd home-automation
+git clone <repository-url> home
+cd home
 ```
 
 - **Check:** `Test-Path .\tray.bat` prints `True`.
@@ -70,7 +72,7 @@ Set `MELCLOUD_EMAIL` and `MELCLOUD_PASSWORD` to your MELCloud Home login. The sa
 
 A tray icon appears and runs the webapp on port 8447. This is the live instance, so its automations act on the real devices once you configure them.
 
-- **Check:** `curl.exe http://127.0.0.1:8447/healthz` prints `{"ok":true,"service":"home-automation-webapp"}`, and `curl.exe http://127.0.0.1:8447/api/version` reports a `git_sha` equal to `git rev-parse --short HEAD`. Open `http://localhost:8447`: one row appears per unit.
+- **Check:** `curl.exe http://127.0.0.1:8447/healthz` prints JSON containing `"ok":true`, and `curl.exe http://127.0.0.1:8447/api/version` reports a `git_sha` equal to `git rev-parse --short HEAD`. Open `http://localhost:8447`: one row appears per unit.
 - **If it fails:** wait a minute on a cold start, then read `webapp\watchdog.log` (tray) and `webapp\webapp.log` (webapp). A port already in use means another process holds 8447.
 
 ## 7. Set a token and a password (human)
@@ -116,11 +118,11 @@ On a phone signed in to the same tailnet, open `https://<that name>:8447`, sign 
 ## 10. Start at login
 
 ```powershell
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Startup'))\home-automation.lnk")
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Startup'))\home-tray.lnk")
 $link.TargetPath = "$PWD\tray.bat"; $link.WorkingDirectory = "$PWD"; $link.Save()
 ```
 
-- **Check:** `Test-Path "$([Environment]::GetFolderPath('Startup'))\home-automation.lnk"` prints `True`.
+- **Check:** `Test-Path "$([Environment]::GetFolderPath('Startup'))\home-tray.lnk"` prints `True`.
 - **If it fails:** open the folder with `explorer shell:startup` and create a shortcut to `tray.bat` by hand.
 
 ## Optional integrations

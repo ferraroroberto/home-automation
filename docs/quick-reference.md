@@ -1,4 +1,4 @@
-# Quick reference: how home-automation works
+# Quick reference: how the app works
 
 A phone-first web app (installable PWA over a FastAPI backend) that reads and controls a household's air conditioning, energy flow, alarm, plugs, blinds, lights, cameras, network and presence, and runs the automations over them. Installing it: [start-here.md](start-here.md).
 
@@ -77,7 +77,7 @@ All of it is git-ignored, so a pull never overwrites it.
 | Credentials | `.env` |
 | Settings, names, schedules, rules, OAuth tokens, push keys, password hash | `config/` (committed `*.sample.json` files are the templates) |
 | Tuya device keys | `devices.json` in the repository root |
-| History databases: energy, telemetry, usage, Tesla, network history and Wi-Fi survey | The runtime data root outside the repository, in a `home-automation` folder (location and overrides: [`src/runtime_data.py`](../src/runtime_data.py)). Back it up separately from the checkout |
+| History databases: energy, telemetry, usage, Tesla, network history and Wi-Fi survey | This app's own folder under the runtime data root, outside the repository (location and overrides: [`src/runtime_data.py`](../src/runtime_data.py)). Back it up separately from the checkout |
 | Restart record and page bundle cache | The same runtime data folder |
 | Certificates, iCloud sessions, camera captures | `webapp/` |
 | Activity and event logs | `logs/` ([activity-usage-logs.md](activity-usage-logs.md)) |
