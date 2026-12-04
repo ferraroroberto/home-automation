@@ -48,93 +48,9 @@ The PWA does **not** poll everything continuously. Each tab's data is fetched on
 | Weather | ~10 min | (always) | Barely moves. |
 | Build version | 5 min | (always) | Cheap; drives the build-identity footer. |
 
-## Setup
+## Install and run
 
-The virtual environment lives at `.venv`. Install dependencies:
-
-```powershell
-& .\.venv\Scripts\python.exe -m pip install -r requirements.txt   # Windows
-```
-
-```bash
-./.venv/bin/python -m pip install -r requirements.txt             # POSIX
-```
-
-## Configure credentials
-
-```powershell
-Copy-Item .env.example .env      # Windows
-```
-
-`.env.example` lists every integration's keys — one block per integration
-(RISCO, Tuya, Huawei Modbus, network router/AP, iCloud presence, Home
-Assistant, Google Calendar, SearXNG, Elgato, Athom, and more) — and each is
-optional: the feature it backs degrades gracefully when its keys are absent.
-At minimum, set `MELCLOUD_EMAIL` and `MELCLOUD_PASSWORD` (your MELCloud Home
-login) to run the core HVAC product; fill in the other blocks only for the
-features you actually use, per [Feature reference](#feature-reference) for
-what each group enables.
-
-Google Calendar (voice events) needs no `.env` key. Put the fleet's shared OAuth
-client at `~/.config/fleet/google/oauth_client.json`, then run the consent once
-from this folder ([setup](docs/timers-reminders-calendar.md#calendar)):
-
-```powershell
-.venv\Scripts\python.exe -m src.google_oauth --token config\google_calendar_token.json --scope calendar.events
-```
-
-## Run the webapp (the product)
-
-### Via the tray (the always-on way)
-
-```powershell
-.\tray.bat                                                        # Windows
-```
-
-`tray.bat` puts a **system-tray icon** in the notification area that owns the
-webapp's lifecycle — it spawns and supervises the uvicorn server, so the
-dashboard is up from login without a console window. Drop a shortcut to
-`tray.bat` in the **Startup folder** (`shell:startup`) for always-on use.
-
-- Idempotent: a second `tray.bat` no-ops if a tray is already running.
-- `tray.bat --restart` stops the running tray, **reclaims `:8447` even from an
-  orphaned uvicorn**, and starts a fresh one — this is how a new pull is
-  picked up (run it after editing `src/` or `app/`).
-- Tray menu: **Open** the dashboard, **Copy local/Tailscale URL** (token
-  appended), **Restart webapp**, **Status**, **Quit** (stops the webapp
-  cleanly — no orphaned process on `:8447`). **Open** and **Copy Tailscale URL**
-  both target the full tailnet FQDN
-  (`https://<pc>.<tailnet>.ts.net:8447?token=…`) — the name the Let's Encrypt
-  cert is issued for, so the lock is green on this PC too with no certificate
-  fuss — falling back to the loopback URL only when no tailnet host resolves.
-
-The tray launches `python -m app.tray`; detection/kill is scoped to *this*
-repo's `.venv` by command line, so sister-app trays are never touched.
-
-After a restart, confirm the *new* code is actually live (a `/healthz` 200 is
-not enough — a stale process still passes it): the full **restart + build-identity
-verification contract** — `GET /api/version` vs `git rev-parse --short HEAD`, the
-PWA `Build:` footer, the 6-unit grid confirm — is the agent-facing contract and
-lives in one place, [`CLAUDE.md`](CLAUDE.md) under **Restart recipe**.
-
-### Headless / dev (no tray)
-
-```powershell
-.\scripts\webapp.bat                                              # Windows
-```
-
-`scripts/webapp.bat` binds `0.0.0.0:8447` and serves **HTTPS** when
-`webapp/certificates/cert.pem` exists (see [Webapp access](docs/webapp-access.md)),
-otherwise plain HTTP. Invoke uvicorn directly if you prefer:
-
-```powershell
-& .\.venv\Scripts\python.exe -m uvicorn app.webapp.server:app --host 0.0.0.0 --port 8447 `
-    --ssl-keyfile webapp/certificates/key.pem --ssl-certfile webapp/certificates/cert.pem
-```
-
-The signal that new code is live is the `GET /api/version` `git_sha` matching `git rev-parse --short HEAD` (a `/healthz` 200 alone is not enough — a stale process passes it); the 6-unit grid rendering is only a secondary visual confirm.
-
-**Automation engines run only in the live instance.** The alarm and blind schedules, presence and HVAC automation, wake alarms, the power monitor, samplers, the SearXNG watchdog and the nightly speed test act on the real alarm, AC units, blinds and household notifications. So they start only when the launcher sets `HOME_AUTOMATION_ENGINES=1`, which the tray's `WebappManager` and `webapp.bat` (the two launchers of the live `:8447` instance) do. Any other boot (a sibling worktree, another port, the bare `uvicorn` line above, the e2e autoboot) serves the API/PWA with **no engine at all**, and its first startup log line says `automation engines off — …`. Where it is set, the single-owner ownership lock still decides which single process runs them. To opt a dev instance in deliberately, set the variable in that one shell, e.g. `$env:HOME_AUTOMATION_ENGINES = "1"` before the `uvicorn` line, and know that it will then act on the real devices. **Never put it in `.env`**: `.env` is copied into every worktree, so the webapp refuses an opt-in it finds there and logs why.
+From a fresh clone to a running app, credentials, HTTPS and phone access included, follow [`docs/start-here.md`](docs/start-here.md); how it works once it runs (processes, ports, state, restarts) is one page, [`docs/quick-reference.md`](docs/quick-reference.md).
 
 ## Verification gate
 
