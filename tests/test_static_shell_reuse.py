@@ -1,10 +1,14 @@
-"""The PWA's shared shells stay the only implementation.
+"""The PWA's shared shells and tokens stay in their one place.
 
 ``view-state.js`` owns the "load and poll while on one tab" gate
 (``createTabPollGate``) and ``sheet.js`` owns the dialog shell (×, backdrop,
 Esc, focus return). A module that hand-writes either drifts from the shared
 one — two dialogs once lost focus return that way — so these scans fail the
 moment a copy appears.
+
+``styles/base.css`` owns the token block the vendored stylesheets read: a
+``var()`` with no fallback computes to nothing when undefined, so a pressed row
+draws no fill and no error says why.
 """
 
 from __future__ import annotations
@@ -12,6 +16,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import List
+
+import pytest
 
 STATIC = Path(__file__).resolve().parents[1] / "app" / "webapp" / "static"
 
@@ -89,3 +95,27 @@ def test_shared_formatters_have_one_home() -> None:
         if re.search(rf"\bfunction\s+{name}\b", path.read_text(encoding="utf-8"))
     ]
     assert not offenders, "formatter re-typed outside format.js; import it: " + ", ".join(offenders)
+
+
+def _tokens(selector: str) -> dict[str, str]:
+    """Custom properties of the first top-level ``selector`` block in base.css."""
+    css = (STATIC / "styles" / "base.css").read_text(encoding="utf-8")
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    block = re.search(rf"^{re.escape(selector)}\s*\{{(.*?)^\}}", css, flags=re.S | re.M)
+    assert block, f"no {selector} block in base.css"
+    return dict(re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", block.group(1)))
+
+
+def _resolve(tokens: dict[str, str], name: str) -> str:
+    value = tokens.get(name, "").strip()
+    alias = re.fullmatch(r"var\((--[\w-]+)\)", value)
+    return _resolve(tokens, alias.group(1)) if alias else value
+
+
+@pytest.mark.parametrize(("theme", "card_2"), [("light", "#f6f8fa"), ("dark", "#21262d")])
+def test_vendored_component_tokens_are_defined(theme: str, card_2: str) -> None:
+    tokens = _tokens(":root")
+    if theme == "dark":
+        tokens |= _tokens('[data-theme="dark"]')
+    assert _resolve(tokens, "--card-2") == card_2
+    assert _resolve(tokens, "--measure") == "772px"
