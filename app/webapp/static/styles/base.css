@@ -11,6 +11,7 @@
   --bg: #ffffff;            /* canvas (page background) */
   --card: #ffffff;          /* elevated card surface */
   --card-off: #f6f8fa;      /* canvas-subtle (inset / off-card surfaces) */
+  --card-2: var(--card-off); /* the vendored components' pressed row / box */
   --ink: #1f2328;           /* fg (primary text) */
   --muted: #656d76;         /* fg-muted (secondary text) */
   --line: #d1d9e0;          /* border (default hairline) */
@@ -72,6 +73,7 @@
   --space-xl: 32px;
   /* uniform gutter between cards/tiles and from the page edges */
   --gap: 12px;
+  --measure: 772px;         /* layout.measure — the centred desktop column */
   /* shared height for inline controls (toggle / select / input) so they line
      up on one row — the canonical on-off toggle size across the app. */
   --control-h: 36px;
@@ -131,6 +133,8 @@
   --muted: #7d8590;         /* fg-muted */
   --line: #30363d;          /* border */
   --line-muted: #21262d;    /* border-muted */
+  /* a step above the card; --card-off is true black here and reads as a hole */
+  --card-2: var(--line-muted);
   --control-border: #6e7681; /* control-border, 3.77:1 against card */
   --accent: #2f81f7;
   --accent-fg: #ffffff;
@@ -429,7 +433,7 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
 .settings-text-size-hint { margin: 0; }
 
 .app {
-  max-width: 772px;
+  max-width: var(--measure);
   margin: 0 auto;
 }
 /* Desktop-only on purpose (disjoint media condition, per the vendored nav
