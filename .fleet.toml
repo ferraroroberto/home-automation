@@ -104,6 +104,7 @@ google_oauth = { src = "src/google_oauth", sha = "c89a673b2ef53cb417f321239b2276
 google_connection_routes = { src = "src/google_connection_routes.py", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "src/google_connection_routes.py" }
 google-connection = { src = "app/webapp/static/_vendored/google-connection", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "app/webapp/static/_vendored/google-connection" }
 js_bundle = { src = "src/js_bundle.py", sha = "a592025570c170c016e8af40a2d109c23523c53c", dest = "src/js_bundle.py" }
+tray_lifecycle = { src = "scripts/tray_lifecycle.ps1", sha = "57bc3e5e0be8f3fc7b481da8fdc9f1c584039042", dest = "scripts/tray_lifecycle.ps1" }
 
 [static_ratchet]
 enabled  = true
