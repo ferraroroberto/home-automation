@@ -255,6 +255,10 @@ a failing hub each return their own fixed Spanish sentence (SearXNG down: "No pu
 buscar ahora mismo."), and if the app itself is unreachable the intent_script's own
 fallback says the same.
 
+The summarising model is `qwen3.5-4b-nothink`, or `WEB_SEARCH_MODEL` when set. A model
+the hub's `GET /v1/models` does not list is skipped with one log line, and the reply is
+the failing-hub sentence with `source: model_not_served`.
+
 **Verified end-to-end** via `POST /api/conversation/process` (no browser, no live speaker
 test needed — matches the probe-based verification used elsewhere in this repo):
 

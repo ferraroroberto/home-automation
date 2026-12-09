@@ -38,6 +38,7 @@ from typing import Any, Dict, List, Optional
 
 from src._atomic_json import atomic_write_bytes
 from src.devices.camera_ffmpeg import CAPTURE_DIR
+from src.hub_models import ModelNotServedError, ensure_model_served
 from src.runtime_files import make_dirs, write_bytes
 from src.security.alarm_scene_config import ScenePairing
 
@@ -50,6 +51,9 @@ BASELINE_DIR = CAPTURE_DIR / "baselines"
 # Hub endpoint + default model. Overridable from .env by the orchestrator.
 DEFAULT_HUB_BASE_URL = "http://127.0.0.1:8000"
 DEFAULT_MODEL = "claude-haiku-4-5"
+HUB_CLIENT_ID = "home-automation/alarm-scene"
+# Bound on the served-model check that precedes the vision call.
+_MODEL_LIST_TIMEOUT_S = 5.0
 # Verdict labels persisted to the audit log + shown in the alert copy.
 VERDICT_REAL = "real"
 VERDICT_FALSE = "false"
@@ -272,9 +276,17 @@ async def _call_vision(
     cleanly when the SDK isn't installed (py_compile / unrelated tests).
     """
 
+    await ensure_model_served(
+        base_url, model, client_id=HUB_CLIENT_ID, timeout_s=_MODEL_LIST_TIMEOUT_S
+    )
+
     from anthropic import AsyncAnthropic
 
-    client = AsyncAnthropic(api_key="local-dummy", base_url=base_url)
+    client = AsyncAnthropic(
+        api_key="local-dummy",
+        base_url=base_url,
+        default_headers={"X-Client-Id": HUB_CLIENT_ID},
+    )
     try:
         message = await asyncio.wait_for(
             client.messages.create(
@@ -353,7 +365,9 @@ async def analyze_scene(
     try:
         raw = await _call_vision(content, model=model, base_url=base_url)
     except Exception as exc:  # noqa: BLE001 — analysis must never break the alarm path
-        logger.warning("⚠️ alarm scene vision call failed: %s", exc)
+        # An unserved model is already logged by the check that raised it.
+        if not isinstance(exc, ModelNotServedError):
+            logger.warning("⚠️ alarm scene vision call failed: %s", exc)
         return SceneVerdict(
             verdict=VERDICT_UNAVAILABLE,
             summary="AI analysis unavailable — verify manually",

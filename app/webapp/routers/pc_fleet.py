@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _HUB_TIMEOUT_SECONDS = 5.0
+_HUB_HEADERS = {"X-Client-Id": "home-automation/pc-fleet"}
 
 
 def _hub_base() -> str:
@@ -49,13 +50,17 @@ def _hub_base() -> str:
 
 async def _hub_get(url: str) -> httpx.Response:
     """Thin wrapper so tests can monkeypatch the actual network call."""
-    async with httpx.AsyncClient(timeout=_HUB_TIMEOUT_SECONDS) as http_client:
+    async with httpx.AsyncClient(
+        timeout=_HUB_TIMEOUT_SECONDS, headers=_HUB_HEADERS
+    ) as http_client:
         return await http_client.get(url)
 
 
 async def _hub_post(url: str) -> httpx.Response:
     """Thin wrapper so tests can monkeypatch the actual network call."""
-    async with httpx.AsyncClient(timeout=_HUB_TIMEOUT_SECONDS) as http_client:
+    async with httpx.AsyncClient(
+        timeout=_HUB_TIMEOUT_SECONDS, headers=_HUB_HEADERS
+    ) as http_client:
         return await http_client.post(url)
 
 

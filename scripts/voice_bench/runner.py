@@ -262,6 +262,7 @@ def probe_passthrough(hub: HubClient, log) -> Dict[str, Any]:
     }
     out: Dict[str, Any] = {"ran": True, "model": cand.display}
     with httpx.Client(timeout=60.0) as c:
+        # hub-client-id-exempt: benchmark that measures the hub, not an app feature
         rh = c.post(f"{hub.base}/v1/chat/completions", json=payload)
         out["hub_status"] = rh.status_code
         try:

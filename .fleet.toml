@@ -216,12 +216,13 @@ allow    = ["assets/home_assistant/**/*.py:async_setup*", "tests/e2e/_geometry.p
 #   secret-compare    -- src/secret_compare.py exists: every constant-time compare routes there.
 #   password-input-vendored -- a password input lives only in the vendored sign-in sheet.
 #   login-lockout     -- a password route answers 429 after repeated wrong passwords (src/login_lockout.py).
+#   hub-client-id     -- a local LLM hub call or client names itself with X-Client-Id.
 # git-wrapper is off: the repo has no run_git wrapper to route git spawns through.
 # Procedure + limits: project-scaffolding docs/conventions-ratchet.md.
 [conventions_ratchet]
 enabled        = true
 baseline       = ".ratchets/conventions.json"
-rules          = ["no-window", "logging-not-print", "no-drive-path", "secret-compare", "password-input-vendored", "nav-standalone-head", "login-lockout", "subprocess-timeout", "browser-per-iteration", "state-literal", "state-set-repeat", "state-write", "path-sep", "launcher-tmp-ignored"]
+rules          = ["no-window", "logging-not-print", "no-drive-path", "secret-compare", "password-input-vendored", "nav-standalone-head", "login-lockout", "subprocess-timeout", "browser-per-iteration", "state-literal", "state-set-repeat", "state-write", "path-sep", "launcher-tmp-ignored", "hub-client-id"]
 secret_helpers = ["src/secret_compare.py"]
 
 # A raw connect skips the WAL and busy-timeout pragmas; a raw replace skips the tmp-file swap.

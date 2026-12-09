@@ -115,6 +115,27 @@ def test_pc_fleet_machines_proxies_hub_200(client: TestClient, monkeypatch) -> N
     assert resp.json() == fake_payload
 
 
+def test_pc_fleet_hub_requests_name_the_caller(client: TestClient, monkeypatch) -> None:
+    import app.webapp.routers.pc_fleet as pc_fleet_mod
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.headers.get("x-client-id")))
+        return httpx.Response(200, json={})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        pc_fleet_mod.httpx, "AsyncClient",
+        lambda **kw: real(transport=httpx.MockTransport(handler), **kw),
+    )
+
+    client.get("/api/pc-fleet/machines")
+    client.post("/api/pc-fleet/wake/fake-tower")
+
+    assert seen == [("GET", "home-automation/pc-fleet"), ("POST", "home-automation/pc-fleet")]
+
+
 def test_pc_fleet_machines_hub_connect_error_is_clean_502(
     client: TestClient, monkeypatch
 ) -> None:

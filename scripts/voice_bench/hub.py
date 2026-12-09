@@ -107,6 +107,7 @@ class HubClient:
         }
         t0 = time.monotonic_ns()
         try:
+            # hub-client-id-exempt: benchmark that measures the hub, not an app feature
             r = self._c.post(url, json=payload)
             total = (time.monotonic_ns() - t0) / 1e6
             if r.status_code >= 400:
