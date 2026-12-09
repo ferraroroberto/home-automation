@@ -8,7 +8,7 @@ import logging
 import httpx
 import pytest
 
-from src import hub_models
+from src.voice import hub_models
 
 
 def _mock_hub(monkeypatch, handler) -> None:

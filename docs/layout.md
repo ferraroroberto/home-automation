@@ -24,7 +24,7 @@ home-automation/
 │   ├── network/               # LAN/Wi-Fi client, groups, history, survey, DHCP
 │   ├── energy/                # FusionSolar, Modbus, Athom circuits, PV forecast, tariff, sun position, UPS
 │   ├── devices/               # HVAC, Tuya plugs, cameras, Elgato, Hyper-V, PC fleet, blinds
-│   ├── voice/                 # voice satellite, Home Assistant client, web search
+│   ├── voice/                 # voice satellite, Home Assistant client, web search, the hub served-model check
 │   ├── data_structure/        # the databases Settings > Data structure shows, over the vendored schema reader
 │   ├── notify/                # vendored notification package (byte-for-byte from project-scaffolding)
 │   └── pools/                 # the named thread pools blocking work runs on (shared by every domain)

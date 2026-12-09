@@ -38,7 +38,7 @@ from typing import Any, Dict, List, Optional
 
 from src._atomic_json import atomic_write_bytes
 from src.devices.camera_ffmpeg import CAPTURE_DIR
-from src.hub_models import ModelNotServedError, ensure_model_served
+from src.voice.hub_models import ModelNotServedError, ensure_model_served
 from src.runtime_files import make_dirs, write_bytes
 from src.security.alarm_scene_config import ScenePairing
 

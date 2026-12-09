@@ -25,7 +25,7 @@ from typing import Any, Dict, List
 
 import httpx
 
-from src.hub_models import ModelNotServedError, ensure_model_served
+from src.voice.hub_models import ModelNotServedError, ensure_model_served
 from src.voice.searxng_client import searxng_url
 
 logger = logging.getLogger("web_search")
