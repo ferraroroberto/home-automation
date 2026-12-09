@@ -38,9 +38,9 @@ from typing import Any, Dict, List, Optional
 
 from src._atomic_json import atomic_write_bytes
 from src.devices.camera_ffmpeg import CAPTURE_DIR
+from src.hub import ModelNotServedError, client_id, ensure_model_served
 from src.runtime_files import make_dirs, write_bytes
 from src.security.alarm_scene_config import ScenePairing
-from src.voice.hub_models import ModelNotServedError, ensure_model_served
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ BASELINE_DIR = CAPTURE_DIR / "baselines"
 # Hub endpoint + default model. Overridable from .env by the orchestrator.
 DEFAULT_HUB_BASE_URL = "http://127.0.0.1:8000"
 DEFAULT_MODEL = "claude-haiku-4-5"
-HUB_CLIENT_ID = "home-automation/alarm-scene"
+HUB_CLIENT_ID = client_id("alarm-scene")
 # Bound on the served-model check that precedes the vision call.
 _MODEL_LIST_TIMEOUT_S = 5.0
 # Verdict labels persisted to the audit log + shown in the alert copy.

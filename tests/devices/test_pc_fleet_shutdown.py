@@ -24,6 +24,7 @@ from app.webapp.power_notify import (
 )
 from src import activity_log
 from src.devices.pc_fleet_prefs import PcFleetPrefs
+from src.hub import client_id
 
 
 class FakeNotifier:
@@ -126,7 +127,7 @@ def test_fleet_requests_name_the_caller(monkeypatch) -> None:
     _patch_hub(monkeypatch, handler)
     asyncio.run(_shutdown_fleet_satellites(excluded=(), confirm_wait_s=0))
 
-    assert seen == ["home-automation/fleet-shutdown"] * 2  # status, then shutdown
+    assert seen == [client_id("fleet-shutdown")] * 2  # status, then shutdown
 
 
 def test_fleet_failed_post_recorded(monkeypatch) -> None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 
 import src.security.alarm_scene as scene
+from src.hub import client_id
 from src.security.alarm_scene import (
     VERDICT_REAL,
     VERDICT_UNAVAILABLE,
@@ -113,7 +114,7 @@ def test_vision_call_names_the_caller(monkeypatch) -> None:
     monkeypatch.setattr(scene, "ensure_model_served", _served)
     monkeypatch.setattr(anthropic, "AsyncAnthropic", _FakeClient)
     asyncio.run(scene._call_vision([], model="m", base_url="http://hub.invalid"))
-    assert captured.get("default_headers") == {"X-Client-Id": "home-automation/alarm-scene"}
+    assert captured.get("default_headers") == {"X-Client-Id": client_id("alarm-scene")}
 
 
 def test_analyze_scene_degrades_when_model_is_not_served(monkeypatch, caplog) -> None:

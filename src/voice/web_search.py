@@ -25,7 +25,7 @@ from typing import Any, Dict, List
 
 import httpx
 
-from src.voice.hub_models import ModelNotServedError, ensure_model_served
+from src.hub import ModelNotServedError, client_id, ensure_model_served
 from src.voice.searxng_client import searxng_url
 
 logger = logging.getLogger("web_search")
@@ -34,7 +34,7 @@ logger = logging.getLogger("web_search")
 # names another one.
 HUB_BASE_URL = "http://127.0.0.1:8000"
 DEFAULT_MODEL = "qwen3.5-4b-nothink"
-HUB_CLIENT_ID = "home-automation/voice-search"
+HUB_CLIENT_ID = client_id("voice-search")
 TEMPERATURE = 0.2
 MAX_TOKENS = 200
 

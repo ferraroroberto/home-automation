@@ -35,13 +35,14 @@ from src.devices.pc_fleet_prefs import (
     load_pc_fleet_prefs,
     save_pc_fleet_prefs,
 )
+from src.hub import client_id
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 _HUB_TIMEOUT_SECONDS = 5.0
-_HUB_HEADERS = {"X-Client-Id": "home-automation/pc-fleet"}
+_HUB_HEADERS = {"X-Client-Id": client_id("pc-fleet")}
 
 
 def _hub_base() -> str:

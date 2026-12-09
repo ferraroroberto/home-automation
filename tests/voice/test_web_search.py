@@ -13,6 +13,7 @@ import logging
 import httpx
 import pytest
 
+from src.hub import client_id
 from src.voice import web_search as ws
 
 
@@ -94,7 +95,7 @@ def test_summarise_disables_sdk_retries_so_timeout_is_a_total_budget(monkeypatch
     monkeypatch.setattr(ws, "ensure_model_served", _served)
     monkeypatch.setattr(anthropic, "AsyncAnthropic", _FakeClient)
     asyncio.run(ws._summarise("q", [{"title": "t", "snippet": "s"}]))
-    assert captured.get("default_headers") == {"X-Client-Id": "home-automation/voice-search"}
+    assert captured.get("default_headers") == {"X-Client-Id": client_id("voice-search")}
     assert captured.get("max_retries") == 0
     assert captured.get("timeout") == ws.HUB_TIMEOUT_S
 

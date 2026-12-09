@@ -24,7 +24,8 @@ home-automation/
 │   ├── network/               # LAN/Wi-Fi client, groups, history, survey, DHCP
 │   ├── energy/                # FusionSolar, Modbus, Athom circuits, PV forecast, tariff, sun position, UPS
 │   ├── devices/               # HVAC, Tuya plugs, cameras, Elgato, Hyper-V, PC fleet, blinds
-│   ├── voice/                 # voice satellite, Home Assistant client, web search, the hub served-model check
+│   ├── voice/                 # voice satellite, Home Assistant client, web search
+│   ├── hub/                   # calling the local LLM hub: the caller id and the served-model check (shared by every domain)
 │   ├── data_structure/        # the databases Settings > Data structure shows, over the vendored schema reader
 │   ├── notify/                # vendored notification package (byte-for-byte from project-scaffolding)
 │   └── pools/                 # the named thread pools blocking work runs on (shared by every domain)
@@ -36,6 +37,7 @@ home-automation/
 │   ├── energy/                # FusionSolar, Modbus, Athom circuits, PV forecast, tariff, charts, UPS
 │   ├── devices/               # HVAC, Tuya plugs, cameras, Elgato, Hyper-V, PC fleet, blinds
 │   ├── voice/                 # voice satellite, Home Assistant client and config sync, web search
+│   ├── hub/                   # the hub caller id and served-model check
 │   ├── ratchets/              # tests of every ratchet gate wrapper and of the gate's verdict line
 │   ├── harness/               # tests of the e2e harness's own helpers
 │   └── e2e/                   # Playwright suite and its fixtures

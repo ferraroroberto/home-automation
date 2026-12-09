@@ -1,8 +1,9 @@
-"""Ask a local LLM hub whether it serves a model before calling it.
+"""Calling a local LLM hub: who is asking, and whether it serves the model.
 
-No hub serves every model, so a caller that names one checks ``GET /v1/models``
-first and skips a model the hub leaves out instead of posting a request that can
-only be refused.
+Every hub request carries ``X-Client-Id`` (:func:`client_id`), so the hub's rows
+name the feature that sent it. No hub serves every model, so a caller that names
+one checks ``GET /v1/models`` first and skips a model the hub leaves out instead
+of posting a request that can only be refused.
 """
 
 from __future__ import annotations
@@ -12,6 +13,14 @@ import logging
 import httpx
 
 logger = logging.getLogger(__name__)
+
+# term-app-exempt: this repo's public name, which the hub attributes requests to
+_REPO = "home-automation"
+
+
+def client_id(feature: str) -> str:
+    """The ``X-Client-Id`` value for one calling feature of this repo."""
+    return f"{_REPO}/{feature}"
 
 
 class ModelNotServedError(RuntimeError):

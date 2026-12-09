@@ -12,6 +12,8 @@ from __future__ import annotations
 import httpx
 from fastapi.testclient import TestClient
 
+from src.hub import client_id
+
 
 class _FakeResponse:
     """Minimal stand-in for ``httpx.Response`` — only what the router touches."""
@@ -131,9 +133,10 @@ def test_pc_fleet_hub_requests_name_the_caller(client: TestClient, monkeypatch) 
     )
 
     client.get("/api/pc-fleet/machines")
-    client.post("/api/pc-fleet/wake/fake-tower")
+    client.post("/api/pc-fleet/wake/fake-satellite-a")
 
-    assert seen == [("GET", "home-automation/pc-fleet"), ("POST", "home-automation/pc-fleet")]
+    caller = client_id("pc-fleet")
+    assert seen == [("GET", caller), ("POST", caller)]
 
 
 def test_pc_fleet_machines_hub_connect_error_is_clean_502(
