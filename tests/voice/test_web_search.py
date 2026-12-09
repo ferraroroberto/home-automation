@@ -13,6 +13,7 @@ import logging
 import httpx
 import pytest
 
+from src.hub import client_id
 from src.voice import web_search as ws
 
 
@@ -88,8 +89,13 @@ def test_summarise_disables_sdk_retries_so_timeout_is_a_total_budget(monkeypatch
         async def close(self):
             pass
 
+    async def _served(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(ws, "ensure_model_served", _served)
     monkeypatch.setattr(anthropic, "AsyncAnthropic", _FakeClient)
     asyncio.run(ws._summarise("q", [{"title": "t", "snippet": "s"}]))
+    assert captured.get("default_headers") == {"X-Client-Id": client_id("voice-search")}
     assert captured.get("max_retries") == 0
     assert captured.get("timeout") == ws.HUB_TIMEOUT_S
 
@@ -139,6 +145,14 @@ def test_hub_error_gets_its_own_reply(monkeypatch, caplog) -> None:
         False, ws.SPEECH_HUB_ERROR, ws.SOURCE_HUB_ERROR,
     )
     assert any("hub summary failed: RuntimeError" in r.getMessage() for r in caplog.records)
+
+
+def test_unserved_model_is_skipped_with_its_own_source(monkeypatch) -> None:
+    _patch(monkeypatch, fetch=[_hit(1)], summarise=ws.ModelNotServedError("nope"))
+    ans = asyncio.run(ws.answer_query("algo"))
+    assert (ans.ok, ans.speech, ans.source) == (
+        False, ws.SPEECH_HUB_ERROR, ws.SOURCE_MODEL_NOT_SERVED,
+    )
 
 
 def test_hub_empty_text_is_a_hub_error(monkeypatch) -> None:

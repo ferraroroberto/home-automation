@@ -12,6 +12,8 @@ from __future__ import annotations
 import httpx
 from fastapi.testclient import TestClient
 
+from src.hub import client_id
+
 
 class _FakeResponse:
     """Minimal stand-in for ``httpx.Response`` — only what the router touches."""
@@ -113,6 +115,28 @@ def test_pc_fleet_machines_proxies_hub_200(client: TestClient, monkeypatch) -> N
     resp = client.get("/api/pc-fleet/machines")
     assert resp.status_code == 200
     assert resp.json() == fake_payload
+
+
+def test_pc_fleet_hub_requests_name_the_caller(client: TestClient, monkeypatch) -> None:
+    import app.webapp.routers.pc_fleet as pc_fleet_mod
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.headers.get("x-client-id")))
+        return httpx.Response(200, json={})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        pc_fleet_mod.httpx, "AsyncClient",
+        lambda **kw: real(transport=httpx.MockTransport(handler), **kw),
+    )
+
+    client.get("/api/pc-fleet/machines")
+    client.post("/api/pc-fleet/wake/fake-satellite-a")
+
+    caller = client_id("pc-fleet")
+    assert seen == [("GET", caller), ("POST", caller)]
 
 
 def test_pc_fleet_machines_hub_connect_error_is_clean_502(

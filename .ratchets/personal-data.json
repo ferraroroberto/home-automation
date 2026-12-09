@@ -114,7 +114,6 @@
     {"key": "tests/test_schedule_store_read.py", "counts": {"term-name": 4}},
     {"key": "tests/test_subprocess_timeout_guard.py", "counts": {"term-app": 2}},
     {"key": "tests/test_tailscale_renewal.py", "counts": {"term-domain": 4}},
-    {"key": "tests/voice/test_voice_client.py", "counts": {"term-app": 2}},
-    {"key": "tray.bat", "counts": {"handle-default": 1}}
+    {"key": "tests/voice/test_voice_client.py", "counts": {"term-app": 2}}
   ]
 }

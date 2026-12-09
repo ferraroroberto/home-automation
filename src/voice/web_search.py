@@ -18,19 +18,23 @@ so tests monkeypatch them and never touch SearXNG or the hub.
 from __future__ import annotations
 
 import logging
+import os
 import time
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List
 
 import httpx
 
+from src.hub import ModelNotServedError, client_id, ensure_model_served
 from src.voice.searxng_client import searxng_url
 
 logger = logging.getLogger("web_search")
 
-# Hub endpoint + the same local model the English agent uses.
+# Hub endpoint + the same local model the English agent uses. ``WEB_SEARCH_MODEL``
+# names another one.
 HUB_BASE_URL = "http://127.0.0.1:8000"
-MODEL = "qwen3.5-4b-nothink"
+DEFAULT_MODEL = "qwen3.5-4b-nothink"
+HUB_CLIENT_ID = client_id("voice-search")
 TEMPERATURE = 0.2
 MAX_TOKENS = 200
 
@@ -42,6 +46,7 @@ SNIPPET_CHARS = 200
 # Budget: HA's rest_command timeout is 20-30 s; SearXNG + hub must fit well inside.
 SEARXNG_TIMEOUT_S = 6.0
 HUB_TIMEOUT_S = 15.0
+MODEL_LIST_TIMEOUT_S = 2.0
 
 # ``source`` values — one per outcome, so a reply and a log line name their cause.
 SOURCE_OK = "ok"
@@ -49,6 +54,7 @@ SOURCE_EMPTY_QUERY = "empty_query"
 SOURCE_SEARXNG_DOWN = "searxng_down"
 SOURCE_NO_RESULTS = "no_results"
 SOURCE_HUB_ERROR = "hub_error"
+SOURCE_MODEL_NOT_SERVED = "model_not_served"
 
 SPEECH_EMPTY_QUERY = "No te he entendido, ¿qué quieres buscar?"
 SPEECH_SEARXNG_DOWN = "No puedo buscar ahora mismo."
@@ -129,6 +135,11 @@ async def _summarise(query: str, results: List[Dict[str, str]]) -> str:
     The ``anthropic`` import is lazy (same as ``alarm_scene._call_vision``) so the
     module imports cleanly where the SDK isn't installed.
     """
+    model = (os.getenv("WEB_SEARCH_MODEL") or DEFAULT_MODEL).strip()
+    await ensure_model_served(
+        HUB_BASE_URL, model, client_id=HUB_CLIENT_ID, timeout_s=MODEL_LIST_TIMEOUT_S
+    )
+
     from anthropic import AsyncAnthropic
 
     # max_retries=0: the SDK default of 2 retries makes HUB_TIMEOUT_S a
@@ -136,11 +147,15 @@ async def _summarise(query: str, results: List[Dict[str, str]]) -> str:
     # for ~3x the timeout plus backoff, blowing past the HA rest_command's
     # 30 s deadline before SPEECH_HUB_ERROR can come back.
     client = AsyncAnthropic(
-        api_key="local-dummy", base_url=HUB_BASE_URL, timeout=HUB_TIMEOUT_S, max_retries=0
+        api_key="local-dummy",
+        base_url=HUB_BASE_URL,
+        timeout=HUB_TIMEOUT_S,
+        max_retries=0,
+        default_headers={"X-Client-Id": HUB_CLIENT_ID},
     )
     try:
         message = await client.messages.create(
-            model=MODEL,
+            model=model,
             max_tokens=MAX_TOKENS,
             temperature=TEMPERATURE,
             system=_SYSTEM_PROMPT,
@@ -199,6 +214,11 @@ async def answer_query(query: str) -> SearchAnswer:
 
     try:
         speech = await _summarise(query, results)
+    except ModelNotServedError:  # logged by the check that raised it
+        return _finish(
+            SearchAnswer(False, SPEECH_HUB_ERROR, SOURCE_MODEL_NOT_SERVED),
+            query_len, len(results), started,
+        )
     except Exception as exc:  # noqa: BLE001 — any hub/SDK failure degrades the same way
         logger.warning(
             "⚠️  voice search: hub summary failed: %s: %s", type(exc).__name__, exc

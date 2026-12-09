@@ -232,7 +232,7 @@ Config in `.env`:
 | Variable | Meaning |
 | --- | --- |
 | `ALARM_SCENE_ENABLED` | Optional, default `true`; set `0` to disable scene capture while keeping the pairing UI/API available. |
-| `ALARM_SCENE_MODEL` | Optional, default `claude-haiku-4-5`; the vision model id the hub routes to. |
+| `ALARM_SCENE_MODEL` | Optional, default `claude-haiku-4-5`; the vision model id the hub routes to. A model the hub's `GET /v1/models` does not list is skipped with one log line and the verdict reads unavailable. |
 | `ALARM_SCENE_HUB_URL` | Optional, default `http://127.0.0.1:8000`; the local hub base URL. |
 | `ALARM_SCENE_PRESET_SETTLE_MS` | Optional, default `4000`; how long to let a camera settle on its PTZ preset before the snapshot (a too-short wait captures a blurred mid-pan frame). |
 | `ALARM_SCENE_BASELINE_REFRESH_S` | Optional, default `1800`; how often the calm per-camera baseline is refreshed while no alarm is active. |

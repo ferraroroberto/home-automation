@@ -24,6 +24,7 @@ from app.webapp.power_notify import (
 )
 from src import activity_log
 from src.devices.pc_fleet_prefs import PcFleetPrefs
+from src.hub import client_id
 
 
 class FakeNotifier:
@@ -76,7 +77,11 @@ def _patch_hub(monkeypatch, handler) -> None:
     real = httpx.AsyncClient
 
     def factory(**kwargs):
-        return real(transport=httpx.MockTransport(handler), timeout=kwargs.get("timeout", 5.0))
+        return real(
+            transport=httpx.MockTransport(handler),
+            timeout=kwargs.get("timeout", 5.0),
+            headers=kwargs.get("headers"),
+        )
 
     monkeypatch.setattr(power_notify.httpx, "AsyncClient", factory)
     # Confirmation sleep must not actually block the (fast) test suite.
@@ -109,6 +114,20 @@ def test_fleet_skips_host_excluded_and_already_down(monkeypatch) -> None:
     assert outcomes["mac-mini-m4"] == "shutdown sent"
     assert outcomes["openclaw"] == "already down, skipped"
     assert outcomes["gaming"] == "excluded"
+
+
+def test_fleet_requests_name_the_caller(monkeypatch) -> None:
+    seen: List[Optional[str]] = []
+    inner = _make_handler([_machine("mac-mini-m4")])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("x-client-id"))
+        return inner(request)
+
+    _patch_hub(monkeypatch, handler)
+    asyncio.run(_shutdown_fleet_satellites(excluded=(), confirm_wait_s=0))
+
+    assert seen == [client_id("fleet-shutdown")] * 2  # status, then shutdown
 
 
 def test_fleet_failed_post_recorded(monkeypatch) -> None:

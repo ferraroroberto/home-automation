@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 
 import src.security.alarm_scene as scene
+from src.hub import client_id
 from src.security.alarm_scene import (
     VERDICT_REAL,
     VERDICT_UNAVAILABLE,
@@ -85,6 +86,47 @@ def test_analyze_scene_degrades_when_hub_fails(monkeypatch) -> None:
     assert verdict.verdict == VERDICT_UNAVAILABLE
     assert "verify manually" in verdict.summary
     assert verdict.error == "hub down"
+
+
+def test_vision_call_names_the_caller(monkeypatch) -> None:
+    import anthropic
+
+    captured: dict = {}
+
+    class _FakeMessages:
+        async def create(self, **kw):
+            class _Msg:
+                content = []
+
+            return _Msg()
+
+    class _FakeClient:
+        def __init__(self, **kw):
+            captured.update(kw)
+            self.messages = _FakeMessages()
+
+        async def close(self):
+            pass
+
+    async def _served(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(scene, "ensure_model_served", _served)
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", _FakeClient)
+    asyncio.run(scene._call_vision([], model="m", base_url="http://hub.invalid"))
+    assert captured.get("default_headers") == {"X-Client-Id": client_id("alarm-scene")}
+
+
+def test_analyze_scene_degrades_when_model_is_not_served(monkeypatch, caplog) -> None:
+    async def unserved(content, *, model, base_url):
+        raise scene.ModelNotServedError("the hub does not serve model 'm'")
+
+    monkeypatch.setattr(scene, "_call_vision", unserved)
+    verdict = asyncio.run(analyze_scene([_capture()], model="m"))
+    assert verdict.verdict == VERDICT_UNAVAILABLE
+    assert "does not serve" in verdict.error
+    # The check that raised it already logged the one line.
+    assert "vision call failed" not in caplog.text
 
 
 def test_analyze_scene_unavailable_with_no_usable_captures() -> None:

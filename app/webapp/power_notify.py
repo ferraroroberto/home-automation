@@ -45,6 +45,7 @@ from src.host_shutdown import (
     initiate_hibernate,
     initiate_shutdown,
 )
+from src.hub import client_id
 from src.notify import Notifier, NotifierError
 from src.notify_config import build_alarm_notifier
 from src.pools import BACKGROUND, run_in
@@ -56,6 +57,7 @@ logger = logging.getLogger(__name__)
 _HUB_BASE_ENV = "PC_FLEET_HUB_BASE"
 _DEFAULT_HUB_BASE = "http://127.0.0.1:8000"
 _HUB_TIMEOUT_S = 5.0
+_HUB_HEADERS = {"X-Client-Id": client_id("fleet-shutdown")}
 # Best-effort confirmation: one short wait then a single re-poll. The whole
 # confirmation step is capped (wait + one ≤5s re-poll ≈ ≤9s) so it can never
 # hold the tower's own shutdown past the budget — the UPS clock is ticking.
@@ -243,7 +245,7 @@ async def _shutdown_fleet_satellites(
     base = (hub_base or _hub_base()).rstrip("/")
     excluded_set = set(excluded)
     try:
-        async with httpx.AsyncClient(timeout=timeout_s) as client:
+        async with httpx.AsyncClient(timeout=timeout_s, headers=_HUB_HEADERS) as client:
             machines = await _fetch_machines(client, base)
             if machines is None:
                 return FleetShutdownResult(hub_reachable=False)
