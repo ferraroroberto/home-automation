@@ -4,15 +4,45 @@
  * solstice, the peak reachable against nameplate, and each measured day's share
  * of its own ceiling (yesterday, the last 30 days, and the year chart). The
  * value changes once a day, so the card loads on entering the tab and after a
- * PV-system save, never on a poll. The model: docs/solar-ceiling.md.
+ * PV-system save, never on a poll. The card owns its elements and its chart;
+ * energy.js only calls in. The model: docs/solar-ceiling.md.
  */
 
 'use strict';
 
-import { state, els } from '../state.js';
 import { jsonApi } from '../api.js';
 import { plural } from '../format.js';
-import { setCeilingData } from './charts.js';
+import { createCeilingChart, restyleCeiling, setCeilingData } from './charts.js';
+
+function byId(id) { return document.getElementById(id); }
+
+const els = {
+  headline: byId('ceilingHeadline'),
+  bar: byId('ceilingBar'),
+  vsLabel: byId('ceilingVsLabel'),
+  pct: byId('ceilingPct'),
+  solstice: byId('ceilingSolstice'),
+  peak: byId('ceilingPeak'),
+  peakSub: byId('ceilingPeakSub'),
+  yesterday: byId('ceilingYesterday'),
+  yesterdaySub: byId('ceilingYesterdaySub'),
+  recent: byId('ceilingRecent'),
+  chart: byId('ceilingChart'),
+  empty: byId('ceilingEmpty'),
+  note: byId('ceilingNote'),
+  params: byId('ceilingParams'),
+};
+
+// The year chart, created once Chart.js is loaded (energy.js's ensureCharts).
+let chart = null;
+
+export function ensureCeilingChart() {
+  if (!chart) chart = createCeilingChart(els.chart);
+}
+
+export function restyleCeilingChart() {
+  restyleCeiling(chart);
+}
 
 const CEILING_NOTES = {
   not_configured: 'Add your panel rows in the PV system card in Settings to see the ceiling.',
@@ -65,36 +95,36 @@ function ceilingParams(body) {
 }
 
 function renderUnavailable(reason) {
-  els.ceilingEmpty.hidden = false;
-  els.ceilingEmpty.textContent = CEILING_NOTES[reason] || 'Seasonal ceiling is unavailable right now.';
-  els.ceilingHeadline.textContent = '—';
-  els.ceilingNote.textContent = '';
-  els.ceilingParams.textContent = '';
-  if (state.ceilingChart) setCeilingData(state.ceilingChart, [], null);
+  els.empty.hidden = false;
+  els.empty.textContent = CEILING_NOTES[reason] || 'Seasonal ceiling is unavailable right now.';
+  els.headline.textContent = '—';
+  els.note.textContent = '';
+  els.params.textContent = '';
+  if (chart) setCeilingData(chart, [], null);
 }
 
 function renderCeiling(body) {
   if (!body || !body.available) return renderUnavailable(body && body.reason);
   const today = body.today;
   const share = today.share_of_solstice;
-  els.ceilingEmpty.hidden = true;
-  els.ceilingHeadline.textContent = 'A perfect day today gives at most ' + oneDecimal(today.kwh) + ' kWh';
-  els.ceilingBar.style.transform = 'scaleX(' + Math.min(1, share || 0) + ')';
-  els.ceilingBar.parentElement.setAttribute('aria-valuenow', String(Math.round((share || 0) * 100)));
-  els.ceilingVsLabel.textContent = 'vs ' + monthName(body.solstice.date);
-  els.ceilingPct.textContent = pct(share);
-  els.ceilingSolstice.textContent = 'of a summer-solstice day (' + oneDecimal(body.solstice.kwh) + ' kWh)';
-  els.ceilingPeak.textContent = oneDecimal(today.peak_kw) + ' kW';
-  els.ceilingPeakSub.textContent = 'of ' + oneDecimal(body.system.kwp) + ' kWp';
+  els.empty.hidden = true;
+  els.headline.textContent = 'A perfect day today gives at most ' + oneDecimal(today.kwh) + ' kWh';
+  els.bar.style.transform = 'scaleX(' + Math.min(1, share || 0) + ')';
+  els.bar.parentElement.setAttribute('aria-valuenow', String(Math.round((share || 0) * 100)));
+  els.vsLabel.textContent = 'vs ' + monthName(body.solstice.date);
+  els.pct.textContent = pct(share);
+  els.solstice.textContent = 'of a summer-solstice day (' + oneDecimal(body.solstice.kwh) + ' kWh)';
+  els.peak.textContent = oneDecimal(today.peak_kw) + ' kW';
+  els.peakSub.textContent = 'of ' + oneDecimal(body.system.kwp) + ' kWp';
   const y = body.yesterday;
-  els.ceilingYesterday.textContent = pct(y.share);
-  els.ceilingYesterdaySub.textContent = y.share != null
+  els.yesterday.textContent = pct(y.share);
+  els.yesterdaySub.textContent = y.share != null
     ? oneDecimal(y.measured_kwh) + ' of ' + oneDecimal(y.ceiling_kwh) + ' kWh'
     : (EXCLUDED_LABELS[y.excluded] || 'no reading');
-  els.ceilingRecent.textContent = pct(body.recent.mean_share);
-  els.ceilingNote.textContent = ceilingNote(body);
-  els.ceilingParams.textContent = ceilingParams(body);
-  if (state.ceilingChart) setCeilingData(state.ceilingChart, body.days, today.date);
+  els.recent.textContent = pct(body.recent.mean_share);
+  els.note.textContent = ceilingNote(body);
+  els.params.textContent = ceilingParams(body);
+  if (chart) setCeilingData(chart, body.days, today.date);
 }
 
 export async function loadCeiling() {

@@ -148,8 +148,6 @@ export const state = {
   exportCreditChart: null,
   exportRates: [],
   forecastChart: null,
-  // The Seasonal ceiling card's year chart.
-  ceilingChart: null,
   // Sun-position diagnostic: the day on screen (ISO, local) and its
   // chart. The card is folded away by default and loads on first open, so both
   // stay null/empty until someone actually asks the question.
@@ -827,21 +825,6 @@ export const els = {
   forecastChart: document.getElementById('forecastChart'),
   forecastEmpty: document.getElementById('forecastEmpty'),
   forecastDayBtns: Array.from(document.querySelectorAll('#forecastDay .segmented-item')),
-  // Energy tab: seasonal-ceiling card
-  ceilingHeadline: document.getElementById('ceilingHeadline'),
-  ceilingBar: document.getElementById('ceilingBar'),
-  ceilingVsLabel: document.getElementById('ceilingVsLabel'),
-  ceilingPct: document.getElementById('ceilingPct'),
-  ceilingSolstice: document.getElementById('ceilingSolstice'),
-  ceilingPeak: document.getElementById('ceilingPeak'),
-  ceilingPeakSub: document.getElementById('ceilingPeakSub'),
-  ceilingYesterday: document.getElementById('ceilingYesterday'),
-  ceilingYesterdaySub: document.getElementById('ceilingYesterdaySub'),
-  ceilingRecent: document.getElementById('ceilingRecent'),
-  ceilingChart: document.getElementById('ceilingChart'),
-  ceilingEmpty: document.getElementById('ceilingEmpty'),
-  ceilingNote: document.getElementById('ceilingNote'),
-  ceilingParams: document.getElementById('ceilingParams'),
   // Settings: sun-position check sheet
   sunOverlaySheet: document.getElementById('sunOverlaySheet'),
   sunOverlayDate: document.getElementById('sunOverlayDate'),

@@ -28,7 +28,6 @@ import {
   createAggChart, setAggData, restyle,
   createExportCreditChart, setExportCreditData, restyleExportCredit,
   createForecastChart, setForecastData, restyleForecast,
-  createCeilingChart, restyleCeiling,
   restyleSunOverlay, loadChartJs,
 } from './charts.js';
 import { createPoller } from '../poll.js';
@@ -41,7 +40,7 @@ import { showSettings } from '../tabs.js';
 import { openSettingsSheet } from '../settings.js';
 import { loadExportRates, wireExportRates } from './export-rates.js';
 import { ensureSunOverlay, wireSunOverlay } from './sun-overlay.js';
-import { loadCeiling } from './ceiling.js';
+import { ensureCeilingChart, loadCeiling, restyleCeilingChart } from './ceiling.js';
 import {
   arraySummary, loadPvSystem, setPvSystemSavedHook, wirePvSystem,
 } from './pv-system.js';
@@ -697,7 +696,7 @@ async function ensureCharts() {
   if (!state.aggChart) state.aggChart = createAggChart(els.aggChart);
   if (!state.exportCreditChart) state.exportCreditChart = createExportCreditChart(els.exportCreditChart);
   if (!state.forecastChart) state.forecastChart = createForecastChart(els.forecastChart);
-  if (!state.ceilingChart) state.ceilingChart = createCeilingChart(els.ceilingChart);
+  ensureCeilingChart();
 }
 
 async function loadLiveHistory() {
@@ -823,6 +822,6 @@ export function restyleEnergyCharts() {
   restyle(state.aggChart, 'kWh');
   restyleExportCredit(state.exportCreditChart);
   restyleForecast(state.forecastChart);
-  restyleCeiling(state.ceilingChart);
+  restyleCeilingChart();
   restyleSunOverlay(state.sunOverlayChart);
 }
