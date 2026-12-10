@@ -66,7 +66,7 @@ Walked 2026-11-17 against build `0635828`, at widths 390, 1280, themes light, da
 | [Security](#security) | 12 |
 | [Cameras](#cameras) | 8 |
 | [People and presence](#people-and-presence) | 11 |
-| [Settings](#settings) | 17 |
+| [Settings](#settings) | 18 |
 
 ## App shell
 
@@ -86,7 +86,7 @@ flowchart LR
   s9["Startup update toast"]
   s10["Installed app"]
   s11["Push notification"]
-  s123["Sign-in error"]
+  s124["Sign-in error"]
   s12(["Home · Home"])
   s17(["AC · AC"])
   s24(["Energy · Energy"])
@@ -363,12 +363,12 @@ flowchart LR
   s21["Schedules page"]
   s22["Name page"]
   s23["AC schedule editor"]
-  s86["AC loading"]
-  s87["AC empty"]
-  s88["AC unavailable"]
-  s89["AC stale"]
-  s90["Offline unit row"]
-  s91["Offline unit sheet"]
+  s87["AC loading"]
+  s88["AC empty"]
+  s89["AC unavailable"]
+  s90["AC stale"]
+  s91["Offline unit row"]
+  s92["Offline unit sheet"]
   s0(["Section nav · App shell"])
   s12(["Home · Home"])
   s0 -->|"AC"| s17
@@ -534,11 +534,11 @@ flowchart LR
   s25["Chart tooltip"]
   s26["History filters sheet"]
   s27["All figures sheet"]
-  s92["Energy loading"]
-  s93["Energy stale"]
-  s94["Energy unavailable"]
-  s95["PV system empty"]
-  s96["Sun-position check empty"]
+  s93["Energy loading"]
+  s94["Energy stale"]
+  s95["Energy unavailable"]
+  s96["PV system empty"]
+  s97["Sun-position check empty"]
   s0(["Section nav · App shell"])
   s76(["Export compensation sheet · Settings"])
   s0 -->|"Energy"| s24
@@ -652,20 +652,20 @@ flowchart LR
   s36["Car history sheet"]
   s37["Voice satellites sheet"]
   s38["Recent interactions sheet"]
-  s97["Lights empty"]
-  s98["Lights stale"]
-  s99["Lights unavailable"]
-  s100["Plugs stale"]
-  s101["Circuits offline"]
-  s102["Circuit sheet for a meter"]
-  s107["PC fleet machines"]
-  s108["PC fleet unreachable"]
-  s109["Home Assistant VM not found"]
-  s110["Home Assistant VM loading"]
-  s111["Home Assistant VM stale"]
-  s112["Home Assistant VM unavailable"]
-  s124["Plugs empty"]
-  s125["Plugs unavailable"]
+  s98["Lights empty"]
+  s99["Lights stale"]
+  s100["Lights unavailable"]
+  s101["Plugs stale"]
+  s102["Circuits offline"]
+  s103["Circuit sheet for a meter"]
+  s108["PC fleet machines"]
+  s109["PC fleet unreachable"]
+  s110["Home Assistant VM not found"]
+  s111["Home Assistant VM loading"]
+  s112["Home Assistant VM stale"]
+  s113["Home Assistant VM unavailable"]
+  s125["Plugs empty"]
+  s126["Plugs unavailable"]
   s0(["Section nav · App shell"])
   s39(["Network sheet · Network"])
   s0 -->|"Devices"| s28
@@ -941,10 +941,10 @@ flowchart LR
   s45["Network group editor"]
   s46["Wi-Fi radio sheet"]
   s47["Which device is this"]
-  s103["Network stale"]
-  s104["Network unavailable"]
-  s105["Wi-Fi diagnostics unavailable"]
-  s106["Device with no live link"]
+  s104["Network stale"]
+  s105["Network unavailable"]
+  s106["Wi-Fi diagnostics unavailable"]
+  s107["Device with no live link"]
   s28(["Devices · Devices"])
   s3(["Confirm dialog · App shell"])
   s28 -->|"Internet or Attached devices"| s39
@@ -1107,9 +1107,9 @@ flowchart LR
   s54["Scene pairing editor"]
   s55["Override sheet"]
   s56["Override editor"]
-  s113["Security stale"]
-  s114["Security unavailable"]
-  s115["No detector matches"]
+  s114["Security stale"]
+  s115["Security unavailable"]
+  s116["No detector matches"]
   s0(["Section nav · App shell"])
   s12(["Home · Home"])
   s57(["Camera sheet · Cameras"])
@@ -1117,7 +1117,7 @@ flowchart LR
   s58(["Live view · Cameras"])
   s62(["Person sheet · People and presence"])
   s63(["Accounts sheet · People and presence"])
-  s85(["Activity log · Settings"])
+  s86(["Activity log · Settings"])
   s0 -->|"Security"| s48
   s12 -->|"an alarm chip"| s48
   s48 -->|"a detector row"| s50
@@ -1127,7 +1127,7 @@ flowchart LR
   s48 -->|"a camera row's video button"| s58
   s48 -->|"a person row"| s62
   s48 -->|"Accounts"| s63
-  s48 -->|"All events"| s85
+  s48 -->|"All events"| s86
   s48 -->|"Schedules"| s51
   s48 -->|"Scene capture"| s53
   s48 -->|"Override"| s55
@@ -1289,9 +1289,9 @@ flowchart LR
   s59["Camera zoom view"]
   s60["Preset name"]
   s61["Hold to move the camera"]
-  s116["Cameras empty"]
-  s117["Cameras stale"]
-  s118["Cameras unavailable"]
+  s117["Cameras empty"]
+  s118["Cameras stale"]
+  s119["Cameras unavailable"]
   s48(["Security · Security"])
   s48 -->|"a camera row"| s57
   s48 -->|"a camera thumbnail"| s59
@@ -1392,10 +1392,10 @@ flowchart LR
   s66["Place editor"]
   s67["Map picker"]
   s68["Presence automation sheet"]
-  s119["People empty"]
-  s120["People stale"]
-  s121["People unavailable"]
-  s122["Accounts sheet with a broken account"]
+  s120["People empty"]
+  s121["People stale"]
+  s122["People unavailable"]
+  s123["Accounts sheet with a broken account"]
   s11(["Push notification · App shell"])
   s48(["Security · Security"])
   s69(["Settings · Settings"])
@@ -1539,15 +1539,16 @@ flowchart LR
   s74["Panel row editor"]
   s75["Horizon point editor"]
   s76["Export compensation sheet"]
-  s77["Solar boost sheet"]
-  s78["Sun-position check"]
-  s79["Search engine sheet"]
-  s80["What can I say"]
-  s81["Google connection group"]
-  s82["Google connection sheet"]
-  s83["Data structure group"]
-  s84["Data structure sheet"]
-  s85["Activity log"]
+  s77["Contracted power sheet"]
+  s78["Solar boost sheet"]
+  s79["Sun-position check"]
+  s80["Search engine sheet"]
+  s81["What can I say"]
+  s82["Google connection group"]
+  s83["Google connection sheet"]
+  s84["Data structure group"]
+  s85["Data structure sheet"]
+  s86["Activity log"]
   s1(["Page head · App shell"])
   s24(["Energy · Energy"])
   s48(["Security · Security"])
@@ -1555,25 +1556,26 @@ flowchart LR
   s68(["Presence automation sheet · People and presence"])
   s1 -->|"gear"| s69
   s24 -->|"Export rate"| s76
-  s48 -->|"All events"| s85
+  s48 -->|"All events"| s86
   s69 -->|"Alarm"| s70
   s69 -->|"UPS power"| s71
   s69 -->|"Home location"| s72
   s69 -->|"Places"| s65
   s69 -->|"Presence automation"| s68
   s69 -->|"PV system"| s73
+  s69 -->|"Contracted power"| s77
   s69 -->|"Export compensation"| s76
-  s69 -->|"Solar boost"| s77
-  s69 -->|"Sun-position check"| s78
-  s69 -->|"Search engine"| s79
-  s69 -->|"What can I say?"| s80
-  s69 -->|"Google Calendar"| s82
-  s69 -->|"the Data structure group"| s83
-  s69 -->|"Activity log"| s85
+  s69 -->|"Solar boost"| s78
+  s69 -->|"Sun-position check"| s79
+  s69 -->|"Search engine"| s80
+  s69 -->|"What can I say?"| s81
+  s69 -->|"Google Calendar"| s83
+  s69 -->|"the Data structure group"| s84
+  s69 -->|"Activity log"| s86
   s73 -->|"a panel row or Add panel row"| s74
   s73 -->|"a horizon row or Add horizon point"| s75
-  s81 -->|"Google Calendar"| s82
-  s83 -->|"a database row"| s84
+  s82 -->|"Google Calendar"| s83
+  s84 -->|"a database row"| s85
 ```
 
 ### `settings.root` Settings
@@ -1605,6 +1607,7 @@ flowchart LR
   - [Places sheet](#settingspresence-places-sheet-places-sheet) (Places)
   - [Presence automation sheet](#settingspresence-automation-sheet-presence-automation-sheet) (Presence automation)
   - [PV system sheet](#energypv-system-sheet-pv-system-sheet) (PV system)
+  - [Contracted power sheet](#energycontracted-power-sheet-contracted-power-sheet) (Contracted power)
   - [Export compensation sheet](#energyexport-rate-sheet-export-compensation-sheet) (Export compensation)
   - [Solar boost sheet](#energyboost-coord-sheet-solar-boost-sheet) (Solar boost)
   - [Sun-position check](#energysun-overlay-sheet-sun-position-check) (Sun-position check)
@@ -1690,6 +1693,18 @@ flowchart LR
   - Add rate
 - **Does:** Add rate adds a rate from its effective date; Delete removes one
 - **Why:** an earlier rate stays in the history so past savings keep their original price
+
+### `energy.contracted-power-sheet` Contracted power sheet
+
+- **Root:** `data-surface`
+- **Reach:** Contracted power in Settings › Energy
+- **Holds:**
+  - the contracted kW, the tariff's own value
+  - the meter's trip time per overload band, read-only
+  - three switches: warn before the meter trips, Telegram message, voice announcement
+  - the warning point as a percentage of the trip time
+- **Does:** each value applies as it is changed, each switch as it is flipped
+- **Why:** the meter trips on a time-current curve, so the warning is a share of the time left, not a fixed kW margin (docs/contracted-power.md)
 
 ### `energy.boost-coord-sheet` Solar boost sheet
 
@@ -1871,6 +1886,7 @@ flowchart LR
 | [Settings](#settingsroot-settings) | Places | [Places sheet](#settingspresence-places-sheet-places-sheet) |
 | [Settings](#settingsroot-settings) | Presence automation | [Presence automation sheet](#settingspresence-automation-sheet-presence-automation-sheet) |
 | [Settings](#settingsroot-settings) | PV system | [PV system sheet](#energypv-system-sheet-pv-system-sheet) |
+| [Settings](#settingsroot-settings) | Contracted power | [Contracted power sheet](#energycontracted-power-sheet-contracted-power-sheet) |
 | [Settings](#settingsroot-settings) | Export compensation | [Export compensation sheet](#energyexport-rate-sheet-export-compensation-sheet) |
 | [Settings](#settingsroot-settings) | Solar boost | [Solar boost sheet](#energyboost-coord-sheet-solar-boost-sheet) |
 | [Settings](#settingsroot-settings) | Sun-position check | [Sun-position check](#energysun-overlay-sheet-sun-position-check) |

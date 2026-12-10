@@ -39,7 +39,7 @@ def log_path_for(consumer: str) -> Path:
 
 # Events whose mere occurrence is high-severity, used to colour the activity UI.
 _ALARM_EVENTS = frozenset({"intrusion", "low_battery_shutdown"})
-_WARN_EVENTS = frozenset({"ac_lost", "power_lost"})
+_WARN_EVENTS = frozenset({"ac_lost", "power_lost", "contracted_power_warning"})
 
 
 def _severity_for(record: Dict[str, Any]) -> str:

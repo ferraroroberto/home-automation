@@ -234,7 +234,8 @@
 .presence-settings > .row,
 .pv-system-body > .row,
 .sun-overlay-body > .row,
-.boost-coord-body > .row {
+.boost-coord-body > .row,
+.contracted-power-body > .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -244,12 +245,14 @@
 .presence-settings > .row > span,
 .pv-system-body > .row > span,
 .sun-overlay-body > .row > span,
-.boost-coord-body > .row > span { min-width: 0; }
+.boost-coord-body > .row > span,
+.contracted-power-body > .row > span { min-width: 0; }
 .presence-settings > .row > .input-native,
 .presence-settings > .row > .toggle,
 .pv-system-body > .row > .input-native,
 .sun-overlay-body > .row > .input-native,
-.boost-coord-body > .row > .input-native {
+.boost-coord-body > .row > .input-native,
+.contracted-power-body > .row > .input-native {
   justify-self: end;
   box-sizing: border-box;
 }
@@ -261,7 +264,9 @@
 #pvPerformanceRatio,
 #boostSettleMin,
 #boostAdmissionMargin,
-#boostHardDeficit {
+#boostHardDeficit,
+#contractedPowerKw,
+#contractedPowerWarnPct {
   width: 8.5rem;
 }
 #locationLat,
@@ -284,7 +289,8 @@
 .detail-card .presence-settings > .row > .input-native,
 .detail-card .pv-system-body > .row > .input-native,
 .detail-card .sun-overlay-body > .row > .input-native,
-.detail-card .boost-coord-body > .row > .input-native { min-width: 0; }
+.detail-card .boost-coord-body > .row > .input-native,
+.detail-card .contracted-power-body > .row > .input-native { min-width: 0; }
 /* Notification toggle lists (alarm + power cards): label on the left, the
    canonical .toggle switch flush right — mirrors the detail-modal .row
    convention. */

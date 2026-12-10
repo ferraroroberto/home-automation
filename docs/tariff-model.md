@@ -75,6 +75,8 @@ The invoice carries a 42.5 % bono-social discount on the energy term of the boni
 
 prorated by the window's day count and grossed up by VAT. It feeds the summary's "Fixed" and "Estimated bill" figures only — it is not part of the per-kWh savings (you pay the standing charge whether or not solar covers your load).
 
+`contracted_power_kw` is also the limit the meter-trip warning compares live import against, so one value serves both; edit it in Settings › Energy › Contracted power ([`docs/contracted-power.md`](contracted-power.md)).
+
 ## Export income (surplus compensation)
 
 Export credit is priced hour by hour: `hourly export kWh × the latest export_rates entry effective on or before that local date`. The Export compensation editor in Settings (the Money view's Export rate row opens it) can add, edit, and delete dated rates. Each entry may also carry 24 hourly overrides (00–23); a blank hour falls back to that entry's default. The Money view plots grid cost, avoided-import savings, and export income; its All figures sheet shows their totals and total solar benefit, and each period's rate, kWh and euros. Use the rate your surplus-compensation product pays; with no compensation contracted, enter `0.0`. Existing files with one `export_eur_kwh` scalar remain readable and that legacy value applies to all dates until the first UI save migrates it to the dated list.

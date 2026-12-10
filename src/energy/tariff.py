@@ -132,6 +132,14 @@ class Tariff:
             return [k for k in _TOU_2_0TD_ORDER if k in self.periods]
         return list(self.period_order)
 
+    def contracted_power_kw(self) -> Optional[float]:
+        """The contracted power in kW, or ``None`` when the tariff does not set one."""
+        try:
+            value = float(self.fixed.get("contracted_power_kw", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            return None
+        return value if value > 0 else None
+
     def daily_fixed_eur(self) -> float:
         """Pre-tax standing charge per day (power terms + margin + meter rental)."""
         f = self.fixed
@@ -354,6 +362,33 @@ def save_export_rate(
     raw["export_rates"] = export_rates_payload(sorted(by_date.values()))
     save_json(target, raw)
     logger.info("💶 Saved export rate %.6f EUR/kWh from %s", value, effective_from)
+    return load_tariff(target)
+
+
+# Spanish household supplies with a power-control switch go up to 15 kW; the
+# upper bound only catches a typo (W entered as kW), it is not a tariff rule.
+_MAX_CONTRACTED_POWER_KW = 100.0
+
+
+def save_contracted_power_kw(kw: float, path: Optional[Path] = None) -> Tariff:
+    """Atomically set ``fixed.contracted_power_kw`` while preserving the tariff file."""
+    target = Path(path) if path is not None else DEFAULT_PATH
+    raw = read_json(target, None)
+    if not isinstance(raw, dict):
+        raise ValueError("tariff is not configured")
+    try:
+        value = float(kw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("contracted_power_kw must be a number") from exc
+    if not 0.0 < value <= _MAX_CONTRACTED_POWER_KW:
+        raise ValueError(f"contracted_power_kw must be above 0 and at most {_MAX_CONTRACTED_POWER_KW:g}")
+    fixed = raw.get("fixed")
+    if not isinstance(fixed, dict):
+        fixed = {}
+    fixed["contracted_power_kw"] = value
+    raw["fixed"] = fixed
+    save_json(target, raw)
+    logger.info("⚡ Saved contracted power %.2f kW", value)
     return load_tariff(target)
 
 
