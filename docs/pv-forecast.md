@@ -47,6 +47,7 @@ Per-machine, **gitignored** (the repo is public). Copy `config/pv_system.sample.
 | `thermal_model_enabled` | arm the panel-temperature term | optional boolean, default `false`; only a literal `true` arms it. See "Panel temperature" — turning it on requires migrating `performance_ratio` in the same edit |
 | `horizon_profile` | obstruction elevation by azimuth | optional list of `{azimuth_deg, elevation_deg}`, default `[]`; editable from the PV system card regardless of the switch. See "Horizon / shading profile" |
 | `horizon_profile_enabled` | arm the horizon/shading term | optional boolean, default `false`; only a literal `true` arms it. See "Horizon / shading profile" |
+| `installed_on` | the day the current array went live | optional `YYYY-MM-DD`, hand-set, kept by the editor's save; used only by the Seasonal ceiling, which compares measured days from this date on. See [`solar-ceiling.md`](solar-ceiling.md) |
 
 **Expressing an opposite-mounted panel:** don't use a negative tilt. A panel "tilted −15° facing north" and a panel "tilted +15° facing the 180°/north azimuth" are the physically same orientation under Open-Meteo's tilt≥0 convention — always encode it as `tilt_deg: 15, azimuth_deg: 180` (or whatever `180 − south_azimuth` works out to for a non-south main array).
 

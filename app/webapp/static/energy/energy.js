@@ -4,7 +4,8 @@
  * is the glance card (the live flow and one line
  * of self-sufficiency), the Today card (two meters and the day's savings), one
  * History card (one period picker, an Energy / Money switch, the live flowing
- * chart behind Live), and the solar forecast. The Settings editors that used to
+ * chart behind Live), the seasonal ceiling (./ceiling.js) and the solar
+ * forecast. The Settings editors that used to
  * live here are their own modules: ./export-rates.js (export compensation)
  * and ./sun-overlay.js (sun-position diagnostic). This module wires
  * them and keeps the Money view's Export rate row that opens the former.
@@ -39,6 +40,7 @@ import { showSettings } from '../tabs.js';
 import { openSettingsSheet } from '../settings.js';
 import { loadExportRates, wireExportRates } from './export-rates.js';
 import { ensureSunOverlay, wireSunOverlay } from './sun-overlay.js';
+import { ensureCeilingChart, loadCeiling, restyleCeilingChart } from './ceiling.js';
 import {
   arraySummary, loadPvSystem, setPvSystemSavedHook, wirePvSystem,
 } from './pv-system.js';
@@ -694,6 +696,7 @@ async function ensureCharts() {
   if (!state.aggChart) state.aggChart = createAggChart(els.aggChart);
   if (!state.exportCreditChart) state.exportCreditChart = createExportCreditChart(els.exportCreditChart);
   if (!state.forecastChart) state.forecastChart = createForecastChart(els.forecastChart);
+  ensureCeilingChart();
 }
 
 async function loadLiveHistory() {
@@ -759,10 +762,13 @@ export function wireEnergyControls() {
     btn.addEventListener('click', function () { setForecastDay(btn.dataset.day); });
   });
   wireExportRates(reloadMoney);
-  // Editing the array/coordinates changes what the forecast is computed from,
-  // so every successful save re-reads the curve for the day on screen — and
-  // the resolved estimate feeds the save toast.
-  setPvSystemSavedHook(function () { return loadForecast(state.forecastDay); });
+  // Editing the array/coordinates changes what the forecast and the ceiling are
+  // computed from, so every successful save re-reads both — and the forecast's
+  // resolved estimate feeds the save toast.
+  setPvSystemSavedHook(function () {
+    loadCeiling();
+    return loadForecast(state.forecastDay);
+  });
   wirePvSystem();
   wireSunOverlay();
   wireBoostCoordinator();
@@ -786,6 +792,7 @@ export function onEnergyTab(tab) {
       syncHistory();   // size the chart that is showing
       loadHistory();   // whatever the History card shows: live, energy or money
       loadForecast(state.forecastDay);  // solar expected-generation forecast
+      loadCeiling();                    // the clear-sky seasonal ceiling
     });
     loadExportRates();     // the Money view's Export rate row
     loadPvSystem();        // the array config that forecast is computed from
@@ -815,5 +822,6 @@ export function restyleEnergyCharts() {
   restyle(state.aggChart, 'kWh');
   restyleExportCredit(state.exportCreditChart);
   restyleForecast(state.forecastChart);
+  restyleCeilingChart();
   restyleSunOverlay(state.sunOverlayChart);
 }

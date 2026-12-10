@@ -1,7 +1,9 @@
-"""Energy endpoint stub: live flow, history, cost, export rates, PV system, boost, forecast."""
+"""Energy endpoint stub: live flow, history, cost, export rates, PV system, boost, forecast, ceiling."""
 
 from __future__ import annotations
 
+import math
+from datetime import date, timedelta
 from typing import Callable, Dict, List, Optional
 
 import pytest
@@ -247,6 +249,57 @@ def _route_sun_overlay(page: Page, pv: Dict, sun_overlay: Optional[Dict]) -> Non
     page.route("**/api/energy/sun-overlay*", handle_sun_overlay)
 
 
+def _default_ceiling(pv: Dict) -> Dict:
+    """A year of invented clear-sky ceilings: a cosine from a 12 kWh winter
+    day to a 36 kWh summer one, with measured days for the 30 before today."""
+    start = date(2026, 1, 1)
+    today = date(2026, 11, 20)
+    days = []
+    for n in range(365):
+        day = start + timedelta(days=n)
+        ceiling = round(24.0 - 12.0 * math.cos(2 * math.pi * (n + 10) / 365), 2)
+        measured = None
+        if today - timedelta(days=30) <= day < today:
+            measured = round(ceiling * (0.5 + 0.4 * ((n % 5) / 4)), 2)
+        days.append({
+            "date": day.isoformat(),
+            "ceiling_kwh": ceiling,
+            "measured_kwh": measured,
+            "share": None if measured is None else round(measured / ceiling, 3),
+            "excluded": None,
+        })
+    days[today.toordinal() - start.toordinal() - 3]["share"] = None
+    days[today.toordinal() - start.toordinal() - 3]["excluded"] = "incomplete"
+    yesterday = days[today.toordinal() - start.toordinal() - 1]
+    return {
+        "available": True,
+        "today": {"date": today.isoformat(), "kwh": 14.2, "peak_kw": 3.1, "share_of_solstice": 0.394},
+        "solstice": {"date": "2026-06-21", "kwh": 36.0},
+        "yesterday": yesterday,
+        "recent": {"days": 30, "counted": 29, "mean_share": 0.72, "best": yesterday},
+        "excluded_counts": {"incomplete": 1},
+        "installed_on": "2026-01-01",
+        "days": days,
+        "system": {
+            "kwp": sum(a["kwp"] for a in pv["arrays"]),
+            "performance_ratio": pv["performance_ratio"],
+            "system_loss_ratio": 0.85,
+            "thermal_model_enabled": False,
+            "horizon_profile_enabled": False,
+        },
+    }
+
+
+def _route_ceiling(page: Page, pv: Dict, ceiling: Optional[Dict]) -> None:
+    # Weather-free and local, but stubbed so the card never reads the
+    # disposable instance's own config and history.
+    def handle_ceiling(route: Route) -> None:
+        body = ceiling if ceiling is not None else _default_ceiling(pv)
+        route.fulfill(status=200, content_type="application/json", body=json_body(body))
+
+    page.route("**/api/energy/ceiling", handle_ceiling)
+
+
 @pytest.fixture
 def mock_energy(page: Page) -> Callable[..., None]:
     """Stub the energy endpoints with deterministic fixtures.
@@ -255,7 +308,8 @@ def mock_energy(page: Page) -> Callable[..., None]:
     (``/api/energy/today``), the live-chart history (``/api/energy/history``),
     the history buckets (``/api/energy/aggregate``), the tiered cost & savings
     breakdown (``/api/energy/cost``), the solar forecast
-    (``/api/energy/forecast``), the PV-system config it is computed from
+    (``/api/energy/forecast``), the seasonal ceiling (``/api/energy/ceiling``),
+    the PV-system config it is computed from
     (``/api/energy/pv-system``, issue #561), the read-only sun-position
     diagnostic (``/api/energy/sun-overlay``, issue #590) and the fleet
     solar-boost sequencing knobs (``/api/hvac/boost-coordinator``, issue #562 —
@@ -279,6 +333,7 @@ def mock_energy(page: Page) -> Callable[..., None]:
         boost_coord: Optional[Dict] = None,
         forecast: Optional[Dict] = None,
         sun_overlay: Optional[Dict] = None,
+        ceiling: Optional[Dict] = None,
         today_gap_hours: float = 0.0,
     ) -> None:
         _route_live_series(
@@ -295,5 +350,6 @@ def mock_energy(page: Page) -> Callable[..., None]:
         _route_boost_coordinator(page, boost_coord)
         _route_forecast(page, pv, forecast)
         _route_sun_overlay(page, pv, sun_overlay)
+        _route_ceiling(page, pv, ceiling)
 
     return _install

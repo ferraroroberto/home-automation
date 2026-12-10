@@ -12,18 +12,21 @@ clamping, and preserving hand-written keys the app doesn't own.
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from src._schedule_store import StoreUnreadableError
 from src.energy.pv_system_config import (
+    COMBINED_THERMAL_ALLOWANCE,
     MIN_THERMAL_PERFORMANCE_RATIO,
     PvArray,
     PvHorizonPoint,
     PvSystemConfig,
     load_pv_system_config,
     save_pv_system_config,
+    system_loss_ratio,
     thermal_migration_error,
     validate_pv_system,
 )
@@ -435,3 +438,39 @@ def test_save_preserves_a_hand_set_horizon_switch_it_does_not_own(
     raw = json.loads(path.read_text(encoding="utf-8"))
     assert raw["horizon_profile_enabled"] is True
     assert raw["horizon_profile"] == [{"azimuth_deg": 270.0, "elevation_deg": 15.0}]
+
+
+# ------------------------------------------- installation date + loss ratio
+
+
+def test_installed_on_loads_as_a_date(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"arrays": [{"kwp": 3.0}], "installed_on": "2024-05-02"})
+    config = load_pv_system_config(path)
+    assert config is not None and config.installed_on == date(2024, 5, 2)
+
+
+@pytest.mark.parametrize("value", [None, "May 2024", "2024-13-01", 20240502])
+def test_absent_or_malformed_installed_on_is_none(tmp_path: Path, value: object) -> None:
+    data: dict = {"arrays": [{"kwp": 3.0}]}
+    if value is not None:
+        data["installed_on"] = value
+    config = load_pv_system_config(_write(tmp_path, data))
+    assert config is not None and config.installed_on is None
+
+
+def test_save_preserves_a_hand_set_installed_on(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"arrays": [{"kwp": 3.0}], "installed_on": "2024-05-02"})
+    config = load_pv_system_config(path)
+    assert config is not None
+    config.arrays = [PvArray(kwp=4.0)]
+    save_pv_system_config(config, path)
+    assert json.loads(path.read_text(encoding="utf-8"))["installed_on"] == "2024-05-02"
+
+
+def test_system_loss_ratio_takes_the_thermal_allowance_out_only_when_folded_in() -> None:
+    combined = PvSystemConfig(arrays=[PvArray(kwp=1.0)], performance_ratio=0.8)
+    assert system_loss_ratio(combined) == pytest.approx(0.8 / (1 - COMBINED_THERMAL_ALLOWANCE))
+    migrated = PvSystemConfig(
+        arrays=[PvArray(kwp=1.0)], performance_ratio=0.88, thermal_model_enabled=True
+    )
+    assert system_loss_ratio(migrated) == 0.88

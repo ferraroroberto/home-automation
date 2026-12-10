@@ -34,7 +34,7 @@ function cssVar(name, fallback) {
   return v || fallback;
 }
 
-function palette() {
+export function palette() {
   return {
     ink: cssVar('--ink', '#1f2328'),
     muted: cssVar('--muted', '#656d76'),
@@ -70,7 +70,7 @@ function energyTickBudget(width) {
   return Number(width) <= 480 ? 4 : 8;
 }
 
-function baseScales(pal, unit, width) {
+export function baseScales(pal, unit, width) {
   return {
     x: {
       ticks: {
@@ -107,7 +107,7 @@ function area(label, color) {
 }
 
 // A plain envelope line (Consumption) — colour passed in so it can be theme grey.
-function envelope(label, color) {
+export function envelope(label, color) {
   return {
     label: label,
     data: [],
@@ -133,7 +133,7 @@ function energyDatasets(pal) {
   return [generation, grid, consumption];
 }
 
-function commonOptions(pal, unit, spanGaps) {
+export function commonOptions(pal, unit, spanGaps) {
   return {
     responsive: true,
     maintainAspectRatio: false,

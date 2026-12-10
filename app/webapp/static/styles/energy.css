@@ -160,6 +160,11 @@
 .chart-wrap-agg { height: 230px; }
 .chart-wrap-forecast { height: 230px; }
 .chart-empty { margin: var(--space-sm) 0 0; text-align: center; }
+/* Seasonal ceiling: the year chart sits under the figures, and the line
+   naming the best recent day and any left-out days sits under the chart. */
+.ceiling-chart { margin-top: var(--gap); }
+.ceiling-note { margin: var(--space-sm) 0 0; font-variant-numeric: tabular-nums; }
+.ceiling-note:empty { display: none; }
 
 /* Labelled utility buttons (Refresh, Show hidden, Zoom in, Wake, ...) are the
    vendored .button-surface tier (_vendored/button/): it owns the fill,
