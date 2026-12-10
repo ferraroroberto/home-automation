@@ -68,7 +68,7 @@ Windows / PowerShell:
 - `[conventions_ratchet]`: `docs/conventions-ratchet.md`. Local: `secret-compare` routes through `src/secret_compare.py`; `git-wrapper` is off, no helper.
 - `[runtime_write_ratchet]`: `docs/runtime-write-ratchet.md`.
 - `[usage_track_ratchet]`: `docs/usage-track-ratchet.md`.
-- `[ux_surface_ratchet]`: `docs/ux-surface-ratchet.md`. The ids are the e2e `surface(page, "<id>")` names.
+- `[ux_surface_ratchet]`: `docs/ux-surface-ratchet.md`. The ids are the e2e `surface(page, "<id>")` names. `[design_lint_ratchet]`: `docs/design-lint-ratchet.md`.
 - `[request_budget_ratchet]`: `docs/request-budget-ratchet.md`.
 - `[windows_only_ratchet]`: `docs/windows-only-ratchet.md`.
 - `[probe_fake_ratchet]`: `docs/probe-fake-ratchet.md`. A `MAC_NIGHTLY: unverified` line goes into the report as unverified, never passed.
