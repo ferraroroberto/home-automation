@@ -12,7 +12,7 @@
 
 import { jsonApi } from '../api.js';
 import { plural } from '../format.js';
-import { createCeilingChart, restyleCeiling, setCeilingData } from './charts.js';
+import { createCeilingChart, restyleCeiling, setCeilingData } from './ceiling-chart.js';
 
 function byId(id) { return document.getElementById(id); }
 
