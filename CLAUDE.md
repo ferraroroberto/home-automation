@@ -3,7 +3,6 @@
 Claude Code reads this file directly as project memory; other agents (Cursor, Codex, …) reach it via the `AGENTS.md` pointer.
 
 > Universal dev-workflow directives (plan mode, asking, editing, git, branch/PR, docs) live in `~/.claude/CLAUDE.md`, not restated here. This file owns only what is specific to this project's shape.
-
 ## Streamlit conventions
 *Apply only to the Streamlit **spike** (`app/streamlit_spike.py`) — the product is the FastAPI + PWA webapp under `app/webapp/`, not Streamlit.*
 
@@ -15,7 +14,6 @@ Claude Code reads this file directly as project memory; other agents (Cursor, Co
 - UI code only in the UI directory (e.g. `app/`); data logic in the non-UI package (e.g. `src/`). Never import `streamlit` from non-UI code.
 - User feedback via `st.error()` / `st.warning()` / `st.success()`, not `st.write()`.
 - **App layout:** `app.py` handles only page config, shared state, the sidebar, and routing. `st.tabs()` for sub-sections within a view; sidebar radio only when asked.
-
 ## End-to-end UI testing
 *Apply only if this project serves a browser UI.*
 
@@ -40,7 +38,6 @@ Optional. Lives at `tests/e2e/`. **Don't create the folder until the first regre
 - **Local runtime contract (re-measured 2026-11-30): 64 executions (86 collected, 22 WebKit nodes deselected) across 28 tests, 62 passing and 2 skipped, 1m46s–1m51s on the gate's 4 xdist workers** (4m50s serial; `E2E_WORKERS` overrides, [`docs/testing.md`](docs/testing.md) § "Browser E2E suite") — three runs in a worktree on a box shared with other lanes; a quiet-box figure replaces this on the next quiet run, and the per-test seconds are in the primary checkout's `webapp/verify-progress.log`. Each test is a *flow* — scenario steps run in order on one page by `tests/e2e/_flow.py`; add a scenario as a step, not a `test_` ([`docs/testing.md`](docs/testing.md) § "Browser E2E suite"). Both browsers run by default, except modules listed in `CHROMIUM_ONLY_MODULES` in `tests/e2e/conftest.py` and steps/tests marked `@pytest.mark.chromium_only` (DOM-state/network-wiring with no layout, touch, nav, phone-width or engine-specific assertion — skipped on WebKit, never deleted; when in doubt it stays on both). `test_design_conformance.py` runs the 4 viewports × 2 themes of `_geometry.py`'s matrix as steps of one test; re-count executions via `pytest tests/e2e --collect-only`. Investigate if a full run on 4 workers exceeds **~2.5 min** on a quiet box; re-derive whenever the baseline is re-measured.
 - When you remove a feature, remove its e2e test in the same commit.
 - **Screenshot baseline** (`tests/e2e/shots`, gate's last stage): a move-only PR changes no shot and quotes the gate's `shot baseline: PASS -- N of N committed shot(s) recaptured, 0 drifted` line; a deliberate UI change re-baselines in the same PR — run `tests/e2e/test_shot_baseline.py --browser chromium`, review `git diff --stat -- tests/e2e/shots`, `git add tests/e2e/shots` ([`docs/testing.md`](docs/testing.md) § "Screenshot baseline").
-
 ## UX surface
 *The design-conformance gate the `/issue-{start,finish,yolo}` skills read (convention: `project-scaffolding#83`). This is a live, parseable block — the product is the FastAPI + static PWA under `app/webapp/`.*
 
@@ -50,7 +47,6 @@ Optional. Lives at `tests/e2e/`. **Don't create the folder until the first regre
   - app/webapp/static/**/*.{js,html}
 - key views:                      # the app is a single tabbed SPA served at `/`
   - /          (home — card grid, energy tile, bottom nav)
-
 ## Verification (before declaring a task done)
 Windows / PowerShell:
 - Syntax: `& .\.venv\Scripts\python.exe -m py_compile <file>`
@@ -60,20 +56,24 @@ Windows / PowerShell:
 
 **Pre-ship gate — one command, routes itself:** `& .\scripts\verify-before-ship.ps1`. Runs byte-compile, the backend suite, the vendored ratchets below **unconditionally** (`tests -p no:cacheprovider --ignore=tests/e2e` — API smoke via FastAPI `TestClient` under `tests/api/` + unit tests over the `src/` domain logic; cloud fetchers are monkeypatched, nothing touches MELCloud/FusionSolar/Tuya/Risco; re-count with `--collect-only -q`, [`docs/testing.md`](docs/testing.md) § "Backend suite"), then routes **only** the browser phase.
 
-**Ratchets.** Each is a vendored `scripts/<name>_ratchet.py` configured by the `.fleet.toml [<name>_ratchet]` table, with baseline `.<name-with-hyphens>-ratchet-baseline.json` (e.g. `doc_refs` -> `.doc-refs-ratchet-baseline.json`, `dead_code` -> `.dead-code-ratchet-baseline.json`). All read the whole tree (never path-routed), run only through `python -m scripts.<name>_ratchet_gate`, treat exit 3 (a detector could not run) as NOT CONFIRMED — never a pass or a skip — and are fixed at the source rather than with `--allow-additions`; shrink a baseline in the PR that removes debt with `--update-baseline`. The **personal-data** ratchet (`.fleet.toml [personal_data_ratchet]`, baseline `.ratchets/personal-data.json`) is the one the gate calls as a script: it fails when a tracked file gains an absolute local path, personal email, owner-handle value or machine-local term-list hit — use a placeholder or ignored local config.
-- **static**: duplicate block via jscpd/`npx` (**Node is a prerequisite**), unused import/variable via ruff `F401,F841`, ruff bug (`B`) / security (`S`) finding (`S113` strict) not in the baseline.
-- **docs**: root `README.md` past 40 KiB or its baselined size, or `README.md` / `docs/**/*.md` with more history markers (issue references, dated or changelog headings) than its baseline entry — reword in the present tense.
-- **comment**: a product-code file's count of `#NNN` issue references or decision-history phrases ("used to be", "previously", "extracted verbatim", …), in comments and Python docstrings (`.fleet.toml [comment_ratchet]` `docstrings` and `history_phrases`), above its baseline entry — comments and docstrings state the present-tense why, not decision history; reword them.
-- **structure**: `.fleet.toml [structure_ratchet]` plus top-level `shape = "webapp-tray"` and `extra_roots`; fails on a new file over 1,000 lines, function over 100 lines or directory over 40 modules, a baselined offender growing past its entry, a `src` module importing `app`, or a root folder the shape and `extra_roots` do not list. New code goes where [`docs/layout.md`](docs/layout.md) puts it — split rather than grow; `--allow-additions` only for reviewed growth.
-- **instruction**: `CLAUDE.md` or `AGENTS.md` gaining a prompt-audit lint hit (e.g. a forced re-check line) or passing its size cap — reword the line.
-- **doc-refs**: `.fleet.toml [doc_refs_ratchet]` with `allow_refs` for the other services' ports the docs name on purpose; fails on a doc reference to a missing repo path, module, link or port — point it at what exists.
-- **dead-code**: `.fleet.toml [dead_code_ratchet]` with `allow` for the Home Assistant setup hooks it calls by name; fails on a function, class or method no file references beyond the baseline (route handlers, tests and decorated hooks are entry points) — delete it or call it.
-- **conventions**: `.fleet.toml [conventions_ratchet]` enables `no-window`, `logging-not-print`, `no-drive-path` and `secret-compare` (helper `src/secret_compare.py`) and `subprocess-timeout` (a blocking `subprocess.run`/`call`/`check_*` with no `timeout=`; size the timeout to the call and give its expiry its own error; `git-wrapper` is off, no helper); fails when a file's hit count for an enabled rule rises above its baseline entry — fix the call or add a reasoned `# <rule>-exempt: why` marker.
-- **ux-surface**: the surface map `docs/ux-surfaces.yaml` (the one source; `python scripts/ux_surface_map.py` regenerates `docs/ux-surface-map.md`, never edited by hand) lists every surface a person can reach, and each surface root carries its id as a constant `data-surface`. A change that adds, removes, renames or reshapes a screen, sheet, dialog, state or Settings row updates its entry and attribute in the same PR; the ids are the e2e `surface(page, "<id>")` names. `.fleet.toml [ux_surface_ratchet]` fails an unmarked root, an unmapped id, a stale or duplicate entry, a dangling link or a stale page.
-- **request-budget**: `.fleet.toml [request_budget_ratchet]` (`handler_dirs`; a background loop that must run while nobody views is declared in `[[request_budget.loops]]`); fails when a file's count of a fixed-rate browser poll that reaches the server, a poll under 2 s, an undeclared fast server loop, a directory walk in a request handler, a submit to the shared default pool or a missing `RequestTimingMiddleware` rises above its baseline entry. Moving polls onto the vendored `poll` helper and the middleware wiring are burn-down work, never a reason to raise the baseline.
-- **windows-only**: `.fleet.toml [windows_only_ratchet]`; fails when a test module's count of an unmarked Windows-only API (a Windows-only module import, `ctypes.windll`, `subprocess.CREATE_NO_WINDOW`, a Windows-only `os.environ[...]` read, a planted `.exe` under a Windows-only variable) rises above its baseline entry. Mark the test `@pytest.mark.windows_only` (registered in `tests/conftest.py`; the Mac nightly's unit leg deselects it) and keep it running on Windows, or give a wrong finding a reasoned `# windows-only-exempt: <why>`; never raise the baseline.
-- **probe-fake**: `.fleet.toml [probe_fake_ratchet]` lists this repo's own process and port probe modules (vendored copies stay out); fails when one has no test faking Windows and macOS, or changes with no change to a test that imports it. Write the fake rather than baselining it. A `MAC_NIGHTLY: unverified` line goes into the report as unverified, never passed.
+**Ratchets.** Each is a vendored script configured by its `.fleet.toml [<name>_ratchet]` table, with baseline `.<name-with-hyphens>-ratchet-baseline.json`, run through `python -m scripts.<name>_ratchet_gate` (personal data as a script) and fixed at the source rather than with `--allow-additions`; the rule, its exit codes and how to fix a hit are in `docs/<name>-ratchet.md`.
 
+- `[static_ratchet]`: `docs/static-ratchet.md`. Node is a prerequisite.
+- `[comment_ratchet]`: `docs/comment-ratchet.md`. `docstrings` and `history_phrases` are on.
+- `[docs_ratchet]`: `docs/docs-ratchet.md`.
+- `[structure_ratchet]`: `docs/structure-ratchet.md`. Shape `webapp-tray`; where new code goes: `docs/layout.md`.
+- `[instruction_ratchet]`: `docs/instruction-ratchet.md`.
+- `[doc_refs_ratchet]`: `docs/doc-refs-ratchet.md`. `allow_refs` lists the other services' ports the docs name on purpose.
+- `[dead_code_ratchet]`: `docs/dead-code-ratchet.md`. `allow` lists the Home Assistant setup hooks it calls by name.
+- `[conventions_ratchet]`: `docs/conventions-ratchet.md`. Local: `secret-compare` routes through `src/secret_compare.py`; `git-wrapper` is off, no helper.
+- `[runtime_write_ratchet]`: `docs/runtime-write-ratchet.md`.
+- `[usage_track_ratchet]`: `docs/usage-track-ratchet.md`.
+- `[ux_surface_ratchet]`: `docs/ux-surface-ratchet.md`. The ids are the e2e `surface(page, "<id>")` names.
+- `[request_budget_ratchet]`: `docs/request-budget-ratchet.md`.
+- `[windows_only_ratchet]`: `docs/windows-only-ratchet.md`.
+- `[probe_fake_ratchet]`: `docs/probe-fake-ratchet.md`. A `MAC_NIGHTLY: unverified` line goes into the report as unverified, never passed.
+- `[personal_data_ratchet]`: `docs/personal-data-ratchet.md`.
+- `[glossary_ratchet]`: `docs/glossary-ratchet.md`.
 **Browser phase routing:** `scripts/classify_e2e.py` classifies the branch's changed files against the `.fleet.toml` `[e2e]` rules and runs a slice proportionate to the diff — `skip` (backend/docs/meta-only), `static` (inert asset — narrow smoke target, Chromium only), or `full` (real UI/behaviour — whole `tests/e2e`, Chromium + WebKit). Fail-safe to `full` on any mixed, unmatched, or ambiguous diff (home-automation#603, project-scaffolding#180). On CI (`$env:CI -eq "true"`) routing is bypassed and the whole suite runs on Chromium only (WebKit runs nightly on the real Mac). Each run leaves per-test seconds in `webapp/verify-progress.run.log` (`tests/_progress_log.py`) — first place to look when a gate wedges or goes red — and every browser-phase run is appended to the primary checkout's `webapp/verify-progress.log` (last 20), the `[e2e] progress_log` history `/e2e-audit` reads (#778). Install test deps first: `& .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`.
 
 Run the browser suite directly when iterating: `& .\.venv\Scripts\python.exe -m pytest tests/e2e` — boots its own disposable instance by default (#538), Chromium + WebKit projections; `--browser chromium` for a faster loop. To run against the tray's occupied :8447 instead, set `E2E_LIVE=1` — read-only adoption only, guarded by the vendored `tests/e2e/_e2e_live_guard.py` (a bare run with the port occupied and no flag refuses). `[e2e]` table schema: `project-scaffolding/docs/e2e-routing.md`; anti-drift guard `tests/test_classify_e2e.py` loads the real `.fleet.toml` and must be updated in the same PR as any new e2e-relevant directory.
