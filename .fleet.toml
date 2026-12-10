@@ -12,6 +12,8 @@ shape       = "webapp-tray"
 extra_roots = []
 
 [vendored]
+design_lint_ratchet = { src = "scripts/ratchets/design_lint_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/design_lint_ratchet.py" }
+design_lint_ratchet_doc = { src = "docs/design-lint-ratchet.md", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "docs/design-lint-ratchet.md" }
 ux_surface_ratchet = { src = "scripts/ratchets/ux_surface_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/ux_surface_ratchet.py" }
 ux_surface_map = { src = "scripts/ratchets/ux_surface_map.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/ux_surface_map.py" }
 surface_capture = { src = "tests/e2e/_surface.py", sha = "c52594aa8229d12e99c71e7553bb392eae65ec15", dest = "tests/e2e/_surface.py" }
@@ -622,3 +624,6 @@ baseline = ".ratchets/glossary.json"
 enabled  = true
 baseline = ".ratchets/personal-data.json"
 exclude  = ["LICENSE"]
+
+[design_lint_ratchet]
+enabled = true

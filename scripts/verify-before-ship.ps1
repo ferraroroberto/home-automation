@@ -253,6 +253,8 @@ try {
     Invoke-Stage "windows only ratchet" { & $py -m scripts.windows_only_ratchet_gate }
     # Same exit-3 mapping for the probe fake ratchet (tests/ratchets/test_probe_fake_ratchet_gate.py).
     Invoke-Stage "probe fake ratchet" { & $py -m scripts.probe_fake_ratchet_gate }
+    # Design lint: a new design-system contract finding, or a vendored UI file edited here, fails the ship; exit 3 (not confirmed) fails too.
+    Invoke-Stage "design lint ratchet" { & $py "scripts/design_lint_ratchet.py" }
     Invoke-Stage "glossary ratchet" { & $py "scripts/glossary_ratchet.py" }
     # Exit 3 (a rule unknown or a file unreadable) is non-zero, so the stage fails on it.
     Invoke-Stage "personal data ratchet" { & $py "scripts/personal_data_ratchet.py" }
