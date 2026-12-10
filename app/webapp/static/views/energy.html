@@ -158,6 +158,47 @@
         </div>
       </section>
 
+      <!-- Seasonal ceiling — the most a perfectly clear day could yield today,
+           against the summer solstice, with each measured day as a share of
+           its own ceiling. Weather-free; docs/solar-ceiling.md. -->
+      <section class="card action-list forecast-card ceiling-card" aria-labelledby="ceilingTitle">
+        <div class="group-head">
+          <svg class="icon group-icon" aria-hidden="true"><use href="#i-sun"></use></svg>
+          <h3 id="ceilingTitle" class="group-title">Seasonal ceiling</h3>
+          <span class="group-meta">clear sky, no weather</span>
+        </div>
+        <div class="forecast-body energy-today-body">
+          <p class="forecast-headline" id="ceilingHeadline">—</p>
+          <div class="today-meter">
+            <span class="today-meter-label" id="ceilingVsLabel">vs June</span>
+            <span class="meter" role="meter" aria-label="Today's ceiling as a share of the summer solstice's" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="meter-fill" id="ceilingBar"></span></span>
+            <span class="today-meter-value" id="ceilingPct">—</span>
+            <span class="today-meter-meta" id="ceilingSolstice">—</span>
+          </div>
+          <div class="kpis">
+            <div class="kpi">
+              <span class="kpi-label">Peak today</span>
+              <span class="kpi-value" id="ceilingPeak">—</span>
+              <span class="kpi-sub" id="ceilingPeakSub">—</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Yesterday</span>
+              <span class="kpi-value" id="ceilingYesterday">—</span>
+              <span class="kpi-sub" id="ceilingYesterdaySub">—</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Last 30 days</span>
+              <span class="kpi-value" id="ceilingRecent">—</span>
+              <span class="kpi-sub">of the ceiling</span>
+            </div>
+          </div>
+          <div class="chart-wrap chart-wrap-forecast ceiling-chart"><canvas id="ceilingChart"></canvas></div>
+          <p id="ceilingEmpty" class="muted small chart-empty" hidden>Add your panel rows in the PV system card in Settings to see the ceiling.</p>
+          <p class="muted small ceiling-note" id="ceilingNote"></p>
+        </div>
+        <p class="muted small group-note forecast-params" id="ceilingParams"></p>
+      </section>
+
       <!-- Solar forecast — expected generation (Open-Meteo tilted irradiance,
            scaled by the configured PV array) as a dashed curve, with the day's
            measured generation overlaid. A rough, clearly-labelled estimate; the

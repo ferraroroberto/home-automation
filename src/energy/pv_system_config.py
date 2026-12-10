@@ -62,6 +62,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -107,6 +108,11 @@ class PvSystemConfig:
     # points themselves are editable independently of the switch.
     horizon_profile_enabled: bool = False
     horizon_profile: List[PvHorizonPoint] = field(default_factory=list)
+    # The day the current array went live. The seasonal ceiling compares
+    # measured days only from here on: an older array's output is not a share
+    # of this one's ceiling. Hand-set, so the editor's save preserves it as an
+    # unowned key.
+    installed_on: Optional[date] = None
 
     @property
     def total_kwp(self) -> float:
@@ -120,6 +126,22 @@ class PvSystemConfig:
 # an un-migrated combined ratio, and running the temperature term on top of it
 # would subtract the thermal loss twice.
 MIN_THERMAL_PERFORMANCE_RATIO = 0.85
+
+# The constant thermal allowance a combined (thermal-term-off) ratio folds in.
+COMBINED_THERMAL_ALLOWANCE = 0.06
+
+
+def system_loss_ratio(config: PvSystemConfig) -> float:
+    """``performance_ratio`` with any folded-in thermal allowance taken out.
+
+    For a model that applies its own panel-temperature term: with the term
+    already on, the stored ratio is system-loss-only and is returned as is;
+    with it off, the stored ratio is combined, so the constant allowance is
+    divided back out rather than subtracted a second time.
+    """
+    if config.thermal_model_enabled:
+        return config.performance_ratio
+    return min(1.0, config.performance_ratio / (1.0 - COMBINED_THERMAL_ALLOWANCE))
 
 
 def load_pv_system_config(path: Optional[Path] = None) -> Optional[PvSystemConfig]:
@@ -179,6 +201,7 @@ def load_pv_system_config(path: Optional[Path] = None) -> Optional[PvSystemConfi
     thermal = raw.get("thermal_model_enabled") is True
     horizon_enabled = raw.get("horizon_profile_enabled") is True
     horizon_profile = _parse_horizon_profile(raw.get("horizon_profile"), target)
+    installed_on = _parse_date(raw.get("installed_on"), "installed_on", target)
 
     return PvSystemConfig(
         arrays=arrays,
@@ -186,7 +209,23 @@ def load_pv_system_config(path: Optional[Path] = None) -> Optional[PvSystemConfi
         thermal_model_enabled=thermal,
         horizon_profile_enabled=horizon_enabled,
         horizon_profile=horizon_profile,
+        installed_on=installed_on,
     )
+
+
+def _parse_date(value: object, field_name: str, target: Path) -> Optional[date]:
+    """An ISO ``YYYY-MM-DD`` string as a date; absent or malformed is ``None``."""
+    if value is None:
+        return None
+    # ``fromisoformat`` also takes the compact ``YYYYMMDD`` form and a bare
+    # number; only the dashed form is the documented one.
+    try:
+        if not isinstance(value, str) or len(value) != 10:
+            raise ValueError(value)
+        return date.fromisoformat(value)
+    except ValueError:
+        logger.warning("⚠️ %s '%s' is not a YYYY-MM-DD date — ignored", target, field_name)
+        return None
 
 
 def _parse_array(entry: object, target: Path, index: int) -> Optional[PvArray]:

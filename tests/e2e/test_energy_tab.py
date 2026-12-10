@@ -501,10 +501,41 @@ def _sun_position_diagnostic_empty_day_is_an_empty_state_not_an_error(
     surface(page, "energy.sun-overlay-empty")
 
 
+def _seasonal_ceiling_reads_today_against_june_and_counts_left_out_days(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable,
+) -> None:
+    """#1366: today's clear-sky ceiling against June, and measured days as shares.
+
+    The figures come from the stub; asserted is what a person reads: the
+    headline, the meter's share, yesterday's share, the line counting left-out
+    days, and a year chart whose measured bars skip the left-out day.
+    """
+    mock_api(sample_units)
+    mock_energy()
+    boot_home(page, base_url)
+    page.locator("#tabEnergy").click()
+
+    expect(page.locator("#ceilingHeadline")).to_have_text("A perfect day today gives at most 14.2 kWh")
+    expect(page.locator("#ceilingVsLabel")).to_have_text("vs June")
+    expect(page.locator("#ceilingPct")).to_have_text("39%")
+    expect(page.locator("#ceilingPeakSub")).to_have_text("of 7.9 kWp")
+    expect(page.locator("#ceilingNote")).to_contain_text("Left out: 1 day with incomplete readings.")
+    page.wait_for_function(
+        "() => window.Chart?.getChart(document.querySelector('#ceilingChart'))"
+        "?.data.datasets[0].data.length === 365"
+    )
+    drawn = page.evaluate(
+        "() => Chart.getChart(document.querySelector('#ceilingChart'))"
+        ".data.datasets[1].data.filter(v => v != null).length"
+    )
+    assert drawn == 29  # 30 measured days, one left out as incomplete
+
+
 def test_energy_tab(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
-    """Energy tab: flow and charts, unavailable and stale states, tick budget, outage, sun-position diagnostic."""
+    """Energy tab: flow and charts, unavailable and stale states, tick budget, outage, seasonal ceiling, sun-position diagnostic."""
     run_flow(
         request, page, base_url,
         _energy_tab_renders_flow_and_charts,
@@ -513,6 +544,7 @@ def test_energy_tab(
         _energy_chart_tick_budget_updates_with_viewport,
         _energy_series_have_non_colour_visual_cues,
         _a_feed_outage_is_visible_as_an_outage_not_a_collapse,
+        _seasonal_ceiling_reads_today_against_june_and_counts_left_out_days,
         _sun_position_diagnostic_plots_measured_pr_and_names_what_it_dropped,
         _sun_position_diagnostic_empty_day_is_an_empty_state_not_an_error,
     )

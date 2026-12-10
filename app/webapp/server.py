@@ -115,6 +115,7 @@ from app.webapp.routers import (
     security_override,
     security_scene,
     security_schedules,
+    solar_ceiling,
     tesla,
     tuya,
     units,
@@ -402,7 +403,7 @@ def create_app() -> FastAPI:
 
     # Registration order is the match order for overlapping paths.
     for module in (
-        misc, auth, units, contracted_power, energy, circuits, weather, tuya, blind_schedules, ups, tesla,
+        misc, auth, units, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla,
         lights, cameras, security, security_schedules, security_scene,
         security_override, security_notify, network, dhcp_plan, presence,
         presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,
