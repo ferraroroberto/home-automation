@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "warn_fraction": 0.5,
+  "telegram": true,
+  "voice": true
+}

@@ -32,6 +32,7 @@ _SHEET_SURFACES = {
     "notifyAlarmSheet": "settings.notify-alarm-sheet",
     "notifyUpsSheet": "settings.notify-ups-sheet",
     "searxngSheet": "settings.searxng-sheet",
+    "contractedPowerSheet": "energy.contracted-power-sheet",
 }
 
 
@@ -44,6 +45,15 @@ def _route_notify_prefs(page: Page) -> None:
     page.route("**/api/ups/notify-prefs", lambda route: route.fulfill(
         status=200, content_type="application/json",
         body=json.dumps({"prefs": {"power_lost": True}, "telegram_configured": False}),
+    ))
+    page.route("**/api/energy/contracted-power", lambda route: route.fulfill(
+        status=200, content_type="application/json",
+        body=json.dumps({
+            "contracted_power_kw": 4.6, "tariff_configured": True,
+            "curve": [{"up_to": 1.13, "seconds": 3600}, {"up_to": None, "seconds": 20}],
+            "prefs": {"enabled": True, "warn_fraction": 0.5, "telegram": True, "voice": True},
+            "telegram_configured": True,
+        }),
     ))
 
 
@@ -69,6 +79,7 @@ def _settings_is_inset_groups_and_every_row_opens_its_sheet(
     # Values read without opening anything.
     expect(page.locator("#notifyAlarmValue")).to_have_text("2 of 7 on")
     expect(page.locator("#notifyUpsValue")).to_have_text("Telegram not set up")
+    expect(page.locator("#contractedPowerValue")).to_have_text("4.6 kW · warning on")
 
     # The two settings changed in place stay inline.
     expect(pane.locator("#textSizeControl")).to_be_visible()
@@ -76,7 +87,7 @@ def _settings_is_inset_groups_and_every_row_opens_its_sheet(
     surface(page, "settings.root")
 
     rows = pane.locator("[data-settings-sheet]")
-    assert rows.count() == 11
+    assert rows.count() == 12
     for index in range(rows.count()):
         row = rows.nth(index)
         sheet_id = row.get_attribute("data-settings-sheet")

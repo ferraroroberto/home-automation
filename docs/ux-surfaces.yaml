@@ -1259,6 +1259,8 @@ surfaces:
         via: Presence automation
       - to: energy.pv-system-sheet
         via: PV system
+      - to: energy.contracted-power-sheet
+        via: Contracted power
       - to: energy.export-rate-sheet
         via: Export compensation
       - to: energy.boost-coord-sheet
@@ -1365,6 +1367,20 @@ surfaces:
     does:
       - Add rate adds a rate from its effective date; Delete removes one
     why: an earlier rate stays in the history so past savings keep their original price
+  - id: energy.contracted-power-sheet
+    area: settings
+    title: Contracted power sheet
+    root: data-surface
+    reach:
+      - Contracted power in Settings › Energy
+    holds:
+      - the contracted kW, the tariff's own value
+      - the meter's trip time per overload band, read-only
+      - "three switches: warn before the meter trips, Telegram message, voice announcement"
+      - the warning point as a percentage of the trip time
+    does:
+      - each value applies as it is changed, each switch as it is flipped
+    why: the meter trips on a time-current curve, so the warning is a share of the time left, not a fixed kW margin (docs/contracted-power.md)
   - id: energy.boost-coord-sheet
     area: settings
     title: Solar boost sheet

@@ -43,6 +43,7 @@ import {
   arraySummary, loadPvSystem, setPvSystemSavedHook, wirePvSystem,
 } from './pv-system.js';
 import { loadBoostCoordinator, wireBoostCoordinator } from '../devices/boost-coordinator.js';
+import { loadContractedPower, wireContractedPower } from './contracted-power.js';
 
 const LIVE_MS = 5_000;
 const SLOW_MS = 30_000;
@@ -765,6 +766,7 @@ export function wireEnergyControls() {
   wirePvSystem();
   wireSunOverlay();
   wireBoostCoordinator();
+  wireContractedPower();
 }
 
 // --------------------------------------------------------- cadence + tabs
@@ -795,13 +797,14 @@ export function onEnergyTab(tab) {
     schedule(SLOW_MS);
     scheduleToday(false);
   }
-  // The PV system, Solar boost and sun-position sheets live in Settings,
+  // The PV system, contracted power, Solar boost and sun-position sheets live in Settings,
   // as does export compensation. The sun-position check reads only
   // while its sheet is open: closed, it costs nothing.
   if (tab === 'settings') {
     loadPvSystem();
     loadExportRates();       // export compensation, moved here from Energy
     loadBoostCoordinator();  // fleet solar-boost sequencing knobs
+    loadContractedPower();   // contracted power + the trip warning settings
     if (els.sunOverlaySheet && els.sunOverlaySheet.open) ensureSunOverlay();
   }
 }

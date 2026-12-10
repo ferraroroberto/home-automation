@@ -205,6 +205,57 @@
     </div>
   </dialog>
 
+  <!-- Contracted power and the warning before the meter's power control
+       trips (docs/contracted-power.md). The kW is the tariff's own value; the
+       trip curve is read-only, rendered from the API. Fields save on blur,
+       switches on click (energy/contracted-power.js). -->
+  <dialog data-track-view="contracted-power-sheet" data-surface="energy.contracted-power-sheet" id="contractedPowerSheet" class="detail-dialog settings-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus>Contracted power</h2>
+        <button data-track="energy.contracted-power-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="contracted-power-body">
+        <p class="muted small settings-sheet-note">The meter cuts the supply when import stays above this for too long. The further over, the sooner it trips.</p>
+        <label class="row">
+          <span>Contracted power (kW)</span>
+          <input id="contractedPowerKw" type="number" min="0.1" max="100" step="0.01" inputmode="decimal" class="input-native" placeholder="—">
+        </label>
+        <h3 class="net-group-head">When the meter trips</h3>
+        <ul id="contractedPowerCurve" class="contracted-power-curve muted small" aria-label="Trip times by overload"></ul>
+        <h3 class="net-group-head">Warning</h3>
+        <div class="notify-toggles">
+          <div class="notify-toggle">
+            <span>Warn before the meter trips</span>
+            <button data-track="energy.contracted-power-enabled" id="contractedPowerEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Warn before the meter trips">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
+          <div class="notify-toggle">
+            <span>Telegram message</span>
+            <button data-track="energy.contracted-power-telegram" id="contractedPowerTelegram" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Telegram message">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
+          <div class="notify-toggle">
+            <span>Voice announcement</span>
+            <button data-track="energy.contracted-power-voice" id="contractedPowerVoice" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Voice announcement">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
+        </div>
+        <label class="row">
+          <span>Warn at (% of trip time)</span>
+          <input id="contractedPowerWarnPct" type="number" min="10" max="90" step="5" inputmode="numeric" class="input-native" placeholder="50">
+        </label>
+        <p id="contractedPowerNote" class="muted small settings-sheet-note" hidden></p>
+      </div>
+      <div class="detail-actions">
+        <button data-track="energy.contracted-power-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Solar boost sequencing (issue #562) — the fleet-level knobs deciding
        how A/C units enter and leave solar boost: one at a time, measuring
        real surplus between steps. Global by design; the per-unit opt-in stays

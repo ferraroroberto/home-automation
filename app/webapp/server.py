@@ -76,6 +76,7 @@ from app.webapp import read_snapshot
 from app.webapp.actions_registry import warn_unconfigured_quick_actions
 from app.webapp.automation import start_automation
 from app.webapp.blind_schedules import start_blind_schedules
+from app.webapp.contracted_power_monitor import start_contracted_power_monitor
 from app.webapp.ha_trace_collector import start_ha_trace_collector
 from app.webapp.middleware import BearerTokenMiddleware, require_authenticated
 from app.webapp.observability import SlowRequestLogMiddleware, ensure_slow_log_handler
@@ -91,6 +92,7 @@ from app.webapp.routers import (
     calendar_events,
     cameras,
     circuits,
+    contracted_power,
     data_structure,
     dhcp_plan,
     energy,
@@ -321,6 +323,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 start_blind_schedules(),
                 start_wake_alarms(),
                 start_power_monitor(),
+                start_contracted_power_monitor(),
                 start_ha_trace_collector(),
                 start_searxng_watchdog(),
                 start_nightly_speedtest(),
@@ -399,7 +402,7 @@ def create_app() -> FastAPI:
 
     # Registration order is the match order for overlapping paths.
     for module in (
-        misc, auth, units, energy, circuits, weather, tuya, blind_schedules, ups, tesla,
+        misc, auth, units, contracted_power, energy, circuits, weather, tuya, blind_schedules, ups, tesla,
         lights, cameras, security, security_schedules, security_scene,
         security_override, security_notify, network, dhcp_plan, presence,
         presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,
