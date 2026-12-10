@@ -30,7 +30,7 @@ function pct(share) {
   return share == null ? '—' : Math.round(share * 100) + '%';
 }
 
-function kwh(value) {
+function oneDecimal(value) {
   return Number(value).toFixed(1);
 }
 
@@ -58,7 +58,7 @@ function ceilingNote(body) {
 
 function ceilingParams(body) {
   const sys = body.system || {};
-  const parts = [kwh(sys.kwp) + ' kWp', 'PR ' + Number(sys.system_loss_ratio).toFixed(2) + ' + panel temperature'];
+  const parts = [oneDecimal(sys.kwp) + ' kWp', 'PR ' + Number(sys.system_loss_ratio).toFixed(2) + ' + panel temperature'];
   parts.push(sys.horizon_profile_enabled ? 'horizon on' : 'horizon off');
   if (body.installed_on) parts.push('since ' + dayLabel(body.installed_on));
   return parts.join(' · ');
@@ -78,18 +78,18 @@ function renderCeiling(body) {
   const today = body.today;
   const share = today.share_of_solstice;
   els.ceilingEmpty.hidden = true;
-  els.ceilingHeadline.textContent = 'A perfect day today gives at most ' + kwh(today.kwh) + ' kWh';
+  els.ceilingHeadline.textContent = 'A perfect day today gives at most ' + oneDecimal(today.kwh) + ' kWh';
   els.ceilingBar.style.transform = 'scaleX(' + Math.min(1, share || 0) + ')';
   els.ceilingBar.parentElement.setAttribute('aria-valuenow', String(Math.round((share || 0) * 100)));
   els.ceilingVsLabel.textContent = 'vs ' + monthName(body.solstice.date);
   els.ceilingPct.textContent = pct(share);
-  els.ceilingSolstice.textContent = 'of a summer-solstice day (' + kwh(body.solstice.kwh) + ' kWh)';
-  els.ceilingPeak.textContent = kwh(today.peak_kw) + ' kW';
-  els.ceilingPeakSub.textContent = 'of ' + kwh(body.system.kwp) + ' kWp';
+  els.ceilingSolstice.textContent = 'of a summer-solstice day (' + oneDecimal(body.solstice.kwh) + ' kWh)';
+  els.ceilingPeak.textContent = oneDecimal(today.peak_kw) + ' kW';
+  els.ceilingPeakSub.textContent = 'of ' + oneDecimal(body.system.kwp) + ' kWp';
   const y = body.yesterday;
   els.ceilingYesterday.textContent = pct(y.share);
   els.ceilingYesterdaySub.textContent = y.share != null
-    ? kwh(y.measured_kwh) + ' of ' + kwh(y.ceiling_kwh) + ' kWh'
+    ? oneDecimal(y.measured_kwh) + ' of ' + oneDecimal(y.ceiling_kwh) + ' kWh'
     : (EXCLUDED_LABELS[y.excluded] || 'no reading');
   els.ceilingRecent.textContent = pct(body.recent.mean_share);
   els.ceilingNote.textContent = ceilingNote(body);

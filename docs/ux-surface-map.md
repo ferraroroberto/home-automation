@@ -556,6 +556,7 @@ flowchart LR
   - an Energy now card, Solar to Home to Grid in one row, then self-sufficiency and self-consumption
   - Today, two meters for what the array made and what the house used, then Saved, CO2 avoided and Export
   - History, one chart with a Filters & sort button (a count of what differs from Day and Energy) and a line naming the period and view
+  - Seasonal ceiling, the most a perfectly clear day could yield today against a June day, the peak against nameplate, yesterday's and the last 30 days' share of the ceiling, and a year chart of the ceiling over the measured days with today marked
   - Solar forecast, with a Yesterday, Today or Tomorrow switch over a curve and the measured generation
 - **Does:**
   - Money shows the tariff periods, the All figures row and the Export rate row
@@ -566,6 +567,7 @@ flowchart LR
   - an asleep inverter dims the Solar node
   - a gap in today's feed adds a note saying the totals read low for that reason
   - no history shows an empty line; no PV panel rows shows a line pointing to Settings
+  - days the ceiling's outlier rules leave out are counted in a line under its chart
 - **Why:** the glance answers whether the house runs on the sun, and the detail sits under it in the order a person asks the questions
 - **Leads to:**
   - [History filters sheet](#energyhistory-filters-sheet-history-filters-sheet) (Filters & sort)

@@ -16,8 +16,8 @@ import pytest
 from src.energy.pv_system_config import PvArray, PvHorizonPoint, PvSystemConfig
 from src.energy.solar_ceiling import (
     EXCLUDED_IMPLAUSIBLE,
-    EXCLUDED_INCOMPLETE,
     EXCLUDED_IN_PROGRESS,
+    EXCLUDED_INCOMPLETE,
     EXCLUDED_NEAR_ZERO,
     ceiling_report,
     day_ceiling,

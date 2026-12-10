@@ -12,18 +12,21 @@ clamping, and preserving hand-written keys the app doesn't own.
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from src._schedule_store import StoreUnreadableError
 from src.energy.pv_system_config import (
+    COMBINED_THERMAL_ALLOWANCE,
     MIN_THERMAL_PERFORMANCE_RATIO,
     PvArray,
     PvHorizonPoint,
     PvSystemConfig,
     load_pv_system_config,
     save_pv_system_config,
+    system_loss_ratio,
     thermal_migration_error,
     validate_pv_system,
 )
@@ -441,8 +444,6 @@ def test_save_preserves_a_hand_set_horizon_switch_it_does_not_own(
 
 
 def test_installed_on_loads_as_a_date(tmp_path: Path) -> None:
-    from datetime import date
-
     path = _write(tmp_path, {"arrays": [{"kwp": 3.0}], "installed_on": "2024-05-02"})
     config = load_pv_system_config(path)
     assert config is not None and config.installed_on == date(2024, 5, 2)
@@ -467,8 +468,6 @@ def test_save_preserves_a_hand_set_installed_on(tmp_path: Path) -> None:
 
 
 def test_system_loss_ratio_takes_the_thermal_allowance_out_only_when_folded_in() -> None:
-    from src.energy.pv_system_config import COMBINED_THERMAL_ALLOWANCE, system_loss_ratio
-
     combined = PvSystemConfig(arrays=[PvArray(kwp=1.0)], performance_ratio=0.8)
     assert system_loss_ratio(combined) == pytest.approx(0.8 / (1 - COMBINED_THERMAL_ALLOWANCE))
     migrated = PvSystemConfig(
