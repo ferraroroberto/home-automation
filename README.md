@@ -54,7 +54,7 @@ From a fresh clone to a running app, credentials, HTTPS and phone access include
 
 ## Verification gate
 
-One command runs byte-compile, every ratchet declared in `.fleet.toml` (static, docs, comment, structure, instruction, doc-refs, dead-code, conventions, runtime-write, usage-track, ux-surface, probe-fake, request-budget and personal-data) and the backend suite, then routes the browser (e2e) phase to the size of the diff (docs-only skips it; a real UI change runs Chromium + WebKit):
+One command runs byte-compile, then `scripts/run_ratchets.py` (every ratchet enabled in `.fleet.toml`, then the backend suite), then routes the browser (e2e) phase to the size of the diff (docs-only skips it; a real UI change runs Chromium + WebKit):
 
 ```powershell
 & .\scripts\verify-before-ship.ps1

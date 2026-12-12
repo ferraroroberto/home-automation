@@ -70,7 +70,7 @@ The `webapp-tray` preset lists `app`, `src`, `tests`, `docs` as required and `sc
 
 ## The structure ratchet
 
-`scripts/structure_ratchet.py` is vendored byte-for-byte from project-scaffolding (`.fleet.toml` `[vendored]`, key `structure_ratchet`) and run by the pre-ship gate through `scripts/structure_ratchet_gate.py`. It fails on:
+`scripts/structure_ratchet.py` is vendored byte-for-byte from project-scaffolding (`.fleet.toml` `[vendored]`, key `structure_ratchet`) and run by the pre-ship gate through `scripts/run_ratchets.py`. It fails on:
 
 - a new file over 1,000 lines, a new function over 100 lines, or a directory taking a new module past 40;
 - a baselined offender growing past its size in `.structure-ratchet-baseline.json`;
