@@ -9,9 +9,10 @@ command runs both and routes the browser suite proportionately to the diff:
 & .\scripts\verify-before-ship.ps1
 ```
 
-Byte-compiles the repo, runs every ratchet (static, docs, comment, structure,
-instruction, doc-refs, dead-code, conventions, runtime-write, usage-track,
-ux-surface, request-budget, windows-only, probe-fake and personal-data) and the backend suite unconditionally, then
+Byte-compiles the repo, then runs `scripts/run_ratchets.py` unconditionally: every
+ratchet enabled in `.fleet.toml`, then the backend suite inside the runtime write
+probe. All of them run before the verdict, and a stage that exits 3 is NOT
+CONFIRMED and fails. The gate then
 classifies the branch's changed files against `.fleet.toml`'s `[e2e]` table
 (`scripts/classify_e2e.py`, vendored byte-identical from `project-scaffolding`)
 and runs a browser slice proportionate to the diff: a backend/docs/meta-only
@@ -31,8 +32,7 @@ is not already in it. Existing debt is baselined, so the
 count can only go down; shrink the baseline in the PR that removes debt with
 `python scripts/static_ratchet.py --update-baseline`. A detector that cannot run
 (no `npx`, no network on the first `npx`, ruff missing) exits 3, which the gate
-reports as NOT CONFIRMED and fails, never as a pass. The gate calls it through
-`python -m scripts.static_ratchet_gate`.
+reports as NOT CONFIRMED and fails, never as a pass.
 
 The docs ratchet (`scripts/docs_ratchet.py`, vendored byte-identical from
 `project-scaffolding`; `.fleet.toml` `[docs_ratchet]`) enforces the README and
@@ -46,8 +46,7 @@ lower the baseline in the PR that rewords a doc with
 `python scripts/docs_ratchet.py --update-baseline`, and prefer a present-tense
 sentence to `--allow-additions`. It reads the whole tree and is never
 path-routed. Exit 3 (git or a doc unreadable, a fence that never closes) is
-NOT CONFIRMED and fails, never a pass; the gate calls it through
-`python -m scripts.docs_ratchet_gate`.
+NOT CONFIRMED and fails, never a pass.
 
 There is no hosted CI. The Mac Mini nightly (`project-scaffolding` nightly-mac)
 is the repo's one CI: it builds a fresh `.venv` from the requirements files on

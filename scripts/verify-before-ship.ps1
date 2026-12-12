@@ -6,88 +6,22 @@
 .DESCRIPTION
     Runs, fail-fast:
       1. byte-compile     — every .py under app/ src/ tests/ scripts/ assets/ parses
-      2. static ratchet   — no new duplicate block (jscpd via npx), unused
-                            import/variable (ruff F401,F841) or ruff bug (B) /
-                            security (S) finding (S113 strict) beyond
-                            .static-ratchet-baseline.json. Whole tree, never
-                            routed; exit 3 (a detector could not run) is
-                            NOT CONFIRMED and fails, never a pass or a skip.
-      3. docs ratchet     — README.md within its byte budget and no new history
-                            marker (issue reference, dated or changelog heading)
-                            in README.md / docs/**/*.md beyond
-                            .docs-ratchet-baseline.json. Whole tree, never
-                            routed; exit 3 is NOT CONFIRMED and fails.
-      4. comment ratchet  — no product-code file's count of #NNN issue-reference
-                            comments rises beyond .comment-ratchet-baseline.json.
-                            Whole tree, never routed; exit 3 is NOT CONFIRMED
-                            and fails.
-      5. structure ratchet — no new file over 1,000 lines, function over 100 lines
-                            or directory over 40 modules, no baselined one growing
-                            past .structure-ratchet-baseline.json, no src -> app
-                            import, and the root folders match .fleet.toml `shape`
-                            plus `extra_roots`. Whole tree, never routed; exit 3
-                            is NOT CONFIRMED and fails.
-      6. instruction ratchet — no instruction file (CLAUDE.md, AGENTS.md, skills) gains
-                            a prompt-audit lint hit or passes its size cap beyond
-                            .instruction-ratchet-baseline.json. Whole tree, never
-                            routed; exit 3 is NOT CONFIRMED and fails.
-      7. doc refs ratchet — no README.md / CLAUDE.md / docs/**/*.md reference to a
-                            repo path, python -m module, relative link or loopback
-                            port that does not exist, beyond
-                            .doc-refs-ratchet-baseline.json. Whole tree, never
-                            routed; exit 3 is NOT CONFIRMED and fails.
-      8. dead code ratchet — no new function, class or method that nothing in the
-                            tree references, beyond .dead-code-ratchet-baseline.json.
-                            Whole tree, never routed; exit 3 is NOT CONFIRMED and
-                            fails.
-      9. conventions ratchet — no file's count of a no-window, logging-not-print,
-                            no-drive-path or secret-compare hit rises beyond
-                            .conventions-ratchet-baseline.json. Whole tree, never
-                            routed; exit 3 is NOT CONFIRMED and fails.
-     10b. runtime write ratchet — no file's count of write targets resolving under a
-                            code folder (src, app, scripts, assets) rises
-                            beyond .runtime-write-ratchet-baseline.json. Whole tree,
-                            never routed; exit 3 is NOT CONFIRMED and fails.
-     10c. usage track ratchet — no file's count of untracked controls, untracked
-                            sheets or built ids rises beyond
-                            .usage-track-ratchet-baseline.json, and the usage log is
-                            wired. Whole tree, never routed; exit 3 is NOT CONFIRMED
-                            and fails.
-     10d. ux surface ratchet — no surface root without a constant data-surface id, no
-                            id without an entry in docs/ux-surfaces.yaml, no entry no
-                            element carries, no id on two surfaces, no link to an id
-                            with no entry, and a docs/ux-surface-map.md page that is
-                            what the map generates, beyond
-                            .ux-surface-ratchet-baseline.json. Whole tree, never
-                            routed; exit 3 is NOT CONFIRMED and fails.
-     10e. request budget ratchet — no file's count of a fixed-rate browser poll, a poll
-                            under the 2 s floor, an undeclared fast server loop, a
-                            directory walk in a request handler, a submit to the shared
-                            default pool, or a web app without the request-timing
-                            middleware rises beyond .request-budget-ratchet-baseline.json.
-                            Whole tree, never routed; exit 3 is NOT CONFIRMED and fails.
-     10f. probe fake ratchet — no declared process or port probe without a test faking
-                            each platform, beyond .ratchets/probe-fake.json, and no
-                            probe changed with no change to a test that imports it.
-                            Prints MAC_NIGHTLY: unverified when the diff touches a
-                            probe. Exit 3 is NOT CONFIRMED and fails.
-     10g. personal data ratchet — no tracked file's count of absolute local paths,
-                            personal email addresses, owner-handle values or
-                            machine-local term-list hits rises beyond
-                            .ratchets/personal-data.json (LICENSE excluded). Whole
-                            tree, never routed; exit 3 (a rule unknown, as with no
-                            term list, or a file unreadable) is NOT CONFIRMED and
-                            fails.
-     11. pytest (non-e2e) — the fast backend suite (tests/, excluding tests/e2e);
-                            stages 11-13 run inside the runtime write probe
-                            (--snapshot before, --probe after), which fails on any
-                            untracked or ignored file they leave under a code folder
-     12. pytest (e2e)    — diff-proportionate: the browser slice is routed by
+      2. ratchets + unit  — scripts/run_ratchets.py runs every enabled
+                            .fleet.toml [<name>_ratchet] table in stage order
+                            (whole tree, never routed; all of them run before the
+                            verdict), then the fast backend suite (tests/,
+                            excluding tests/e2e) inside the runtime write probe.
+                            A stage that exits 3 is NOT CONFIRMED and fails,
+                            never a pass or a skip. Each rule: docs/<name>-ratchet.md.
+      3. pytest (e2e)     — diff-proportionate: the browser slice is routed by
                             scripts/classify_e2e.py against the .fleet.toml [e2e]
                             rules (skip / static / full), fail-safe to full
                             (the [e2e] table in .fleet.toml owns the rules)
                             Boots its own disposable instance per tests/e2e/conftest.py.
-     13. shot baseline   — scripts/shot_baseline.py: compares the screenshots the e2e
+                            Stages 3-4 run inside their own runtime write probe
+                            (--snapshot before, --probe after), which fails on any
+                            untracked or ignored file they leave under a code folder.
+      4. shot baseline    — scripts/shot_baseline.py: compares the screenshots the e2e
                             slice recaptured (tests/e2e/test_shot_baseline.py: phone +
                             desktop, light + dark) with the committed PNGs under
                             tests/e2e/shots, fails on a visible change, restores the
@@ -224,47 +158,16 @@ function Publish-ProgressLog {
 $gateResult = "FAIL"
 try {
     Invoke-Stage "byte-compile" { & $py -m compileall -q app src tests scripts assets }
-    # The wrapper maps the script's exit 3 to NOT CONFIRMED (tests/ratchets/test_static_ratchet_gate.py
-    # pins it); call it, never scripts/static_ratchet.py directly.
-    Invoke-Stage "static ratchet" { & $py -m scripts.static_ratchet_gate }
-    # Same exit-3 mapping for the docs ratchet (tests/ratchets/test_docs_ratchet_gate.py).
-    Invoke-Stage "docs ratchet" { & $py -m scripts.docs_ratchet_gate }
-    # Same exit-3 mapping for the comment ratchet (tests/ratchets/test_comment_ratchet_gate.py).
-    Invoke-Stage "comment ratchet" { & $py -m scripts.comment_ratchet_gate }
-    # Same exit-3 mapping for the structure ratchet (tests/ratchets/test_structure_ratchet_gate.py).
-    Invoke-Stage "structure ratchet" { & $py -m scripts.structure_ratchet_gate }
-    # Same exit-3 mapping for the instruction ratchet (tests/ratchets/test_instruction_ratchet_gate.py).
-    Invoke-Stage "instruction ratchet" { & $py -m scripts.instruction_ratchet_gate }
-    # Same exit-3 mapping for the doc-refs ratchet (tests/ratchets/test_doc_refs_ratchet_gate.py).
-    Invoke-Stage "doc refs ratchet" { & $py -m scripts.doc_refs_ratchet_gate }
-    # Same exit-3 mapping for the dead-code ratchet (tests/ratchets/test_dead_code_ratchet_gate.py).
-    Invoke-Stage "dead code ratchet" { & $py -m scripts.dead_code_ratchet_gate }
-    # Same exit-3 mapping for the conventions ratchet (tests/ratchets/test_conventions_ratchet_gate.py).
-    Invoke-Stage "conventions ratchet" { & $py -m scripts.conventions_ratchet_gate }
-    # Same exit-3 mapping for the runtime write ratchet (tests/ratchets/test_runtime_write_ratchet_gate.py).
-    Invoke-Stage "runtime write ratchet" { & $py -m scripts.runtime_write_ratchet_gate }
-    # Same exit-3 mapping for the usage track ratchet (tests/ratchets/test_usage_track_ratchet_gate.py).
-    Invoke-Stage "usage track ratchet" { & $py -m scripts.usage_track_ratchet_gate }
-    # Same exit-3 mapping for the UX surface ratchet (tests/ratchets/test_ux_surface_ratchet_gate.py).
-    Invoke-Stage "ux surface ratchet" { & $py -m scripts.ux_surface_ratchet_gate }
-    # Same exit-3 mapping for the request budget ratchet (tests/ratchets/test_request_budget_ratchet_gate.py).
-    Invoke-Stage "request budget ratchet" { & $py -m scripts.request_budget_ratchet_gate }
-    # Same exit-3 mapping for the windows-only ratchet (tests/ratchets/test_windows_only_ratchet_gate.py).
-    Invoke-Stage "windows only ratchet" { & $py -m scripts.windows_only_ratchet_gate }
-    # Same exit-3 mapping for the probe fake ratchet (tests/ratchets/test_probe_fake_ratchet_gate.py).
-    Invoke-Stage "probe fake ratchet" { & $py -m scripts.probe_fake_ratchet_gate }
-    # Design lint: a new design-system contract finding, or a vendored UI file edited here, fails the ship; exit 3 (not confirmed) fails too.
-    Invoke-Stage "design lint ratchet" { & $py "scripts/design_lint_ratchet.py" }
-    Invoke-Stage "glossary ratchet" { & $py "scripts/glossary_ratchet.py" }
-    # Exit 3 (a rule unknown or a file unreadable) is non-zero, so the stage fails on it.
-    Invoke-Stage "personal data ratchet" { & $py "scripts/personal_data_ratchet.py" }
-    # Runtime write probe, first half: what already sits untracked or ignored under the
-    # code folders, so the probe after the test runs names only what they wrote. The
-    # script's own --snapshot/--probe modes; the static stage above goes through the wrapper.
+    # --tests comes last: the runner takes everything after it as the test command.
+    Invoke-Stage "ratchets + pytest (unit, non-e2e)" {
+        & $py scripts/run_ratchets.py --tests $py -m pytest tests -p no:cacheprovider --ignore=tests/e2e
+    }
+    # Runtime write probe for the browser phase, first half: what already sits
+    # untracked or ignored under the code folders, so the probe after the e2e and
+    # shot runs names only what they wrote.
     $runtimeWrite = "scripts/runtime_write_ratchet.py"
     $runtimeSnapshot = Join-Path ([IO.Path]::GetTempPath()) "runtime-write-snapshot-$PID.json"
     Invoke-Stage "runtime write probe (snapshot)" { & $py $runtimeWrite --snapshot $runtimeSnapshot }
-    Invoke-Stage "pytest (unit, non-e2e)" { & $py -m pytest tests -p no:cacheprovider --ignore=tests/e2e }
 
     # ---------------------------------------------------------------- e2e routing
     # Diff-proportionate e2e routing.
@@ -391,7 +294,7 @@ try {
         }
     }
 
-    # Runtime write probe, second half: any file the unit, e2e and shot runs left under a code folder.
+    # Runtime write probe, second half: any file the e2e and shot runs left under a code folder.
     Invoke-Stage "runtime write probe" { & $py $runtimeWrite --probe $runtimeSnapshot }
 
     $gateResult = "PASS"
