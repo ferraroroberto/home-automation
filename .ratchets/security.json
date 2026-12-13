@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "entries": [
+    {"key": "ruff:S104:app/webapp/manager.py:07f974d97ff3", "file": "app/webapp/manager.py"},
+    {"key": "ruff:S104:app/webapp/manager.py:25f1e135c7c6", "file": "app/webapp/manager.py"},
+    {"key": "ruff:S104:app/webapp/manager.py:4060270259a6", "file": "app/webapp/manager.py"},
+    {"key": "ruff:S104:src/network/network_router.py:eede2c8ea8dd", "file": "src/network/network_router.py"},
+    {"key": "ruff:S104:src/network/network_router.py:eede2c8ea8dd#2", "file": "src/network/network_router.py"},
+    {"key": "ruff:S104:src/network/network_router.py:f9b636e2a157", "file": "src/network/network_router.py"},
+    {"key": "ruff:S104:src/webapp_config.py:8c5c3aca9696", "file": "src/webapp_config.py"},
+    {"key": "semgrep:python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size:scripts/gen_web_push_keys.py:dba97fe83143", "file": "scripts/gen_web_push_keys.py"},
+    {"key": "semgrep:python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args:src/energy/ups_client.py:7dd3afce2afb", "file": "src/energy/ups_client.py"},
+    {"key": "semgrep:python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure:src/devices/tesla_auth.py:493117a5e5df", "file": "src/devices/tesla_auth.py"},
+    {"key": "semgrep:python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure:src/presence/calendar_write.py:5c48d84beadc", "file": "src/presence/calendar_write.py"},
+    {"key": "semgrep:sql-built-from-values:src/_sqlite.py:998e6a669d0a", "file": "src/_sqlite.py"},
+    {"key": "semgrep:sql-built-from-values:src/devices/tesla_history.py:55131c06a6d1", "file": "src/devices/tesla_history.py"},
+    {"key": "semgrep:sql-built-from-values:src/network/network_history.py:8d90db0c88c8", "file": "src/network/network_history.py"}
+  ]
+}

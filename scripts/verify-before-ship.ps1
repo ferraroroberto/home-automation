@@ -258,6 +258,7 @@ try {
     Invoke-Stage "glossary ratchet" { & $py "scripts/glossary_ratchet.py" }
     # Exit 3 (a rule unknown or a file unreadable) is non-zero, so the stage fails on it.
     Invoke-Stage "personal data ratchet" { & $py "scripts/personal_data_ratchet.py" }
+    Invoke-Stage "security ratchet" { & $py "scripts/security_ratchet.py" }
     # Runtime write probe, first half: what already sits untracked or ignored under the
     # code folders, so the probe after the test runs names only what they wrote. The
     # script's own --snapshot/--probe modes; the static stage above goes through the wrapper.
