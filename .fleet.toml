@@ -15,6 +15,7 @@ extra_roots = []
 security_ratchet = { src = "scripts/ratchets/security_ratchet.py", sha = "b7faf613f8203f45b02579aa2250c144dbd4e936", dest = "scripts/security_ratchet.py" }
 security_rules = { src = "scripts/ratchets/security_rules.yaml", sha = "b7faf613f8203f45b02579aa2250c144dbd4e936", dest = "scripts/security_rules.yaml" }
 security_ratchet_doc = { src = "docs/security-ratchet.md", sha = "b7faf613f8203f45b02579aa2250c144dbd4e936", dest = "docs/security-ratchet.md" }
+run_ratchets = { src = "scripts/ratchets/run_ratchets.py", sha = "afba98ad6263f9f1472d4001e2670500dcc933f7", dest = "scripts/run_ratchets.py" }
 design_lint_ratchet = { src = "scripts/ratchets/design_lint_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/design_lint_ratchet.py" }
 design_lint_ratchet_doc = { src = "docs/design-lint-ratchet.md", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "docs/design-lint-ratchet.md" }
 ux_surface_ratchet = { src = "scripts/ratchets/ux_surface_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/ux_surface_ratchet.py" }
@@ -134,8 +135,8 @@ baseline = ".ratchets/static.json"
 exclude  = ["**/_vendored/**"]
 
 # [docs_ratchet] -- the scaffold's baseline-and-ratchet docs stage. The gate
-# (scripts/verify-before-ship.ps1) runs scripts/docs_ratchet.py through
-# scripts/docs_ratchet_gate.py, which fails when README.md passes its byte budget
+# (scripts/verify-before-ship.ps1, through scripts/run_ratchets.py) runs
+# scripts/docs_ratchet.py, which fails when README.md passes its byte budget
 # or README.md / docs/**/*.md gains a history marker (issue reference, dated or
 # changelog heading) beyond .docs-ratchet-baseline.json. Whole tree, never
 # path-routed; exit 3 (git or a doc unreadable) is NOT CONFIRMED and fails.
@@ -146,8 +147,7 @@ enabled  = true
 baseline = ".ratchets/docs.json"
 
 # [comment_ratchet] -- the scaffold's baseline-and-ratchet stage over product-code
-# comments. The gate (scripts/verify-before-ship.ps1) runs scripts/comment_ratchet.py
-# through scripts/comment_ratchet_gate.py, which fails when a file's count of
+# comments. The gate runs scripts/comment_ratchet.py, which fails when a file's count of
 # #NNN issue-reference comments rises beyond .comment-ratchet-baseline.json.
 # Whole tree, never path-routed; exit 3 (git unusable, or a file could not be
 # scanned) is NOT CONFIRMED and fails. Procedure + limits:
@@ -159,8 +159,7 @@ history_phrases = true
 docstrings = true
 
 # [structure_ratchet] -- the scaffold's baseline-and-ratchet layout stage. The gate
-# (scripts/verify-before-ship.ps1) runs scripts/structure_ratchet.py through
-# scripts/structure_ratchet_gate.py, which fails when a new file passes 1,000 lines, a
+# runs scripts/structure_ratchet.py, which fails when a new file passes 1,000 lines, a
 # new function 100 lines or a flat directory 40 modules, when a baselined offender
 # grows past its size in .structure-ratchet-baseline.json, when a src module imports
 # app, and when the root folders do not match `shape` plus `extra_roots`. Existing
@@ -173,8 +172,7 @@ baseline = ".ratchets/structure.json"
 
 # [instruction_ratchet] -- the scaffold's baseline-and-ratchet stage over the agent
 # instruction files (CLAUDE.md, AGENTS.md, .claude/rules, skills). The gate
-# (scripts/verify-before-ship.ps1) runs scripts/instruction_ratchet.py through
-# scripts/instruction_ratchet_gate.py, which fails when a file's count of a prompt-audit
+# runs scripts/instruction_ratchet.py, which fails when a file's count of a prompt-audit
 # lint rule rises beyond .instruction-ratchet-baseline.json or a file passes its size cap.
 # Whole tree, never path-routed; exit 3 (git or an instruction file unreadable, an
 # unclosed fence) is NOT CONFIRMED and fails. Procedure + limits: project-scaffolding
@@ -188,8 +186,7 @@ claude_md_max_lines = 120
 repeated_text_words = 12
 
 # [doc_refs_ratchet] -- the scaffold's baseline-and-ratchet stage over documentation
-# references. The gate (scripts/verify-before-ship.ps1) runs scripts/doc_refs_ratchet.py
-# through scripts/doc_refs_ratchet_gate.py, which fails when README.md, CLAUDE.md or
+# references. The gate runs scripts/doc_refs_ratchet.py, which fails when README.md, CLAUDE.md or
 # docs/**/*.md names a repo path, python -m module, relative link or loopback port that
 # does not resolve and is not in .doc-refs-ratchet-baseline.json. Whole tree, never
 # path-routed; exit 3 (git unusable, a doc not UTF-8, an unclosed fence) is NOT CONFIRMED
@@ -210,8 +207,7 @@ retired = [
 ]
 
 # [dead_code_ratchet] -- the scaffold's baseline-and-ratchet stage over definitions
-# nothing refers to. The gate (scripts/verify-before-ship.ps1) runs
-# scripts/dead_code_ratchet.py through scripts/dead_code_ratchet_gate.py, which fails
+# nothing refers to. The gate runs scripts/dead_code_ratchet.py, which fails
 # when a tracked Python file gains a function, class or method that no file in the
 # tree names, beyond .dead-code-ratchet-baseline.json. Route handlers, tests and
 # decorated hooks are entry points by default. Whole tree, never path-routed; exit 3
@@ -226,8 +222,7 @@ baseline = ".ratchets/dead-code.json"
 allow    = ["assets/home_assistant/**/*.py:async_setup*", "tests/e2e/_geometry.py:assert_chart_ticks"]
 
 # [conventions_ratchet] -- the scaffold's baseline-and-ratchet stage over fleet
-# conventions held as stdlib ast rules. The gate (scripts/verify-before-ship.ps1) runs
-# scripts/conventions_ratchet.py through scripts/conventions_ratchet_gate.py, which fails
+# conventions held as stdlib ast rules. The gate runs scripts/conventions_ratchet.py, which fails
 # when a file's hit count for an enabled rule rises beyond .conventions-ratchet-baseline.json.
 # Whole tree, never path-routed; exit 3 (git unusable, a tracked .py file that cannot be
 # read or parsed) is NOT CONFIRMED and fails. Rules, with the reason each fits this shape:
