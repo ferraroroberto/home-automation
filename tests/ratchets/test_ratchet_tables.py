@@ -21,7 +21,7 @@ FLEET = tomllib.loads((REPO_ROOT / ".fleet.toml").read_text(encoding="utf-8"))
 RATCHETS = (
     "static", "comment", "docs", "structure", "instruction", "doc_refs", "dead_code",
     "conventions", "runtime_write", "usage_track", "ux_surface", "design_lint",
-    "request_budget", "windows_only", "probe_fake", "personal_data", "glossary",
+    "request_budget", "windows_only", "probe_fake", "personal_data", "glossary", "security",
 )
 
 
