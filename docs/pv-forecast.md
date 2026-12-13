@@ -95,6 +95,31 @@ So translating a PVGIS setup with the thermal term off, don't copy `1 − loss/1
 
 Empirically this matters: 0.86 (the raw `1 − loss`) forecast ≈ 51 kWh for a clear June day, while PVGIS's own annual model lands ~45–48 kWh — 0.80 brings the estimate back in line. If you have measured generation, tune `performance_ratio` so the dashed forecast sits over the filled actual curve on clear days.
 
+### Re-fitting tilt and azimuth
+
+A configured `tilt_deg` / `azimuth_deg` can be a fitted value rather than a surveyed roof angle. Re-fit it when the forecast drifts from measured generation: a seasonal sun-angle change, panel soiling, or a real change to the roof. A typical symptom is a forecast that undershoots the morning ramp and overshoots the evening tail.
+
+**The method** is a throwaway least-squares grid search over tilt × azimuth for the dominant array; no script for it is kept in the repo.
+
+- **Measured generation** — `hourly_day(offset_days)` in `src/energy/energy_history.py`. Each bucket's `key` is the epoch second its hour *starts*, and `pv_wh` is that hour's energy. Skip buckets flagged `partial` or `pv_missing`, or with `pv_coverage` below `MIN_TRUSTED_COVERAGE`.
+- **Irradiance** — `_fetch_array_gti(session, location, array, past_days)` in `src/energy/pv_forecast.py`, with a `PvArray` carrying the candidate geometry. It returns the raw Open-Meteo response (`hourly.time`, `hourly.global_tilted_irradiance`, `utc_offset_seconds`). `past_days` reaches `MAX_PAST_DAYS` at most.
+- **Performance ratio** — solved per grid point, not searched. With `model = Σ kwp · GTI` over all arrays, the least-squares scale is `PR = Σ(actual · model) / Σ(model²)`; keep the grid point with the smallest residual under its own `PR`.
+- **Small secondary arrays** keep their configured geometry and only add to `model` when there is no data that can separate their output.
+
+**Align the hours before fitting.** A one-hour offset shifts the best azimuth and shows the same morning/evening symptom as a wrong geometry.
+
+- Turn each stamp into a UTC epoch with the response's `utc_offset_seconds` (stamp read as UTC, minus the offset). One response carries **one** offset for all its days, so a day on the other side of a daylight-saving change is not stamped in its own wall-clock time.
+- GTI is the mean of the hour *before* its stamp, so the bucket with `key = K` pairs with the stamp at `K + 3600`. The forecast card pairs the two by hour number instead, so its two curves are not the fit's input.
+- Check it: run the fit with the pairing at `K` and at `K + 3600`. `K + 3600` should leave the clearly smaller residual. If it does not, one of the two series is offset for those days — find out why or leave them out.
+
+**Use clear days only** — smooth, single-hump generation curves. Cloud-spiky or double-humped days bias the fit toward nonsense, and a single cloudy day can leave an error that no geometry change reduces.
+
+**Sanity check.** The winning geometry has to be physically plausible: a few tens of degrees off south is a real installation, while a tripled tilt is overfitting to a couple of days of noise.
+
+**The optional terms** are not in raw GTI. With `thermal_model_enabled` on, the fitted `PR` also absorbs the thermal loss, so don't write it back as `performance_ratio` (see "Panel temperature").
+
+**Applying it.** Edit that array in `config/pv_system.json`, update `performance_ratio` if the fitted value is meant to replace it, and record the fit (date, hours used) in the file's `_doc`. No restart is needed: the config is read per request, and the forecast cache key includes each array's `kwp` / tilt / azimuth and the ratio.
+
 ### Panel temperature — optional, off by default
 
 The constant thermal allowance folded into `performance_ratio` above is the weakest part of that translation: the real loss ranges from ~0% at a 25 °C cell to ~13% at 62 °C, and one number cannot track it. `thermal_model_enabled` replaces the constant with a physical term.
