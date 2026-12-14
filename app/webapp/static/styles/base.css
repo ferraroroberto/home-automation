@@ -381,21 +381,9 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
 
 .net-dhcp-card { margin-bottom: var(--gap); }
 
-/* Settings pane: design.md `settings group`. Inset
-   groups under an overline (the one legal caps use), each row a lead glyph,
-   the label, its value muted and a chevron to its sheet. The same row is the
-   AC and light sheets' links (.unit-sheet-links). */
-.settings-overline {
-  margin: var(--space-md) 14px var(--space-sm);
-  color: var(--muted);
-  font-size: var(--font-caption);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.page-head + .settings-overline { margin-top: 0; }
-.settings-group { margin-bottom: var(--gap); }
+/* Settings: the page, its groups, its rows and the sheets' fit are the
+   vendored settings-group's; only what is this app's own lives here. The
+   AC and light sheets' links (.unit-sheet-links) keep the older row recipe. */
 .settings-link {
   flex-direction: row;
   align-items: center;
@@ -414,23 +402,20 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
   color: var(--muted);
   font-size: var(--font-body-sm);
 }
-.settings-link-value[data-tone="attention"] { color: var(--attention-text); }
 .settings-link-chevron { flex: none; width: var(--icon-inline); height: var(--icon-inline); color: var(--muted); }
-/* A setting changed in place: glyph, label, then its switch. */
-.settings-switch-row { gap: var(--space-sm); padding: 0 14px; }
-.settings-switch-row .action-row-title { flex: 1; min-width: 0; }
 .settings-sheet-note { margin: 0 0 var(--space-sm); }
-/* Text size: label, the vendored segmented control, one hint line. A single
-   minmax(0, 1fr) track so Large can never widen the card past the column. */
-.settings-text-size {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 12px 14px;
-}
-.settings-text-size .segmented { margin-bottom: 0; }
-.settings-text-size-label { display: flex; align-items: center; gap: var(--space-sm); font-weight: 600; }
-.settings-text-size-hint { margin: 0; }
+/* A wrapper's first label counts as a first child, so the wrapper supplies the
+   rest of the 30px a group label keeps above itself. */
+.settings-subgroup { padding-top: calc(30px - var(--space-md)); }
+/* Until the route answers, the Update automatically row is hidden and its
+   group goes with it rather than leaving an empty card. */
+.settings-auto-update:has(.auto-update-row[hidden]) { display: none; }
+/* A segmented track is a row's trailing item: on the card's inner edge. */
+.settings-row > .segmented { flex: 0 1 auto; min-width: 0; margin: 0 0 0 auto; }
+/* Short labels must not take a segment under the touch target. */
+.settings-row > .segmented .segmented-item { min-width: var(--hit-min, 44px); }
+/* A row still being read opens nothing. */
+.settings-row:disabled { cursor: default; }
 
 .app {
   max-width: var(--measure);

@@ -62,7 +62,7 @@ def open_settings_sheet(page: Page, sheet_id: str) -> None:
     Settings is inset groups since #886: each row carries
     ``data-settings-sheet`` and opens that sheet, which holds the controls
     the row's closed card held before. Settings has no gear of its own, so
-    an already-open pane is reused.
+    an already-open page is reused.
     """
     if not page.locator("#paneSettings").is_visible():
         open_settings(page)

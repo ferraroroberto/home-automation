@@ -20,10 +20,6 @@
 .energy-history-body,
 .forecast-body { padding: var(--gap) 14px; }
 .group-note:empty { display: none; }
-/* A Settings card a tab links to (showSettings) lands below the
-   floating nav, never under it. */
-#paneSettings > .card { scroll-margin-top: 80px; }
-
 /* A Today meter: label · bar · total on one line, its split on a muted line
    under the bar. */
 .today-meter {

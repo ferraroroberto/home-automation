@@ -144,8 +144,9 @@ def _every_pane_opens_with_a_page_header_and_the_gear_opens_settings(
     mock_api: Callable, mock_energy: Callable,
 ) -> None:
     """#779: five tabs, each pane headed by the vendored home-head (title, theme
-    toggle, Settings gear). The gear shows Settings with no tab selected; any
-    tab tap leaves it, and Settings is never the remembered tab."""
+    toggle, Settings gear). The gear opens the Settings page over the current
+    tab, which stays selected; its close and Escape return to that tab, and
+    Settings is never the remembered tab."""
     mock_api(sample_units)
     mock_energy()
     boot_home(page, base_url)
@@ -166,13 +167,19 @@ def _every_pane_opens_with_a_page_header_and_the_gear_opens_settings(
         expect(head.locator(".settings-open-btn")).to_have_count(1)
 
     open_settings(page)
-    expect(page.locator("#paneSecurity")).to_be_hidden()
-    expect(page.locator(".tabs .tab[aria-selected='true']")).to_have_count(0)
-    expect(page.locator("#paneSettings .page-head .home-title")).to_have_text("Settings")
+    settings = page.locator("#paneSettings")
+    expect(settings.locator(".settings-page-title")).to_have_text("Settings")
+    expect(page.locator("#tabSecurity")).to_have_attribute("aria-selected", "true")
     assert page.evaluate("() => localStorage.getItem('home-automation.tab')") == "security"
 
+    settings.locator(".settings-page-close").click()
+    expect(settings).to_be_hidden()
+    expect(page.locator("#paneSecurity")).to_be_visible()
+
+    open_settings(page)
+    page.keyboard.press("Escape")
+    expect(settings).to_be_hidden()
     page.locator("#tabAc").click()
-    expect(page.locator("#paneSettings")).to_be_hidden()
     expect(page.locator("#paneAc")).to_be_visible()
 
 

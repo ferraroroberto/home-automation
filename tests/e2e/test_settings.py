@@ -1,6 +1,6 @@
-"""Settings: the inset-group pane, its sheets, and the cards behind its rows.
+"""Settings: the inset-group page, its sheets, and the cards behind its rows.
 
-Settings is inset groups (design.md `settings group`): an overline per group,
+Settings is the vendored settings-group page: a sentence-case label per group,
 one row per setting with its value muted and a chevron, each row opening an
 instant sheet that holds what its closed card held before. The flow proves
 that shape at phone width, that every row reaches its controls, and then the
@@ -72,7 +72,7 @@ def _settings_is_inset_groups_and_every_row_opens_its_sheet(
     open_settings(page)
 
     pane = page.locator("#paneSettings")
-    expect(pane.locator(".settings-overline")).to_have_text(GROUPS)
+    expect(pane.locator(".settings-group-label")).to_have_text(GROUPS)
     # No closed cards left: every setting is a row or inline.
     expect(pane.locator("details")).to_have_count(0)
 
@@ -80,6 +80,12 @@ def _settings_is_inset_groups_and_every_row_opens_its_sheet(
     expect(page.locator("#notifyAlarmValue")).to_have_text("2 of 7 on")
     expect(page.locator("#notifyUpsValue")).to_have_text("Telegram not set up")
     expect(page.locator("#contractedPowerValue")).to_have_text("4.6 kW · warning on")
+
+    # Every chevron ends on its card's inner edge, a row with no value too.
+    edges = page.evaluate("""() => [...document.querySelectorAll('#paneSettings button.settings-row')]
+      .map((row) => [row.querySelector('.settings-row-chevron').getBoundingClientRect().right,
+                     row.closest('.settings-group').getBoundingClientRect().right])""")
+    assert edges and all(abs(card - chevron - 16) <= 1 for chevron, card in edges), edges
 
     # The two settings changed in place stay inline.
     expect(pane.locator("#textSizeControl")).to_be_visible()
@@ -166,7 +172,7 @@ def _google_row_states_its_connection_and_the_sheet_how_to_reconnect(
     # Each visit to Settings reads again; a refused read is Unknown, never the
     # state the row showed before.
     for state, word in (("unknown", "Unknown"), ("missing", "Missing")):
-        page.locator("#tabHome").click()
+        page.locator("#paneSettings .settings-page-close").click()
         open_settings(page)
         expect(row).to_have_attribute("data-state", state)
         expect(row).to_contain_text(word)
