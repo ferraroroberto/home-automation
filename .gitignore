@@ -58,3 +58,6 @@ Thumbs.db
 
 # The app password hash (src/password.py)
 config/app_password.json
+
+# The UX surface page, generated from docs/ux-surfaces.yaml (scripts/ux_surface_map.py)
+docs/ux-surface-map.md
