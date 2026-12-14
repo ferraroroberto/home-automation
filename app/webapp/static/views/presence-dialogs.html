@@ -6,11 +6,13 @@
         <h2 tabindex="-1" autofocus>Places</h2>
         <button data-track="presence.places-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
-      <div class="presence-places-body">
-        <p class="muted small settings-sheet-note">Places the voice locator names instead of a distance from home.</p>
-        <ul id="presencePlacesList" class="action-rows sheet-rows" aria-label="Places"></ul>
-        <p id="presencePlacesNote" class="muted small settings-sheet-note" hidden></p>
-        <button data-track="presence.place-add" id="presencePlaceAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add place</button>
+      <div class="settings-sheet-body">
+        <div class="presence-places-body">
+          <p class="muted small settings-sheet-note">Places the voice locator names instead of a distance from home.</p>
+          <ul id="presencePlacesList" class="action-rows sheet-rows" aria-label="Places"></ul>
+          <p id="presencePlacesNote" class="muted small settings-sheet-note" hidden></p>
+          <button data-track="presence.place-add" id="presencePlaceAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add place</button>
+        </div>
       </div>
       <div class="detail-actions">
         <button data-track="presence.places-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
@@ -24,29 +26,31 @@
         <h2 tabindex="-1" autofocus>Presence automation</h2>
         <button data-track="presence.automation-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
-      <div class="presence-settings">
-        <div class="row">
-          <span>Auto arm on departure</span>
-          <button data-track="presence.auto-enabled" id="presenceAutoEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto arm on departure">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
+      <div class="settings-sheet-body">
+        <div class="presence-settings">
+          <div class="row">
+            <span>Auto arm on departure</span>
+            <button data-track="presence.auto-enabled" id="presenceAutoEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto arm on departure">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
+          <label class="row">
+            <span>Away minutes before arm</span>
+            <input id="presenceArmMinutes" type="number" min="0" step="1" class="input-native" value="15">
+          </label>
+          <label class="row">
+            <span>Stale after minutes</span>
+            <input id="presenceStaleMinutes" type="number" min="1" step="1" class="input-native" value="60">
+          </label>
+          <div class="row">
+            <span>Auto disarm on arrival</span>
+            <button data-track="presence.disarm-on-arrival" id="presenceDisarmOnArrival" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto disarm on arrival">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
+          <p id="presenceAutomationNote" class="muted small settings-sheet-note" hidden></p>
+          <button data-track="presence.push-subscribe" id="pushSubscribe" type="button" class="button-tint">Enable notifications</button>
         </div>
-        <label class="row">
-          <span>Away minutes before arm</span>
-          <input id="presenceArmMinutes" type="number" min="0" step="1" class="input-native" value="15">
-        </label>
-        <label class="row">
-          <span>Stale after minutes</span>
-          <input id="presenceStaleMinutes" type="number" min="1" step="1" class="input-native" value="60">
-        </label>
-        <div class="row">
-          <span>Auto disarm on arrival</span>
-          <button data-track="presence.disarm-on-arrival" id="presenceDisarmOnArrival" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto disarm on arrival">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
-        </div>
-        <p id="presenceAutomationNote" class="muted small settings-sheet-note" hidden></p>
-        <button data-track="presence.push-subscribe" id="pushSubscribe" type="button" class="button-tint">Enable notifications</button>
       </div>
       <div class="detail-actions">
         <button data-track="presence.automation-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>

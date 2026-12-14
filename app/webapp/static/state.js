@@ -132,7 +132,7 @@ export const state = {
   wifiChart24: null,
   wifiChart5: null,
   // Active top-level tab: 'home' | 'ac' | 'energy' | 'iot' | 'security', or
-  // 'settings' while the header gear's Settings pane is open.
+  // 'settings' while the header gear's Settings page is open.
   tab: 'home',
   // The Energy tab's History card: one period for both views —
   // 'live'|'day'|'week'|'month'|'year'|'total' — and what it shows,

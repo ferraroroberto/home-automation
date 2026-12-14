@@ -1,8 +1,8 @@
 /* Tab switcher: Home | AC | Energy | Devices | Security (data-tab ids keep
  * their historical 'iot' / 'security' names — only the labels changed).
  * Settings is no tab (six tabs exceed the five a bottom bar
- * holds): every page header's gear opens its pane, and choosing any tab
- * leaves it.
+ * holds): every page header's gear opens its full-page dialog over the
+ * current tab, and its close or Escape returns to that tab.
  *
  * Thin adapter over the vendored _vendored/nav/nav-tabs.js — that
  * file owns tab/pane discovery, ARIA + roving tabindex, localStorage
@@ -43,23 +43,35 @@ function migrateStoredTab() {
   } catch (_) { /* private mode */ }
 }
 
-// Show the Settings pane over the current tab. The vendored nav only manages
-// its own tabs' panes, so this hides them here and leaves no tab selected; the
-// nav's next setTab (any tab tap) shows that tab's pane again, and onChange
-// below hides this one. Never written to TAB_KEY, so a reload from Settings
-// reopens the last real tab.
+// The Settings page is a modal <dialog>, and its top layer covers everything
+// outside it: the page's one toast rides inside while the page is open.
+function moveToast(into) {
+  const toast = document.getElementById('toast');
+  if (toast && toast.parentElement !== into) into.appendChild(toast);
+}
+
+// Show the Settings page over the current tab. The tab underneath keeps its
+// pane and its nav selection; state.tab says 'settings' so its polls pause.
+// Never written to TAB_KEY, so a reload from Settings reopens the last tab.
 function openSettings(onTab) {
   const settings = document.getElementById('paneSettings');
   if (!settings) return;
-  document.querySelectorAll('main.app > section.pane').forEach(function (pane) {
-    pane.hidden = pane !== settings;
-  });
-  if (nav) nav.setTab(null);
+  if (!settings.open) {
+    settings.showModal();
+    settings.scrollTop = 0;
+    moveToast(settings);
+  }
   state.tab = 'settings';
-  const scroller = document.querySelector('.app');
-  if (scroller) scroller.scrollTop = 0;
-  window.scrollTo(0, 0);
   if (onTab) onTab('settings');
+}
+
+// The close button or Escape: back to the tab underneath. A tab switch that
+// closed the page has already announced its own tab.
+function onSettingsClosed(settings, onTab) {
+  moveToast(document.body);
+  if (settings.open || state.tab !== 'settings' || !nav) return;
+  state.tab = nav.getTab();
+  if (onTab) onTab(state.tab);
 }
 
 // Open Settings from a link on a tab (the Energy tab's Export rate row);
@@ -85,11 +97,15 @@ export function wireTabs(onTab) {
     onChange: function (tab) {
       state.tab = tab;
       const settings = document.getElementById('paneSettings');
-      if (settings) settings.hidden = true;
+      if (settings && settings.open) settings.close();
       if (onTab) onTab(tab);
     },
   });
   document.querySelectorAll('.settings-open-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { openSettings(onTab); });
   });
+  const page = document.getElementById('paneSettings');
+  if (!page) return;
+  page.addEventListener('close', function () { onSettingsClosed(page, onTab); });
+  page.querySelector('.settings-page-close').addEventListener('click', function () { page.close(); });
 }

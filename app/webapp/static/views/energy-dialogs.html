@@ -64,33 +64,35 @@
         <h2 tabindex="-1" autofocus>PV system</h2>
         <button data-track="energy.pv-system-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
-      <div class="pv-system-body">
-        <p class="muted small settings-sheet-note">One panel row per orientation. The forecast is computed from these.</p>
-        <ul id="pvArrayList" class="action-rows sheet-rows" aria-label="Panel rows"></ul>
-        <button data-track="energy.pv-array-add" id="pvArrayAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add panel row</button>
+      <div class="settings-sheet-body">
+        <div class="pv-system-body">
+          <p class="muted small settings-sheet-note">One panel row per orientation. The forecast is computed from these.</p>
+          <ul id="pvArrayList" class="action-rows sheet-rows" aria-label="Panel rows"></ul>
+          <button data-track="energy.pv-array-add" id="pvArrayAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add panel row</button>
 
-        <label class="row">
-          <span>Performance ratio</span>
-          <input id="pvPerformanceRatio" type="number" min="0.05" max="1" step="0.01" inputmode="decimal" class="input-native" placeholder="0.80">
-        </label>
-        <label class="row">
-          <span>Latitude</span>
-          <input id="pvLat" type="number" step="0.000001" inputmode="decimal" class="input-native" placeholder="—">
-        </label>
-        <label class="row">
-          <span>Longitude</span>
-          <input id="pvLon" type="number" step="0.000001" inputmode="decimal" class="input-native" placeholder="—">
-        </label>
-        <p class="muted small pv-system-note">The ratio folds inverter, wiring, heat and dirt losses into one factor, typically 0.75 to 0.85.</p>
+          <label class="row">
+            <span>Performance ratio</span>
+            <input id="pvPerformanceRatio" type="number" min="0.05" max="1" step="0.01" inputmode="decimal" class="input-native" placeholder="0.80">
+          </label>
+          <label class="row">
+            <span>Latitude</span>
+            <input id="pvLat" type="number" step="0.000001" inputmode="decimal" class="input-native" placeholder="—">
+          </label>
+          <label class="row">
+            <span>Longitude</span>
+            <input id="pvLon" type="number" step="0.000001" inputmode="decimal" class="input-native" placeholder="—">
+          </label>
+          <p class="muted small pv-system-note">The ratio folds inverter, wiring, heat and dirt losses into one factor, typically 0.75 to 0.85.</p>
 
-        <!-- Horizon / shading profile (issue #578 part b) — obstruction
-             elevation by compass azimuth, entered here so the geometry is
-             ready whenever it gets armed. Not applied to the forecast yet:
-             the switch has no control here, on purpose (see docs/pv-forecast.md). -->
-        <h3 class="net-group-head">Horizon and shading</h3>
-        <p class="muted small settings-sheet-note">Obstruction height by compass direction. Not applied to the forecast yet.</p>
-        <ul id="pvHorizonList" class="action-rows sheet-rows" aria-label="Horizon points"></ul>
-        <button data-track="energy.pv-horizon-add" id="pvHorizonAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add horizon point</button>
+          <!-- Horizon / shading profile (issue #578 part b) — obstruction
+               elevation by compass azimuth, entered here so the geometry is
+               ready whenever it gets armed. Not applied to the forecast yet:
+               the switch has no control here, on purpose (see docs/pv-forecast.md). -->
+          <h3 class="net-group-head">Horizon and shading</h3>
+          <p class="muted small settings-sheet-note">Obstruction height by compass direction. Not applied to the forecast yet.</p>
+          <ul id="pvHorizonList" class="action-rows sheet-rows" aria-label="Horizon points"></ul>
+          <button data-track="energy.pv-horizon-add" id="pvHorizonAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add horizon point</button>
+        </div>
       </div>
       <div class="detail-actions">
         <button data-track="energy.pv-system-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
@@ -184,20 +186,22 @@
         <h2 tabindex="-1" autofocus>Export compensation</h2>
         <button data-track="energy.export-rate-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
-      <div class="export-rate-body">
-        <p class="muted small settings-sheet-note">Add a rate from the date it takes effect. Earlier rates stay in the history.</p>
-        <ul id="exportRateList" class="action-rows sheet-rows" aria-label="Export rates"></ul>
-        <div class="export-rate-form">
-          <input id="exportRateOriginalDate" type="hidden">
-          <label><span>Effective from</span><input id="exportRateDate" type="date" class="input-native"></label>
-          <label><span>EUR / kWh</span><input id="exportRateValue" type="number" min="0" max="10" step="0.00001" inputmode="decimal" class="input-native" placeholder="0.00000"></label>
-          <label><span>Hourly overrides (optional)</span><textarea id="exportRateHourly" class="input-native export-rate-hourly" rows="3" placeholder="24 comma-separated rates for 00:00–23:00"></textarea></label>
-          <div class="export-rate-actions">
-            <button data-track="energy.export-rate-delete" id="exportRateDelete" type="button" class="button-tint danger" hidden>Delete</button>
-            <button data-track="energy.export-rate-add" id="exportRateAdd" type="button" class="button-tint">Add rate</button>
+      <div class="settings-sheet-body">
+        <div class="export-rate-body">
+          <p class="muted small settings-sheet-note">Add a rate from the date it takes effect. Earlier rates stay in the history.</p>
+          <ul id="exportRateList" class="action-rows sheet-rows" aria-label="Export rates"></ul>
+          <div class="export-rate-form">
+            <input id="exportRateOriginalDate" type="hidden">
+            <label><span>Effective from</span><input id="exportRateDate" type="date" class="input-native"></label>
+            <label><span>EUR / kWh</span><input id="exportRateValue" type="number" min="0" max="10" step="0.00001" inputmode="decimal" class="input-native" placeholder="0.00000"></label>
+            <label><span>Hourly overrides (optional)</span><textarea id="exportRateHourly" class="input-native export-rate-hourly" rows="3" placeholder="24 comma-separated rates for 00:00–23:00"></textarea></label>
+            <div class="export-rate-actions">
+              <button data-track="energy.export-rate-delete" id="exportRateDelete" type="button" class="button-tint danger" hidden>Delete</button>
+              <button data-track="energy.export-rate-add" id="exportRateAdd" type="button" class="button-tint">Add rate</button>
+            </div>
           </div>
+          <p id="exportRateError" class="field-error" role="alert" hidden></p>
         </div>
-        <p id="exportRateError" class="field-error" role="alert" hidden></p>
       </div>
       <div class="detail-actions">
         <button data-track="energy.export-rate-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
@@ -215,40 +219,42 @@
         <h2 tabindex="-1" autofocus>Contracted power</h2>
         <button data-track="energy.contracted-power-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
-      <div class="contracted-power-body">
-        <p class="muted small settings-sheet-note">The meter cuts the supply when import stays above this for too long. The further over, the sooner it trips.</p>
-        <label class="row">
-          <span>Contracted power (kW)</span>
-          <input id="contractedPowerKw" type="number" min="0.1" max="100" step="0.01" inputmode="decimal" class="input-native" placeholder="—">
-        </label>
-        <h3 class="net-group-head">When the meter trips</h3>
-        <ul id="contractedPowerCurve" class="contracted-power-curve muted small" aria-label="Trip times by overload"></ul>
-        <h3 class="net-group-head">Warning</h3>
-        <div class="notify-toggles">
-          <div class="notify-toggle">
-            <span>Warn before the meter trips</span>
-            <button data-track="energy.contracted-power-enabled" id="contractedPowerEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Warn before the meter trips">
-              <span class="knob"></span><span class="toggle-label">OFF</span>
-            </button>
+      <div class="settings-sheet-body">
+        <div class="contracted-power-body">
+          <p class="muted small settings-sheet-note">The meter cuts the supply when import stays above this for too long. The further over, the sooner it trips.</p>
+          <label class="row">
+            <span>Contracted power (kW)</span>
+            <input id="contractedPowerKw" type="number" min="0.1" max="100" step="0.01" inputmode="decimal" class="input-native" placeholder="—">
+          </label>
+          <h3 class="net-group-head">When the meter trips</h3>
+          <ul id="contractedPowerCurve" class="contracted-power-curve muted small" aria-label="Trip times by overload"></ul>
+          <h3 class="net-group-head">Warning</h3>
+          <div class="notify-toggles">
+            <div class="notify-toggle">
+              <span>Warn before the meter trips</span>
+              <button data-track="energy.contracted-power-enabled" id="contractedPowerEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Warn before the meter trips">
+                <span class="knob"></span><span class="toggle-label">OFF</span>
+              </button>
+            </div>
+            <div class="notify-toggle">
+              <span>Telegram message</span>
+              <button data-track="energy.contracted-power-telegram" id="contractedPowerTelegram" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Telegram message">
+                <span class="knob"></span><span class="toggle-label">OFF</span>
+              </button>
+            </div>
+            <div class="notify-toggle">
+              <span>Voice announcement</span>
+              <button data-track="energy.contracted-power-voice" id="contractedPowerVoice" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Voice announcement">
+                <span class="knob"></span><span class="toggle-label">OFF</span>
+              </button>
+            </div>
           </div>
-          <div class="notify-toggle">
-            <span>Telegram message</span>
-            <button data-track="energy.contracted-power-telegram" id="contractedPowerTelegram" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Telegram message">
-              <span class="knob"></span><span class="toggle-label">OFF</span>
-            </button>
-          </div>
-          <div class="notify-toggle">
-            <span>Voice announcement</span>
-            <button data-track="energy.contracted-power-voice" id="contractedPowerVoice" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Voice announcement">
-              <span class="knob"></span><span class="toggle-label">OFF</span>
-            </button>
-          </div>
+          <label class="row">
+            <span>Warn at (% of trip time)</span>
+            <input id="contractedPowerWarnPct" type="number" min="10" max="90" step="5" inputmode="numeric" class="input-native" placeholder="50">
+          </label>
+          <p id="contractedPowerNote" class="muted small settings-sheet-note" hidden></p>
         </div>
-        <label class="row">
-          <span>Warn at (% of trip time)</span>
-          <input id="contractedPowerWarnPct" type="number" min="10" max="90" step="5" inputmode="numeric" class="input-native" placeholder="50">
-        </label>
-        <p id="contractedPowerNote" class="muted small settings-sheet-note" hidden></p>
       </div>
       <div class="detail-actions">
         <button data-track="energy.contracted-power-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
@@ -266,23 +272,25 @@
         <h2 tabindex="-1" autofocus>Solar boost</h2>
         <button data-track="energy.boost-coord-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
-      <div class="boost-coord-body">
-        <p class="muted small settings-sheet-note">Units enter and leave boost one at a time, so their combined draw never outruns the surplus.</p>
+      <div class="settings-sheet-body">
+        <div class="boost-coord-body">
+          <p class="muted small settings-sheet-note">Units enter and leave boost one at a time, so their combined draw never outruns the surplus.</p>
 
-        <label class="row">
-          <span>Settle interval (min)</span>
-          <input id="boostSettleMin" type="number" min="5" max="60" step="1" inputmode="numeric" class="input-native" placeholder="5">
-        </label>
-        <label class="row">
-          <span>Admission margin (W)</span>
-          <input id="boostAdmissionMargin" type="number" min="0" step="50" inputmode="numeric" class="input-native" placeholder="0">
-        </label>
-        <label class="row">
-          <span>Fast-shed import (W)</span>
-          <input id="boostHardDeficit" type="number" min="0" step="100" inputmode="numeric" class="input-native" placeholder="1000">
-        </label>
+          <label class="row">
+            <span>Settle interval (min)</span>
+            <input id="boostSettleMin" type="number" min="5" max="60" step="1" inputmode="numeric" class="input-native" placeholder="5">
+          </label>
+          <label class="row">
+            <span>Admission margin (W)</span>
+            <input id="boostAdmissionMargin" type="number" min="0" step="50" inputmode="numeric" class="input-native" placeholder="0">
+          </label>
+          <label class="row">
+            <span>Fast-shed import (W)</span>
+            <input id="boostHardDeficit" type="number" min="0" step="100" inputmode="numeric" class="input-native" placeholder="1000">
+          </label>
 
-        <p class="muted small boost-coord-note">The next unit waits a full settle interval, then needs the boost entry threshold plus the margin still measured spare. Sustained import above the fast-shed value drops every boost at once; otherwise they leave one at a time, most recent first. Units are admitted in a fixed order by unit id.</p>
+          <p class="muted small boost-coord-note">The next unit waits a full settle interval, then needs the boost entry threshold plus the margin still measured spare. Sustained import above the fast-shed value drops every boost at once; otherwise they leave one at a time, most recent first. Units are admitted in a fixed order by unit id.</p>
+        </div>
       </div>
       <div class="detail-actions">
         <button data-track="energy.boost-coord-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
@@ -300,15 +308,17 @@
         <h2 tabindex="-1" autofocus>Sun-position check</h2>
         <button data-track="energy.sun-overlay-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
-      <div class="sun-overlay-body">
-        <p class="muted small settings-sheet-note">Measured performance by hour against the sun's direction. A dip at the same direction every day is shading; one that moves with the clock is weather.</p>
-        <label class="row">
-          <span>Day</span>
-          <input id="sunOverlayDate" type="date" class="input-native">
-        </label>
-        <div class="chart-wrap chart-wrap-forecast"><canvas id="sunOverlayChart"></canvas></div>
-        <p class="muted small" id="sunOverlayNote"></p>
-        <p id="sunOverlayEmpty" class="muted small chart-empty" hidden>No measured hours for this day.</p>
+      <div class="settings-sheet-body">
+        <div class="sun-overlay-body">
+          <p class="muted small settings-sheet-note">Measured performance by hour against the sun's direction. A dip at the same direction every day is shading; one that moves with the clock is weather.</p>
+          <label class="row">
+            <span>Day</span>
+            <input id="sunOverlayDate" type="date" class="input-native">
+          </label>
+          <div class="chart-wrap chart-wrap-forecast"><canvas id="sunOverlayChart"></canvas></div>
+          <p class="muted small" id="sunOverlayNote"></p>
+          <p id="sunOverlayEmpty" class="muted small chart-empty" hidden>No measured hours for this day.</p>
+        </div>
       </div>
       <div class="detail-actions">
         <button data-track="energy.sun-overlay-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
