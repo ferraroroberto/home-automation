@@ -23,7 +23,7 @@ from tests.e2e._geometry import assert_no_horizontal_overflow
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.stubs import google_connection_body
 
-GROUPS = ["Display", "Notifications", "Home & people", "Energy", "Voice", "Google", "Data structure", "Updates", "Diagnostics"]
+GROUPS = ["Display", "Notifications", "Home & people", "Energy", "Voice", "Google", "Security", "Data structure", "Updates", "Diagnostics"]
 
 
 # The sheets this test is the first (or only) to open; the rest are captured by
@@ -109,6 +109,70 @@ def _settings_is_inset_groups_and_every_row_opens_its_sheet(
         expect(sheet).to_be_hidden()
         # Focus goes back to the row that opened it.
         expect(row).to_be_focused()
+
+
+def _a_password_is_set_from_its_sheet_and_offers_a_restart_only_when_reported(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable,
+) -> None:
+    """The route is stubbed: the suite's instance is shared, so it keeps no password."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    mock_api(sample_units)
+    mock_energy()
+    server = {"configured": False, "restart_needed": False}
+    posts: list = []
+
+    def password_route(route) -> None:
+        if route.request.method == "POST":
+            posts.append(json.loads(route.request.post_data or "{}"))
+            server["configured"] = True
+            body = {"restart_needed": server["restart_needed"]}
+        else:
+            body = {"configured": server["configured"]}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route("**/api/security/password", password_route)
+    boot_home(page, base_url)
+    open_settings(page)
+
+    row = page.locator("#securityPasswordRow")
+    state = row.locator("[data-security-password-state]")
+    expect(state).to_have_text("Not set")
+    surface(page, "shared.security")
+
+    sheet = page.locator('dialog[data-surface="shared.set-password"]')
+    save = sheet.locator(".security-password-save")
+
+    def enter(first: str, second: str) -> None:
+        row.click()
+        expect(sheet).to_be_visible()
+        sheet.locator(".security-password-new").fill(first)
+        sheet.locator(".security-password-confirm").fill(second)
+        save.click()
+
+    enter("2468", "2469")
+    expect(sheet.locator(".security-password-error")).to_have_text("The two passwords differ")
+    assert posts == []
+    surface(page, "shared.set-password")
+    assert_no_horizontal_overflow(page)
+    sheet.locator(".detail-close").click()
+
+    enter("2468", "2468")
+    expect(sheet.locator(".security-password-hint")).to_have_text(
+        "Sign-ins use the new password from now on."
+    )
+    expect(sheet.get_by_role("button", name="Restart now")).to_be_hidden()
+    sheet.get_by_role("button", name="Done").click()
+    expect(state).to_have_text("Set")
+    assert posts == [{"password": "2468"}]
+
+    # A reported restart goes through the app's own restart sheet, which still asks first.
+    server["restart_needed"] = True
+    enter("1357", "1357")
+    sheet.get_by_role("button", name="Restart now").click()
+    restart = page.locator('dialog[data-surface="app.restart-sheet"]')
+    expect(restart).to_be_visible()
+    restart.locator(".detail-close").click()
 
 
 @pytest.mark.chromium_only
@@ -575,6 +639,7 @@ def test_settings(
     run_flow(
         request, page, base_url,
         _settings_is_inset_groups_and_every_row_opens_its_sheet,
+        _a_password_is_set_from_its_sheet_and_offers_a_restart_only_when_reported,
         _update_automatically_is_off_by_default_and_shows_what_the_server_kept,
         _google_row_states_its_connection_and_the_sheet_how_to_reconnect,
         _data_structure_rows_open_a_sheet_and_copy_mermaid_without_a_clipboard_api,

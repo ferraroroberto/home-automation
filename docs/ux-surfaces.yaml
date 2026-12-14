@@ -1240,6 +1240,7 @@ surfaces:
       - Energy, PV system, Export compensation, Solar boost, Sun-position check
       - Voice, Search engine, What can I say?
       - Google, Google Calendar
+      - Security, a Password row reading Set or Not set
       - Data structure, one row per database
       - Updates, an Update automatically switch
       - Diagnostics, Activity log, a Record navigation log switch
@@ -1276,10 +1277,44 @@ surfaces:
         via: What can I say?
       - to: settings.google-detail
         via: Google Calendar
+      - to: shared.security
+        via: the Security group
       - to: settings.data-structure
         via: the Data structure group
       - to: shared.activity-dialog
         via: Activity log
+  - id: shared.security
+    area: settings
+    title: Security group
+    root: data-surface
+    reach:
+      - Security in Settings
+    holds:
+      - a Password row reading Set, Not set in the attention tone, or Unknown when it could not be read
+    does:
+      - the row opens the Set password sheet
+    why: the fleet's one place to change an app's password, the same group in every app; the terminal setter stays as the fallback
+    links:
+      - to: shared.set-password
+        via: Password
+  - id: shared.set-password
+    area: settings
+    title: Set password sheet
+    root: data-surface
+    reach:
+      - Password in Settings › Security
+    holds:
+      - New password and Confirm fields, and Save
+    does:
+      - Save stores the new password; every later sign-in uses it, with no restart
+      - Restart now, offered only when the app reports a restart is needed, opens the restart sheet
+    states:
+      - entries that differ, or a refused or failed save, show one line under the fields
+      - after a save the fields give way to when the new password applies, and Done
+    why: built by the vendored security-settings component, so the labels and messages are the same in every app
+    links:
+      - to: app.restart-sheet
+        via: Restart now
   - id: settings.notify-alarm-sheet
     area: settings
     title: Alarm notifications

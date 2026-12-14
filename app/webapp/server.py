@@ -23,6 +23,7 @@ with the router set, as an exhaustive per-endpoint table would.
     security_schedules → /api/security/schedules
     security_scene     → /api/security/scene-pairings
     security_override  → /api/security/overrides
+    security password  → /api/security/password       (Settings Password row, vendored)
     security_notify    → /api/security/notify-prefs
     network            → /api/network*                    (LAN health, AP/router reboot, device/wifi hide, wifi rename)
     dhcp_plan          → /api/network/dhcp-plan, /dhcp-overrides*, /dhcp-reservations/apply
@@ -143,6 +144,7 @@ from src.presence import calendar_write
 from src.push_notifications import validate_push_config
 from src.request_timing import RequestTimingMiddleware, default_executor
 from src.runtime_data import runtime_data_dir
+from src.security_routes import security_router
 from src.self_restart import RestartTarget, restart_router
 from src.usage_log import usage_router
 from src.webapp_config import load_webapp_config
@@ -401,6 +403,14 @@ def create_app() -> FastAPI:
             name="static",
         )
 
+    # The Settings Password row. Every sign-in reads the stored hash and nothing
+    # password-dependent is fixed at start, so a new one needs no restart. Mounted
+    # before the alarm routes, whose `/api/security/{action}` would take the POST.
+    app.include_router(security_router(
+        guard=require_authenticated,
+        restart_needed=lambda: False,
+        legacy=lambda: app.state.webapp_config.auth_password,
+    ))
     # Registration order is the match order for overlapping paths.
     for module in (
         misc, auth, units, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla,
