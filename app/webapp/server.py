@@ -23,6 +23,7 @@ with the router set, as an exhaustive per-endpoint table would.
     security_schedules → /api/security/schedules
     security_scene     → /api/security/scene-pairings
     security_override  → /api/security/overrides
+    security password  → /api/security/password       (Settings Password row, vendored)
     security_notify    → /api/security/notify-prefs
     network            → /api/network*                    (LAN health, AP/router reboot, device/wifi hide, wifi rename)
     dhcp_plan          → /api/network/dhcp-plan, /dhcp-overrides*, /dhcp-reservations/apply
@@ -143,6 +144,7 @@ from src.presence import calendar_write
 from src.push_notifications import validate_push_config
 from src.request_timing import RequestTimingMiddleware, default_executor
 from src.runtime_data import runtime_data_dir
+from src.security_routes import security_router
 from src.self_restart import RestartTarget, restart_router
 from src.usage_log import usage_router
 from src.webapp_config import load_webapp_config
@@ -359,6 +361,35 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.outbound_http.close()
 
 
+def _include_vendored_routers(app: FastAPI) -> None:
+    """Mount the vendored routers that follow this app's own."""
+    # The Settings "Google" row. Opening Settings probes Google once, read-only.
+    app.include_router(google_connection_router(
+        [GoogleConnection(
+            id="calendar",
+            label="Google Calendar",
+            token_path=calendar_write.TOKEN_PATH,
+            scopes=calendar_write.SCOPES,
+            consent_command=calendar_write.CONSENT_COMMAND,
+        )],
+        guard=require_authenticated,
+    ))
+    # Which views and controls get used, and on which device class, so a design
+    # review reads frequencies instead of asking.
+    # Local SQLite only, behind BearerTokenMiddleware like every /api route.
+    app.include_router(usage_router(usage_db_path()))
+
+    # The build readout's restart sheet: runs this repo's own `tray.bat --restart`.
+    # Same bearer gate as every other /api write; loopback bypasses it like the rest.
+    app.include_router(restart_router(
+        targets=[RestartTarget("app", "Restart app", RESTART_COMMAND)],
+        # The startup toast restarts only this declared recipe, never one the page names.
+        startup_target="app",
+        status_dir=runtime_data_dir("home-automation") / "restart",
+        guard=require_authenticated,
+    ))
+
+
 def create_app() -> FastAPI:
     """Build the FastAPI app, wired with config + auth + routers."""
     webapp_cfg = load_webapp_config()
@@ -401,6 +432,14 @@ def create_app() -> FastAPI:
             name="static",
         )
 
+    # The Settings Password row. Every sign-in reads the stored hash and nothing
+    # password-dependent is fixed at start, so a new one needs no restart. Mounted
+    # before the alarm routes, whose `/api/security/{action}` would take the POST.
+    app.include_router(security_router(
+        guard=require_authenticated,
+        restart_needed=lambda: False,
+        legacy=lambda: app.state.webapp_config.auth_password,
+    ))
     # Registration order is the match order for overlapping paths.
     for module in (
         misc, auth, units, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla,
@@ -411,31 +450,7 @@ def create_app() -> FastAPI:
         actions, scenes, data_structure,
     ):
         app.include_router(module.router)
-    # The Settings "Google" row. Opening Settings probes Google once, read-only.
-    app.include_router(google_connection_router(
-        [GoogleConnection(
-            id="calendar",
-            label="Google Calendar",
-            token_path=calendar_write.TOKEN_PATH,
-            scopes=calendar_write.SCOPES,
-            consent_command=calendar_write.CONSENT_COMMAND,
-        )],
-        guard=require_authenticated,
-    ))
-    # Which views and controls get used, and on which device class, so a design
-    # review reads frequencies instead of asking.
-    # Local SQLite only, behind BearerTokenMiddleware like every /api route.
-    app.include_router(usage_router(usage_db_path()))
-
-    # The build readout's restart sheet: runs this repo's own `tray.bat --restart`.
-    # Same bearer gate as every other /api write; loopback bypasses it like the rest.
-    app.include_router(restart_router(
-        targets=[RestartTarget("app", "Restart app", RESTART_COMMAND)],
-        # The startup toast restarts only this declared recipe, never one the page names.
-        startup_target="app",
-        status_dir=runtime_data_dir("home-automation") / "restart",
-        guard=require_authenticated,
-    ))
+    _include_vendored_routers(app)
 
     logger.info(
         "ℹ️  webapp build %s (fleet %s) built %s",

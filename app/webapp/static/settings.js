@@ -18,10 +18,13 @@ import { onGoogleTab, wireGoogle } from './google.js';
 import { onDataStructureTab, wireDataStructure } from './data-structure.js';
 import { jsonApi, postJsonResult } from './api.js';
 import { bindAutoUpdate } from './_vendored/auto-update/auto-update.js';
+import { bindSecuritySettings } from './_vendored/security-settings/security-settings.js';
+import { openRestartSheet } from './_vendored/page-foot/restart-sheet.js';
 
 const sheets = {};
 const openHooks = {};
 let autoUpdateBound = false;
+let securityBound = false;
 
 function rowFor(id) {
   return document.querySelector('#paneSettings [data-settings-sheet="' + id + '"]');
@@ -49,6 +52,15 @@ export function onSettingsTab(tab) {
   if (tab === 'settings' && !autoUpdateBound) {
     autoUpdateBound = true;
     bindAutoUpdate(document.getElementById('autoUpdateRow'), { fetchJson: jsonApi, postJson: postJsonResult });
+  }
+  // Bound once too: it reads whether a password is stored, and builds its sheet.
+  if (tab === 'settings' && !securityBound) {
+    securityBound = true;
+    bindSecuritySettings(document.getElementById('securityPasswordRow'), {
+      fetchJson: jsonApi,
+      postJson: postJsonResult,
+      restart: openRestartSheet,
+    });
   }
 }
 

@@ -125,6 +125,18 @@
       <h3 class="settings-group-label" id="settingsGoogleHead">Google</h3>
       <section class="card settings-group" id="googleConnection" aria-labelledby="settingsGoogleHead" data-surface="settings.google"></section>
 
+      <!-- The vendored Security group: the Password row, which opens the Set
+           password sheet the component builds (settings.js binds it). -->
+      <h3 class="settings-group-label" id="settingsGroupSecurity">Security</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupSecurity" data-surface="shared.security">
+        <button type="button" class="settings-row" id="securityPasswordRow" aria-haspopup="dialog" data-track="security.password">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+          <span class="settings-row-label">Password</span>
+          <span class="settings-row-value" data-security-password-state></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+      </section>
+
       <!-- Data structure: the app's own SQLite files, one row each. The
            vendored component builds the rows and their sheet;
            data-structure.js asks when Settings opens. -->
