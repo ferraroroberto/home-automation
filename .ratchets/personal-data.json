@@ -46,7 +46,6 @@
     {"key": "docs/testing.md", "counts": {"user-path": 3, "term-app": 5}},
     {"key": "docs/timers-reminders-calendar.md", "counts": {"term-app": 1}},
     {"key": "docs/tuya.md", "counts": {"term-domain": 2}},
-    {"key": "docs/ux-surface-map.md", "counts": {"term-app": 1}},
     {"key": "docs/ux-surfaces.yaml", "counts": {"term-app": 1}},
     {"key": "docs/voice-control.md", "counts": {"term-name": 1, "term-app": 3}},
     {"key": "docs/voice-pe-config/README.md", "counts": {"term-name": 3, "term-app": 3}},
