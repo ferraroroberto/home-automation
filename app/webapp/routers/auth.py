@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 
 from app.webapp.middleware import is_pc_itself
 from src import password
@@ -14,11 +14,20 @@ from src.login_alert import build_login_alert
 from src.login_lockout import LockoutAlert, LoginLockout, retry_after_header
 from src.notify import Notifier
 from src.notify_config import build_attention_notifier
-from src.webapp_config import WebappConfig
+from src.webapp_config import WebappConfig, load_webapp_config, save_webapp_config
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def store_access_token(app: FastAPI, token: str) -> None:
+    """Persist a new access token and hand it to the running app, so sign-in works without a restart."""
+    # Re-read the file so every other setting stays as it is on disk.
+    cfg = load_webapp_config()
+    cfg.auth_token = token
+    save_webapp_config(cfg)
+    app.state.webapp_config.auth_token = token
 
 # Dedicated logger for password attempts — written to webapp/auth.log so
 # failed attempts are easy to find without scrolling the full server log.

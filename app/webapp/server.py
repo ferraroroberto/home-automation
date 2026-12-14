@@ -439,6 +439,9 @@ def create_app() -> FastAPI:
         guard=require_authenticated,
         restart_needed=lambda: False,
         legacy=lambda: app.state.webapp_config.auth_password,
+        # Sign-in from another device also needs the access token; the first password save creates it.
+        read_access_token=lambda: app.state.webapp_config.auth_token,
+        store_access_token=lambda token: auth.store_access_token(app, token),
     ))
     # Registration order is the match order for overlapping paths.
     for module in (

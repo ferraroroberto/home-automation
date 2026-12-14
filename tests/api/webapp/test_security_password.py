@@ -48,7 +48,7 @@ def test_a_password_set_here_signs_in_without_a_restart(
     # A 200 with this body also proves the alarm's `{action}` route did not take the POST.
     saved = phone.post(_PATH, json={"password": _NEW}, headers=_bearer())
     assert saved.status_code == 200
-    assert saved.json() == {"restart_needed": False}
+    assert saved.json() == {"restart_needed": False, "access_token_created": False}
 
     assert phone.get(_PATH, headers=_bearer()).json() == {"configured": True}
     assert phone.post("/api/login", json={"password": _NEW}).json() == {"token": _TOKEN}
@@ -72,3 +72,24 @@ def test_a_remote_caller_without_the_token_cannot_set_it(phone: TestClient) -> N
     assert phone.get(_PATH).status_code == 401
     assert phone.post(_PATH, json={"password": _NEW}).status_code == 401
     assert not password.is_configured()
+
+
+def test_the_first_password_creates_the_access_token(
+    app, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    from src import webapp_config
+
+    caplog.set_level(logging.DEBUG)
+    monkeypatch.setattr(webapp_config, "DEFAULT_CONFIG_PATH", tmp_path / "webapp_config.json")
+    monkeypatch.setattr(app.state.webapp_config, "auth_token", "")
+    # With no token only this PC reaches the app, so the save comes from loopback.
+    this_pc = TestClient(app, client=("127.0.0.1", 50000))
+    phone = TestClient(app, client=("192.0.2.77", 12345))
+
+    saved = this_pc.post(_PATH, json={"password": _NEW})
+    assert saved.json() == {"restart_needed": False, "access_token_created": True}
+
+    token = app.state.webapp_config.auth_token
+    assert token and token not in saved.text and token not in caplog.text
+    assert webapp_config.load_webapp_config().auth_token == token
+    assert phone.post("/api/login", json={"password": _NEW}).json() == {"token": token}
