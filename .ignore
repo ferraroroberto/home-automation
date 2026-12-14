@@ -17,7 +17,9 @@
 /app/webapp/static/_vendored/page-foot
 /app/webapp/static/_vendored/poll
 /app/webapp/static/_vendored/rec-wave
+/app/webapp/static/_vendored/security-settings
 /app/webapp/static/_vendored/segmented
+/app/webapp/static/_vendored/select-native
 /app/webapp/static/_vendored/settings-group
 /app/webapp/static/_vendored/sign-in
 /app/webapp/static/_vendored/switch
@@ -96,6 +98,7 @@
 /src/request_timing.py
 /src/restart_check.py
 /src/runtime_data.py
+/src/security_routes.py
 /src/self_restart.py
 /src/usage_log.py
 /tests/e2e/_browser_sweep.py
