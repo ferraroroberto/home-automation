@@ -20,7 +20,7 @@ from src.runtime_files import make_dirs
 # How long a writer waits on a locked database before raising. Stated guess:
 # long enough to ride out a concurrent sampler write, short enough that a
 # wedged lock surfaces as an error instead of stalling a request thread.
-_BUSY_TIMEOUT_MS = 5000
+_BUSY_TIMEOUT_S = 5.0
 
 
 @contextmanager
@@ -33,11 +33,10 @@ def connect(default_path: Path, path: Optional[Path] = None) -> Iterator[sqlite3
     target = Path(path) if path is not None else default_path
     make_dirs(target.parent)
     # runtime-write-exempt: connect must stay in this helper (must_use); make_dirs above refused a code-folder path
-    conn = sqlite3.connect(str(target))
+    conn = sqlite3.connect(str(target), timeout=_BUSY_TIMEOUT_S)
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
         yield conn
     finally:
         conn.close()

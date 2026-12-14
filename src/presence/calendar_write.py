@@ -65,6 +65,7 @@ def write_token_path() -> Path:
     """The token a write uses: this app's shared-client one once it exists."""
 
     if not TOKEN_PATH.exists() and LEGACY_TOKEN_PATH.exists():
+        # security-exempt: logs the fixed consent command, no token or secret value
         logger.info("ℹ️ writing with the old calendar token; run the consent: %s", CONSENT_COMMAND)
         return LEGACY_TOKEN_PATH
     return TOKEN_PATH

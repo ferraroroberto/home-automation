@@ -114,6 +114,7 @@ def init_db(path: Optional[Path] = None) -> None:
         have = {str(r["name"]) for r in conn.execute("PRAGMA table_info(devices)").fetchall()}
         for column, decl in _ADDED_COLUMNS.items():
             if column not in have:
+                # security-exempt: names and types come from the _ADDED_COLUMNS literal; identifiers cannot be bound
                 conn.execute(f"ALTER TABLE devices ADD COLUMN {column} {decl}")
                 logger.info("🧱 network history: added column %s", column)
         conn.commit()

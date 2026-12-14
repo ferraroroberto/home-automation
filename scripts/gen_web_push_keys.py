@@ -34,6 +34,7 @@ def _b64url(data: bytes) -> str:
 
 def main() -> int:
     subject = sys.argv[1] if len(sys.argv) > 1 else "mailto:admin@example.com"
+    # security-exempt: Web Push VAPID (RFC 8292) signs with ES256, which requires the P-256 curve
     private = ec.generate_private_key(ec.SECP256R1())
     private_raw = private.private_numbers().private_value.to_bytes(32, "big")
     public = private.public_key().public_bytes(

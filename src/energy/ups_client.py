@@ -186,6 +186,7 @@ def _read_nut() -> UpsState:
             device = "pc-ups@127.0.0.1"
 
     result = subprocess.run(
+        # security-exempt: argv list, no shell; device is the operator's UPS_NUT_DEVICE or upsc's own listing
         [upsc, device],
         check=False,
         capture_output=True,

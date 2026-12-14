@@ -12,6 +12,7 @@ start on a background thread until it genuinely resolves either way.
 from __future__ import annotations
 
 import socket
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -206,3 +207,12 @@ class TestPortProbePerPlatform:
         _fake_sockets(monkeypatch, {("192.0.2.10", 8447)}, _CONNECT_EX_REFUSED[platform])
 
         assert WebappManager(WebappManagerConfig(host="192.0.2.10", port=8447)).is_port_in_use() is True
+
+    @pytest.mark.parametrize(
+        ("host", "dialled"), [("0.0.0.0", "127.0.0.1"), ("192.0.2.10", "192.0.2.10")], ids=["wildcard", "specific"]
+    )
+    def test_the_health_url_dials_the_same_host_as_the_port_probe(self, monkeypatch, platform, host, dialled):
+        monkeypatch.setattr(sys, "platform", platform)
+        monkeypatch.setattr("app.webapp.manager.cert_paths", lambda: None)
+
+        assert WebappManager(WebappManagerConfig(host=host, port=8447)).base_url == f"http://{dialled}:8447"
