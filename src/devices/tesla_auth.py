@@ -92,6 +92,7 @@ def load_tokens(path: Path) -> Optional[Dict[str, Any]]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
+        # security-exempt: logs only the exception class name, never the file's content
         logger.warning("⚠️ Tesla token file unreadable (%s)", type(exc).__name__)
         return None
     if not isinstance(data, dict) or not data.get("refresh_token"):

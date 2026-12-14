@@ -46,6 +46,9 @@ from src.pools import HOT_POLL, run_in
 
 logger = logging.getLogger(__name__)
 
+# security-exempt: the router's "no address" placeholder, only compared against, never bound
+_NO_IPV4 = "0.0.0.0"
+
 
 def _router_creds() -> tuple[str, str, str]:
     load_dotenv(override=True)
@@ -644,7 +647,7 @@ def _pick_internet_wan(instances: list[dict]) -> dict:
     live = [
         d for d in instances
         if d.get("ConnStatus") == "Connected"
-        and d.get("IPAddress", "0.0.0.0") not in ("", "0.0.0.0")
+        and d.get("IPAddress", _NO_IPV4) not in ("", _NO_IPV4)
     ]
     if not live:
         return {}
@@ -679,7 +682,7 @@ def _asy_encode(pem: str, src: str) -> str:
 
 
 def _wan_dns(wan: dict) -> Optional[str]:
-    parts = [p for p in (wan.get("DNS1"), wan.get("DNS2")) if p and p not in ("0.0.0.0", "::")]
+    parts = [p for p in (wan.get("DNS1"), wan.get("DNS2")) if p and p not in (_NO_IPV4, "::")]
     return ", ".join(parts) or None
 
 

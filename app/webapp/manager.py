@@ -41,7 +41,7 @@ from typing import Any, Dict, List, Optional
 from app.tray.single_instance import cross_process_lock
 from app.webapp.event_loop import LOOP_FACTORY
 from src._no_window import NO_WINDOW
-from src.webapp_config import load_webapp_config
+from src.webapp_config import DEFAULT_HOST, WILDCARD_HOST, load_webapp_config
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ class WebappStartupPending(RuntimeError):
 class WebappManagerConfig:
     """Runtime knobs; host/port come from config/webapp_config.json."""
 
-    host: str = "0.0.0.0"
+    host: str = DEFAULT_HOST
     port: int = 8447
     startup_timeout_seconds: float = 15.0
     request_timeout_seconds: float = 1.0
@@ -143,8 +143,13 @@ def _renew_tailscale_cert() -> None:
         )
 
 
+def _dial_host(host: str) -> str:
+    """The address a local probe connects to: a wildcard bind answers on loopback."""
+    return "127.0.0.1" if host == WILDCARD_HOST else host
+
+
 def _probe_url(scheme: str, host: str, port: int) -> str:
-    return f"{scheme}://{host if host != '0.0.0.0' else '127.0.0.1'}:{port}"
+    return f"{scheme}://{_dial_host(host)}:{port}"
 
 
 class WebappManager:
@@ -182,8 +187,7 @@ class WebappManager:
     def is_port_in_use(self) -> bool:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(0.2)
-            host = self.config.host if self.config.host != "0.0.0.0" else "127.0.0.1"
-            return s.connect_ex((host, self.config.port)) == 0
+            return s.connect_ex((_dial_host(self.config.host), self.config.port)) == 0
 
     def status(self) -> WebappStatus:
         running_here = self._proc is not None and self._proc.poll() is None

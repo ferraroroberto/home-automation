@@ -28,7 +28,9 @@ logger = logging.getLogger("melcloud.webapp_config")
 
 DEFAULT_CONFIG_PATH = CONFIG_DIR / "webapp_config.json"
 
-DEFAULT_HOST = "0.0.0.0"
+# security-exempt: phones reach the app over the LAN and Tailscale; BearerTokenMiddleware gates remote callers when auth_token is set
+WILDCARD_HOST = "0.0.0.0"
+DEFAULT_HOST = WILDCARD_HOST
 DEFAULT_PORT = 8447
 
 

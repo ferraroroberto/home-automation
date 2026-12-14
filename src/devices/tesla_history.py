@@ -292,6 +292,7 @@ def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) ->
         def samples_since(table: str, *, inclusive: bool) -> List[TeslaSample]:
             since = conn.execute(f"SELECT COALESCE(MAX(end_ts), 0) FROM {table}").fetchone()[0]  # noqa: S608 — fixed table names
             bound = ">=" if inclusive else ">"
+            # security-exempt: the only interpolated part is the operator, one of the two literals above
             rows = conn.execute(f"SELECT * FROM samples WHERE ts {bound} ? ORDER BY ts", (since,)).fetchall()  # noqa: S608 — fixed operator
             return [_row_to_sample(r) for r in rows]
 
