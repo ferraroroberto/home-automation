@@ -10,11 +10,13 @@ self-consumed PV (the savings).
 not an error — :func:`load_tariff` returns a flat 0.10 €/kWh fallback, the same
 "graceful default" pattern as :mod:`src.devices.display_names` / :mod:`src.webapp_config`.
 
-**Prices are pre-tax.** Each period's ``price_eur_kwh`` is the energy commodity +
-access tolls + system charges. The per-kWh electricity tax and VAT are applied
-here, so the all-in marginal price of a kWh in period *P* is
-``(price[P] + electricity_tax) * (1 + vat_pct/100)``. That all-in price is what a
-grid kWh costs and — equivalently — what a self-consumed PV kWh saves.
+**Prices are pre-tax and dated.** Each period's ``price_eur_kwh`` is the energy
+commodity + access tolls + system charges; the electricity tax and VAT are
+applied on top. Every price, tax and discount may change over time: the
+``rate_history`` entries (:mod:`src.energy.rate_history`) say which applied on a
+given day, so an hour is always priced at the rates in force when it happened.
+The per-period rows price each hour at its marginal all-in rate; the bill
+itself, with the discount and its cap, is :mod:`src.energy.billing`'s.
 
 **2.0TD calendar** (peninsular Spain, local time):
 
@@ -37,6 +39,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src._schedule_store import read_json, save_json
+from src.energy.rate_history import Rates, parse_rate_history, rates_on
 from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
@@ -46,8 +49,6 @@ DEFAULT_PATH = CONFIG_DIR / "tariff.json"
 # Fallback when no tariff is configured — a single flat all-in rate, no taxes on
 # top (the number is taken as-is) and no time-of-use split.
 _FLAT_FALLBACK_EUR_KWH = 0.10
-
-_DAYS_PER_YEAR = 365.0
 
 # 2.0TD weekday hour → period. Index by local hour [0, 23]. Weekends/holidays are
 # all-valle and handled before this table is consulted.
@@ -80,11 +81,10 @@ _TOU_2_0TD_ORDER = ("P3", "P2", "P1")
 
 @dataclass(frozen=True)
 class Period:
-    """One time-of-use period (e.g. P1 peak) with its pre-tax energy price."""
+    """One time-of-use period (e.g. P1 peak); its prices are in the rate history."""
 
     key: str
     label: str
-    price_eur_kwh: float
 
 
 @dataclass(frozen=True, order=True)
@@ -103,8 +103,7 @@ class Tariff:
     currency: str
     name: str
     calendar: str  # "2.0TD" | "flat"
-    vat_pct: float
-    electricity_tax_eur_kwh: float
+    rate_history: List[Rates]
     export_rates: List[ExportRate]
     periods: Dict[str, Period]
     period_order: List[str]
@@ -112,13 +111,15 @@ class Tariff:
     fixed: Dict[str, float]
     configured: bool
 
-    def marginal_all_in(self, period_key: str) -> float:
-        """All-in €/kWh for ``period_key`` (price + electricity tax, + VAT)."""
-        period = self.periods.get(period_key)
-        if period is None:
+    def rates_on(self, day: Optional[date] = None) -> Rates:
+        """The rates in force on local ``day`` (today when omitted)."""
+        return rates_on(self.rate_history, day or date.today())
+
+    def marginal_all_in(self, period_key: str, day: Optional[date] = None) -> float:
+        """All-in €/kWh for ``period_key`` on ``day``: price, electricity tax, VAT."""
+        if period_key not in self.periods:
             return 0.0
-        pre_tax = period.price_eur_kwh + self.electricity_tax_eur_kwh
-        return pre_tax * (1.0 + self.vat_pct / 100.0)
+        return self.rates_on(day).marginal_all_in(period_key)
 
     def hours_label(self, period_key: str) -> str:
         """Human time-range hint for a period (2.0TD only; "" otherwise)."""
@@ -140,29 +141,16 @@ class Tariff:
             return None
         return value if value > 0 else None
 
-    def daily_fixed_eur(self) -> float:
-        """Pre-tax standing charge per day (power terms + margin + meter rental)."""
-        f = self.fixed
-        power_kw = float(f.get("contracted_power_kw", 0.0) or 0.0)
-        per_kw_year = (
-            float(f.get("power_term_p1_eur_kw_year", 0.0) or 0.0)
-            + float(f.get("power_term_p3_eur_kw_year", 0.0) or 0.0)
-            + float(f.get("marketing_margin_eur_kw_year", 0.0) or 0.0)
-        )
-        meter_day = float(f.get("meter_rental_eur_day", 0.0) or 0.0)
-        return power_kw * per_kw_year / _DAYS_PER_YEAR + meter_day
-
 
 # --------------------------------------------------------------- loading
 def _flat_tariff() -> Tariff:
     """The unconfigured fallback: one flat all-in rate, no TOU, no taxes added."""
-    period = Period(key="FLAT", label="Flat", price_eur_kwh=_FLAT_FALLBACK_EUR_KWH)
+    period = Period(key="FLAT", label="Flat")
     return Tariff(
         currency="EUR",
         name="Flat estimate",
         calendar="flat",
-        vat_pct=0.0,
-        electricity_tax_eur_kwh=0.0,
+        rate_history=parse_rate_history({"periods": {"FLAT": {"price_eur_kwh": _FLAT_FALLBACK_EUR_KWH}}}),
         export_rates=[],
         periods={"FLAT": period},
         period_order=["FLAT"],
@@ -199,11 +187,7 @@ def load_tariff(path: Optional[Path] = None) -> Tariff:
         order: List[str] = []
         for key, spec in periods_raw.items():
             spec = spec or {}
-            periods[str(key)] = Period(
-                key=str(key),
-                label=str(spec.get("label", key)),
-                price_eur_kwh=float(spec.get("price_eur_kwh", 0.0)),
-            )
+            periods[str(key)] = Period(key=str(key), label=str(spec.get("label", key)))
             order.append(str(key))
         order.sort()  # P1, P2, P3 — stable, period-key order
 
@@ -226,8 +210,7 @@ def load_tariff(path: Optional[Path] = None) -> Tariff:
             currency=str(raw.get("currency", "EUR")),
             name=str(raw.get("tariff_name", "Tariff")),
             calendar=str(raw.get("calendar", "2.0TD")),
-            vat_pct=float(raw.get("vat_pct", 0.0)),
-            electricity_tax_eur_kwh=float(raw.get("electricity_tax_eur_kwh", 0.0)),
+            rate_history=parse_rate_history(raw),
             export_rates=export_rates,
             periods=periods,
             period_order=order,
@@ -431,13 +414,13 @@ def period_for(dt: datetime, tariff: Tariff) -> str:
 
 
 # --------------------------------------------------------------- breakdown
-def _empty_row(period: Period, rate_eur_kwh: float, hours: str) -> Dict[str, Any]:
+def _empty_row(period: Period, rates: Rates, hours: str) -> Dict[str, Any]:
     return {
         "key": period.key,
         "label": period.label,
         "hours": hours,
-        "price_eur_kwh": round(period.price_eur_kwh, 6),
-        "rate_eur_kwh": round(rate_eur_kwh, 4),
+        "price_eur_kwh": round(rates.price(period.key), 6),
+        "rate_eur_kwh": round(rates.marginal_all_in(period.key), 4),
         "consumption_kwh": 0.0,
         "grid_kwh": 0.0,
         "solar_kwh": 0.0,
@@ -452,19 +435,22 @@ def _empty_row(period: Period, rate_eur_kwh: float, hours: str) -> Dict[str, Any
 def cost_breakdown(
     hourly_buckets: List[Dict[str, Any]],
     tariff: Tariff,
-    days: float = 0.0,
 ) -> Dict[str, Any]:
-    """Per-period + total cost/savings from hourly energy buckets.
+    """Per-period + total energy and marginal cost/savings from hourly buckets.
 
     Each bucket carries Wh for ``pv_wh`` / ``house_wh`` / ``import_wh`` /
     ``export_wh`` (the :mod:`src.energy.energy_history` shape) and ``hour_start`` (epoch
     seconds, local). Solar-covered consumption per hour is ``house − import``
-    (≥ 0). Grid energy is priced at its period's all-in rate; self-consumed PV is
-    valued at that same avoided rate (the savings). ``days`` prorates the fixed
-    standing charge for the window.
+    (≥ 0). Each hour is priced at the marginal all-in rate in force on its own
+    day; self-consumed PV is valued at that same avoided rate. The rows' rate
+    columns show the rates in force at the window's last hour. The bill itself
+    (fixed terms, discount, taxes in invoice order) is
+    :func:`src.energy.billing.window_summary`'s.
     """
+    last_hour = max((int(b["hour_start"]) for b in hourly_buckets), default=None)
+    shown = tariff.rates_on(datetime.fromtimestamp(last_hour).date() if last_hour is not None else None)
     rows = {
-        key: _empty_row(tariff.periods[key], tariff.marginal_all_in(key), tariff.hours_label(key))
+        key: _empty_row(tariff.periods[key], shown, tariff.hours_label(key))
         for key in tariff.period_order
     }
     money_series: List[Dict[str, Any]] = []
@@ -481,7 +467,7 @@ def cost_breakdown(
         pv_kwh = 0.0 if b.get("pv_missing") else (b.get("pv_wh") or 0.0) / 1000.0
         solar_kwh = max(0.0, house_kwh - import_kwh)
 
-        rate = tariff.marginal_all_in(pk)
+        rate = tariff.marginal_all_in(pk, dt.date())
         row["consumption_kwh"] += house_kwh
         row["grid_kwh"] += import_kwh
         row["solar_kwh"] += solar_kwh
@@ -504,25 +490,11 @@ def cost_breakdown(
     totals = {
         "consumption_kwh": 0.0, "grid_kwh": 0.0, "solar_kwh": 0.0,
         "generation_kwh": 0.0, "export_kwh": 0.0, "grid_cost": 0.0, "savings": 0.0,
+        "export_credit": 0.0,
     }
     for row in period_rows:
         for k in totals:
             totals[k] += row[k]
-
-    export_credit = sum(row["export_credit"] for row in period_rows)
-    fixed_cost = tariff.daily_fixed_eur() * max(0.0, days) * (1.0 + tariff.vat_pct / 100.0)
-    # What the grid bill would have been buying every consumed kWh from the grid.
-    cost_without_solar = totals["grid_cost"] + totals["savings"]
-    estimated_bill = totals["grid_cost"] + fixed_cost - export_credit
-
-    summary = {
-        "fixed_cost": fixed_cost,
-        "export_credit": export_credit,
-        "total_solar_benefit": totals["savings"] + export_credit,
-        "cost_without_solar": cost_without_solar,
-        "estimated_bill": estimated_bill,
-        "days": round(days, 2),
-    }
 
     return {
         "currency": tariff.currency,
@@ -531,7 +503,6 @@ def cost_breakdown(
         "configured": tariff.configured,
         "periods": [_round_row(r) for r in period_rows],
         "totals": _round_money(totals),
-        "summary": _round_money(summary),
         "money_series": money_series,
     }
 

@@ -797,6 +797,7 @@ export const els = {
   // History › Money: the tariff estimate, its period rows and All figures
   costSummary: document.getElementById('costSummary'),
   costPeriods: document.getElementById('costPeriods'),
+  billPeriods: document.getElementById('billPeriods'),
   costEmpty: document.getElementById('costEmpty'),
   costNote: document.getElementById('costNote'),
   exportCreditChart: document.getElementById('exportCreditChart'),

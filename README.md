@@ -118,6 +118,18 @@ Print live per-circuit power from every discovered CT-clamp meter:
 ./.venv/bin/python -m src.list_circuits                           # POSIX
 ```
 
+Record an electricity invoice in the local ledger, then compare each recorded invoice with its estimate from monitored energy ([`docs/tariff-model.md`](docs/tariff-model.md)):
+
+```powershell
+& .\.venv\Scripts\python.exe -m src.energy.invoice_ledger add invoice.json   # Windows
+& .\.venv\Scripts\python.exe -m src.energy.list_bills
+```
+
+```bash
+./.venv/bin/python -m src.energy.invoice_ledger add invoice.json             # POSIX
+./.venv/bin/python -m src.energy.list_bills
+```
+
 Print visible iCloud Find My presence entities:
 
 ```powershell

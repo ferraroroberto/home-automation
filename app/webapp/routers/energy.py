@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date, datetime, tzinfo
+from datetime import date, datetime, timedelta, tzinfo
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Query
@@ -21,15 +21,18 @@ from pydantic import BaseModel
 
 from app.webapp.read_snapshot import ReadSnapshot
 from src._schedule_store import StoreUnreadableError
+from src.energy.billing import billing_periods, window_summary
 from src.energy.energy_history import (
     MIN_TRUSTED_COVERAGE,
     aggregate,
     framed_buckets,
+    hourly_between,
     hourly_day,
     hourly_range,
     recent_samples,
 )
 from src.energy.huawei_client import EnergyState, fetch_energy_state
+from src.energy.invoice_ledger import load_invoices, record_invoice
 from src.energy.pv_forecast import (
     MAX_PAST_DAYS,
     fetch_pv_forecast,
@@ -192,6 +195,13 @@ def _window_days(range_: str, buckets: List[Dict[str, Any]]) -> float:
     return min(nominal, span) if nominal is not None else span
 
 
+def _window_start(range_: str, buckets: List[Dict[str, Any]], now: datetime) -> datetime:
+    """Where the priced window begins: local midnight for Day, else ``now`` minus its days."""
+    if range_ == "day":
+        return datetime(now.year, now.month, now.day)
+    return now - timedelta(days=_window_days(range_, buckets))
+
+
 @router.get("/api/energy/cost")
 async def get_energy_cost(
     range: str = Query("month", pattern="^(day|week|month|year|total)$"),
@@ -200,14 +210,17 @@ async def get_energy_cost(
 
     Splits the window's hourly energy into time-of-use periods (P1/P2/P3 for a
     Spanish 2.0TD tariff), prices grid import at each period's all-in rate, and
-    values self-consumed PV at that same avoided rate (the savings). Returns
-    per-period rows + totals + a fixed-cost / estimated-bill summary. Falls back
+    values self-consumed PV at that same avoided rate. The ``summary`` is the
+    window priced as a bill, in invoice order with the discount and its cap
+    (``src.energy.billing``), and the savings as differences of bills. Falls back
     to a flat 0.10 €/kWh estimate (``configured: false``) when no tariff is set.
     """
     try:
         buckets = hourly_range(range)
         tariff = load_tariff()
-        result = cost_breakdown(buckets, tariff, _window_days(range, buckets))
+        now = datetime.now()
+        result = cost_breakdown(buckets, tariff)
+        result["summary"] = window_summary(buckets, tariff, _window_start(range, buckets, now), now, now)
         result["money_series"] = group_money_series(result["money_series"], range)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -216,6 +229,34 @@ async def get_energy_cost(
         raise HTTPException(status_code=502, detail=f"failed to build cost: {exc}")
     result["range"] = range
     return result
+
+
+@router.get("/api/energy/bill")
+async def get_energy_bill() -> Dict[str, Any]:
+    """The running billing period, the last billed ones against their invoices,
+    and which invoice the prices come from (stale after 45 days)."""
+    try:
+        tariff = load_tariff()
+        result = billing_periods(tariff, load_invoices(), hourly_between)
+    except StoreUnreadableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("⚠️  Failed to build the billing estimate: %s", exc)
+        raise HTTPException(status_code=502, detail=f"failed to build bill: {exc}")
+    result["currency"] = tariff.currency
+    result["configured"] = tariff.configured
+    return result
+
+
+@router.post("/api/energy/invoices")
+async def add_invoice(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Record one invoice (the shape in ``src.energy.invoice_ledger``) and its rates."""
+    try:
+        invoice = record_invoice(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"id": invoice["id"], "period_start": invoice["period_start"],
+            "period_end": invoice["period_end"]}
 
 
 @router.get("/api/energy/export-rates")

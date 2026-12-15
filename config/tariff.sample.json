@@ -6,14 +6,28 @@
   "holidays": [],
   "vat_pct": 10,
   "electricity_tax_eur_kwh": 0.001,
+  "_doc_electricity_tax": "electricity_tax_eur_kwh is a per-kWh tax; set electricity_tax_pct instead to tax a percentage of the discounted subtotal, and the per-kWh figure becomes its floor.",
+  "electricity_tax_pct": 0,
   "periods": {
-    "P1": { "label": "Peak", "price_eur_kwh": 0.20 },
-    "P2": { "label": "Standard", "price_eur_kwh": 0.13 },
-    "P3": { "label": "Off-peak", "price_eur_kwh": 0.11 }
+    "P1": {
+      "label": "Peak",
+      "price_eur_kwh": 0.2
+    },
+    "P2": {
+      "label": "Standard",
+      "price_eur_kwh": 0.13
+    },
+    "P3": {
+      "label": "Off-peak",
+      "price_eur_kwh": 0.11
+    }
   },
   "_doc_export_rates": "Dated EUR/kWh surplus-compensation rates. Add, edit, or delete entries in the Energy tab; the latest entry on or before each sampled hour applies. hourly_eur_kwh is optional: 24 values for hours 00-23, with null falling back to the entry's default. Use 0.0 when no compensation is contracted. Legacy files with one export_eur_kwh scalar remain loadable.",
   "export_rates": [
-    { "effective_from": "2026-01-01", "export_eur_kwh": 0.0 }
+    {
+      "effective_from": "2026-01-01",
+      "export_eur_kwh": 0.0
+    }
   ],
   "fixed": {
     "contracted_power_kw": 4.6,
@@ -21,5 +35,24 @@
     "power_term_p3_eur_kw_year": 0.7,
     "marketing_margin_eur_kw_year": 3.11,
     "meter_rental_eur_day": 0.0266
-  }
+  },
+  "other_daily_eur": 0.0,
+  "_doc_discount": "Optional discount on the power terms, other daily charges and the energy within an annual kWh cap (prorated by billing days). pct 0 = no discount.",
+  "discount": {
+    "pct": 0,
+    "annual_cap_kwh": 0
+  },
+  "_doc_rate_history": "Dated overlays of the fields above: each entry is effective from its local date and carries only the fields that changed. Recording an invoice (python -m src.energy.invoice_ledger add) adds one. Synthetic figures.",
+  "rate_history": [
+    {
+      "effective_from": "2026-07-01",
+      "source": "example",
+      "periods": {
+        "P1": {
+          "price_eur_kwh": 0.22
+        }
+      },
+      "vat_pct": 21
+    }
+  ]
 }

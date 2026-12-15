@@ -613,6 +613,15 @@ def hourly_range(period: str = "month", now: Optional[int] = None, path: Optiona
     return _hourly_since(since, path)
 
 
+def hourly_between(start: int, end: int, path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Hourly buckets with ``start <= hour_start < end`` (epoch seconds), oldest first.
+
+    The window a billing period needs, which matches none of the chart ranges.
+    An hour with no samples is simply absent: the caller counts it as missing.
+    """
+    return [b for b in _hourly_since(start, path) if int(b["hour_start"]) < end]
+
+
 def _group(hours: List[Dict[str, Any]], n: int, fmt_key: str, fmt_label: str) -> List[Dict[str, Any]]:
     """Group hourly rollups into day/month buckets (local time), keep last ``n``."""
     buckets: Dict[str, Dict[str, Any]] = {}

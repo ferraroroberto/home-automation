@@ -138,22 +138,13 @@ def _energy_tab_renders_flow_and_charts(
     expect(page.locator("#costSummary")).to_contain_text("Bill estimate")
     expect(page.locator("#costPeriods .action-row")).to_have_count(3)
     expect(page.locator("#costPeriods .action-row").first).to_contain_text("Off-peak")
+    _money_view_shows_the_billing_period(page)
     # Live has no money view, so it is unavailable while Money shows.
     page.locator("#historyFiltersOpen").click()
     expect(page.locator('#historyRange option[value="live"]')).to_be_disabled()
     page.locator("#energyHistoryFiltersDone").click()
 
-    # All figures: every figure the old table and stat strip carried.
-    page.locator("#energyFiguresOpen").click()
-    sheet = page.locator("#energyFiguresSheet")
-    expect(sheet).to_be_visible()
-    expect(sheet).to_have_attribute("data-save-model", "instant")
-    expect(sheet).to_contain_text("Total solar benefit")
-    expect(sheet.locator(".energy-figures-head")).to_have_count(4)
-    expect(sheet.locator(".energy-figures-head").last).to_have_text("Total")
-    surface(page, "energy.energy-figures-sheet")
-    page.locator("#energyFiguresSheetDone").click()
-    expect(sheet).to_be_hidden()
+    _all_figures_sheet_lists_the_bill_and_periods(page)
 
     # Live: the last hour of the flow; Money is unavailable while it shows.
     _set_history(page, view="energy")
@@ -166,6 +157,33 @@ def _energy_tab_renders_flow_and_charts(
     page.locator("#energyHistoryFiltersDone").click()
 
     _edit_export_rates_from_money_view(page)
+
+
+def _all_figures_sheet_lists_the_bill_and_periods(page: Page) -> None:
+    """All figures: the totals, the bill's invoice-order lines, then each period and their total."""
+    page.locator("#energyFiguresOpen").click()
+    sheet = page.locator("#energyFiguresSheet")
+    expect(sheet).to_be_visible()
+    expect(sheet).to_have_attribute("data-save-model", "instant")
+    expect(sheet).to_contain_text("Total solar benefit")
+    expect(sheet.locator(".energy-figures-head")).to_have_count(5)
+    expect(sheet.locator(".energy-figures-head").first).to_have_text("Bill")
+    expect(sheet).to_contain_text("Electricity tax")
+    expect(sheet.locator(".energy-figures-head").last).to_have_text("Total")
+    surface(page, "energy.energy-figures-sheet")
+    page.locator("#energyFiguresSheetDone").click()
+    expect(sheet).to_be_hidden()
+
+
+def _money_view_shows_the_billing_period(page: Page) -> None:
+    """The running bill with its cap use, the last bill against its invoice,
+    and the invoice the prices come from, flagged stale."""
+    expect(page.locator("#costSummary")).to_contain_text("55% used")
+    expect(page.locator("#billPeriods .bill-current")).to_contain_text("€43.10")
+    expect(page.locator("#billPeriods .bill-current")).to_contain_text("cap 80% used")
+    expect(page.locator("#billPeriods .bill-last")).to_contain_text("invoice €40.00")
+    expect(page.locator("#billPeriods .bill-prices")).to_contain_text("2 Mar–31 Mar")
+    expect(page.locator("#billPeriods .bill-prices-stale")).to_have_text("Stale")
 
 
 def _edit_export_rates_from_money_view(page: Page) -> None:
