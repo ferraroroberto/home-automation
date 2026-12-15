@@ -107,6 +107,8 @@ def _merge(state: Dict[str, Any], entry: Dict[str, Any]) -> None:
             continue
         if key in ("periods", "fixed", "discount") and isinstance(value, dict):
             merged = dict(state.get(key) or {})
+            if key == "fixed":
+                _drop_superseded_units(merged, value)
             for sub_key, sub_value in value.items():
                 if key == "periods" and isinstance(sub_value, dict) and isinstance(merged.get(sub_key), dict):
                     merged[sub_key] = {**merged[sub_key], **sub_value}
@@ -115,6 +117,21 @@ def _merge(state: Dict[str, Any], entry: Dict[str, Any]) -> None:
             state[key] = merged
         else:
             state[key] = value
+
+
+def _drop_superseded_units(inherited: Dict[str, Any], entry_fixed: Dict[str, Any]) -> None:
+    """Forget an inherited power-term unit that ``entry_fixed`` re-states in the other unit.
+
+    ``_per_kw_day`` prefers the per-day field, so an older per-day value would
+    otherwise outrank a newer per-year one. An entry that sets both units of a
+    term keeps both: it is self-contained and resolves per day.
+    """
+    for suffix, other in (("_eur_kw_day", "_eur_kw_year"), ("_eur_kw_year", "_eur_kw_day")):
+        for field in entry_fixed:
+            if field.endswith(suffix):
+                sibling = field[: -len(suffix)] + other
+                if sibling not in entry_fixed:
+                    inherited.pop(sibling, None)
 
 
 def _per_kw_day(fixed: Dict[str, Any], name: str, where: str) -> float:

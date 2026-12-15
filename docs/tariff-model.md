@@ -45,7 +45,7 @@ A synthetic two-day example (`tests/energy/test_bill.py`) with 85 kWh imported, 
 | `vat_pct` | VAT % |
 | `electricity_tax_pct` | electricity tax as a % of the discounted subtotal |
 | `electricity_tax_eur_kwh` | per-kWh electricity tax, or its floor when a % is set |
-| `fixed.power_term_p1_eur_kw_year` / `_eur_kw_day`, `fixed.power_term_p3_…`, `fixed.marketing_margin_…` | power terms, per kW per year or per day |
+| `fixed.power_term_p1_eur_kw_year` / `_eur_kw_day`, `fixed.power_term_p3_…`, `fixed.marketing_margin_…` | power terms, per kW per year or per day; an entry that sets a term in one unit replaces the other unit inherited from earlier entries |
 | `fixed.meter_rental_eur_day` | meter rental per day |
 | `other_daily_eur` | other per-day charges |
 | `discount.pct`, `discount.annual_cap_kwh` | the discount and its yearly kWh cap (0 = no cap) |
