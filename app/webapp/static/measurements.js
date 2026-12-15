@@ -17,8 +17,11 @@ function shortDay(iso) {
   return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
+// Only the names: the value beside them says Stopped or Unknown, and a longer
+// line is cut off on a phone when all three are listed.
 function names(sources) {
-  return sources.map(function (s) { return LABELS[s.id] || s.id; }).join(', ');
+  const list = sources.map(function (s) { return LABELS[s.id] || s.id; }).join(', ');
+  return list.charAt(0).toUpperCase() + list.slice(1);
 }
 
 function render(state, value, hint) {
@@ -39,9 +42,9 @@ function show(body) {
     const day = sources.map(function (s) { return s.last_saved_day; }).sort()[0];
     render('ok', fmtAgo(oldest), 'In full up to ' + shortDay(day));
   } else if (body.state === 'stale') {
-    render('stale', 'Stopped', 'Not being saved: ' + names(bad.filter(function (s) { return s.state === 'stale'; })));
+    render('stale', 'Stopped', names(bad.filter(function (s) { return s.state === 'stale'; })));
   } else {
-    render('unknown', 'Unknown', 'Could not be confirmed: ' + (names(bad) || 'no answer'));
+    render('unknown', 'Unknown', names(bad) || 'No answer');
   }
 }
 

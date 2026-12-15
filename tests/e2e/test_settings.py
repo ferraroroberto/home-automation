@@ -282,17 +282,19 @@ def _measurements_row_says_saved_stopped_or_unknown(
         status=answer["status"], content_type="application/json", body=json.dumps(answer["body"]),
     ))
 
-    def sources(circuit: str) -> List[Dict]:
+    def sources(circuit: str, rest: str = "ok") -> List[Dict]:
         return [
             {"id": name, "newest_ts": now - 130, "last_saved_day": "2026-01-05", "state": state}
-            for name, state in (("hvac", "ok"), ("circuit", circuit), ("energy", "ok"))
+            for name, state in (("hvac", rest), ("circuit", circuit), ("energy", rest))
         ]
 
     value, hint = page.locator("#measurementsValue"), page.locator("#measurementsHint")
     for status, body, shown, said in (
         (200, {"state": "ok", "sources": sources("ok")}, "2 min ago", "5 Jan"),
-        (200, {"state": "stale", "sources": sources("stale")}, "Stopped", "circuits"),
-        (500, {}, "Unknown", "no answer"),
+        (200, {"state": "stale", "sources": sources("stale")}, "Stopped", "Circuits"),
+        (200, {"state": "stale", "sources": sources("stale", "stale")}, "Stopped", "AC, circuits, energy"),
+        (200, {"state": "unknown", "sources": sources("unknown", "unknown")}, "Unknown", "AC, circuits, energy"),
+        (500, {}, "Unknown", "No answer"),
     ):
         answer.update(status=status, body=body)
         boot_home(page, base_url)
