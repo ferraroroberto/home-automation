@@ -26,13 +26,9 @@ function shortDate(iso) {
   return parts.length === 3 ? Number(parts[2]) + ' ' + MONTHS[Number(parts[1]) - 1] : String(iso || '');
 }
 
-// An invoice's period_end is the day after its last billed day.
+// The two meter-reading dates, as the invoice prints its period.
 function span(start, end) {
-  const last = new Date(end + 'T00:00:00');
-  last.setDate(last.getDate() - 1);
-  const lastIso = last.getFullYear() + '-' + String(last.getMonth() + 1).padStart(2, '0')
-    + '-' + String(last.getDate()).padStart(2, '0');
-  return shortDate(start) + '–' + shortDate(lastIso);
+  return shortDate(start) + '–' + shortDate(end);
 }
 
 function money(cur, v) {
@@ -63,23 +59,24 @@ export function renderBillPeriods(body) {
   const rows = [];
   const current = body.current;
   if (current) {
-    const meta = ['Since ' + shortDate(current.period_start), 'so far ' + money(cur, current.so_far),
-      current.discount_cap_used_pct != null ? 'cap ' + Math.round(current.discount_cap_used_pct) + '% used' : '',
+    // The value is the projection; the meta keeps to what fits a phone row.
+    const meta = ['So far ' + money(cur, current.so_far),
+      current.discount_cap_used_pct != null ? 'cap ' + Math.round(current.discount_cap_used_pct) + '%' : '',
       missingNote(current)].filter(Boolean).join(' · ');
-    rows.push(rowEl({ title: 'This bill (projected)', meta: meta,
+    rows.push(rowEl({ title: 'This bill · from ' + shortDate(current.period_start), meta: meta,
       trail: valueEl(money(cur, current.projected)), className: 'bill-period-row bill-current' }));
   }
   const last = (body.billed || [])[0];
   if (last) {
     const diff = last.diff_pct != null ? (last.diff_pct > 0 ? '+' : '') + last.diff_pct.toFixed(1) + '%' : '';
-    const meta = [span(last.period_start, last.period_end), 'invoice ' + money(cur, last.billed_total),
-      diff ? 'estimate ' + diff : '', missingNote(last)].filter(Boolean).join(' · ');
-    rows.push(rowEl({ title: 'Last bill (estimate)', meta: meta,
+    const meta = ['Invoice ' + money(cur, last.billed_total), diff, missingNote(last)]
+      .filter(Boolean).join(' · ');
+    rows.push(rowEl({ title: 'Last bill · ' + span(last.period_start, last.period_end), meta: meta,
       trail: valueEl(money(cur, last.estimate_filled)), className: 'bill-period-row bill-last' }));
   }
   rows.push(rowEl({
     title: 'Prices',
-    meta: 'From the invoice of ' + span(source.period_start, source.period_end)
+    meta: 'Invoice of ' + span(source.period_start, source.period_end)
       + ' · ' + source.age_days + ' days old',
     chip: source.stale ? chipEl('Stale', 'attention', 'bill-prices-stale') : null,
     className: 'bill-period-row bill-prices',
