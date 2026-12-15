@@ -48,6 +48,10 @@ _CALLER_SOURCES = (
 # "VERB /path" -> who calls it from outside this repo. Add an entry only for a
 # client that cannot be grepped here; a route nobody calls is deleted instead.
 EXTERNAL_CALLERS = {
+    "POST /api/energy/invoices": (
+        "the bill-filing step outside this repo records each new invoice "
+        "(docs/tariff-model.md); the CLI writes the same ledger directly"
+    ),
     "POST /api/presence/webhooks/{person_id}/{state}": (
         "phone home/away automations configured on the handset (docs/presence.md)"
     ),

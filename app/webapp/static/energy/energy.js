@@ -34,6 +34,7 @@ import { createPoller } from '../poll.js';
 import { createViewState, ViewState, markTabFailure, renderFeedback } from '../view-state.js';
 import { setHeadPart } from '../head-status.js';
 import { rowEl } from '../row.js';
+import { loadBillPeriods } from './bill-periods.js';
 import { sheet } from '../sheet.js';
 import { renderFilterTrigger } from '../filter-trigger.js';
 import { showSettings } from '../tabs.js';
@@ -423,6 +424,23 @@ function rangeLabel(range) {
   return opt ? opt.textContent : range;
 }
 
+// The window's bill in the order the invoice applies its lines.
+function billLinesHtml(summary, sym) {
+  const lines = summary.lines;
+  return '<h3 class="energy-figures-head">Bill</h3><div class="energy-figures-group">'
+    + figureRow('Power', sym + num2(lines.power))
+    + figureRow('Energy', sym + num2(lines.energy))
+    + figureRow('Discount', '−' + sym + num2(lines.discount))
+    + figureRow('Compensation', '−' + sym + num2(lines.compensation))
+    + figureRow('Other charges', sym + num2(lines.other))
+    + figureRow('Electricity tax', sym + num2(lines.electricity_tax))
+    + figureRow('Meter rental', sym + num2(lines.meter_rental))
+    + (lines.one_off ? figureRow('One-off charges', sym + num2(lines.one_off)) : '')
+    + figureRow('VAT', sym + num2(lines.vat))
+    + figureRow('Total', sym + num2(summary.estimated_bill))
+    + '</div>';
+}
+
 // The Money view (one row per tariff period) and the All figures sheet: every
 // figure the old seven-column table and eight-stat strip carried, no longer as
 // a spreadsheet at 390px.
@@ -449,10 +467,15 @@ function renderCost(body) {
     return;
   }
 
+  // The bill estimate is the discounted, taxed bill for the window, priced in
+  // invoice order; Saved is the bill without solar minus the bill with it.
   els.costSummary.innerHTML = summary ? [
     kpiHtml('Bill estimate', sym + num2(summary.estimated_bill)),
     kpiHtml('Without solar', sym + num2(summary.cost_without_solar)),
-    kpiHtml('Saved', sym + num2(totals.savings)),
+    kpiHtml('Saved', sym + num2(summary.savings)),
+    summary.discount_cap_used_pct != null
+      ? kpiHtml('Discount', summary.discount_cap_used_pct > 100
+        ? 'Cap reached' : Math.round(summary.discount_cap_used_pct) + '% of cap') : '',
   ].join('') : '';
 
   // A tariff period per row: its rate, grid kWh and hours on the meta line,
@@ -472,16 +495,15 @@ function renderCost(body) {
   if (summary) {
     blocks.push('<div class="energy-figures-group">'
       + figureRow('Generated', num2(totals.generation_kwh) + ' kWh')
-      + figureRow('Saved', sym + num2(totals.savings))
+      + figureRow('Saved', sym + num2(summary.savings))
       // Surplus-compensation credit already netted into Est. bill; shown so the
       // figure is visible (renders €0.00 when export_eur_kwh is unconfigured).
       + figureRow('Export income', sym + num2(summary.export_credit))
       + figureRow('Total solar benefit', sym + num2(summary.total_solar_benefit))
-      + figureRow('Grid cost', sym + num2(totals.grid_cost))
-      + figureRow('Fixed', sym + num2(summary.fixed_cost))
       + figureRow('Est. bill', sym + num2(summary.estimated_bill))
       + figureRow('Without solar', sym + num2(summary.cost_without_solar))
       + '</div>');
+    if (summary.lines) blocks.push(billLinesHtml(summary, sym));
   }
   periods.concat(totals ? [Object.assign({ label: 'Total', export_credit: summary && summary.export_credit }, totals)] : [])
     .forEach(function (p) {
@@ -501,7 +523,9 @@ function renderCost(body) {
   if (body && body.configured === false) {
     els.costNote.textContent = 'Flat €0.10/kWh estimate — set config/tariff.json for tiered rates.';
   } else if (body) {
-    els.costNote.textContent = (body.tariff_name || 'Tariff') + ' · estimate, all-in prices.';
+    const missing = summary && summary.missing_hours > 0
+      ? ' ' + summary.missing_hours + ' h unmonitored, not counted.' : '';
+    els.costNote.textContent = (body.tariff_name || 'Tariff') + ' · estimate, after discount and taxes.' + missing;
   } else {
     els.costNote.textContent = '';
   }
@@ -519,7 +543,9 @@ async function loadCost(range) {
 
 // Re-read the Money view after an export-rate change, if it is on screen.
 function reloadMoney() {
-  if (state.historyView === 'money' && state.range !== 'live') return loadCost(state.range);
+  if (state.historyView === 'money' && state.range !== 'live') {
+    return Promise.all([loadCost(state.range), loadBillPeriods()]);
+  }
   return Promise.resolve();
 }
 
@@ -604,6 +630,7 @@ function loadHistory() {
     if (state.liveChart) loadLiveHistory();
   } else if (state.historyView === 'money') {
     loadCost(state.range);
+    loadBillPeriods();
   } else if (state.aggChart) {
     loadAggregate(state.range);
   }

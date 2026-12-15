@@ -1,18 +1,81 @@
 # Electricity tariff model
 
-How the Energy tab's **History › Money** view (the cost & savings breakdown) turns monitored energy into money, and how the default per-period prices were derived from a real Spanish PVPC 2.0TD invoice. The code lives in `src/energy/tariff.py`; the rates live in `config/tariff.json` (gitignored; copy `config/tariff.sample.json`).
+How the Energy tab's **History › Money** view turns monitored energy into an estimate of the real electricity bill, discounts and taxes included, and how it stays correct as prices change. The code lives in `src/energy/` — `rate_history.py` (which rates applied on a day), `bill.py` (the bill arithmetic), `billing.py` (windows and billing periods from the history), `invoice_ledger.py` (the local invoice store) and `tariff.py` (periods, calendar, export rates). The rates live in `config/tariff.json` and the invoices in `config/invoices.json`, both gitignored; `config/tariff.sample.json` and `config/invoices.sample.json` show the shapes with synthetic figures.
 
-This is a **household-monitoring estimate**, not a billing-grade meter read. It is good enough to compare periods, track self-consumption value, and size the eventual solar load-balancing automation — but it will not match your utility bill to the cent.
+This is an estimate from household monitoring, not a meter read: the monitored grid import runs a few percent under the utility meter, and PVPC energy is priced hour by hour while the estimate uses each invoice's average. `python -m src.energy.list_bills` prints each recorded invoice beside its estimate, so the gap can be checked locally.
 
 ## What it computes
 
-For each hour in the selected window (Day / Week / Month / Year / All), the model:
+For any window (Day, Week, Month, Year, All, or a billing period) the model:
 
-1. Assigns the hour to a **time-of-use period** from its local date/time (see the 2.0TD calendar below).
-2. Prices the **grid import** for that hour at the period's all-in €/kWh.
-3. Values the **self-consumed PV** — the consumption covered by solar, i.e. `house − grid_import` (≥ 0) — at that same avoided rate. That is the **savings**: the money you did *not* spend because solar covered the load.
+1. Nets each hour's import against its export, as the meter does: an hour bills only the energy it drew beyond what it fed back.
+2. Splits the window at every rate change, so each stretch is priced at the rates in force then.
+3. Prices each stretch line by line, in invoice order (below), rounding every line to the cent.
+4. Counts the hours with no monitoring at all. A missing hour is reported, never priced as zero use.
 
-Per period and in total it reports: consumption, grid-import, solar-covered kWh, generation, export, grid cost €, and savings €. A summary adds the prorated fixed standing charge, an estimated bill, the "without solar" cost (every consumed kWh bought from the grid), and any export credit.
+**Savings are differences of bills.** Self-consumption savings are the bill with every consumed kWh bought from the grid minus the bill with solar but no export credit; export income is that bill minus the real one. The discount cap and the percentage taxes therefore count the way the invoice counts them.
+
+The per-period rows under the headline price each hour at its period's marginal all-in rate (price, electricity tax and VAT, no discount) for comparing periods; the headline and the All figures sheet show the bill.
+
+## The bill, in invoice order
+
+| # | Line | Arithmetic |
+|---|------|------------|
+| 1 | Power | contracted kW × each power term (P1, P3, marketing margin) €/kW·day × days, three lines rounded separately |
+| 2 | Energy | net imported kWh × each period's pre-tax price |
+| 3 | Discount | `pct` of (power + other daily charges), plus `pct` of the energy line × min(1, cap kWh ÷ imported kWh) |
+| 4 | Surplus compensation | net exported kWh × the hour's export rate, capped at the energy line |
+| 5 | Other daily charges | e.g. the social-discount financing, € per day |
+| 6 | Electricity tax | `electricity_tax_pct` of (1 + 2 − 3 − 4 + 5), never below `electricity_tax_eur_kwh` × imported kWh; with no percentage, the per-kWh figure is the whole tax |
+| 7 | Meter rental | € per day |
+| 8 | One-off charges | e.g. a distributor's meter visit; outside the electricity tax, inside VAT; only a recorded invoice knows them |
+| 9 | VAT | `vat_pct` of everything above |
+
+The **discount cap** is the annual kWh cap prorated by the period's days. A billing period that uses less than its cap passes the rest on to the next one; the chain restarts wherever the ledger has a gap.
+
+A synthetic two-day example (`tests/energy/test_bill.py`) with 85 kWh imported, 150 kWh exported, a 42.5 % discount capped at 365 kWh a year, a 5.11 % electricity tax and 21 % VAT works out to power €0.79, energy €12.10, discount €0.47, compensation €9.00, other €0.03, electricity tax €0.18, meter €0.05, VAT €0.77: €4.45.
+
+## Dated rates
+
+`config/tariff.json`'s top-level fields are the rates in force from the start; its `rate_history` list overlays them, each entry effective from a local date and carrying only the fields that changed. A day resolves to the latest entry on or before it, so recording a newer invoice never changes the estimate for an earlier period. The fields an entry may set:
+
+| Field | Meaning |
+|-------|---------|
+| `periods.P1.price_eur_kwh` … | pre-tax, pre-discount energy €/kWh: the period's tolls and charges plus the invoice's average energy cost |
+| `vat_pct` | VAT % |
+| `electricity_tax_pct` | electricity tax as a % of the discounted subtotal |
+| `electricity_tax_eur_kwh` | per-kWh electricity tax, or its floor when a % is set |
+| `fixed.power_term_p1_eur_kw_year` / `_eur_kw_day`, `fixed.power_term_p3_…`, `fixed.marketing_margin_…` | power terms, per kW per year or per day |
+| `fixed.meter_rental_eur_day` | meter rental per day |
+| `other_daily_eur` | other per-day charges |
+| `discount.pct`, `discount.annual_cap_kwh` | the discount and its yearly kWh cap (0 = no cap) |
+
+The contracted power (`fixed.contracted_power_kw`) belongs to the supply, not to a rate: it is read from the top level for every date, and it is also the limit the meter-trip warning watches ([`contracted-power.md`](contracted-power.md)).
+
+Surplus compensation stays in the dated `export_rates` list, which the Export compensation editor in Settings edits (the Money view's Export rate row opens it); each entry may carry 24 hourly overrides. Files with one legacy `export_eur_kwh` scalar still load.
+
+## Recording an invoice
+
+```powershell
+& .\.venv\Scripts\python.exe -m src.energy.invoice_ledger add invoice.json   # or - for stdin
+```
+
+`POST /api/energy/invoices` takes the same JSON body, for the step that files a bill.
+
+An invoice names its two meter-reading dates (`period_start`, `period_end`: billing runs from the day after the first through the day of the second), `issued`, `billed_kwh`, `surplus_kwh`, `total_eur`, an optional `one_off_eur`, and `rates` — a `rate_history` entry's fields plus `export_eur_kwh`. Recording it validates everything first, then appends the invoice to the ledger and writes its rates as a `rate_history` entry (and an `export_rates` entry) effective from its first billed day. Re-recording the same id replaces it. The prices to enter:
+
+- `periods.Pn.price_eur_kwh` = the period's toll-and-charge price + the invoice's energy cost ÷ its billed kWh;
+- `export_eur_kwh` = the compensation amount ÷ the compensated kWh.
+
+## Billing periods
+
+`GET /api/energy/bill` answers with:
+
+- `prices_from` — the newest invoice, its age in days, and `stale` once it is more than 45 days old;
+- `billed` — the last three billed periods, each estimated from monitored energy beside the invoice's real total (`diff_pct` compares the estimate filled for missing hours);
+- `current` — the running period, starting where the newest invoice ends and as long as it was: the bill so far, a projection with each stretch's energy scaled to its whole span, and the discount cap use. It is always an estimate.
+
+The Money view shows the running bill, the last bill beside its invoice, and the invoice its prices come from, flagged **Stale** after 45 days. Its headline is the window's discounted bill, with how much of the window's discount cap the import used.
 
 ## The 2.0TD time-of-use calendar
 
@@ -24,66 +87,12 @@ Peninsular Spain, local time. Weekends and configured holidays are entirely vall
 | **P2 llano** (Standard) | 08:00–10:00, 14:00–18:00, 22:00–24:00 | — |
 | **P3 valle** (Off-peak) | 00:00–08:00 | all hours |
 
-Set `"calendar": "2.0TD"` to use this. Any other value (e.g. `"flat"`) treats the first configured period as a single round-the-clock rate.
-
-## All-in price of a kWh
-
-Each period's `price_eur_kwh` in the config is **pre-tax**: the energy commodity + access tolls + system charges. The app then adds the per-kWh electricity tax and VAT:
-
-```
-all_in[P] = (price_eur_kwh[P] + electricity_tax_eur_kwh) × (1 + vat_pct / 100)
-```
-
-Grid energy costs `all_in[P]` per kWh; a self-consumed PV kWh saves exactly the same (you avoid the commodity, the tolls/charges, the electricity tax, and the VAT on all of it).
-
-## Deriving the default prices from the invoice
-
-The committed defaults were derived from the Energía XXI / Endesa **PVPC 2.0TD** invoice for 19 Apr–19 May 2026 (446.084 kWh over 30 days). The bill's "DESGLOSE" splits the variable term into per-period regulated **tolls + charges** plus a single lumped **energy commodity** cost:
-
-| Component | Value |
-|-----------|-------|
-| Energy commodity ("Costes de la energía") | €45.44 for 446.084 kWh |
-| P1 tolls + charges | €0.097553 /kWh |
-| P2 tolls + charges | €0.029267 /kWh |
-| P3 tolls + charges | €0.003292 /kWh |
-| Electricity tax (impuesto especial) | €1.00 /MWh = €0.001 /kWh |
-| VAT (IVA) | 10 % |
-
-**PVPC is hourly-indexed**, so the bill cannot give a clean per-period commodity price — it is one lump sum. We approximate it as a flat average:
-
-```
-commodity ≈ 45.44 / 446.084 = 0.101863 €/kWh
-```
-
-and add each period's regulated toll+charge to get the pre-tax `price_eur_kwh`:
-
-| Period | commodity + toll/charge = pre-tax | all-in (×1.001 tax, ×1.10 VAT) |
-|--------|-----------------------------------|--------------------------------|
-| P1 | 0.101863 + 0.097553 = **0.199416** | ≈ **0.2205** |
-| P2 | 0.101863 + 0.029267 = **0.131130** | ≈ **0.1453** |
-| P3 | 0.101863 + 0.003292 = **0.105155** | ≈ **0.1168** |
-
-The flat-commodity approximation is the main source of inaccuracy: in reality the commodity is higher during P1 hours and lower during P3, so this *understates* the P1/P3 spread. Refine the per-period prices in `config/tariff.json` whenever a new invoice arrives.
-
-## Bono social
-
-The invoice carries a 42.5 % bono-social discount on the energy term of the bonified consumption tranche. The defaults above are **gross** (no bono social) — i.e. the honest "value of solar": what a kWh would cost at the undiscounted regulated price. If you would rather see savings net of your bono-social discount, lower the per-period `price_eur_kwh` accordingly. The model deliberately does **not** implement the bono-social tranche cap — that is billing-engine territory, out of scope for a monitoring estimate.
-
-## Fixed standing charge
-
-`daily_fixed = contracted_power_kw × (power_term_p1 + power_term_p3 + marketing_margin) / 365 + meter_rental_eur_day`
-
-prorated by the window's day count and grossed up by VAT. It feeds the summary's "Fixed" and "Estimated bill" figures only — it is not part of the per-kWh savings (you pay the standing charge whether or not solar covers your load).
-
-`contracted_power_kw` is also the limit the meter-trip warning compares live import against, so one value serves both; edit it in Settings › Energy › Contracted power ([`docs/contracted-power.md`](contracted-power.md)).
-
-## Export income (surplus compensation)
-
-Export credit is priced hour by hour: `hourly export kWh × the latest export_rates entry effective on or before that local date`. The Export compensation editor in Settings (the Money view's Export rate row opens it) can add, edit, and delete dated rates. Each entry may also carry 24 hourly overrides (00–23); a blank hour falls back to that entry's default. The Money view plots grid cost, avoided-import savings, and export income; its All figures sheet shows their totals and total solar benefit, and each period's rate, kWh and euros. Use the rate your surplus-compensation product pays; with no compensation contracted, enter `0.0`. Existing files with one `export_eur_kwh` scalar remain readable and that legacy value applies to all dates until the first UI save migrates it to the dated list.
+Set `"calendar": "2.0TD"` to use this. Any other value (e.g. `"flat"`) treats the first configured period as a single round-the-clock rate. With no `config/tariff.json` the view falls back to a flat €0.10/kWh estimate and says so.
 
 ## Limitations
 
-- Flat-average commodity price (see above) — replace per-invoice for accuracy.
-- Holidays must be listed manually in `config/tariff.json` (`holidays: ["YYYY-MM-DD", …]`); unlisted national/local holidays are billed as their weekday period instead of valle.
-- Long windows (Year, All) only fill as the local history DB accrues data — see the data-retention note in [energy-history.md](energy-history.md).
-- Export rates are user-entered rather than downloaded from PVPC/ESIOS; the real schemes' banking/expiry rules (monthly netting cap on PVPC, multi-year rollover on a monedero virtual) are not modelled, and no running monedero balance is persisted.
+- Each invoice's energy cost is spread as one average over its periods; the market actually charges more in P1 hours and less in P3.
+- An unbilled period is priced at the newest invoice's rates until the next invoice is recorded.
+- Holidays must be listed in `config/tariff.json` (`holidays: ["YYYY-MM-DD", …]`); an unlisted holiday is priced as its weekday periods.
+- The discount carry-over follows the invoices seen so far (unused cap passes to the next period); a yearly reset of that carry is not modelled.
+- Long windows (Year, All) only fill as the history database accrues data — see [energy-history.md](energy-history.md).

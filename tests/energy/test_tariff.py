@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from src.energy import tariff as T
+from src.energy.rate_history import parse_rate_history
 
 
 # --------------------------------------------------------------- load_tariff
@@ -139,7 +140,7 @@ def test_cost_breakdown_prices_export_per_hour_at_effective_rate() -> None:
 
     out = T.cost_breakdown(buckets, tariff)
 
-    assert out["summary"]["export_credit"] == 0.50
+    assert out["totals"]["export_credit"] == 0.50
     assert [point["export_credit"] for point in out["money_series"]] == [0.1, 0.4]
 
 
@@ -214,7 +215,7 @@ def test_cost_breakdown_flat_hand_computed() -> None:
         {"hour_start": 1_700_003_600, "house_wh": 1000, "import_wh": 400,
          "export_wh": 100, "pv_wh": 800},
     ]
-    out = T.cost_breakdown(buckets, flat, days=0.0)
+    out = T.cost_breakdown(buckets, flat)
 
     totals = out["totals"]
     assert totals["consumption_kwh"] == 3.0   # 2.0 + 1.0
@@ -224,12 +225,7 @@ def test_cost_breakdown_flat_hand_computed() -> None:
     assert totals["export_kwh"] == 0.1
     assert totals["grid_cost"] == 0.19        # 1.9 * 0.10
     assert totals["savings"] == 0.11          # 1.1 * 0.10
-
-    summary = out["summary"]
-    assert summary["cost_without_solar"] == 0.30  # grid_cost + savings
-    assert summary["fixed_cost"] == 0.0           # flat fallback has no fixed terms
-    assert summary["export_credit"] == 0.0        # flat export_eur_kwh = 0
-    assert summary["estimated_bill"] == 0.19      # grid_cost + fixed - credit
+    assert totals["export_credit"] == 0.0     # the flat fallback pays nothing for export
 
 
 def test_cost_breakdown_solar_never_negative() -> None:
@@ -261,16 +257,20 @@ def _tariff_config() -> dict:
 def _two_0td(holidays=None, export_rates=None) -> T.Tariff:
     """Build a 2.0TD tariff in-memory (avoids depending on a config file)."""
     periods = {
-        "P1": T.Period("P1", "Peak", 0.20),
-        "P2": T.Period("P2", "Standard", 0.13),
-        "P3": T.Period("P3", "Off-peak", 0.11),
+        "P1": T.Period("P1", "Peak"),
+        "P2": T.Period("P2", "Standard"),
+        "P3": T.Period("P3", "Off-peak"),
     }
     return T.Tariff(
         currency="EUR",
         name="Test 2.0TD",
         calendar="2.0TD",
-        vat_pct=10.0,
-        electricity_tax_eur_kwh=0.001,
+        rate_history=parse_rate_history({
+            "vat_pct": 10.0,
+            "electricity_tax_eur_kwh": 0.001,
+            "periods": {"P1": {"price_eur_kwh": 0.20}, "P2": {"price_eur_kwh": 0.13},
+                        "P3": {"price_eur_kwh": 0.11}},
+        }),
         export_rates=list(export_rates or []),
         periods=periods,
         period_order=["P1", "P2", "P3"],

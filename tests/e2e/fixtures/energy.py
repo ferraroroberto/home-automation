@@ -51,6 +51,22 @@ def _default_today() -> Dict:
     }
 
 
+def _default_bill() -> Dict:
+    """A synthetic billing estimate whose prices are past the 45-day stale limit."""
+    return {
+        "currency": "EUR", "configured": True,
+        "prices_from": {"id": "2026-03-02_2026-04-01", "period_start": "2026-03-02",
+                        "period_end": "2026-04-01", "issued": "2026-04-05",
+                        "age_days": 60, "stale": True},
+        "current": {"period_start": "2026-04-01", "period_end": "2026-05-01", "so_far": 21.5,
+                    "projected": 43.1, "discount_cap_used_pct": 80.0, "missing_hours": 3,
+                    "expected_hours": 360, "estimate": True},
+        "billed": [{"id": "2026-03-02_2026-04-01", "period_start": "2026-03-02",
+                    "period_end": "2026-04-01", "billed_total": 40.0, "estimate": 39.0,
+                    "estimate_filled": 39.2, "diff_pct": -2.0, "missing_hours": 0}],
+    }
+
+
 def _default_cost() -> Dict:
     return {
         "currency": "EUR", "tariff_name": "Test 2.0TD", "calendar": "2.0TD",
@@ -72,7 +88,12 @@ def _default_cost() -> Dict:
         "totals": {"consumption_kwh": 4.5, "grid_kwh": 2.4, "solar_kwh": 2.1,
                    "generation_kwh": 2.5, "export_kwh": 0.3, "grid_cost": 0.35, "savings": 0.37},
         "summary": {"fixed_cost": 0.58, "export_credit": 0.0, "total_solar_benefit": 0.37,
-                    "cost_without_solar": 0.72, "estimated_bill": 0.93, "days": 1.0},
+                    "savings": 0.37, "cost_without_solar": 0.72, "estimated_bill": 0.93,
+                    "days": 1.0, "discount_cap_kwh": 4.35, "discount_cap_used_pct": 55.2,
+                    "missing_hours": 0, "expected_hours": 24,
+                    "lines": {"power": 0.42, "energy": 0.40, "compensation": 0.02,
+                              "discount": 0.1, "other": 0.01, "electricity_tax": 0.04,
+                              "meter_rental": 0.03, "vat": 0.15}},
         "money_series": [
             {"label": "10:00", "hour_start": 1_718_788_400,
              "grid_cost": 0.08, "savings": 0.04, "export_credit": 0.02},
@@ -345,6 +366,7 @@ def mock_energy(page: Page) -> Callable[..., None]:
             today_gap_hours,
         )
         _json_route(page, "**/api/energy/cost*", cost if cost is not None else _default_cost())
+        _json_route(page, "**/api/energy/bill", _default_bill())
         _route_export_rates(page)
         pv = _route_pv_system(page, pv_arrays)
         _route_boost_coordinator(page, boost_coord)

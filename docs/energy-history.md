@@ -100,7 +100,9 @@ the forecast overlay is projected, and the day's kWh figures stay as measured.
   rolling data-only windows; `total` is all retained history), and
   `GET /api/energy/cost?range=day|week|month|year|total` (tiered cost & savings
   breakdown over the same windows — per-period consumption/grid/solar/cost/savings
-  plus a fixed-cost + estimated-bill summary; see *Electricity tariff* below).
+  plus the window priced as a bill; see *Electricity tariff* below), and
+  `GET /api/energy/bill` (the running billing period and the last billed ones
+  against their invoices).
 - **Cadence/retention knobs** (`.env`, all optional):
 
 | Key | Default | Meaning |
@@ -126,8 +128,10 @@ a per-machine tariff file:
 - **Config:** `config/tariff.json` (gitignored) — copy `config/tariff.sample.json`
   and fill in your rates from your electricity invoice. Each period's
   `price_eur_kwh` is **pre-tax** (energy commodity + access tolls + system
-  charges); the app adds `electricity_tax_eur_kwh` and `vat_pct` on top, so the
-  all-in price of a kWh is `(price + electricity_tax) × (1 + vat_pct/100)`.
+  charges); the electricity tax (a percentage or per kWh), the discount and VAT
+  are applied on top, in invoice order. Every rate can change over time:
+  recording an invoice (`python -m src.energy.invoice_ledger add`) adds the
+  rates it states from its first billed day.
 - **Calendar:** `"2.0TD"` applies the Spanish 2.0TD time-of-use bands (P1 punta,
   P2 llano, P3 valle, weekends/holidays all-valle); any other value treats the
   first period as a single flat rate. Optional `holidays` (a list of
@@ -135,9 +139,9 @@ a per-machine tariff file:
 - **Fallback:** with no `config/tariff.json`, the breakdown still renders at a
   flat **€0.10/kWh** estimate (`configured: false`) — clearly labelled in the UI.
 - **What it computes:** per-period consumption / grid-import / solar-covered kWh,
-  grid cost €, and savings € (avoided cost of self-consumed PV), plus a summary
-  with the prorated fixed standing charge, an estimated bill, and the "without
-  solar" cost. Export is credited per hour using the latest dated `export_rates`
+  grid cost €, and savings € (avoided cost of self-consumed PV), plus the window
+  priced as a bill — power, energy, discount, compensation, taxes — the
+  "without solar" bill, and the savings as the difference. Export is credited per hour using the latest dated `export_rates`
   entry effective at that time, surfaced with grid cost and avoided cost in the
   **Money** view, and already netted into the estimated bill. Dated rates can
   be added, edited, or deleted in **Settings › Export compensation** (Money's
@@ -147,9 +151,8 @@ a per-machine tariff file:
   `export_eur_kwh` files still load. The matching **Energy** view shows
   production, consumption, solar consumed, grid imported, and solar exported.
 
-How the period prices and the model are derived from a real PVPC 2.0TD invoice —
-including the PVPC hourly-market approximation and the bono-social handling — is
-documented in [`tariff-model.md`](tariff-model.md).
+The bill arithmetic, the dated rates, the invoice ledger and the billing
+periods are documented in [`tariff-model.md`](tariff-model.md).
 
 > **Data-retention caveat.** The breakdown is computed from the local history DB,
 > so the **Year** and **All** windows only fill in as the sampler accrues

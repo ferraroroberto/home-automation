@@ -1,0 +1,43 @@
+{
+  "_doc": "Local ledger of electricity invoices (copy to config/invoices.json, gitignored; real invoice figures never belong in the repo). Record one with: python -m src.energy.invoice_ledger add <invoice.json>, which also writes its rates into config/tariff.json's rate_history. period_start/period_end are the two meter-reading dates the invoice prints. See docs/tariff-model.md. The entry below is synthetic.",
+  "invoices": [
+    {
+      "id": "2026-03-01_2026-03-03",
+      "period_start": "2026-03-01",
+      "period_end": "2026-03-03",
+      "billed_kwh": 85.0,
+      "surplus_kwh": 150.0,
+      "total_eur": 4.45,
+      "one_off_eur": 0.0,
+      "issued": "2026-03-06",
+      "rates": {
+        "periods": {
+          "P1": {
+            "price_eur_kwh": 0.2
+          },
+          "P2": {
+            "price_eur_kwh": 0.14
+          },
+          "P3": {
+            "price_eur_kwh": 0.1
+          }
+        },
+        "vat_pct": 21,
+        "electricity_tax_pct": 5.11269632,
+        "electricity_tax_eur_kwh": 0.001,
+        "fixed": {
+          "power_term_p1_eur_kw_day": 0.075,
+          "power_term_p3_eur_kw_day": 0.002,
+          "marketing_margin_eur_kw_day": 0.0085,
+          "meter_rental_eur_day": 0.0266
+        },
+        "other_daily_eur": 0.012742,
+        "discount": {
+          "pct": 42.5,
+          "annual_cap_kwh": 365
+        },
+        "export_eur_kwh": 0.06
+      }
+    }
+  ]
+}
