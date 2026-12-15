@@ -611,7 +611,7 @@ async def get_sun_overlay(date_: Optional[str] = Query(None, alias="date")) -> D
 
     Always 200 for a valid, non-future date within Open-Meteo's irradiance
     lookback. A day with no rollup history is an *empty* overlay
-    (``points: []``), not an error — the store keeps 400 days of hourly rollups
+    (``points: []``), not an error — the store keeps about three years of hourly rollups
     but the app has not been running for all of them.
     """
     today = datetime.now().date()

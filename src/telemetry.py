@@ -15,7 +15,7 @@ runtime-data root (``<root>/home-automation/telemetry.sqlite3`` — see
   ``logs/*.jsonl`` trail and the otherwise-ephemeral RISCO event feed.
 * ``rollup_hourly`` — one row per completed ``(hour, domain, entity, metric)``,
   folded out of ``readings`` before the short raw window prunes them and kept
-  long (default ~400 days). Raw stays the live view; rollups are the history.
+  long (default ~3 years). Raw stays the live view; rollups are the history.
 
 **Asleep is not zero.** A metric with no real numeric reading stores
 ``value_num = NULL`` (never 0), mirroring the convention in
@@ -75,6 +75,7 @@ from dotenv import load_dotenv
 
 from src._env import _env_int
 from src._sqlite import connect as _sqlite_connect
+from src.energy import measurement_archive
 from src.runtime_data import runtime_db_path
 
 logger = logging.getLogger("telemetry")
@@ -108,12 +109,13 @@ class TelemetryConfig:
     """Retention knobs, loaded from ``.env`` (all optional).
 
     Raw ``readings`` are kept for a short, bounded window; discrete ``events``
-    are far rarer and human-meaningful, so they are kept much longer.
+    are far rarer and human-meaningful, so they are kept much longer. Three
+    years lets one winter be compared with the two before it.
     """
 
     readings_retention_days: int = 7
-    events_retention_days: int = 400
-    rollup_retention_days: int = 400
+    events_retention_days: int = 1100
+    rollup_retention_days: int = 1100
     sample_interval_s: int = 300
 
     @property
@@ -147,8 +149,8 @@ def load_telemetry_config() -> TelemetryConfig:
     load_dotenv(override=True)
     return TelemetryConfig(
         readings_retention_days=max(1, _env_int("TELEMETRY_READINGS_RETENTION_DAYS", 7)),
-        events_retention_days=max(1, _env_int("TELEMETRY_EVENTS_RETENTION_DAYS", 400)),
-        rollup_retention_days=max(1, _env_int("TELEMETRY_ROLLUP_RETENTION_DAYS", 400)),
+        events_retention_days=max(1, _env_int("TELEMETRY_EVENTS_RETENTION_DAYS", 1100)),
+        rollup_retention_days=max(1, _env_int("TELEMETRY_ROLLUP_RETENTION_DAYS", 1100)),
         # The sampler's own knob, read here so coverage is judged against the
         # cadence that actually produced the rows (see `max_gap_seconds`).
         sample_interval_s=max(30, _env_int("TELEMETRY_SAMPLE_INTERVAL_S", 300)),
@@ -221,12 +223,12 @@ def init_db(path: Optional[Path] = None) -> None:
             --
             -- No secondary index on (domain, entity_id, metric): nothing reads
             -- this table yet, and measured against a real 168-hour fold of the
-            -- live store one would cost 54 bytes/row on top of 78 — 31 MB of
-            -- the 400-day steady state, to serve no query. A reader that wants
+            -- live store one would cost 54 bytes/row on top of 78 — 150 MB of
+            -- a three-year store, to serve no query. A reader that wants
             -- entity-first lookups adds it here as one more `CREATE INDEX IF
             -- NOT EXISTS`; this function is idempotent and runs on every boot,
-            -- so it builds itself on the next restart. Measured steady state as
-            -- shipped: 78 bytes/row, ~108 KB/day, ~43 MB at 400 days.
+            -- so it builds itself on the next restart. Measured size of a
+            -- three-year store: docs/activity-usage-logs.md.
             CREATE TABLE IF NOT EXISTS rollup_hourly (
                 hour_start  INTEGER NOT NULL,
                 domain      TEXT    NOT NULL,
@@ -473,6 +475,15 @@ def read_readings(
     ]
 
 
+def newest_reading_ts(domain: str, path: Optional[Path] = None) -> Optional[int]:
+    """When the domain's newest reading was stored, ``None`` when it has none."""
+    with _connect(path) as conn:
+        newest = conn.execute(
+            "SELECT MAX(ts) FROM readings WHERE domain = ?", (domain,)
+        ).fetchone()[0]
+    return None if newest is None else int(newest)
+
+
 # --------------------------------------------------------------- rollups
 def _aggregate_series_hour(
     rows: List[sqlite3.Row], hour_start: int, max_gap: int
@@ -533,6 +544,20 @@ def _aggregate_series_hour(
 
 
 # --------------------------------------------------------------- retention
+def _prune(conn: sqlite3.Connection, cfg: TelemetryConfig, now: int, folder: Path) -> None:
+    """Save the finished days in full, then delete what is past its window."""
+    source = measurement_archive.READINGS
+    saved_before = measurement_archive.archive_days(conn, source, folder, now)
+    conn.execute(
+        f"DELETE FROM readings WHERE ts < ? AND (ts < ? OR NOT ({source.where()}))",
+        (now - cfg.readings_retention_seconds, saved_before, *source.domains),
+    )
+    conn.execute("DELETE FROM events WHERE ts < ?", (now - cfg.events_retention_seconds,))
+    conn.execute(
+        "DELETE FROM rollup_hourly WHERE hour_start < ?", (now - cfg.rollup_retention_seconds,)
+    )
+
+
 def compact_and_prune(
     config: Optional[TelemetryConfig] = None,
     now: Optional[int] = None,
@@ -542,9 +567,12 @@ def compact_and_prune(
 
     Ordering is the whole point: every completed hour is
     aggregated **before** any raw row is deleted, so the short raw window stops
-    being the limit of what the house remembers. Raw ``readings`` are then
-    pruned on their short window, ``events`` on their long one, and the
-    rollups on their own (default ~400 days, matching ``events``).
+    being the limit of what the house remembers. The AC and circuit readings
+    are also saved in full, one file per day
+    (:mod:`src.energy.measurement_archive`), and a row of theirs is pruned only once
+    its day is on disk. Raw ``readings`` are then pruned on their short window,
+    ``events`` on their long one, and the rollups on their own (the same three
+    years as ``events``).
 
     Only hours strictly before the current one are rolled up — the in-progress
     hour is still filling, and a rollup written from a third of it would be
@@ -605,19 +633,10 @@ def compact_and_prune(
                 )
                 rolled += 1
             hour += _HOUR
+        # Release the write lock before the files are compressed and read back.
+        conn.commit()
 
-        conn.execute(
-            "DELETE FROM readings WHERE ts < ?",
-            (current - cfg.readings_retention_seconds,),
-        )
-        conn.execute(
-            "DELETE FROM events WHERE ts < ?",
-            (current - cfg.events_retention_seconds,),
-        )
-        conn.execute(
-            "DELETE FROM rollup_hourly WHERE hour_start < ?",
-            (current - cfg.rollup_retention_seconds,),
-        )
+        _prune(conn, cfg, current, measurement_archive.archive_dir(path or DEFAULT_DB_PATH))
         conn.commit()
 
     if rolled:

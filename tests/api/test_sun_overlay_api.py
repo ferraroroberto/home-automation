@@ -148,7 +148,7 @@ def test_a_short_coverage_hour_is_reported_as_excluded_not_plotted(
 def test_a_day_with_no_history_is_an_empty_overlay_not_an_error(
     client: TestClient, _stub_sources
 ) -> None:
-    """400 days of retention, but the app has not been running for all of them."""
+    """Years of retention, but the app has not been running for all of them."""
     modelled = _modelled_wh(700.0)
     _stub_sources["expected"] = [
         {"hour": h, "wh": modelled if 9 <= h <= 15 else 0.0} for h in range(24)

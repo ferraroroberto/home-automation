@@ -236,7 +236,7 @@ absent hour reads as an absent hour. Hours with no meaningful modelled
 irradiance (night, deep twilight) are simply not plotted: nothing is wrong with
 them, and dividing by a near-zero denominator would swamp the curve.
 
-**Reach.** Hourly rollups are retained 400 days, but Open-Meteo's `past_days`
+**Reach.** Hourly rollups are retained about three years, but Open-Meteo's `past_days`
 tops out around 92; a date beyond that returns `{ "available": false, "reason":
 "too_old" }`. A date within reach that predates the app's own history is an
 *empty* overlay, not an error.

@@ -110,8 +110,8 @@ the forecast overlay is projected, and the day's kWh figures stay as measured.
 | `ENERGY_SAMPLER_ENABLED` | `true` | Master switch. `false`/`0` serves live + existing history but persists nothing (used by the e2e suite and dev runs so they don't poll FusionSolar). |
 | `ENERGY_PERSIST_INTERVAL_S` | `60` | Seconds between persisted samples. For a 5-minute cloud source (FusionSolar) the data simply won't change faster than the source. |
 | `ENERGY_COMPACT_INTERVAL_S` | `3600` | How often completed hours are folded into rollups and old raw data pruned. |
-| `ENERGY_RAW_RETENTION_DAYS` | `7` | How long raw per-sample rows are kept (feeds the live chart). |
-| `ENERGY_HOURLY_RETENTION_DAYS` | `400` | How long hourly rollups are kept (daily/monthly views group from these). |
+| `ENERGY_RAW_RETENTION_DAYS` | `7` | How long raw per-sample rows are kept in the database (feeds the live chart). Each finished day is first saved in full to its own file ([`activity-usage-logs.md`](activity-usage-logs.md)). |
+| `ENERGY_HOURLY_RETENTION_DAYS` | `1100` | How long hourly rollups are kept (daily/monthly views group from these). |
 
 The live display refreshes every ~5 s while the Energy tab is open and every
 30 s otherwise; that cadence is a frontend constant (it never persists faster
@@ -156,8 +156,8 @@ periods are documented in [`tariff-model.md`](tariff-model.md).
 
 > **Data-retention caveat.** The breakdown is computed from the local history DB,
 > so the **Year** and **All** windows only fill in as the sampler accrues
-> data (hourly rollups are kept `ENERGY_HOURLY_RETENTION_DAYS`, default ~400
-> days). A freshly-started instance shows mostly empty long windows until history
+> data (hourly rollups are kept `ENERGY_HOURLY_RETENTION_DAYS`, default ~3
+> years). A freshly-started instance shows mostly empty long windows until history
 > builds up — this is an estimate from monitored data, not your utility's meter.
 > While history is younger than a window's nominal length (e.g. a few weeks old,
 > vs. `month`'s 30 days or `year`'s 365), that window's fixed standing charge is

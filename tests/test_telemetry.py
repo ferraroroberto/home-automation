@@ -381,8 +381,8 @@ def test_rollup_retention_prunes_rollups_on_their_own_window(tmp_path: Path) -> 
 def test_rollup_retention_defaults_to_the_events_window(tmp_path: Path) -> None:
     """The .env knob's default (#739): rollups are kept as long as events."""
     cfg = T.TelemetryConfig()
-    assert cfg.rollup_retention_days == 400 == cfg.events_retention_days
-    assert cfg.rollup_retention_seconds == 400 * 24 * _H
+    assert cfg.rollup_retention_days == 1100 == cfg.events_retention_days
+    assert cfg.rollup_retention_seconds == 1100 * 24 * _H
     # Coverage is judged against the sampler's cadence, not a fixed constant.
     assert cfg.max_gap_seconds == 2 * cfg.sample_interval_s == 600
 

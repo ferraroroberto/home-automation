@@ -1282,6 +1282,8 @@ surfaces:
         via: the Security group
       - to: settings.data-structure
         via: the Data structure group
+      - to: settings.data-freshness
+        via: Measurements saved
       - to: shared.activity-dialog
         via: Activity log
   - id: shared.security
@@ -1517,6 +1519,21 @@ surfaces:
     links:
       - to: settings.data-structure-sheet
         via: a database row
+  - id: settings.data-freshness
+    area: settings
+    title: Measurements saved row
+    root: data-surface
+    reach:
+      - Settings › Diagnostics
+    holds:
+      - how long ago the AC, circuit and energy samples were last recorded, and the last day saved in full
+    does:
+      - only reads, each time Settings opens, never on a poll
+    states:
+      - Checking… while the answer is awaited
+      - Stopped, in the attention tone, naming what is no longer saved
+      - Unknown, in the attention tone, when a store could not be read or has no daily file yet
+    why: detail that was never saved cannot be recovered, so a silent stop has to be visible
   - id: settings.data-structure-sheet
     area: settings
     title: Data structure sheet

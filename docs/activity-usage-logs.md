@@ -15,17 +15,27 @@ The store lives at `webapp/telemetry.sqlite3` (gitignored, per-machine runtime, 
 | `TELEMETRY_SAMPLER_ENABLED` | `true` | Master switch for the reading sampler. `false`/`0` serves events + existing readings but captures no new readings (used by the e2e suite and dev runs). |
 | `TELEMETRY_SAMPLE_INTERVAL_S` | `300` | Seconds between reading snapshots. |
 | `TELEMETRY_SAMPLE_HVAC` / `_PLUGS` / `_UPS` / `_LIGHTS` / `_CIRCUITS` | `true` | Per-domain gates — turn a flaky/slow domain off without disabling the rest. `_CIRCUITS` samples per-channel power from the Athom CT clamps, keyed `"<meter_id>:<channel>"`. Presence has no reading collector — it is captured as events only. |
-| `TELEMETRY_READINGS_RETENTION_DAYS` | `7` | How long **raw** device readings are kept. Short by design — the history behind them lives in the hourly rollups below. |
-| `TELEMETRY_EVENTS_RETENTION_DAYS` | `400` | How long discrete events are kept — far longer than readings, since events are rare and human-meaningful. |
-| `TELEMETRY_ROLLUP_RETENTION_DAYS` | `400` | How long hourly reading rollups are kept, matching the events window. |
+| `TELEMETRY_READINGS_RETENTION_DAYS` | `7` | How long **raw** device readings are kept in the database. Short by design — the history behind them lives in the hourly rollups and the daily files below. |
+| `TELEMETRY_EVENTS_RETENTION_DAYS` | `1100` | How long discrete events are kept — far longer than readings, since events are rare and human-meaningful. |
+| `TELEMETRY_ROLLUP_RETENTION_DAYS` | `1100` | How long hourly reading rollups are kept, matching the events window. |
 
-**Hourly rollups.** Raw readings are kept for a week, but they are not the limit of what the house remembers: before each prune, every *completed* hour is folded into a `rollup_hourly` row per `(hour, domain, entity, metric)` carrying the hour's `avg`/`min`/`max` and kept ~400 days. Raw stays the live view; the rollups are the history. Three things the aggregation is deliberate about:
+**Hourly rollups.** Raw readings are kept for a week, but they are not the limit of what the house remembers: before each prune, every *completed* hour is folded into a `rollup_hourly` row per `(hour, domain, entity, metric)` carrying the hour's `avg`/`min`/`max` and kept ~3 years. Raw stays the live view; the rollups are the history. Three things the aggregation is deliberate about:
 
 - **Asleep is still not zero.** An hour whose series never produced a number stores `NULL` averages, never `0`.
 - **Coverage, not just counts.** Each row records `covered_s` — how much of the hour its aggregate actually rests on — so a dead sampler is distinguishable from an idle device. Below 75% the hour is an *under-measurement*, not a low reading. Measured over a real 168-hour fold of the live store, 93% of series-hours land at ≥0.9 coverage, and the flagged ones are genuinely short (mostly Elgato lamps, which leave the LAN when switched off at the wall).
 - **Categorical metrics are decided, not averaged.** `operation_mode`, `fan_speed`, `switch_on` and `status` have no mean, so a rollup records the hour's **last** value plus how many times it changed (`txt_changes`) — one integer that keeps a settled hour distinguishable from a thrashing one.
 
-Cost, measured rather than estimated: ~78 bytes/row, ~108 KB/day, ~43 MB at the 400-day steady state — against 18.3 MB for a single week of raw. The store is write-side only for now; nothing reads the rollups yet.
+Cost, measured rather than estimated: about 2,600 rows a day. A copy of the live store filled to 1,100 days holds 2.9 million rollup rows and 126,000 events in 310 MB. On that copy the Activity log reads in under 60 ms and the longest Energy window in under 100 ms, and the hourly fold takes 0.1 s. The store is write-side only for now; nothing reads the rollups yet.
+
+**Daily files: AC, circuits and energy in full detail.** An hourly rollup cannot say how many minutes a unit ran, which is what comparing two AC plans or fitting the house's heat model needs. So `src/energy/measurement_archive.py` writes every finished UTC day of the `hvac` and `circuit` readings, and of the energy samples, to `measurements/<year>/<date>-readings.csv.xz` and `<date>-energy.csv.xz` beside the database, during the same hourly compaction.
+
+- **Nothing is pruned before it is saved.** A day's raw rows leave the database only once its file has been written and read back. A failed write is logged, keeps the rows, and is retried an hour later.
+- **A day is written 24 hours after it ends**, because the energy sampler replays the current local day after a restart. A written file is never touched again.
+- **Why files and not a longer raw window:** the compaction scans the raw table, and each nightly backup copies the whole database, so a year of raw rows would slow both. A finished file is copied once. The suffix is `.xz` because that backup skips `*.gz`.
+- **Cost, measured on the live store:** about 21,600 readings and 1,600 energy samples a day, 75 KB together, so about 27 MB a year. There is no retention limit.
+- **Reading them:** `measurement_archive.read_day(path)`, or `pandas.read_csv(path)`, which opens `.xz` directly. `ts` is epoch seconds and an absent value is an empty cell, never `0`.
+
+**Settings › Diagnostics › Measurements saved** (`GET /api/measurements/freshness`, read only when Settings opens) shows how long ago the samples were last recorded and the last day saved. It reads **Stopped** when a source has no sample for 30 minutes or its files fall behind, and **Unknown** when a store cannot be read or has no daily file yet.
 
 > **Extensible by design:** the `readings`/`events` tables are narrow (one row per observation/event) with a JSON sidecar column, so a new device type or field becomes new *rows*, never an `ALTER TABLE`. A new domain just needs a small pure adapter in `src/telemetry_adapters.py` (mapping its reading object → rows) wired into the sampler.
 
