@@ -70,7 +70,7 @@ export function renderBillPeriods(body) {
     const meta = ['So far ' + money(cur, current.so_far),
       capNote(current.discount_cap_used_pct),
       missingNote(current)].filter(Boolean).join(' · ');
-    rows.push(rowEl({ title: 'This bill · from ' + shortDate(current.period_start), meta: meta,
+    rows.push(rowEl({ title: 'Projected bill · from ' + shortDate(current.period_start), meta: meta,
       trail: valueEl(money(cur, current.projected)), className: 'bill-period-row bill-current' }));
   }
   const last = (body.billed || [])[0];
