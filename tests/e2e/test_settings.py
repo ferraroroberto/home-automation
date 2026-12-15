@@ -12,7 +12,6 @@ control.
 from __future__ import annotations
 
 import json
-import time
 from typing import Callable, Dict, List
 
 import pytest
@@ -276,7 +275,10 @@ def _measurements_row_says_saved_stopped_or_unknown(
     page.set_viewport_size({"width": 390, "height": 844})
     mock_api(sample_units)
     mock_energy()
-    now = int(time.time())
+    boot_home(page, base_url)
+    # The page's clock, not this process's: a shared context keeps the clock an
+    # earlier test moved ahead, and the age is worked out in the page.
+    now = page.evaluate("Math.floor(Date.now() / 1000)")
     answer: Dict = {}
     page.route("**/api/measurements/freshness", lambda route: route.fulfill(
         status=answer["status"], content_type="application/json", body=json.dumps(answer["body"]),
