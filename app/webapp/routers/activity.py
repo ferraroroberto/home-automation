@@ -4,6 +4,9 @@
 UI-surfaced successor to the write-only ``logs/*.jsonl`` trail and the otherwise
 ephemeral RISCO event feed. Filtering is server-side: only the supplied facets
 (``domain`` / ``type`` / ``since`` / ``limit``) narrow the parametrized query.
+``GET /api/measurements/freshness`` says whether the AC, circuit and energy
+samples are still recorded and saved to their daily files. A store that cannot
+be read answers ``unknown``, never ``ok``; it is asked only when Settings opens.
 Read-only; events are written by the producers (alarm/power/presence/plug/RISCO),
 not here.
 """
@@ -11,16 +14,19 @@ not here.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+import sqlite3
+from typing import Any, Callable, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from src import telemetry
 from src.devices.display_names import load_display_names
 from src.devices.elgato_display_names import load_elgato_display_names
 from src.devices.tuya_display_names import load_tuya_display_names
+from src.energy import energy_history
+from src.energy import measurement_archive as archive
 from src.energy.circuit_prefs import load_circuit_display_names
-from src.pools import HOT_POLL, run_in
+from src.pools import HOT_POLL, ON_DEMAND, run_in
 from src.presence.presence_display_names import load_presence_display_names
 from src.security.security_display_names import load_security_display_names
 
@@ -136,3 +142,51 @@ async def get_readings(
         logger.warning("⚠️  Failed to read telemetry readings: %s", exc)
         raise HTTPException(status_code=500, detail="failed to read telemetry readings")
     return {"readings": _enrich_labels(readings), "count": len(readings)}
+
+
+# ------------------------------------------------- are the measurements saved
+def _freshness_source(
+    source_id: str,
+    newest: Callable[[], Optional[int]],
+    source: archive.ArchiveSource,
+    db_path: Any,
+) -> Dict[str, Any]:
+    newest_ts = last_day = None
+    try:
+        newest_ts = newest()
+        last_day = archive.last_saved_day(archive.archive_dir(db_path), source)
+    except (OSError, sqlite3.Error) as exc:
+        logger.warning("⚠️ Measurement freshness unknown for %s: %s", source_id, exc)
+    return {
+        "id": source_id,
+        "newest_ts": newest_ts,
+        "last_saved_day": last_day.isoformat() if last_day else None,
+        "state": archive.saved_state(newest_ts, last_day),
+    }
+
+
+def _read_freshness() -> List[Dict[str, Any]]:
+    return [
+        _freshness_source(
+            "hvac", lambda: telemetry.newest_reading_ts("hvac"),
+            archive.READINGS, telemetry.DEFAULT_DB_PATH,
+        ),
+        _freshness_source(
+            "circuit", lambda: telemetry.newest_reading_ts("circuit"),
+            archive.READINGS, telemetry.DEFAULT_DB_PATH,
+        ),
+        _freshness_source(
+            "energy", energy_history.newest_sample_ts,
+            archive.ENERGY, energy_history.DEFAULT_DB_PATH,
+        ),
+    ]
+
+
+@router.get("/api/measurements/freshness")
+async def get_freshness(response: Response) -> Dict[str, Any]:
+    """Each source's newest sample and last saved day; the worst state leads."""
+    response.headers["Cache-Control"] = "no-store"
+    sources = await run_in(ON_DEMAND, _read_freshness)
+    states = {item["state"] for item in sources}
+    state = next((s for s in ("stale", "unknown") if s in states), "ok")
+    return {"state": state, "sources": sources}

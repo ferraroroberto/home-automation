@@ -120,7 +120,7 @@ fixed obstruction geometry; one that moves with the clock is not.
   `coverage` / `no_data` / `in_progress`) and `modelled_pr`. A future or
   malformed date is a 400; a day with no rollup history is an *empty* overlay,
   not an error. Irradiance history reaches back ~92 days (Open-Meteo's
-  `past_days` ceiling), hourly rollups 400 — beyond the former, `{available:
+  `past_days` ceiling), hourly rollups about three years — beyond the former, `{available:
   false, reason: "too_old"}`.
 - **Sun position** is computed in-process by `src/energy/sun_position.py` (NOAA's
   low-precision algorithm, stdlib-only — no new dependency), from the same

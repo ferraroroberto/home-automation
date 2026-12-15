@@ -34,7 +34,7 @@ with the router set, as an exhaustive per-endpoint table would.
     hyperv             → /api/hyperv*                      (Home Assistant VM status/start/stop)
     searxng            → /api/searxng*                      (Tier-3 voice search backend status/start)
     ha                 → /api/ha*                          (Voice PE rooms, push-to-talk, transcribe proxy)
-    activity           → /api/activity*                    (unified event log)
+    activity           → /api/activity*, /api/measurements/freshness   (unified event log; are the samples still saved)
     nav_debug          → /api/nav-debug                    (client nav-pin diagnostics)
     wake_alarms        → /api/wake-alarms*, /api/wake-timers*
     reminders          → /api/reminders*                    (bidirectional voice/app reminders)

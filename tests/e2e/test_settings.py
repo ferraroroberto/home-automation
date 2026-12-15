@@ -267,6 +267,50 @@ _DATABASES = [
      "tables": None, "links": None},
 ]
 
+def _measurements_row_says_saved_stopped_or_unknown(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable,
+) -> None:
+    """The row never reads as saved when the server says otherwise or not at all."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    mock_api(sample_units)
+    mock_energy()
+    boot_home(page, base_url)
+    # The page's clock, not this process's: a shared context keeps the clock an
+    # earlier test moved ahead, and the age is worked out in the page.
+    now = page.evaluate("Math.floor(Date.now() / 1000)")
+    answer: Dict = {}
+    page.route("**/api/measurements/freshness", lambda route: route.fulfill(
+        status=answer["status"], content_type="application/json", body=json.dumps(answer["body"]),
+    ))
+
+    def sources(circuit: str, rest: str = "ok") -> List[Dict]:
+        return [
+            {"id": name, "newest_ts": now - 130, "last_saved_day": "2026-01-05", "state": state}
+            for name, state in (("hvac", rest), ("circuit", circuit), ("energy", rest))
+        ]
+
+    value, hint = page.locator("#measurementsValue"), page.locator("#measurementsHint")
+    for status, body, shown, said in (
+        (200, {"state": "ok", "sources": sources("ok")}, "2 min ago", "5 Jan"),
+        (200, {"state": "stale", "sources": sources("stale")}, "Stopped", "Circuits"),
+        (200, {"state": "stale", "sources": sources("stale", "stale")}, "Stopped", "AC, circuits, energy"),
+        (200, {"state": "unknown", "sources": sources("unknown", "unknown")}, "Unknown", "AC, circuits, energy"),
+        (500, {}, "Unknown", "No answer"),
+    ):
+        answer.update(status=status, body=body)
+        boot_home(page, base_url)
+        open_settings(page)
+        expect(value).to_have_text(shown)
+        expect(hint).to_contain_text(said)
+        if shown != "2 min ago":
+            expect(value).to_have_attribute("data-tone", "attention")
+        for text in (value, hint):  # nothing is cut off at phone width
+            assert text.evaluate("e => e.scrollWidth <= e.clientWidth"), shown
+        assert_no_horizontal_overflow(page)
+    surface(page, "settings.data-freshness")
+
+
 # A plain-http page has no clipboard API. The copy event says what was taken.
 _NO_CLIPBOARD_API = """() => {
   Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
@@ -643,6 +687,7 @@ def test_settings(
         _update_automatically_is_off_by_default_and_shows_what_the_server_kept,
         _google_row_states_its_connection_and_the_sheet_how_to_reconnect,
         _data_structure_rows_open_a_sheet_and_copy_mermaid_without_a_clipboard_api,
+        _measurements_row_says_saved_stopped_or_unknown,
         _stored_values_read_in_the_summary_and_populate_the_fields,
         _editing_the_settle_interval_and_margin_persists_and_updates_the_summary,
         _out_of_range_values_are_refused_and_rolled_back,

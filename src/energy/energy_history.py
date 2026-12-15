@@ -10,7 +10,7 @@ Two layers, both in one SQLite file under the gitignored runtime area
 * ``samples`` — raw snapshots at the persist cadence (default 60 s), kept for a
   bounded window (default 7 days). Feeds the live "flowing" chart.
 * ``rollup_hourly`` — completed-hour energy + average-power rollups, integrated
-  from the raw samples and kept long (default ~400 days, still tiny). Daily and
+  from the raw samples and kept long (default ~3 years, still tiny). Daily and
   monthly views are grouped from these on read, so there is no daily/monthly
   table to keep in sync.
 
@@ -48,6 +48,7 @@ from dotenv import load_dotenv
 
 from src._env import _env_bool, _env_int
 from src._sqlite import connect as _sqlite_connect
+from src.energy import measurement_archive
 from src.energy.huawei_client import EnergyState
 from src.runtime_data import runtime_db_path
 
@@ -103,7 +104,7 @@ class EnergyHistoryConfig:
     persist_interval_s: int = 60
     compact_interval_s: int = 3600
     raw_retention_days: int = 7
-    hourly_retention_days: int = 400
+    hourly_retention_days: int = 1100
 
     @property
     def raw_retention_seconds(self) -> int:
@@ -122,7 +123,7 @@ def load_history_config() -> EnergyHistoryConfig:
         persist_interval_s=max(1, _env_int("ENERGY_PERSIST_INTERVAL_S", 60)),
         compact_interval_s=max(60, _env_int("ENERGY_COMPACT_INTERVAL_S", 3600)),
         raw_retention_days=max(1, _env_int("ENERGY_RAW_RETENTION_DAYS", 7)),
-        hourly_retention_days=max(1, _env_int("ENERGY_HOURLY_RETENTION_DAYS", 400)),
+        hourly_retention_days=max(1, _env_int("ENERGY_HOURLY_RETENTION_DAYS", 1100)),
     )
 
 
@@ -299,8 +300,10 @@ def compact_and_prune(
 
     Only *completed* hours (strictly before the current hour) are rolled up;
     the in-progress hour is left in raw form and computed on the fly by
-    :func:`aggregate`. Raw samples past the retention window are deleted; hourly
-    rollups past their (much longer) window are deleted too.
+    :func:`aggregate`. Every finished day is saved in full to its own file
+    (:mod:`src.energy.measurement_archive`); raw samples past the retention window are
+    deleted once their day is on disk, and hourly rollups past their (much
+    longer) window are deleted too.
     """
     cfg = config or load_history_config()
     current = int(now if now is not None else time.time())
@@ -344,10 +347,18 @@ def compact_and_prune(
                 )
                 rolled += 1
             hour += _HOUR
+        # Release the write lock before the files are compressed and read back.
+        conn.commit()
 
+        saved_before = measurement_archive.archive_days(
+            conn,
+            measurement_archive.ENERGY,
+            measurement_archive.archive_dir(path or DEFAULT_DB_PATH),
+            current,
+        )
         conn.execute(
             "DELETE FROM samples WHERE ts < ?",
-            (current - cfg.raw_retention_seconds,),
+            (min(current - cfg.raw_retention_seconds, saved_before),),
         )
         conn.execute(
             "DELETE FROM rollup_hourly WHERE hour_start < ?",
@@ -357,6 +368,13 @@ def compact_and_prune(
 
     if rolled:
         logger.info("🧮 Compacted %d hour(s) into rollup_hourly", rolled)
+
+
+def newest_sample_ts(path: Optional[Path] = None) -> Optional[int]:
+    """When the newest energy sample was stored, ``None`` for an empty store."""
+    with _connect(path) as conn:
+        newest = conn.execute("SELECT MAX(ts) FROM samples").fetchone()[0]
+    return None if newest is None else int(newest)
 
 
 def _hourly_since(since: int, path: Optional[Path]) -> List[Dict[str, Any]]:
