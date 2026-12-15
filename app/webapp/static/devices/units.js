@@ -56,6 +56,7 @@ import {
   renderAcSchedules,
   wireAcSchedules,
 } from './ac-schedules.js';
+import { loadAcPresets, wireAcPresets } from './ac-presets.js';
 import { showTab } from '../tabs.js';
 
 // A burst of − / + taps sends one setpoint, this long after the last tap, so
@@ -559,7 +560,8 @@ async function loadAutomation(unitId) {
 }
 
 function setRuleFieldsEnabled(enabled) {
-  [els.ruleEnabled, els.ruleCoolTarget, els.ruleHeatTarget, els.ruleBoostEnabled, els.ruleBoostOffset]
+  [els.ruleEnabled, els.ruleCoolTarget, els.ruleHeatTarget, els.ruleWeekendCoolTarget,
+    els.ruleWeekendHeatTarget, els.ruleBoostEnabled, els.ruleBoostOffset]
     .forEach(function (field) { field.disabled = !enabled; });
 }
 
@@ -567,6 +569,8 @@ function fillRuleFields(rule) {
   setToggleState(els.ruleEnabled, rule.enabled === true);
   els.ruleCoolTarget.value = rule.cool_target == null ? '' : rule.cool_target;
   els.ruleHeatTarget.value = rule.heat_target == null ? '' : rule.heat_target;
+  els.ruleWeekendCoolTarget.value = rule.weekend_cool_target == null ? '' : rule.weekend_cool_target;
+  els.ruleWeekendHeatTarget.value = rule.weekend_heat_target == null ? '' : rule.weekend_heat_target;
   setToggleState(els.ruleBoostEnabled, rule.boost_enabled === true);
   els.ruleBoostOffset.value = rule.boost_offset_c == null ? '' : rule.boost_offset_c;
 }
@@ -602,6 +606,8 @@ async function saveRule(unitId) {
     enabled: isToggleOn(els.ruleEnabled),
     cool_target: numOrNull(els.ruleCoolTarget),
     heat_target: numOrNull(els.ruleHeatTarget),
+    weekend_cool_target: numOrNull(els.ruleWeekendCoolTarget),
+    weekend_heat_target: numOrNull(els.ruleWeekendHeatTarget),
     boost_enabled: isToggleOn(els.ruleBoostEnabled),
     // Not Optional server-side (always steers by a real offset) — fall back
     // to the same 2.0 default rather than sending null.
@@ -627,6 +633,7 @@ async function saveRule(unitId) {
         },
       });
     });
+    loadAcPresets();  // the plan may now differ from the loaded preset
     if (state.selectedId === unitId) currentRule = payload;
     renderAll();
     renderAcSummary();
@@ -685,6 +692,7 @@ export function onUnitsTab(tab) {
     loadUnits();
     scheduleUnits(POLL_MS);
   }
+  if (tab === 'ac') loadAcPresets();
 }
 
 // --------------------------------------------------------------- wire up
@@ -729,7 +737,8 @@ export function wireUnitsControls() {
   // change (blur), each with its toast.
   wireToggle(els.ruleEnabled, function () { if (state.selectedId) saveRule(state.selectedId); });
   wireToggle(els.ruleBoostEnabled, function () { if (state.selectedId) saveRule(state.selectedId); });
-  [els.ruleCoolTarget, els.ruleHeatTarget, els.ruleBoostOffset].forEach(function (input) {
+  [els.ruleCoolTarget, els.ruleHeatTarget, els.ruleWeekendCoolTarget, els.ruleWeekendHeatTarget,
+    els.ruleBoostOffset].forEach(function (input) {
     input.addEventListener('input', function () { ruleDirty = true; });
     input.addEventListener('change', function () {
       if (state.selectedId && ruleDirty) saveRule(state.selectedId);
@@ -737,4 +746,5 @@ export function wireUnitsControls() {
   });
 
   wireAcSchedules();
+  wireAcPresets(loadUnits);
 }

@@ -6,8 +6,8 @@ list-of-entries load/save pair (:func:`load_entry_list` /
 :func:`save_entry_list`), the id/time/date/days field cleaners
 (:func:`safe_id`, :func:`clean_time`, :func:`clean_date`, :func:`clean_days`),
 the shared schedule entry (:class:`ScheduleCore`, :func:`clean_core`) with its
-due check (:func:`due_occurrence`), next run (:func:`next_fire`) and save rule
-for a late one-off (:func:`switch_off_late_one_offs`), and the
+due check (:func:`due_occurrence`), next and last run (:func:`next_fire`,
+:func:`last_fire`) and save rule for a late one-off (:func:`switch_off_late_one_offs`), and the
 persisted once-a-day fire latch (:class:`DailyFireLatch`, configured by a
 :class:`FireLatchPolicy`) the schedule engines fire through, and their tick
 (:func:`run_due_entries`). A feature's entry
@@ -322,6 +322,29 @@ def next_fire(entry: ScheduleCore, now: datetime) -> Optional[datetime]:
     return None
 
 
+def last_fire(entry: ScheduleCore, now: datetime) -> Optional[datetime]:
+    """``entry``'s most recent run up to ``now`` as an aware home-zone datetime.
+
+    ``None`` when it is disabled or has not run yet.
+    """
+
+    if not entry.enabled:
+        return None
+    local = to_home_wall(now)
+    if entry.date:
+        days = [date.fromisoformat(entry.date)]
+    else:
+        # Today's run may be still to come, so the same weekday a week ago counts.
+        days = [local.date() - timedelta(days=offset) for offset in range(8)]
+    for day in days:
+        if not runs_on(entry, day):
+            continue
+        instant = _run_instant(entry, day)
+        if instant <= local.astimezone(timezone.utc):
+            return instant.astimezone(HOME_TZ)
+    return None
+
+
 def home_now() -> datetime:
     """The clock a save is judged against."""
 
@@ -461,6 +484,16 @@ class DailyFireLatch:
         oldest = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
         self._days = {k: v for k, v in self._days.items() if v >= oldest}
         self._days[key] = day
+        self._save()
+
+    def replace(self, days: Dict[str, str]) -> None:
+        """Start over with only ``days`` spent, for entries that were all replaced.
+
+        An entry of the new set can share its id with one that already ran
+        today; without this it would skip its own run.
+        """
+        self._days = dict(days)
+        self._open = {}
         self._save()
 
     def note_window(self, key: str, day: str, due: bool) -> None:

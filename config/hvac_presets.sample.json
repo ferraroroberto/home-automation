@@ -1,0 +1,75 @@
+{
+  "loaded_id": "preset-winter",
+  "presets": [
+    {
+      "id": "preset-winter",
+      "name": "Winter",
+      "saved_at": 1767700000,
+      "was_loaded": null,
+      "rules": {
+        "12345": {
+          "enabled": true,
+          "cool_target": 26.0,
+          "heat_target": 20.0,
+          "boost_enabled": true,
+          "boost_offset_c": 2.0,
+          "weekend_cool_target": null,
+          "weekend_heat_target": 21.0
+        }
+      },
+      "schedules": {
+        "12345": [
+          {
+            "id": "morning-on",
+            "enabled": true,
+            "time": "08:00",
+            "days": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "date": null,
+            "power": true,
+            "operation_mode": "Heat",
+            "set_temperature": 20.0,
+            "target_temperature": null,
+            "fan_speed": "Auto",
+            "vane_vertical_direction": "Auto",
+            "vane_horizontal_direction": "Auto"
+          },
+          {
+            "id": "evening-off",
+            "enabled": true,
+            "time": "22:00",
+            "days": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "date": null,
+            "power": false,
+            "operation_mode": null,
+            "set_temperature": null,
+            "target_temperature": null,
+            "fan_speed": null,
+            "vane_vertical_direction": null,
+            "vane_horizontal_direction": null
+          }
+        ]
+      },
+      "boost_coordinator": {
+        "settle_interval_s": 300,
+        "admission_margin_w": 0.0,
+        "hard_deficit_w": 1000.0
+      }
+    }
+  ]
+}

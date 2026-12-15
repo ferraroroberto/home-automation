@@ -55,8 +55,15 @@ export function modeLabel(mode) {
 
 export function ruleTargetForMode(rule, mode) {
   if (!rule || rule.enabled !== true) return null;
-  if (mode === 'Cool' || mode === 'Dry') return rule.cool_target == null ? null : rule.cool_target;
-  if (mode === 'Heat') return rule.heat_target == null ? null : rule.heat_target;
+  // The server decides by the home's date; this only fills the moment between a
+  // save and the next read.
+  const weekend = [0, 6].indexOf(new Date().getDay()) !== -1;
+  const pick = function (weekday, atWeekend) {
+    const target = weekend && atWeekend != null ? atWeekend : weekday;
+    return target == null ? null : target;
+  };
+  if (mode === 'Cool' || mode === 'Dry') return pick(rule.cool_target, rule.weekend_cool_target);
+  if (mode === 'Heat') return pick(rule.heat_target, rule.weekend_heat_target);
   return null;
 }
 

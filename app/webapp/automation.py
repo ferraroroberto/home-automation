@@ -40,9 +40,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, AsyncIterator, Collection, Dict, List, Optional, Set
 
 from dotenv import load_dotenv
 
@@ -50,9 +51,15 @@ from app.webapp import read_snapshot
 from app.webapp._env import _env_bool, _env_float, _env_int
 from app.webapp._task_loop import run_loop, spawn_background_task
 from src import telemetry
-from src._schedule_store import DailyFireLatch, FireLatchPolicy, run_due_entries
+from src._schedule_store import (
+    DailyFireLatch,
+    FireLatchPolicy,
+    due_occurrence,
+    run_due_entries,
+)
 from src.devices.display_names import load_display_names
 from src.devices.hvac_automation import (
+    ScheduleEntry,
     TempRule,
     boosted_target,
     load_boost_config,
@@ -88,7 +95,7 @@ logger = logging.getLogger(__name__)
 _DEFAULT_RANGE = (16.0, 31.0)
 
 
-async def _fetch_units() -> List[DeviceInfo]:
+async def fetch_units() -> List[DeviceInfo]:
     """Read every unit through the ``/api/units`` snapshot.
 
     The engine reads MELCloud every minute regardless, so the same fetch keeps
@@ -246,7 +253,7 @@ async def _verify_then_clear(
         await verify_schedule_fire(
             request,
             config.verify,
-            fetch=_fetch_units,
+            fetch=fetch_units,
             write=_write_unit,
             sleep=asyncio.sleep,
             notify=_notify_verify,
@@ -297,7 +304,7 @@ async def _recover_idle(config: AutomationConfig, unit: DeviceInfo) -> None:
         await recover_idle_unit(
             unit,
             config.verify,
-            fetch=_fetch_units,
+            fetch=fetch_units,
             write=_write_unit,
             sleep=asyncio.sleep,
             notify=_notify_idle_unit,
@@ -557,6 +564,10 @@ async def _coordinate_boost(
     _log_boost_hold(state, decision, surplus_w, by_uid)
 
 
+def _latch_key(uid: str, sched: ScheduleEntry) -> str:
+    return f"{uid}:{sched.id}"
+
+
 async def _fire_due_schedules(
     config: AutomationConfig,
     state: "_EngineState",
@@ -577,7 +588,7 @@ async def _fire_due_schedules(
         config.fire_grace_s,
         fire=lambda sched: _apply_schedule(unit, sched),
         spend=lambda sched: spend_unit_one_off(uid, sched),
-        key=lambda sched: f"{uid}:{sched.id}",
+        key=lambda sched: _latch_key(uid, sched),
     )
     for sched in fired:
         state.last_adjust[uid] = monotonic
@@ -597,7 +608,7 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
     ):
         return
 
-    devices = await _fetch_units()
+    devices = await fetch_units()
     now = datetime.now(HOME_TZ)
     monotonic = time.monotonic()
 
@@ -715,6 +726,9 @@ async def _nudge_setpoint(
 class _EngineState:
     """Timing/edge state keyed by unit id; the schedule latch and open checks are persisted."""
 
+    config: AutomationConfig = field(default_factory=AutomationConfig)
+    # Held for a whole tick, and for a whole preset load (engine_paused).
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     last_adjust: Dict[str, float] = field(default_factory=dict)  # monotonic ts of last setpoint write
     boost_active: Dict[str, bool] = field(default_factory=dict)  # is this unit currently solar-boosted
     boost_since: Dict[str, float] = field(default_factory=dict)  # monotonic ts the current boost started
@@ -753,14 +767,106 @@ def get_idle_flagged(unit_id: str) -> bool:
     return bool(_ENGINE_STATE and _ENGINE_STATE.idle.is_flagged(unit_id))
 
 
+# ------------------------------------------------------------- preset loads
+# What app.webapp.hvac_preset_load needs of the engine: to hold it between two
+# ticks, and to put a unit where the new plan has it, checked like any fire.
+def engine_running() -> bool:
+    """True when this process runs the engine, so its schedules fire here."""
+    return _ENGINE_STATE is not None
+
+
+@asynccontextmanager
+async def engine_paused() -> AsyncIterator[Optional[_EngineState]]:
+    """Hold the engine between two ticks; yields its state, ``None`` when it is off."""
+    state = _ENGINE_STATE
+    if state is None:
+        yield None
+        return
+    async with state.lock:
+        yield state
+
+
+async def switch_unit(state: _EngineState, unit: DeviceInfo, sched: ScheduleEntry) -> None:
+    """Apply one entry outside its own time and verify it like a schedule fire."""
+    await _apply_schedule(unit, sched)
+    state.last_adjust[unit.unit_id] = time.monotonic()
+    state.idle.reset(unit.unit_id)
+    _start_verification(state.config, state, unit, sched)
+
+
+async def stop_checks(state: _EngineState) -> Set[str]:
+    """Cancel every schedule check and idle recovery; returns their units.
+
+    Either can be between the off and the on of a power cycle, and would then
+    put a unit back where the old plan wanted it after a load has moved on.
+    """
+    running: Dict[asyncio.Task, str] = {
+        task: uid
+        for tasks in (state.verify_tasks, state.idle_tasks)
+        for uid, task in tasks.items()
+        if not task.done()
+    }
+    for task in running:
+        task.cancel()
+    await asyncio.gather(*running, return_exceptions=True)
+    for uid in running.values():
+        state.idle.reset(uid)
+    return set(running.values())
+
+
+def resume_checks(state: _EngineState) -> None:
+    """Start the stopped schedule checks again, for a load that did not happen."""
+    _resume_verifications(state.config, state)
+
+
+def recheck(state: _EngineState, unit: DeviceInfo, sched: Optional[ScheduleEntry]) -> None:
+    """Replace a stopped check on a unit the load left alone.
+
+    The new plan's own entry is verified instead; without one the old check is
+    forgotten, so a restart does not bring it back.
+    """
+    stopped = state.pending.entries().get(unit.unit_id)
+    if stopped is not None:
+        state.pending.done(unit.unit_id, stopped["fired_at"])
+    if sched is not None:
+        _start_verification(state.config, state, unit, sched)
+
+
+def restart_fire_latch(
+    state: _EngineState,
+    schedules: Dict[str, List[ScheduleEntry]],
+    now: datetime,
+    unswitched: Collection[str],
+) -> None:
+    """Start the once-a-day latch over for a schedule set that was just replaced.
+
+    An entry still inside its fire window was applied by the load, so it is
+    spent, except on a unit whose command failed: there the engine retries it.
+    """
+    spent: Dict[str, str] = {}
+    for uid, entries in schedules.items():
+        for sched in entries:
+            if not sched.enabled or uid in unswitched:
+                continue
+            day = due_occurrence(sched, now, state.latch.policy, state.config.fire_grace_s)
+            if day is not None:
+                spent[_latch_key(uid, sched)] = day
+    state.latch.replace(spent)
+
+
+async def _tick_alone(config: AutomationConfig, state: _EngineState) -> None:
+    async with state.lock:
+        await _tick(config, state)
+
+
 async def _run(config: AutomationConfig) -> None:
     """Poll → apply schedules → nudge setpoints, until cancelled."""
     global _ENGINE_STATE
-    state = _EngineState()
+    state = _EngineState(config=config)
     _ENGINE_STATE = state
     _resume_verifications(config, state)
     await run_loop(
-        lambda: _tick(config, state),
+        lambda: _tick_alone(config, state),
         config.poll_interval_s,
         logger=logger,
         name="HVAC automation",

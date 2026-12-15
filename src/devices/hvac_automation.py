@@ -14,8 +14,9 @@ to a gitignored ``config/*.json``, missing file → empty, committed
   step at a time (a slow integral drive), but the moment the room reaches the
   target it jumps the setpoint to one degree on the satisfied side so the unit
   idles immediately rather than overshooting deep and recovering one step at a
-  time. Per-mode targets (``cool_target`` / ``heat_target``); the active one is
-  chosen by the unit's current operation mode. Dormant when the unit is off
+  time. Per-mode targets (``cool_target`` / ``heat_target``), with an optional
+  second pair for the weekend; the active one is chosen by the unit's current
+  operation mode and the home-zone day. Dormant when the unit is off
   or in Auto/Fan (no meaningful setpoint to steer).
 
 * **Schedule entries** — one or more home-zone ``HH:MM`` entries per unit, each
@@ -40,6 +41,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import asdict, dataclass, fields
+from datetime import date
 from datetime import time as wall_time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -49,6 +51,7 @@ from src._schedule_store import (
     ScheduleCore,
     clean_core,
     clean_entry_list,
+    home_now,
     read_json,
     save_json,
     spend_one_off,
@@ -68,6 +71,9 @@ BOOST_CONFIG_PATH = CONFIG_DIR / "hvac_boost.json"
 COOL_MODES = frozenset({"Cool", "Dry"})
 HEAT_MODES = frozenset({"Heat"})
 
+#: ``date.weekday()`` of the first weekend day.
+SATURDAY = 5
+
 
 @dataclass
 class TempRule:
@@ -81,6 +87,9 @@ class TempRule:
     # so there must be a target to shift.
     boost_enabled: bool = False
     boost_offset_c: float = 2.0
+    # Saturday and Sunday targets; ``None`` means the same as on weekdays.
+    weekend_cool_target: Optional[float] = None
+    weekend_heat_target: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -101,19 +110,25 @@ class ScheduleEntry(ScheduleCore):
 
 
 # --------------------------------------------------------------- control law
-def target_for_mode(rule: TempRule, operation_mode: Optional[str]) -> Optional[float]:
+def target_for_mode(
+    rule: TempRule, operation_mode: Optional[str], today: Optional[date] = None
+) -> Optional[float]:
     """Desired room target for the unit's current mode, or ``None`` if dormant.
 
     Returns ``None`` when the rule is disabled, the mode is not steerable
-    (Auto/Fan), or no target is set for the active direction.
+    (Auto/Fan), or no target is set for the active direction. ``today`` is the
+    home-zone date, which picks the weekend target when the rule has one.
     """
     if not rule.enabled or operation_mode is None:
         return None
+    weekend = (today or home_now().date()).weekday() >= SATURDAY
     if operation_mode in COOL_MODES:
-        return rule.cool_target
-    if operation_mode in HEAT_MODES:
-        return rule.heat_target
-    return None
+        target, weekend_target = rule.cool_target, rule.weekend_cool_target
+    elif operation_mode in HEAT_MODES:
+        target, weekend_target = rule.heat_target, rule.weekend_heat_target
+    else:
+        return None
+    return weekend_target if weekend and weekend_target is not None else target
 
 
 #: How far past the target the idle setpoint sits (°C). One degree on the
@@ -649,6 +664,8 @@ def set_rule(unit_id: str, rule: TempRule, path: Optional[Path] = None) -> None:
         rule.enabled
         or rule.cool_target is not None
         or rule.heat_target is not None
+        or rule.weekend_cool_target is not None
+        or rule.weekend_heat_target is not None
         or rule.boost_enabled
     ):
         rules[unit_id] = rule

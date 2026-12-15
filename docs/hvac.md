@@ -37,7 +37,9 @@ and Edit open a staged editor, where Save is the only persistence boundary:
   nudges one step at a time, but the moment the room reaches the target it jumps
   the setpoint to one degree on the satisfied side (Cool: target + 1; Heat:
   target − 1) so the unit idles immediately instead of overshooting deep and
-  recovering one step at a time. Auto/Fan modes are not steered.
+  recovering one step at a time. Auto/Fan modes are not steered. Each target can
+  have a second value for Saturday and Sunday, by the home's date; left empty,
+  the weekend is the same as the weekdays.
 - **Schedules** — multiple home-zone `HH:MM` entries per unit, each on its chosen
   weekdays (an entry with no `days` runs every day) or once on a `date`, after
   which it switches itself off. An entry whose stored time cannot be read is off. An entry can be a simple off event,
@@ -100,6 +102,18 @@ The coordinator knobs are **fleet-wide** and edited from **Settings › Energy �
 | `hard_deficit_w` | `1000` | Sustained import (positive watts) at which every boosted unit is shed at once. |
 
 API: `GET`/`PUT /api/hvac/boost-coordinator`.
+
+### Presets
+
+A preset is a named copy of every AC setting: each unit's rule and solar boost, its schedules (switched-off ones included) and the boost coordinator. **AC › Presets** saves the settings in use, loads, renames, overwrites, downloads, imports and deletes them. To change what a preset holds, load it, edit the units as usual and choose *Replace with the settings in use*. They live in gitignored `config/hvac_presets.json` (`src/devices/hvac_presets.py`; committed `…sample.json` shows the shape).
+
+- **A load is all or nothing.** The presets file and the three stores are written to copies first and then put in place together; a refused write leaves the old settings in use. The engine is held between two ticks meanwhile, and any check or power cycle still running for the old plan is stopped, so nothing runs half of each plan.
+- **A load can be undone.** It first keeps the outgoing settings as *Before the last load*; loading that copy swaps them back.
+- **Units move at once.** An entry whose time has passed does not fire, so a load puts each unit in the state of its most recent past entry: on, off, or another mode (a one-off counts for a day). A unit already on in the right mode keeps its setpoint until its rule or its next entry moves it. The confirm page lists those units first, and each write is verified like a schedule fire. If the units cannot be read nothing is loaded; a unit that refuses its command is named, and the new plan is in use all the same. With the engine off, no unit is switched.
+- **Loaded or Edited.** The preset loaded last is *Loaded* while the settings in use match it, and *Edited* after any change. One-off entries do not count, since they switch themselves off.
+- **Every change is recorded** in the Activity log (`domain=hvac`): `preset_load` with the preset, the previous one and what switched, and `settings_edit` for a rule, schedule or coordinator edited on its own. Both carry the settings put in use and a short hash before and after, so a later comparison knows which plan was running when.
+
+API: `GET`/`POST /api/hvac/presets` (a `POST` with `settings` imports an export), `GET`/`PUT`/`DELETE /api/hvac/presets/{id}` (the `GET` is the export), `GET /api/hvac/presets/{id}/switches` and `POST /api/hvac/presets/{id}/load`. An import is strict: a 400 names the field and nothing is written.
 
 ### Schedule verification
 

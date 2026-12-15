@@ -6,6 +6,7 @@
 
 'use strict';
 
+import { loadAcPresets } from './ac-presets.js';
 import { state, els } from '../state.js';
 import { jsonApi, isAuthRequired } from '../api.js';
 import { buildToggle } from '../toggle.js';
@@ -211,6 +212,7 @@ const scheduleEditor = denseListEditor({
       if (u.unit_id !== id) return u;
       return Object.assign({}, u, { schedule: Object.assign({}, u.schedule, { enabled: on > 0, count: on }) });
     });
+    loadAcPresets();  // the plan may now differ from the loaded preset
   },
 });
 

@@ -19,4 +19,17 @@
       <!-- The units on the shared row (row.js, #881): power on the row, the
            rest one tap away in the unit sheet. -->
       <section id="acUnits" class="card action-list ac-units" aria-label="Units" hidden></section>
+      <!-- Every AC setting as one named set (ac-presets.js). -->
+      <section class="card action-list" aria-label="Presets">
+        <ul class="action-rows">
+          <li class="action-row">
+            <button data-track="ac.presets" id="acPresetsRow" type="button" class="action-row-main settings-link" aria-haspopup="dialog">
+              <svg class="icon settings-link-icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>
+              <span class="action-row-title">Presets</span>
+              <span id="acPresetsValue" class="settings-link-value"></span>
+              <svg class="icon settings-link-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+            </button>
+          </li>
+        </ul>
+      </section>
     </section>

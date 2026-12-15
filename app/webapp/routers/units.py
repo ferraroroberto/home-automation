@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -48,6 +48,7 @@ from src.devices.hvac_automation import (
     set_schedules,
     target_for_mode,
 )
+from src.devices.hvac_presets import recorded_edit
 from src.devices.melcloud_client import (
     DeviceInfo,
     DeviceNotFoundError,
@@ -295,6 +296,8 @@ class RulePayload(BaseModel):
     heat_target: Optional[float] = None
     boost_enabled: bool = False
     boost_offset_c: float = 2.0
+    weekend_cool_target: Optional[float] = None
+    weekend_heat_target: Optional[float] = None
 
 
 class ScheduleEntryPayload(BaseModel):
@@ -350,37 +353,27 @@ def _coerce_schedule_entries(body: Any) -> List[ScheduleEntry]:
 
 @router.get("/api/units/{unit_id}/rule")
 async def get_rule(unit_id: str) -> Dict[str, Any]:
-    rule = load_rules().get(unit_id) or TempRule()
-    return {
-        "enabled": rule.enabled,
-        "cool_target": rule.cool_target,
-        "heat_target": rule.heat_target,
-        "boost_enabled": rule.boost_enabled,
-        "boost_offset_c": rule.boost_offset_c,
-    }
+    return asdict(load_rules().get(unit_id) or TempRule())
 
 
 @router.put("/api/units/{unit_id}/rule")
 async def update_rule(unit_id: str, payload: RulePayload) -> Dict[str, Any]:
-    rule = TempRule(
-        enabled=payload.enabled,
-        cool_target=payload.cool_target,
-        heat_target=payload.heat_target,
-        boost_enabled=payload.boost_enabled,
-        boost_offset_c=payload.boost_offset_c,
-    )
     try:
-        set_rule(unit_id, rule)
+        stored = load_rules().get(unit_id) or TempRule()
+        # A client from before the weekend targets does not send them: an
+        # omitted one keeps its stored value instead of being cleared.
+        kept = {
+            name: getattr(stored, name)
+            for name in ("weekend_cool_target", "weekend_heat_target")
+            if name not in payload.model_fields_set
+        }
+        rule = TempRule(**{**payload.model_dump(), **kept})
+        with recorded_edit("rule", unit_id):
+            set_rule(unit_id, rule)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save rule for %s: %s", unit_id, exc)
         raise HTTPException(status_code=500, detail=f"failed to save rule: {exc}")
-    return {
-        "enabled": rule.enabled,
-        "cool_target": rule.cool_target,
-        "heat_target": rule.heat_target,
-        "boost_enabled": rule.boost_enabled,
-        "boost_offset_c": rule.boost_offset_c,
-    }
+    return asdict(rule)
 
 
 # ------------------------------------------------- solar-boost coordinator
@@ -462,7 +455,8 @@ async def update_boost_coordinator(payload: BoostCoordinatorPayload) -> Dict[str
         ),
     )
     try:
-        save_boost_config(config)
+        with recorded_edit("coordinator"):
+            save_boost_config(config)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
@@ -486,7 +480,9 @@ async def get_schedule(unit_id: str) -> Dict[str, Any]:
 async def update_schedule(unit_id: str, request: Request) -> Dict[str, Any]:
     try:
         body = await request.json()
-        entries = set_schedules(unit_id, _coerce_schedule_entries(body))
+        coerced = _coerce_schedule_entries(body)
+        with recorded_edit("schedule", unit_id):
+            entries = set_schedules(unit_id, coerced)
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
