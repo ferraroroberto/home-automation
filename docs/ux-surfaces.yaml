@@ -394,6 +394,78 @@ surfaces:
     links:
       - to: ac.unit-sheet
         via: a unit row
+      - to: ac.presets
+        via: Presets
+  - id: ac.presets
+    area: ac
+    title: Presets sheet
+    root: data-surface
+    reach:
+      - Presets on AC
+    holds:
+      - one row per preset with the day it was saved and how many of its schedules are on
+      - Save the settings in use, Import from a file
+      - Done
+    does:
+      - a preset row opens its page of the same sheet
+      - an imported file becomes a preset; one with a setting the app does not accept writes nothing
+    states:
+      - the preset loaded last is marked Loaded, or Edited once the settings in use no longer match it
+      - Before the last load is the automatic copy of the settings the last load replaced
+      - with no preset yet a line says to save the first one, and when they cannot be read a line says so
+    why: a season or a trial plan is every unit's rule, boost and schedules together, so it is saved and put back in one go
+    links:
+      - to: ac.presets-item
+        via: a preset row
+      - to: ac.presets-new
+        via: Save the settings in use
+  - id: ac.presets-item
+    area: ac
+    title: Preset page
+    root: data-surface
+    reach:
+      - a preset row in the Presets sheet
+    holds:
+      - the Name, and a line with what it holds
+      - "four actions: Load, Replace with the settings in use, Download, Delete"
+    does:
+      - the name is saved as it changes
+      - Replace and Delete ask first; neither changes the settings in use
+      - Back returns to the list
+    states:
+      - the automatic copy has no name to edit and cannot be replaced
+    links:
+      - to: ac.presets-confirm
+        via: Load
+      - to: shared.confirm-dialog
+        via: Replace or Delete
+  - id: ac.presets-new
+    area: ac
+    title: New preset page
+    root: data-surface
+    reach:
+      - Save the settings in use in the Presets sheet
+    holds:
+      - a Name and Save
+    does:
+      - Save keeps every rule, boost and schedule in use now, switched-off schedules included
+  - id: ac.presets-confirm
+    area: ac
+    title: Load preset page
+    root: data-surface
+    reach:
+      - Load in a preset's page
+    holds:
+      - one row per unit that switches now, saying whether it turns on, turns off or changes mode
+      - a line saying every rule and schedule is replaced and the settings in use are kept as a copy
+      - Load
+    does:
+      - nothing is sent until Load; Back returns to the preset
+    states:
+      - Load stays off while the units are read, and when they could not be read
+      - with no unit to switch a line says so
+      - with AC automation off a line says no unit switches
+    why: a schedule whose time has passed today does not fire, so a load moves units at once and has to say which
   - id: ac.unit-sheet
     area: ac
     title: Unit sheet
@@ -440,7 +512,7 @@ surfaces:
     reach:
       - Temperature rule in the unit sheet
     holds:
-      - Enabled, a Cool target and a Heat target for the room
+      - Enabled, a Cool target and a Heat target for the room, each with an optional weekend one
       - Solar boost with a Boost offset
       - a line saying the rule steers the setpoint until the room reaches the target, and boost goes further while there is surplus
     does:

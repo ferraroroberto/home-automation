@@ -9,7 +9,7 @@ home-automation/
 │   │   ├── server.py          # app assembly, lifespan, auth wiring
 │   │   ├── middleware.py      # token / password gate, request logging
 │   │   ├── manager.py         # adopt-or-spawn / restart / stop for the webapp (the tray's entry to it)
-│   │   ├── routers/           # one module per API area
+│   │   ├── routers/           # one module per API area; hvac/ holds the routes over every AC unit at once
 │   │   └── static/            # the PWA: index.html (shell + nav), the shared modules (state, api, format, toggles, sheets) and the views that are not part of a domain
 │   │       ├── network/ security/ presence/ energy/ devices/   # the domain views' JS modules, one folder per domain
 │   │       ├── views/         # each view's markup: a pane file and a dialogs file, included into index.html
@@ -30,7 +30,7 @@ home-automation/
 │   ├── notify/                # vendored notification package (byte-for-byte from project-scaffolding)
 │   └── pools/                 # the named thread pools blocking work runs on (shared by every domain)
 ├── tests/                     # backend suite (cross-cutting tests at the top, the rest in domain subpackages) and the browser suite
-│   ├── api/                   # API smoke tests through FastAPI's TestClient; network/, presence/ and security/ hold those domains' routes
+│   ├── api/                   # API smoke tests through FastAPI's TestClient; hvac/, network/, presence/ and security/ hold those domains' routes
 │   ├── security/              # alarm, RISCO, scene capture, overrides and schedules
 │   ├── presence/              # presence engine, iCloud client, roster, places, travel time, calendar
 │   ├── network/               # LAN/Wi-Fi client, groups, history, survey, DHCP
@@ -58,7 +58,7 @@ home-automation/
 
 ## Tests
 
-- API tests go in `tests/api/`, or its `network/`, `presence/`, `security/` or `webapp/` subpackage for those domains' routes (`webapp/` holds the app-wide surfaces, such as the build readout's restart): they drive a route through `TestClient` with the cloud fetchers monkeypatched.
+- API tests go in `tests/api/`, or its `hvac/`, `network/`, `presence/`, `security/` or `webapp/` subpackage for those domains' routes (`webapp/` holds the app-wide surfaces, such as the build readout's restart): they drive a route through `TestClient` with the cloud fetchers monkeypatched.
 - Unit tests over `src/` domain logic go in the domain subpackage of `tests/` that owns the module (`security/`, `presence/`, `network/`, `energy/`, `devices/`, `voice/`; `schedules/` holds the shared schedule core). A ratchet gate test goes in `tests/ratchets/`, a test of the e2e harness's helpers in `tests/harness/`. Only cross-cutting tests (repo-wide guards, the webapp core, shared stores) sit at the top of `tests/`. Each subpackage has an `__init__.py`, and its name must not shadow an importable package, because pytest puts `tests/` on `sys.path`.
 - Browser tests go in `tests/e2e/`. Its `conftest.py` holds the harness (server boot, browser lifecycle, collection hooks); a new API-stub fixture goes in `tests/e2e/fixtures/<area>.py` and is imported in `conftest.py`.
 

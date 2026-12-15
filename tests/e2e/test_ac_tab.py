@@ -15,7 +15,7 @@ import json
 from typing import Callable, Dict, List
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from tests.e2e._app import boot_home, hold_reads
 from tests.e2e._flow import run_flow
@@ -455,15 +455,16 @@ def _all_dialog_close_buttons_use_compact_44px_targets(
     # and Network sheets (#884) + Home's wake alarm editor and timer sheet
     # (#885) + the twelve Settings sheets (#886) + the Car history sheet
     # (#1121) + the Energy History and Security Detectors Filters & sort
-    # sheets + the build readout's restart sheet; the HA capabilities help left
+    # sheets + the build readout's restart sheet + the AC presets sheet's
+    # close and back (the unit sheet's pair); the HA capabilities help left
     # the census when #461 made it a folded subsection instead of a modal.
-    expect(close_buttons).to_have_count(57)
+    expect(close_buttons).to_have_count(59)
     # Every close is the vendored modal's icon-button (#906), which owns the
     # invisible 44px target.
-    expect(page.locator(".detail-close.icon-button")).to_have_count(57)
+    expect(page.locator(".detail-close.icon-button")).to_have_count(59)
     # And every title takes focus on open (vendored modal contract), so the
     # close never opens ringed and no field pops the phone keyboard unasked.
-    expect(page.locator('.detail-header h2[tabindex="-1"][autofocus]')).to_have_count(56)
+    expect(page.locator('.detail-header h2[tabindex="-1"][autofocus]')).to_have_count(57)
 
     target = effective_rect(page.locator("#detailClose"))
     # Exact compact-control contract: 34px visual box, 44px effective hit area.
@@ -710,6 +711,70 @@ def _pinned_units_filter_home_as_one_row_with_power_only(
     expect(rows).to_have_count(3)
 
 
+def _presets_save_then_confirm_what_a_load_switches(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable
+) -> None:
+    """The list marks the loaded preset; a load says what switches before it is sent."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    mock_api(sample_units)
+    winter = {"id": "p1", "name": "Winter", "saved_at": 1767700000, "automatic": False, "units": 3, "schedules": 8}
+    listing: Dict = {"presets": [winter], "loaded_id": "p1", "edited": True}
+    switches = {"engine_running": True, "switches": [
+        {"unit_id": "unit-1", "name": "Office", "action": "off", "operation_mode": None, "failed": False},
+        {"unit_id": "unit-2", "name": "Studio", "action": "on", "operation_mode": "Heat", "failed": True},
+    ]}
+    sent: List[tuple] = []
+
+    def handle(route: Route) -> None:
+        req = route.request
+        path = req.url.split("/api/hvac/presets", 1)[1]
+        if req.method != "GET":
+            sent.append((req.method, path, req.post_data_json if req.post_data else None))
+        if req.method == "POST" and path == "":
+            listing["presets"] = [winter, {**winter, "id": "p2", "name": req.post_data_json["name"]}]
+            listing.update(loaded_id="p2", edited=False)
+        elif path.endswith("/load"):
+            listing.update(loaded_id="p1", edited=False)
+        body = switches if path.endswith("/switches") else (
+            {**listing, **switches} if path.endswith("/load") else listing)
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route("**/api/hvac/presets", handle)
+    page.route("**/api/hvac/presets/**", handle)
+    _boot(page, base_url)
+    expect(page.locator("#acPresetsValue")).to_have_text("Winter · edited")
+
+    page.locator("#acPresetsRow").click()
+    surface(page, "ac.presets")
+    row = page.locator('#acPresetList [data-preset-id="p1"]')
+    expect(row.locator(".chip")).to_have_text("Edited")
+    assert row.locator(".action-row-meta-text").evaluate("e => e.scrollWidth <= e.clientWidth")
+
+    # Saving what is in use makes a new preset, and marks it as the loaded one.
+    page.locator("#acPresetAdd").click()
+    surface(page, "ac.presets-new")
+    page.locator("#acPresetNewName").fill("Weekend")
+    page.locator("#acPresetNewSave").click()
+    expect(page.locator('#acPresetList [data-preset-id="p2"] .chip')).to_have_text("Loaded")
+    assert sent == [("POST", "", {"name": "Weekend"})]
+
+    # Asking to load sends nothing: it lists what switches now.
+    row.locator(".action-row-main").click()
+    surface(page, "ac.presets-item")
+    page.locator("#acPresetAskLoad").click()
+    surface(page, "ac.presets-confirm")
+    rows = page.locator("#acPresetSwitches .action-row-text")
+    expect(rows).to_have_text(["OfficeTurns off", "StudioTurns on · Heat"])
+    assert_no_horizontal_overflow(page)
+    assert len(sent) == 1
+    page.locator("#acPresetLoad").click()
+    expect(page.locator("#acPresetsDialog .sheet-toast")).to_contain_text("not switched: Studio")
+    assert sent[1][:2] == ("POST", "/p1/load")
+    page.locator("#acPresetsDone").click()
+    expect(page.locator("#acPresetsDialog")).to_be_hidden()
+    expect(page.locator("#acPresetsValue")).to_have_text("Winter")
+
+
 @pytest.mark.own_context  # installs the page clock, which a shared context would keep
 def test_ac_tab(
     page: Page, base_url: str, request: pytest.FixtureRequest,
@@ -742,6 +807,7 @@ def test_ac_tab(
         _name_saves_on_enter,
         _schedules_add_through_the_staged_editor,
         _pinned_units_filter_home_as_one_row_with_power_only,
+        _presets_save_then_confirm_what_a_load_switches,
         # Clock-driven, so last: the page clock stays installed.
         _setpoint_taps_settle_into_one_post,
         _setpoint_stops_at_the_mode_minimum,

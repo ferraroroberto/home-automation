@@ -901,6 +901,8 @@ export const els = {
   ruleEnabled: document.getElementById('ruleEnabled'),
   ruleCoolTarget: document.getElementById('ruleCoolTarget'),
   ruleHeatTarget: document.getElementById('ruleHeatTarget'),
+  ruleWeekendCoolTarget: document.getElementById('ruleWeekendCoolTarget'),
+  ruleWeekendHeatTarget: document.getElementById('ruleWeekendHeatTarget'),
   ruleBoostEnabled: document.getElementById('ruleBoostEnabled'),
   ruleBoostOffset: document.getElementById('ruleBoostOffset'),
   // Unit sheet — schedules page + its staged editor dialog

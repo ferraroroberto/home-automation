@@ -116,7 +116,7 @@ def test_engine_poll_keeps_the_snapshot_fresh_for_the_next_read(
         return [replace(_UNIT, room_temperature=19.5)]
 
     monkeypatch.setattr(automation, "fetch_devices", engine_fetch)
-    asyncio.run(automation._fetch_units())
+    asyncio.run(automation.fetch_units())
 
     body = client.get("/api/units").json()
     assert len(fetches) == 1  # served from the engine's fetch, no second login

@@ -118,6 +118,14 @@
           <span>Heat target (room °C)</span>
           <input id="ruleHeatTarget" type="number" step="0.5" min="10" max="31" class="input-native" placeholder="—">
         </label>
+        <label class="row">
+          <span>Weekend cool target</span>
+          <input id="ruleWeekendCoolTarget" type="number" step="0.5" min="16" max="31" class="input-native" placeholder="Same">
+        </label>
+        <label class="row">
+          <span>Weekend heat target</span>
+          <input id="ruleWeekendHeatTarget" type="number" step="0.5" min="10" max="31" class="input-native" placeholder="Same">
+        </label>
         <!-- Solar-surplus boost (#554): pushes the steered target further
              toward comfort while PV surplus is high, to pre-cool/heat and
              bank thermal inertia. Only takes effect while Enabled is on. -->
@@ -131,7 +139,7 @@
           <span>Boost offset (°C)</span>
           <input id="ruleBoostOffset" type="number" step="0.5" min="0.5" max="5" class="input-native" placeholder="2.0">
         </label>
-        <p class="muted small detail-hint">Steers the unit's setpoint until the room reaches the target for its mode. Solar boost goes further while there is surplus.</p>
+        <p class="muted small detail-hint">Steers the unit's setpoint until the room reaches the target for its mode. An empty weekend target is the same as on weekdays. Solar boost goes further while there is surplus.</p>
       </div>
 
       <!-- Schedules: a dense collection (design.md): one summary row per
@@ -209,6 +217,85 @@
 
       <div class="detail-actions">
         <button data-track="ac.schedule-save" id="acScheduleSave" type="button" class="button-primary detail-save-btn">Save</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- AC presets: every unit's rule, boost and schedules as one named set. An
+       instant sheet with pages, like the unit sheet; the two pages that commit
+       something (a new preset, a load) show that one action in place of Done. -->
+  <dialog data-track-view="ac-presets" data-surface="ac.presets" id="acPresetsDialog" class="detail-dialog unit-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <button data-track="ac.presets-back" id="acPresetsBack" type="button" class="icon-button detail-close unit-sheet-back" aria-label="Back" hidden><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
+        <h2 tabindex="-1" autofocus id="acPresetsTitle">Presets</h2>
+        <button data-track="ac.presets-close" id="acPresetsClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+
+      <div class="unit-sheet-page" data-page="main">
+        <ul id="acPresetList" class="action-rows sheet-rows" aria-label="Presets"></ul>
+        <p id="acPresetNote" class="muted small schedule-empty" hidden></p>
+        <button data-track="ac.preset-add" id="acPresetAdd" type="button" class="button-tint sheet-add">+ Save the settings in use</button>
+        <button data-track="ac.preset-import" id="acPresetImport" type="button" class="button-ghost sheet-add">Import from a file</button>
+        <input id="acPresetFile" type="file" accept="application/json,.json" aria-label="Settings file" hidden>
+        <p class="muted small detail-hint">A preset holds every unit's temperature rule, solar boost and schedules.</p>
+      </div>
+
+      <div class="unit-sheet-page" data-surface="ac.presets-item" data-page="preset" hidden>
+        <label class="row" id="acPresetNameRow">
+          <span>Name</span>
+          <input id="acPresetName" type="text" maxlength="40" class="input-native">
+        </label>
+        <p id="acPresetFacts" class="muted small detail-hint"></p>
+        <ul class="action-rows unit-sheet-links">
+          <li class="action-row">
+            <button data-track="ac.preset-ask-load" id="acPresetAskLoad" type="button" class="action-row-main settings-link">
+              <svg class="icon settings-link-icon" aria-hidden="true"><use href="#i-play"></use></svg>
+              <span class="action-row-title">Load</span>
+              <svg class="icon settings-link-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+            </button>
+          </li>
+          <li class="action-row" id="acPresetReplaceRow">
+            <button data-track="ac.preset-replace" id="acPresetReplace" type="button" class="action-row-main settings-link">
+              <svg class="icon settings-link-icon" aria-hidden="true"><use href="#i-save"></use></svg>
+              <span class="action-row-title">Replace with the settings in use</span>
+            </button>
+          </li>
+          <li class="action-row">
+            <button data-track="ac.preset-download" id="acPresetDownload" type="button" class="action-row-main settings-link">
+              <svg class="icon settings-link-icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              <span class="action-row-title">Download</span>
+            </button>
+          </li>
+          <li class="action-row">
+            <button data-track="ac.preset-delete" id="acPresetDelete" type="button" class="action-row-main settings-link">
+              <svg class="icon settings-link-icon" aria-hidden="true"><use href="#i-trash-2"></use></svg>
+              <span class="action-row-title">Delete</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <div class="unit-sheet-page" data-surface="ac.presets-new" data-page="new" hidden>
+        <label class="row">
+          <span>Name</span>
+          <input id="acPresetNewName" type="text" maxlength="40" class="input-native" placeholder="Winter…">
+        </label>
+        <p class="muted small detail-hint">Saves the settings in use now, schedules that are off included.</p>
+      </div>
+
+      <!-- What the load switches now, worked out by the server: an entry whose
+           time has passed today does not fire, so the load puts units there. -->
+      <div class="unit-sheet-page" data-surface="ac.presets-confirm" data-page="confirm" hidden>
+        <ul id="acPresetSwitches" class="action-rows sheet-rows" aria-label="Units that switch now"></ul>
+        <p id="acPresetConfirmNote" class="muted confirm-message" role="status"></p>
+      </div>
+
+      <div class="detail-actions">
+        <div class="sheet-toast" role="status" aria-live="polite" hidden></div>
+        <button data-track="ac.presets-done" id="acPresetsDone" type="button" class="button-primary detail-save-btn">Done</button>
+        <button data-track="ac.preset-new-save" id="acPresetNewSave" type="button" class="button-primary detail-save-btn" hidden>Save</button>
+        <button data-track="ac.preset-load" id="acPresetLoad" type="button" class="button-primary detail-save-btn" hidden>Load</button>
       </div>
     </div>
   </dialog>

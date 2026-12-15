@@ -68,7 +68,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 
 | Feature | Reference |
 | --- | --- |
-| HVAC automation (temperature rules, schedules) and custom unit names | [`docs/hvac.md`](docs/hvac.md) |
+| HVAC automation (temperature rules, schedules, presets) and custom unit names | [`docs/hvac.md`](docs/hvac.md) |
 | RISCO alarm, Security tab, alarm scene capture + AI verdict, auto-bypass override | [`docs/security-alarm.md`](docs/security-alarm.md) |
 | Presence (iCloud Find My, webhooks, home location), alarm automation, family locator, Web Push | [`docs/presence.md`](docs/presence.md) |
 | Home network: devices, MAC pinning, Wi-Fi walk test, DHCP reservation plan | [`docs/network.md`](docs/network.md) · [`docs/network-spike.md`](docs/network-spike.md) |

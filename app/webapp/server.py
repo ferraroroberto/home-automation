@@ -127,6 +127,7 @@ from app.webapp.routers import (
     web_search,
 )
 from app.webapp.routers._helpers import BUILD_INFO, JS_BUNDLE, LONG_CACHE, STATIC_DIR
+from app.webapp.routers.hvac import presets as hvac_presets
 from app.webapp.sampler import start_sampler
 from app.webapp.searxng_watchdog import start_searxng_watchdog
 from app.webapp.security_automation import start_security_schedules
@@ -445,7 +446,7 @@ def create_app() -> FastAPI:
     ))
     # Registration order is the match order for overlapping paths.
     for module in (
-        misc, auth, units, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla,
+        misc, auth, units, hvac_presets, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla,
         lights, cameras, security, security_schedules, security_scene,
         security_override, security_notify, network, dhcp_plan, presence,
         presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,
