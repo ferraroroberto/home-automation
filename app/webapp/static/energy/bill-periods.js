@@ -42,6 +42,13 @@ function valueEl(text) {
   return value;
 }
 
+// How much of the discount cap the import used. Past it the discount
+// stopped at the cap and the rest was billed in full, so say that plainly.
+function capNote(pct) {
+  if (pct == null) return '';
+  return pct > 100 ? 'past discount cap' : Math.round(pct) + '% of discount cap';
+}
+
 function missingNote(bill) {
   return bill && bill.missing_hours > 0 ? bill.missing_hours + ' h unmonitored' : '';
 }
@@ -61,7 +68,7 @@ export function renderBillPeriods(body) {
   if (current) {
     // The value is the projection; the meta keeps to what fits a phone row.
     const meta = ['So far ' + money(cur, current.so_far),
-      current.discount_cap_used_pct != null ? 'cap ' + Math.round(current.discount_cap_used_pct) + '%' : '',
+      capNote(current.discount_cap_used_pct),
       missingNote(current)].filter(Boolean).join(' · ');
     rows.push(rowEl({ title: 'This bill · from ' + shortDate(current.period_start), meta: meta,
       trail: valueEl(money(cur, current.projected)), className: 'bill-period-row bill-current' }));

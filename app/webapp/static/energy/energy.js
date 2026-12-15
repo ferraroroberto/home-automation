@@ -474,7 +474,8 @@ function renderCost(body) {
     kpiHtml('Without solar', sym + num2(summary.cost_without_solar)),
     kpiHtml('Saved', sym + num2(summary.savings)),
     summary.discount_cap_used_pct != null
-      ? kpiHtml('Discount cap', Math.round(summary.discount_cap_used_pct) + '% used') : '',
+      ? kpiHtml('Discount', summary.discount_cap_used_pct > 100
+        ? 'Cap reached' : Math.round(summary.discount_cap_used_pct) + '% of cap') : '',
   ].join('') : '';
 
   // A tariff period per row: its rate, grid kWh and hours on the meta line,

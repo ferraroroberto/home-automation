@@ -178,9 +178,9 @@ def _all_figures_sheet_lists_the_bill_and_periods(page: Page) -> None:
 def _money_view_shows_the_billing_period(page: Page) -> None:
     """The running bill with its cap use, the last bill against its invoice,
     and the invoice the prices come from, flagged stale."""
-    expect(page.locator("#costSummary")).to_contain_text("55% used")
+    expect(page.locator("#costSummary")).to_contain_text("55% of cap")
     expect(page.locator("#billPeriods .bill-current")).to_contain_text("€43.10")
-    expect(page.locator("#billPeriods .bill-current")).to_contain_text("cap 80%")
+    expect(page.locator("#billPeriods .bill-current")).to_contain_text("80% of discount cap")
     expect(page.locator("#billPeriods .bill-last")).to_contain_text("Invoice €40.00")
     expect(page.locator("#billPeriods .bill-prices")).to_contain_text("2 Mar–1 Apr")
     expect(page.locator("#billPeriods .bill-prices-stale")).to_have_text("Stale")
