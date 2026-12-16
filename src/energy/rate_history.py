@@ -18,8 +18,9 @@ Fields an entry (or the base) may set::
     other_daily_eur                      other per-day charges (e.g. social-discount financing)
     discount: {pct, annual_cap_kwh}      social discount and its yearly kWh cap (0 = no cap)
 
-The contracted power is a property of the supply, not of a rate, so it is read
-from the base ``fixed.contracted_power_kw`` for every date.
+The contracted power is a property of the supply, not of a rate: it is read
+from the base ``fixed.contracted_power_kw`` for every date, and an entry that
+sets it is refused, since nothing would price it.
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ _ENTRY_KEYS = frozenset({
 _FIXED_KEYS = frozenset({
     "power_term_p1_eur_kw_year", "power_term_p3_eur_kw_year", "marketing_margin_eur_kw_year",
     "power_term_p1_eur_kw_day", "power_term_p3_eur_kw_day", "marketing_margin_eur_kw_day",
-    "meter_rental_eur_day", "contracted_power_kw",
+    "meter_rental_eur_day",
 })
 _DAYS_PER_YEAR = 365.0
 
@@ -92,6 +93,10 @@ def _validate_entry(entry: Dict[str, Any], where: str) -> None:
     if fixed is not None:
         if not isinstance(fixed, dict):
             raise ValueError(f"{where}.fixed must be an object")
+        if "contracted_power_kw" in fixed:
+            raise ValueError(
+                f"{where}.fixed.contracted_power_kw is not dated: the contracted power is set "
+                "once, at the top level of the tariff, for every date")
         unknown_fixed = set(fixed) - _FIXED_KEYS
         if unknown_fixed:
             raise ValueError(f"{where}.fixed has unknown field(s): {', '.join(sorted(unknown_fixed))}")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.energy.rate_history import parse_rate_history
+from src.energy.rate_history import parse_rate_history, upsert_entry
 
 _YEAR = 365.0
 _TERMS = ("power_term_p1", "power_term_p3", "marketing_margin")
@@ -55,3 +55,23 @@ def test_entry_setting_both_units_of_a_term_keeps_the_per_day_value() -> None:
          "fixed": {"power_term_p1_eur_kw_day": 0.20, "power_term_p1_eur_kw_year": 73.0}},
     ]})
     assert history[-1].power_terms_eur_kw_day[0] == pytest.approx(0.20)
+
+
+def test_entry_with_contracted_power_is_refused() -> None:
+    raw = {
+        "fixed": {"contracted_power_kw": 4.6},
+        "rate_history": [{"effective_from": "2026-02-01", "fixed": {"contracted_power_kw": 3.3}}],
+    }
+    with pytest.raises(ValueError, match=r"rate_history\[0\]\.fixed\.contracted_power_kw is not dated"):
+        parse_rate_history(raw)
+
+
+def test_recording_an_entry_with_contracted_power_is_refused() -> None:
+    raw = {"fixed": {"contracted_power_kw": 4.6}, "rate_history": []}
+    entry = {"effective_from": "2026-02-01", "fixed": {"contracted_power_kw": 3.3}}
+    with pytest.raises(ValueError, match="contracted_power_kw is not dated"):
+        upsert_entry(raw, entry)
+
+
+def test_base_contracted_power_is_still_accepted() -> None:
+    assert len(parse_rate_history({"fixed": {"contracted_power_kw": 4.6}})) == 1
