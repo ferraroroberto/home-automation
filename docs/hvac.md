@@ -117,13 +117,15 @@ API: `GET`/`POST /api/hvac/presets` (a `POST` with `settings` imports an export)
 
 ### Day plan
 
-**AC › Day plan** draws one day of a preset, room by room, on a shared 24-hour axis and temperature scale. It is read-only: it changes no setting and contacts no unit. The loaded preset is chosen first; a second one can be overlaid to compare them, and the day is a weekday, a weekend day or any date from 92 days back to a week ahead.
+**AC › Day plan** draws one day of a preset, room by room, on a shared 24-hour axis and temperature scale. Viewing it changes no setting and contacts no unit. The loaded preset is chosen first; a second one can be overlaid to compare them, and the day is a weekday, a weekend day or any date from 92 days back to a week ahead.
 
 - **Each room's plan** comes from `src/devices/hvac_day_plan.py`. The day starts where a load would find the unit, from the entry that ran last before midnight. While a rule is active for the mode, the line is the rule's target for that day (the weekend target on Saturday and Sunday), since the engine then steers the setpoint toward it; otherwise it is the set temperature the schedule applied. Where solar boost is on, a band shows the target the unit moves to while there is surplus. The on stretches are a strip under the line, and every switch is also written out under the row.
 - **The expected room temperature** is, until a thermal model exists, what the room recorded on a comparable past day: the same day kind, within 92 days, with the closest daily mean outdoor temperature, read from the hourly rollups of the AC samples. The page names that day; it is a recording, not a prediction for the preset.
 - **The outdoor temperature** is Open-Meteo's hourly figure for the home (`src/energy/outdoor_temperature.py`), one keyless request covering the past 92 days and the coming week, kept for an hour. Without it the plan still draws, and the expected line falls back to the newest recorded day of the same kind.
 
-API: `GET /api/hvac/day-plan?date=YYYY-MM-DD&preset=<id>&compare=<id>`; with no `preset` it uses the loaded one.
+- **Editing by dragging.** Edit starts a draft of the chosen preset, kept in the page only. The draft is drawn solid over the saved preset, dashed, and each schedule entry that runs that day has a handle: sideways moves the entry's time in 5-minute steps (on every day the entry runs), up or down its aim in 0.5 °C steps. The aim a drag edits is the one the line shows: the rule's target for the mode and day kind while a rule steers, else the entry's set temperature. Arrow keys move a focused handle. On release the server plans the draft with the same computation as a saved preset. **Save as preset** writes the draft as a new preset through the presets store; the original is untouched. **Load…** opens the Presets sheet's load step for it, the one path by which a preset reaches the live rules, schedules and units.
+
+API: `GET /api/hvac/day-plan?date=YYYY-MM-DD&preset=<id>&compare=<id>`; with no `preset` it uses the loaded one. Each plan carries `units` (the stretches) and `points` (the entries that run that day, with the field that sets each one's aim). `POST /api/hvac/day-plan/draft` with `{date, settings}` (the export form) returns the same `units` and `points` for a draft; it writes nothing, and a bad draft is a 400 naming the field.
 
 ### Schedule verification
 

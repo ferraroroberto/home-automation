@@ -825,6 +825,94 @@ def _day_plan_draws_each_room_and_overlays_a_second_preset(
     expect(page.locator("#acDayPlanDialog")).to_be_hidden()
 
 
+def _touch_drag(page: Page, x: float, y: float, dx: float, dy: float) -> None:
+    """A one-finger drag as real touch input: Chromium's CDP, so touch-action applies."""
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for i in range(1, 9):
+        point = {"x": x + dx * i / 8, "y": y + dy * i / 8}
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [point]})
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
+
+
+def _day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable, mock_day_plan: Callable,
+    browser_name: str,
+) -> None:
+    """Dragging a point edits a draft and redraws it; saving makes a new preset and nothing else."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    mock_api(sample_units)
+    calls = mock_day_plan()
+    _boot(page, base_url)
+    page.locator("#acDayPlanRow").click()
+    studio = page.locator('#acDayPlanRows .dp-row[data-unit-id="unit-2"]')
+    expect(studio.locator(".dp-row-name")).to_have_text("Studio")
+    expect(studio.locator(".dp-handle")).to_have_count(0)
+
+    page.locator("#acDayPlanEditStart").click()
+    expect(studio.locator(".dp-handle")).to_have_count(3)
+    expect(page.locator("#acDayPlanEditNote")).to_have_text("Draft of Winter v2: no changes yet.")
+    expect(page.locator("#acDayPlanLegend")).to_contain_text("Winter v2 (saved)")
+    expect(page.locator("#acDayPlanPreset")).to_be_disabled()
+    expect(page.locator("#acDayPlanSave")).to_be_disabled()
+
+    # Up with the mouse: the 18:00 switch-on's set temperature rises in 0.5° steps.
+    on = studio.locator('.dp-handle[data-entry-id="u2-on"]')
+    expect(on).to_have_attribute("aria-label", "Studio: on Heat at 18:00, 20.5°")
+    on.scroll_into_view_if_needed()
+    box = on.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] - 20, steps=6)
+    page.mouse.up()
+    expect(on).to_have_attribute("aria-label", re.compile(r"at 18:00, (2[1-9]|3\d)(\.[05])?°"))
+    expect(studio.locator(".dp-row-changes")).to_contain_text("Winter v2: From 00:00")
+    expect(page.locator("#acDayPlanEditNote")).to_have_text("Draft of Winter v2: 1 change, not saved.")
+
+    # Sideways by touch at phone width: the 07:30 switch-off moves later.
+    off = studio.locator('.dp-handle[data-entry-id="u2-off"]')
+    off.scroll_into_view_if_needed()
+    box = off.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    if browser_name == "chromium":
+        _touch_drag(page, x, y, 40, 0)
+    else:  # WebKit has no CDP; a pointer drag drives the same handler
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 40, y, steps=6)
+        page.mouse.up()
+    expect(off).to_have_attribute("aria-label", re.compile(r"^Studio: off at (0[89]|1\d):[0-5][05]$"))
+    expect(page.locator("#acDayPlanEditNote")).to_have_text("Draft of Winter v2: 2 changes, not saved.")
+    assert calls.saved == [] and calls.writes == []
+
+    # The arrow keys move a focused point too.
+    off.focus()
+    page.keyboard.press("ArrowLeft")
+    expect(page.locator("#acDayPlanRows .dp-handle:focus")).to_have_attribute("data-entry-id", "u2-off")
+
+    # Save as preset posts the draft as a new preset; the original is untouched.
+    page.locator("#acDayPlanSaveName").fill("Winter v3")
+    page.locator("#acDayPlanSave").click()
+    expect(page.locator("#acDayPlanEditNote")).to_contain_text("Saved as Winter v3")
+    expect(page.locator("#acDayPlanPreset")).to_have_value("p3")
+    expect(studio.locator(".dp-handle")).to_have_count(0)
+    expect(page.locator("#acDayPlanLoad")).to_be_visible()
+    assert [body["name"] for body in calls.saved] == ["Winter v3"]
+    saved = calls.saved[0]["settings"]["schedules"]["unit-2"]
+    assert saved[0]["time"] != "07:30" and saved[1]["set_temperature"] > 20.5
+    assert calls.writes == []
+
+    # Load hands over to the Presets sheet's confirm step, which reads the plan first.
+    page.route("**/api/hvac/presets/p3/switches", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps({"engine_running": True, "switches": []})))
+    page.locator("#acDayPlanLoad").click()
+    expect(page.locator("#acDayPlanDialog")).to_be_hidden()
+    expect(page.locator("#acPresetsTitle")).to_have_text("Load Winter v3")
+    expect(page.locator("#acPresetLoad")).to_be_enabled()
+    assert calls.writes == []
+
+
 @pytest.mark.own_context  # installs the page clock, which a shared context would keep
 def test_ac_tab(
     page: Page, base_url: str, request: pytest.FixtureRequest,
@@ -859,6 +947,7 @@ def test_ac_tab(
         _pinned_units_filter_home_as_one_row_with_power_only,
         _presets_save_then_confirm_what_a_load_switches,
         _day_plan_draws_each_room_and_overlays_a_second_preset,
+        _day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset,
         # Clock-driven, so last: the page clock stays installed.
         _setpoint_taps_settle_into_one_post,
         _setpoint_stops_at_the_mode_minimum,

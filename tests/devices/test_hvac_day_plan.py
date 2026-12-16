@@ -76,6 +76,31 @@ def test_a_one_off_runs_on_its_date_only_and_repeats_draw_no_step() -> None:
     assert [(s.start, s.end, s.power) for s in later] == [(0, 1440, True)]
 
 
+def test_each_entry_that_runs_is_a_point_naming_the_field_that_sets_its_aim() -> None:
+    rule = TempRule(enabled=True, heat_target=20.0, weekend_heat_target=22.0)
+    entries = [
+        _entry("on", "07:00", set_temperature=24.0),
+        _entry("fan", "12:00", operation_mode="Fan", set_temperature=23.0),
+        _entry("off", "22:00", power=False),
+        _entry("idle", "23:00", enabled=False),
+    ]
+
+    def shape(day: date) -> List[tuple]:
+        return [(p.entry_id, p.minute, p.power, p.aim_c, p.aim_field)
+                for p in day_plan.day_points(rule, entries, day)]
+
+    # The rule steers Heat, so its target is what a drag edits; Fan it does not.
+    assert shape(TUESDAY) == [
+        ("on", 420, True, 20.0, "heat_target"),
+        ("fan", 720, True, 23.0, "set_temperature"),
+        ("off", 1320, False, None, None),
+    ]
+    assert shape(SATURDAY)[0] == ("on", 420, True, 22.0, "weekend_heat_target")
+    # Without a weekend target the weekday one also serves Saturday.
+    weekday_only = TempRule(enabled=True, heat_target=20.0)
+    assert day_plan.day_points(weekday_only, entries, SATURDAY)[0].aim_field == "heat_target"
+
+
 def test_comparable_days_are_the_same_kind_closest_outdoor_first() -> None:
     today = date(2026, 1, 15)  # Thursday
     means = {date(2026, 1, 14): 12.0, date(2026, 1, 13): 9.5, date(2026, 1, 12): 9.5,

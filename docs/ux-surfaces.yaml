@@ -479,15 +479,21 @@ surfaces:
       - an Outdoor row with the day's hourly temperature, recorded or forecast
       - one row per room on the same 24-hour axis and temperature scale, with the on stretches as a strip, the temperature the unit aims for as a step line, the solar boost as a band, and the room's recorded temperature on a comparable day as a dotted line
       - under each row its switches in words, and below the rows the day the recorded line comes from
+      - Edit, and Load… when the chosen preset is not the loaded one
     does:
       - changing the preset, the comparison or the day redraws the rows without a reload
       - a second preset overlays its own strip and a dashed line
       - pointing at or tapping a row shows every row's values at that time
-      - nothing here changes a setting or sends anything to a unit
+      - Edit starts a draft of the chosen preset drawn over the saved one, with a handle on each schedule entry of the day
+      - dragging a handle, by mouse or touch, or moving a focused one with the arrow keys, moves its time sideways or its temperature up and down, and the draft redraws
+      - Save as preset writes the draft as a new preset and leaves the original untouched; Discard drops it
+      - Load… opens the Presets sheet's load step for the chosen preset
+      - viewing and editing change no live setting and send nothing to a unit; only a load does
     states:
       - with no preset saved it says to save one first; a failed read says so with Retry
       - with no comparable recorded day no expected line is drawn and a line says so
-    why: a preset is entered one schedule at a time, and this is the one place that shows what it does to every room across a day
+      - while editing, the pickers are locked and a line says how many changes the draft holds, not saved
+    why: a preset is entered one schedule at a time, and this is the one place that shows what it does to every room across a day, and lets it be changed there
   - id: ac.unit-sheet
     area: ac
     title: Unit sheet

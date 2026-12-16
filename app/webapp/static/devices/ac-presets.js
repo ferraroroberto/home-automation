@@ -41,6 +41,7 @@ let failed = false;
 let openId = null;
 let busy = false;
 let afterLoad = null;
+let presetsSheet = null;
 
 // The open sheet speaks on its own toast, since the page's would sit under its
 // top layer. A load can outlast the sheet, so a closed one uses the page's.
@@ -343,12 +344,23 @@ async function loadPreset() {
   }
 }
 
+/* Open the sheet on the load step of preset `id`: the day plan's Load hands
+   over here, so a preset saved there is loaded exactly as from the list. */
+export async function askPresetLoad(id) {
+  if (!presetsSheet) return;
+  openId = id;
+  showPage('main');
+  presetsSheet.open(els.acPresetsRow);
+  await loadAcPresets();
+  if (openPreset()) askLoad();
+}
+
 // ----------------------------------------------------------------- wire up
 /* `onLoaded` runs after a load, so the caller re-reads the units. */
 export function wireAcPresets(onLoaded) {
   if (!els.acPresetsDialog) return;
   afterLoad = onLoaded;
-  const presetsSheet = sheet(els.acPresetsDialog, {
+  presetsSheet = sheet(els.acPresetsDialog, {
     closeButton: els.acPresetsClose,
     doneButton: els.acPresetsDone,
     model: 'instant',

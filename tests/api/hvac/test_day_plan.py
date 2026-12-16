@@ -124,3 +124,36 @@ def test_without_outdoor_or_recordings_the_plan_still_draws(
     assert body["outdoor"] == {"available": False, "hourly": None, "mean_c": None, "forecast": False}
     assert body["expected"]["date"] is None
     assert body["plans"][0]["units"]["u1"][1]["aim_c"] == 20.0
+
+
+def test_a_draft_is_planned_without_writing_anything(
+    client: TestClient, outdoor: Dict, stores: Path
+) -> None:
+    preset_id = _save("Winter v1", 20.0, "07:00")
+    before = {f.name: f.read_bytes() for f in stores.iterdir() if f.suffix == ".json"}
+    draft = client.get(f"/api/hvac/presets/{preset_id}").json()
+    draft["schedules"]["u1"][0]["time"] = "06:15"
+    draft["rules"]["u1"]["heat_target"] = 21.5
+    day = _today().isoformat()
+
+    body = client.post(_URL + "/draft", json={"date": day, "settings": draft}).json()
+
+    segments = body["units"]["u1"]
+    assert [(s["start"], s["power"], s["aim_c"]) for s in segments] == [
+        (0, False, None), (375, True, 21.5), (1320, False, None)]
+    assert [(p["entry_id"], p["minute"], p["aim_field"]) for p in body["points"]["u1"]] == [
+        ("on", 375, "heat_target"), ("off", 1320, None)]
+    after = {f.name: f.read_bytes() for f in stores.iterdir() if f.suffix == ".json"}
+    assert after == before
+    assert presets.load_store().get(preset_id).settings.schedules["u1"][0].time == "07:00"
+
+
+def test_a_bad_draft_is_refused_with_the_field_named(client: TestClient, outdoor: Dict) -> None:
+    preset_id = _save("Winter v1", 20.0, "07:00")
+    draft = client.get(f"/api/hvac/presets/{preset_id}").json()
+    draft["schedules"]["u1"][0]["time"] = "25:99"
+
+    reply = client.post(_URL + "/draft", json={"settings": draft})
+
+    assert reply.status_code == 400
+    assert "schedules.u1[0].time" in reply.json()["detail"]
