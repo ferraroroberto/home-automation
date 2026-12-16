@@ -116,3 +116,25 @@ def test_screen_shots(
         page.locator(tab).click()
     expect(page.locator(ready).first).to_be_visible()
     shot(page, SHOTS_DIR / f"{screen}-{variant.slug}.png")
+
+
+def test_day_plan_shots(
+    variant: Variant, page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable, mock_security: Callable, mock_presence: Callable,
+    mock_day_plan: Callable,
+) -> None:
+    """The AC day plan with a second preset overlaid, from the synthetic plan."""
+    mock_api(sample_units)
+    mock_energy()
+    mock_security()
+    mock_presence()
+    mock_day_plan()
+    _stub_machine_state(page)
+    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.wait_for_selector("#paneHome", state="visible")
+    page.locator("#tabAc").click()
+    expect(page.locator("#acUnits .ac-row").first).to_be_visible()
+    page.locator("#acDayPlanRow").click()
+    page.locator("#acDayPlanCompare").select_option("p1")
+    expect(page.locator("#acDayPlanRows .dp-aim-b")).to_have_count(3)
+    shot(page, SHOTS_DIR / f"ac-day-plan-{variant.slug}.png")

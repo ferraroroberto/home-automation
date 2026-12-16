@@ -115,6 +115,16 @@ A preset is a named copy of every AC setting: each unit's rule and solar boost, 
 
 API: `GET`/`POST /api/hvac/presets` (a `POST` with `settings` imports an export), `GET`/`PUT`/`DELETE /api/hvac/presets/{id}` (the `GET` is the export), `GET /api/hvac/presets/{id}/switches` and `POST /api/hvac/presets/{id}/load`. An import is strict: a 400 names the field and nothing is written.
 
+### Day plan
+
+**AC › Day plan** draws one day of a preset, room by room, on a shared 24-hour axis and temperature scale. It is read-only: it changes no setting and contacts no unit. The loaded preset is chosen first; a second one can be overlaid to compare them, and the day is a weekday, a weekend day or any date from 92 days back to a week ahead.
+
+- **Each room's plan** comes from `src/devices/hvac_day_plan.py`. The day starts where a load would find the unit, from the entry that ran last before midnight. While a rule is active for the mode, the line is the rule's target for that day (the weekend target on Saturday and Sunday), since the engine then steers the setpoint toward it; otherwise it is the set temperature the schedule applied. Where solar boost is on, a band shows the target the unit moves to while there is surplus. The on stretches are a strip under the line, and every switch is also written out under the row.
+- **The expected room temperature** is, until a thermal model exists, what the room recorded on a comparable past day: the same day kind, within 92 days, with the closest daily mean outdoor temperature, read from the hourly rollups of the AC samples. The page names that day; it is a recording, not a prediction for the preset.
+- **The outdoor temperature** is Open-Meteo's hourly figure for the home (`src/energy/outdoor_temperature.py`), one keyless request covering the past 92 days and the coming week, kept for an hour. Without it the plan still draws, and the expected line falls back to the newest recorded day of the same kind.
+
+API: `GET /api/hvac/day-plan?date=YYYY-MM-DD&preset=<id>&compare=<id>`; with no `preset` it uses the loaded one.
+
 ### Schedule verification
 
 MELCloud's `Power` readback echoes the cloud-side request, so a unit that never received a scheduled power-on still reads as on. The unit's own `ActualFanSpeed` does not echo: it reads `Off` on a stopped unit and can differ from the requested `SetFanSpeed` on a running one. After every schedule fire a background task (the tick never waits on it) reads the unit at each `HVAC_VERIFY_READS_S` offset and judges that field:

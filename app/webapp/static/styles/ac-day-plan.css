@@ -1,0 +1,114 @@
+/* AC day plan (#acDayPlanDialog, ac-day-plan.js): a full-screen page of
+ * per-room rows on one 24-hour axis.
+ *
+ * The page reuses the settings-page shell. The rows are a timeline, whose
+ * columns are hours, so on a wide screen the page takes the full width instead
+ * of the centred measure. The marks are coloured here from the tokens: the
+ * plan in the accent, the compared plan in ink, solar boost in the generation
+ * green the energy charts use, recorded and outdoor temperatures muted.
+ */
+
+dialog.ac-day-plan { --settings-measure: 1600px; }
+
+.dp-tools {
+  display: grid;
+  /* On a phone each picker has the row, so a long preset name stays whole,
+     and Day and Date share one; from a tablet up all four sit in one row. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm) var(--space-md);
+  margin: var(--space-md) 0 var(--space-sm);
+}
+.dp-field { display: grid; gap: var(--space-xs); min-width: 0; }
+.dp-field-pick { grid-column: 1 / -1; }
+@media (min-width: 720px) {
+  .dp-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dp-field-pick { grid-column: auto; }
+}
+.dp-field-label { font-size: var(--font-body-sm); font-weight: 600; color: var(--muted); }
+.dp-field .select-native,
+.dp-field .input-native { width: 100%; min-width: 0; box-sizing: border-box; }
+
+.dp-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  margin: var(--space-sm) 0;
+}
+.dp-legend { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); flex: 1 1 auto; }
+.dp-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-body-sm);
+  color: var(--ink);
+}
+.dp-key::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 0;
+  border-top: 2px solid var(--accent);
+}
+.dp-key-aim-b::before { border-top: 2px dashed var(--ink); }
+.dp-key-recorded::before { border-top: 3px dotted var(--muted); }
+.dp-key-boost::before { height: 10px; border: 0; border-radius: 2px; background: color-mix(in srgb, var(--on) 24%, transparent); }
+.dp-key-strip::before { height: 6px; border: 0; border-radius: 2px; background: var(--accent); }
+.dp-time { font-size: var(--font-body-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* The rows: one card, the cursor placed against its padding box. */
+.dp-rows {
+  position: relative;
+  padding: var(--space-sm) var(--space-md);
+  touch-action: pan-y;
+}
+.dp-row + .dp-row { border-top: 1px solid var(--line-muted); }
+.dp-row { padding: var(--space-sm) 0; }
+.dp-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.dp-row-name { flex: none; font-weight: 600; }
+.dp-row-value {
+  min-width: 0;
+  font-size: var(--font-body-sm);
+  color: var(--muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.dp-row-changes {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-body-sm);
+  line-height: 1.45;
+  color: var(--muted);
+  white-space: pre-line;
+}
+.dp-chart { display: block; overflow: visible; margin-top: var(--space-xs); }
+.dp-axis { margin: 0; }
+.dp-source { margin: var(--space-sm) var(--space-xs) 0; }
+
+.dp-grid { stroke: var(--line-muted); stroke-width: 1; }
+.dp-tick { fill: var(--muted); font-size: var(--font-caption); font-variant-numeric: tabular-nums; }
+.dp-aim { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.dp-aim-b { stroke: var(--ink); stroke-dasharray: 6 4; }
+.dp-boost { fill: color-mix(in srgb, var(--on) 24%, transparent); }
+.dp-recorded { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 0.5 5; }
+.dp-strip-track { fill: var(--neutral-soft); }
+.dp-strip { fill: var(--accent); }
+.dp-strip-b { fill: var(--ink); }
+.dp-outdoor { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; }
+.dp-outdoor-area { fill: color-mix(in srgb, var(--muted) 14%, transparent); }
+
+.dp-cursor {
+  position: absolute;
+  top: var(--space-sm);
+  bottom: var(--space-sm);
+  width: 0;
+  border-left: 1px solid var(--ink);
+  pointer-events: none;
+}
+.dp-cursor[hidden] { display: none; }

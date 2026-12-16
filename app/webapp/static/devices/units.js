@@ -57,6 +57,7 @@ import {
   wireAcSchedules,
 } from './ac-schedules.js';
 import { loadAcPresets, wireAcPresets } from './ac-presets.js';
+import { wireAcDayPlan } from './ac-day-plan.js';
 import { showTab } from '../tabs.js';
 
 // A burst of − / + taps sends one setpoint, this long after the last tap, so
@@ -747,4 +748,5 @@ export function wireUnitsControls() {
 
   wireAcSchedules();
   wireAcPresets(loadUnits);
+  wireAcDayPlan();
 }

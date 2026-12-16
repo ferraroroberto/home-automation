@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from typing import Callable, Dict, List
 
 import pytest
@@ -775,6 +776,55 @@ def _presets_save_then_confirm_what_a_load_switches(
     expect(page.locator("#acPresetsValue")).to_have_text("Winter")
 
 
+def _day_plan_draws_each_room_and_overlays_a_second_preset(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable, mock_day_plan: Callable
+) -> None:
+    """The day plan draws every room on one axis, redraws in place, and sends nothing."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    mock_api(sample_units)
+    asked = mock_day_plan()
+    writes: List[str] = []
+    page.on("request", lambda r: writes.append(r.url) if r.method != "GET" and "/api/" in r.url else None)
+    _boot(page, base_url)
+
+    page.locator("#acDayPlanRow").click()
+    surface(page, "ac.day-plan")
+    rows = page.locator("#acDayPlanRows .dp-row[data-unit-id]")
+    expect(rows.locator(".dp-row-name")).to_have_text(["Office", "Studio", "Loft"])
+    expect(page.locator("#acDayPlanPreset")).to_have_value("p2")
+    expect(page.locator("#acDayPlanSource")).to_contain_text("recorded on Thu 8 Jan")
+    expect(page.locator("#acDayPlanRows .dp-aim-b")).to_have_count(0)
+    assert_no_horizontal_overflow(page)
+
+    # A second preset overlays its dashed line in every room, without a reload.
+    page.evaluate("() => { window.__dayPlanPage = 1; }")
+    page.locator("#acDayPlanCompare").select_option("p1")
+    expect(page.locator("#acDayPlanRows .dp-aim-b")).to_have_count(3)
+    expect(page.locator("#acDayPlanLegend")).to_contain_text("Winter v1")
+    assert "compare=p1" in asked[-1]
+    assert page.evaluate("() => window.__dayPlanPage") == 1
+
+    # Weekend asks for a Saturday or a Sunday.
+    page.locator('#acDayPlanKind [data-kind="weekend"]').click()
+    expect(page.locator('#acDayPlanKind [data-kind="weekend"]')).to_have_attribute("aria-pressed", "true")
+    day = page.locator("#acDayPlanDate").input_value()
+    assert page.evaluate("d => [0, 6].includes(new Date(d + 'T12:00').getDay())", day)
+    assert f"date={day}" in asked[-1]
+
+    # Pointing at a row reads every row at that time.
+    box = rows.first.locator("svg").bounding_box()
+    page.mouse.move(box["x"] + box["width"] * 0.6, box["y"] + box["height"] / 2)
+    expect(page.locator("#acDayPlanTime")).to_have_text(re.compile(r"^\d\d:\d\d$"))
+    expect(rows.first.locator(".dp-row-value")).to_contain_text("On · Heat · aims")
+
+    # On a wide screen the timeline takes the width, not the centred column.
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.wait_for_function("() => document.getElementById('acDayPlanRows').clientWidth > 1100")
+    assert writes == []
+    page.locator("#acDayPlanClose").click()
+    expect(page.locator("#acDayPlanDialog")).to_be_hidden()
+
+
 @pytest.mark.own_context  # installs the page clock, which a shared context would keep
 def test_ac_tab(
     page: Page, base_url: str, request: pytest.FixtureRequest,
@@ -808,6 +858,7 @@ def test_ac_tab(
         _schedules_add_through_the_staged_editor,
         _pinned_units_filter_home_as_one_row_with_power_only,
         _presets_save_then_confirm_what_a_load_switches,
+        _day_plan_draws_each_room_and_overlays_a_second_preset,
         # Clock-driven, so last: the page clock stays installed.
         _setpoint_taps_settle_into_one_post,
         _setpoint_stops_at_the_mode_minimum,

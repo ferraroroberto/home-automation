@@ -115,6 +115,7 @@ from tests.e2e._shot import CHROMIUM_CAPTURE_ARGS
 from tests.e2e._surface import pytest_collection_modifyitems as _deselect_non_capturing
 
 # Imported so pytest registers each API-stub fixture for every test in the suite.
+from tests.e2e.fixtures.day_plan import mock_day_plan  # noqa: F401
 from tests.e2e.fixtures.energy import mock_energy  # noqa: F401
 from tests.e2e.fixtures.lights import mock_lights, sample_lights  # noqa: F401
 from tests.e2e.fixtures.network import mock_network  # noqa: F401

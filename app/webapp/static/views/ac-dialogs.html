@@ -299,3 +299,43 @@
       </div>
     </div>
   </dialog>
+
+  <!-- One day of a preset, room by room, read-only (ac-day-plan.js): a
+       full-screen page, since the rooms share one 24-hour axis that needs
+       the width. -->
+  <dialog data-track-view="ac-day-plan" data-surface="ac.day-plan" id="acDayPlanDialog" class="settings-page ac-day-plan" aria-labelledby="acDayPlanTitle">
+    <header class="settings-page-head">
+      <h2 class="settings-page-title" id="acDayPlanTitle" tabindex="-1" autofocus>Day plan</h2>
+      <button data-track="ac.day-plan-close" id="acDayPlanClose" type="button" class="icon-button settings-page-close" aria-label="Close the day plan"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="settings-page-body ac-day-plan-body">
+      <div class="dp-tools">
+        <label class="dp-field dp-field-pick">
+          <span class="dp-field-label">Preset</span>
+          <select data-track="ac.day-plan-preset" id="acDayPlanPreset" class="select-native"></select>
+        </label>
+        <label class="dp-field dp-field-pick">
+          <span class="dp-field-label">Compare with</span>
+          <select data-track="ac.day-plan-compare" id="acDayPlanCompare" class="select-native"></select>
+        </label>
+        <div class="dp-field">
+          <span class="dp-field-label" id="acDayPlanKindLabel">Day</span>
+          <div class="segmented" id="acDayPlanKind" role="group" aria-labelledby="acDayPlanKindLabel" data-track="ac.day-plan-kind">
+            <button type="button" class="segmented-item" aria-pressed="true" data-kind="weekday">Weekday</button>
+            <button type="button" class="segmented-item" aria-pressed="false" data-kind="weekend">Weekend</button>
+          </div>
+        </div>
+        <label class="dp-field">
+          <span class="dp-field-label">Date</span>
+          <input data-track="ac.day-plan-date" id="acDayPlanDate" type="date" class="input-native">
+        </label>
+      </div>
+      <div class="dp-legend-row">
+        <div id="acDayPlanLegend" class="dp-legend"></div>
+        <span id="acDayPlanTime" class="dp-time" aria-live="polite"></span>
+      </div>
+      <div id="acDayPlanRows" class="card dp-rows" data-state="loading" data-testid="ac-day-plan-rows"></div>
+      <p id="acDayPlanSource" class="muted small dp-source"></p>
+      <p class="muted small dp-source">Read-only. A rule's target is shown while it steers the unit; otherwise the schedule's set temperature. The boost band is where the unit may go while there is solar surplus.</p>
+    </div>
+  </dialog>
