@@ -119,7 +119,7 @@ def _boot_pc_fleet(
                          "telegram_configured": True})))
     store = _stub_pc_fleet(page, prefs, machines, hub_down=hub_down)
 
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator("#tabIot").click()
     page.wait_for_selector("#paneIot", state="visible")

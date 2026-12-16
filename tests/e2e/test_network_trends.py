@@ -232,7 +232,7 @@ def _nightly_speedtest_switch_is_off_by_default_persists_and_fits_the_phone(
     expect(switch).to_have_attribute("aria-checked", "true")
 
     # A fresh load reads the saved value back rather than assuming the default.
-    page.reload(wait_until="domcontentloaded")
+    page.reload(wait_until="load")
     # The tab is remembered: the reload lands on Devices. The saved preference
     # is read when the sheet opens.
     page.locator("#networkInternetOpen").click()

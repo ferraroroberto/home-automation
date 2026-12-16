@@ -30,7 +30,7 @@ def _401_shows_sign_in_sheet(page: Page, base_url: str) -> None:
             body=json.dumps({"detail": "missing or invalid bearer token"}),
         ),
     )
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     expect(page.locator(SHEET)).to_be_visible()
     expect(page.locator(FIELD)).to_be_editable()
     surface(page, "shared.login")
@@ -57,7 +57,7 @@ def _password_login_loads_dashboard(
     page.route("**/api/units", units)
     page.route("**/api/login", login)
 
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     expect(page.locator(SHEET)).to_be_visible()
 
     page.locator(FIELD).fill("hunter2")
@@ -85,7 +85,7 @@ def _bad_password_keeps_sheet(page: Page, base_url: str) -> None:
             body=json.dumps({"detail": "bad password"}),
         ),
     )
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.locator(FIELD).fill("wrong")
     page.locator(SUBMIT).click()
     expect(page.locator(f"{SHEET} .sign-in-error")).to_be_visible()
@@ -110,7 +110,7 @@ def _signed_in_device_sees_no_sheet(
                       body=json.dumps({"units": sample_units}))
 
     page.route("**/api/units", units)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     expect(page.locator("#acUnits .ac-row")).to_have_count(len(sample_units))
     expect(page.locator(SHEET)).to_have_count(0)
     assert "Bearer existing-token" in seen

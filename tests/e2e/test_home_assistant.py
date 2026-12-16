@@ -301,7 +301,7 @@ def _open_cheat_sheet(
             body=json.dumps({"hyperv": {"available": False}}),
         ),
     )
-    page.goto(base_url + "/", wait_until="domcontentloaded")
+    page.goto(base_url + "/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     open_settings_sheet(page, "voiceSheet")  # Settings since #779, a sheet since #886
     # The list is fetched on first open — the toggle only renders once the
@@ -478,7 +478,7 @@ def _boot(
     mock_api(sample_units)
     mock_energy()
     _stub_vm(page)
-    page.goto(base_url + "/", wait_until="domcontentloaded")
+    page.goto(base_url + "/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
 
 

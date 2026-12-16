@@ -120,14 +120,14 @@ def _saved_tab_restores_with_retired_tabs_migrated(
     """
     mock_api(sample_units)
     mock_energy()
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
 
     for stored_tab in ("plugs", "lights", "network", "iot"):
         page.evaluate(
             "tab => localStorage.setItem('home-automation.tab', tab)", stored_tab
         )
-        page.reload(wait_until="domcontentloaded")
+        page.reload(wait_until="load")
         page.wait_for_selector("#paneIot", state="visible")
 
         expect(page.locator("#paneHome")).to_be_hidden()

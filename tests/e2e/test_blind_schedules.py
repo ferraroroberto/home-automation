@@ -60,7 +60,7 @@ def _boot(page: Page, base_url: str, sample_units, mock_api, mock_energy, mock_t
     ])
     puts = _stub_schedules(page, entries)
     _stub_alarm_pairing(page)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator("#tabIot").click()
     page.wait_for_selector("#paneIot", state="visible")
