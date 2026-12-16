@@ -12,13 +12,16 @@ from __future__ import annotations
 
 import copy
 import json
-import re
 from typing import Callable, Dict, List
 
 import pytest
 from playwright.sync_api import Page, Route, expect
 
-from tests.e2e._app import boot_home, hold_reads
+from tests.e2e._ac_day_plan import (
+    day_plan_draws_each_room_and_overlays_a_second_preset,
+    day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset,
+)
+from tests.e2e._app import boot_ac, boot_home, hold_reads
 from tests.e2e._flow import run_flow
 from tests.e2e._geometry import assert_no_horizontal_overflow, effective_rect
 from tests.e2e._surface import surface
@@ -153,25 +156,12 @@ def _units_snapshot_paints_before_live_refresh(
     expect(page.locator("#acFeedback")).not_to_contain_text("Last saved")
 
 
-def _boot(page: Page, base_url: str) -> None:
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
-    # Home's boot read already drew the AC rows, so they are visible the moment
-    # the tab opens; the tab's own read then redraws them. Wait for that read
-    # and its render, or a measurement can land on a row being replaced and
-    # read a detached node's all-zero rect (the intermittent red seen in #906).
-    with page.expect_response("**/api/units") as units:
-        page.locator("#tabAc").click()
-    units.value.finished()
-    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
-    page.wait_for_selector("#acUnits .ac-row", state="visible")
-
-
 def _row(page: Page, unit_id: str):
     return page.locator(f'#acUnits [data-unit-id="{unit_id}"]')
 
 
 def _open_sheet(page: Page, base_url: str, unit_id: str) -> None:
-    _boot(page, base_url)
+    boot_ac(page, base_url)
     _row(page, unit_id).locator(".action-row-main").click()
     expect(page.locator("#detailDialog")).to_be_visible()
 
@@ -194,7 +184,7 @@ def _power_toggle_posts_and_rerenders(
     page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable
 ) -> None:
     mock_api(sample_units)
-    _boot(page, base_url)
+    boot_ac(page, base_url)
     with page.expect_request(
         lambda r: r.url.endswith("/api/units/unit-2") and r.method == "POST"
     ) as info:
@@ -285,7 +275,7 @@ def _offline_unit_row_is_marked_and_inert(
     """
     sample_units[1]["reachable"] = False  # unit-2 (Studio)
     mock_api(sample_units)
-    _boot(page, base_url)
+    boot_ac(page, base_url)
 
     offline = _row(page, "unit-2")
     expect(offline.locator(".row-avatar")).to_have_attribute("data-badge", "down")
@@ -338,7 +328,7 @@ def _row_meta_carries_the_rule_and_the_boost_chip(
         "enabled": True, "active_target": 22.0, "boost_active": True, "boost_delta_c": -2.0,
     }
     mock_api(sample_units)
-    _boot(page, base_url)
+    boot_ac(page, base_url)
     expect(_row(page, "unit-1").locator(".action-row-meta")).to_contain_text("rule 23.0°")
     expect(_row(page, "unit-1").locator(".ac-line-boost")).to_have_count(0)
     boost = _row(page, "unit-3").locator(".ac-line-boost")
@@ -351,7 +341,7 @@ def _unit_row_target_is_44px_and_clear_of_its_switch(
 ) -> None:
     page.set_viewport_size({"width": 390, "height": 844})
     mock_api(sample_units)
-    _boot(page, base_url)
+    boot_ac(page, base_url)
     row = _row(page, "unit-1")
     main = effective_rect(row.locator(".action-row-main"))
     switch = effective_rect(row.locator(".ac-line-toggle"))
@@ -742,7 +732,7 @@ def _presets_save_then_confirm_what_a_load_switches(
 
     page.route("**/api/hvac/presets", handle)
     page.route("**/api/hvac/presets/**", handle)
-    _boot(page, base_url)
+    boot_ac(page, base_url)
     expect(page.locator("#acPresetsValue")).to_have_text("Winter · edited")
 
     page.locator("#acPresetsRow").click()
@@ -774,55 +764,6 @@ def _presets_save_then_confirm_what_a_load_switches(
     page.locator("#acPresetsDone").click()
     expect(page.locator("#acPresetsDialog")).to_be_hidden()
     expect(page.locator("#acPresetsValue")).to_have_text("Winter")
-
-
-def _day_plan_draws_each_room_and_overlays_a_second_preset(
-    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable, mock_day_plan: Callable
-) -> None:
-    """The day plan draws every room on one axis, redraws in place, and sends nothing."""
-    page.set_viewport_size({"width": 390, "height": 844})
-    mock_api(sample_units)
-    asked = mock_day_plan()
-    writes: List[str] = []
-    page.on("request", lambda r: writes.append(r.url) if r.method != "GET" and "/api/" in r.url else None)
-    _boot(page, base_url)
-
-    page.locator("#acDayPlanRow").click()
-    surface(page, "ac.day-plan")
-    rows = page.locator("#acDayPlanRows .dp-row[data-unit-id]")
-    expect(rows.locator(".dp-row-name")).to_have_text(["Office", "Studio", "Loft"])
-    expect(page.locator("#acDayPlanPreset")).to_have_value("p2")
-    expect(page.locator("#acDayPlanSource")).to_contain_text("recorded on Thu 8 Jan")
-    expect(page.locator("#acDayPlanRows .dp-aim-b")).to_have_count(0)
-    assert_no_horizontal_overflow(page)
-
-    # A second preset overlays its dashed line in every room, without a reload.
-    page.evaluate("() => { window.__dayPlanPage = 1; }")
-    page.locator("#acDayPlanCompare").select_option("p1")
-    expect(page.locator("#acDayPlanRows .dp-aim-b")).to_have_count(3)
-    expect(page.locator("#acDayPlanLegend")).to_contain_text("Winter v1")
-    assert "compare=p1" in asked[-1]
-    assert page.evaluate("() => window.__dayPlanPage") == 1
-
-    # Weekend asks for a Saturday or a Sunday.
-    page.locator('#acDayPlanKind [data-kind="weekend"]').click()
-    expect(page.locator('#acDayPlanKind [data-kind="weekend"]')).to_have_attribute("aria-pressed", "true")
-    day = page.locator("#acDayPlanDate").input_value()
-    assert page.evaluate("d => [0, 6].includes(new Date(d + 'T12:00').getDay())", day)
-    assert f"date={day}" in asked[-1]
-
-    # Pointing at a row reads every row at that time.
-    box = rows.first.locator("svg").bounding_box()
-    page.mouse.move(box["x"] + box["width"] * 0.6, box["y"] + box["height"] / 2)
-    expect(page.locator("#acDayPlanTime")).to_have_text(re.compile(r"^\d\d:\d\d$"))
-    expect(rows.first.locator(".dp-row-value")).to_contain_text("On · Heat · aims")
-
-    # On a wide screen the timeline takes the width, not the centred column.
-    page.set_viewport_size({"width": 1440, "height": 900})
-    page.wait_for_function("() => document.getElementById('acDayPlanRows').clientWidth > 1100")
-    assert writes == []
-    page.locator("#acDayPlanClose").click()
-    expect(page.locator("#acDayPlanDialog")).to_be_hidden()
 
 
 @pytest.mark.own_context  # installs the page clock, which a shared context would keep
@@ -858,7 +799,8 @@ def test_ac_tab(
         _schedules_add_through_the_staged_editor,
         _pinned_units_filter_home_as_one_row_with_power_only,
         _presets_save_then_confirm_what_a_load_switches,
-        _day_plan_draws_each_room_and_overlays_a_second_preset,
+        day_plan_draws_each_room_and_overlays_a_second_preset,
+        day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset,
         # Clock-driven, so last: the page clock stays installed.
         _setpoint_taps_settle_into_one_post,
         _setpoint_stops_at_the_mode_minimum,

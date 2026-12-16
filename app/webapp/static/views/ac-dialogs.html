@@ -330,12 +330,30 @@
           <input data-track="ac.day-plan-date" id="acDayPlanDate" type="date" class="input-native">
         </label>
       </div>
+      <!-- Editing: a draft of the chosen preset, drawn over the saved one. It
+           lives in the page until Save as preset writes it as a new preset;
+           only Load, through the Presets sheet, reaches the units. -->
+      <div class="dp-edit" id="acDayPlanEdit" data-drafting="false">
+        <p id="acDayPlanEditNote" class="dp-edit-note muted small" role="status"></p>
+        <div class="dp-edit-actions">
+          <button data-track="ac.day-plan-edit" id="acDayPlanEditStart" type="button" class="button-tint" disabled>Edit</button>
+          <button data-track="ac.day-plan-load" id="acDayPlanLoad" type="button" class="button-tint" aria-haspopup="dialog" hidden>Load…</button>
+          <button data-track="ac.day-plan-discard" id="acDayPlanDiscard" type="button" class="button-ghost" hidden>Discard</button>
+        </div>
+        <div class="dp-save" id="acDayPlanSaveRow" hidden>
+          <label class="dp-field">
+            <span class="dp-field-label">New preset name</span>
+            <input data-track="ac.day-plan-save-name" id="acDayPlanSaveName" type="text" class="input-native" maxlength="40" autocomplete="off">
+          </label>
+          <button data-track="ac.day-plan-save" id="acDayPlanSave" type="button" class="button-primary" disabled>Save as preset</button>
+        </div>
+      </div>
       <div class="dp-legend-row">
         <div id="acDayPlanLegend" class="dp-legend"></div>
         <span id="acDayPlanTime" class="dp-time" aria-live="polite"></span>
       </div>
       <div id="acDayPlanRows" class="card dp-rows" data-state="loading" data-testid="ac-day-plan-rows"></div>
       <p id="acDayPlanSource" class="muted small dp-source"></p>
-      <p class="muted small dp-source">Read-only. A rule's target is shown while it steers the unit; otherwise the schedule's set temperature. The boost band is where the unit may go while there is solar surplus.</p>
+      <p id="acDayPlanHow" class="muted small dp-source">Read-only. A rule's target is shown while it steers the unit; otherwise the schedule's set temperature. The boost band is where the unit may go while there is solar surplus.</p>
     </div>
   </dialog>

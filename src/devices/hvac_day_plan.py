@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from src import telemetry
 from src._schedule_store import runs_on
@@ -82,40 +82,110 @@ def _aim(rule: Optional[TempRule], power: Optional[bool], mode: Optional[str],
     return {"aim_c": target, "aim_source": "rule", "boost_c": boost}
 
 
-def day_segments(
-    rule: Optional[TempRule], entries: Sequence[ScheduleEntry], day: date
-) -> List[Segment]:
-    """The unit's plan for local ``day``, as back-to-back stretches from 00:00 to 24:00."""
-    live = [entry for entry in entries if entry.enabled]
-    midnight = datetime(day.year, day.month, day.day, tzinfo=HOME_TZ)
-    carried = due_entry(live, midnight - timedelta(seconds=1))
+@dataclass
+class _Running:
+    """What the unit's schedules have said so far through the day."""
+
     power: Optional[bool] = None
     mode: Optional[str] = None
     set_c: Optional[float] = None
 
-    def apply(entry: ScheduleEntry) -> None:
-        nonlocal power, mode, set_c
-        power = entry.power
+    def apply(self, entry: ScheduleEntry) -> None:
+        self.power = entry.power
         if entry.power:
-            mode = entry.operation_mode or mode
+            self.mode = entry.operation_mode or self.mode
             if entry.set_temperature is not None:
-                set_c = entry.set_temperature
+                self.set_c = entry.set_temperature
 
+
+def _day_runs(
+    entries: Sequence[ScheduleEntry], day: date
+) -> Tuple[_Running, List[Tuple[int, ScheduleEntry]]]:
+    """The state carried into ``day`` and the enabled entries that run in it, in order."""
+    live = [entry for entry in entries if entry.enabled]
+    midnight = datetime(day.year, day.month, day.day, tzinfo=HOME_TZ)
+    carried = due_entry(live, midnight - timedelta(seconds=1))
+    running = _Running()
     if carried is not None:
-        apply(carried)
+        running.apply(carried)
     runs = sorted(
         ((_minute(entry), index, entry) for index, entry in enumerate(live) if runs_on(entry, day)),
         key=lambda item: item[:2],
     )
+    return running, [(minute, entry) for minute, _index, entry in runs]
+
+
+def day_segments(
+    rule: Optional[TempRule], entries: Sequence[ScheduleEntry], day: date
+) -> List[Segment]:
+    """The unit's plan for local ``day``, as back-to-back stretches from 00:00 to 24:00."""
+    running, runs = _day_runs(entries, day)
+
+    def stretch(start: int, end: int) -> Segment:
+        return Segment(start, end, running.power, running.mode,
+                       **_aim(rule, running.power, running.mode, running.set_c, day))
+
     stretches: List[Segment] = []
     start = 0
-    for minute, _index, entry in runs:
+    for minute, entry in runs:
         if minute > start:
-            stretches.append(Segment(start, minute, power, mode, **_aim(rule, power, mode, set_c, day)))
+            stretches.append(stretch(start, minute))
             start = minute
-        apply(entry)
-    stretches.append(Segment(start, DAY_MINUTES, power, mode, **_aim(rule, power, mode, set_c, day)))
+        running.apply(entry)
+    stretches.append(stretch(start, DAY_MINUTES))
     return _merged(stretches)
+
+
+@dataclass(frozen=True)
+class Point:
+    """One schedule entry that runs on the day, as the page drags it.
+
+    ``aim_c`` is what the unit aims for once the entry has run. ``aim_field``
+    names what a change of that aim edits: ``set_temperature`` on the entry
+    itself, or the rule's target field for the mode and day kind while the rule
+    steers. ``None`` when the entry switches the unit off.
+    """
+
+    entry_id: str
+    minute: int
+    power: bool
+    mode: Optional[str]
+    aim_c: Optional[float]
+    aim_source: Optional[str]
+    aim_field: Optional[str]
+
+
+def _rule_field(rule: TempRule, mode: Optional[str], day: date) -> Optional[str]:
+    """The rule field :func:`hvac.target_for_mode` reads for ``mode`` on ``day``."""
+    if mode in hvac.COOL_MODES:
+        base = "cool_target"
+    elif mode in hvac.HEAT_MODES:
+        base = "heat_target"
+    else:
+        return None
+    weekend = "weekend_" + base
+    return weekend if is_weekend(day) and getattr(rule, weekend) is not None else base
+
+
+def day_points(
+    rule: Optional[TempRule], entries: Sequence[ScheduleEntry], day: date
+) -> List[Point]:
+    """Each enabled entry that runs on local ``day``, in the order it runs."""
+    running, runs = _day_runs(entries, day)
+    points: List[Point] = []
+    for minute, entry in runs:
+        running.apply(entry)
+        aim = _aim(rule, running.power, running.mode, running.set_c, day)
+        field: Optional[str] = None
+        if entry.power:
+            steered = aim["aim_source"] == "rule" and rule is not None
+            field = _rule_field(rule, running.mode, day) if steered else "set_temperature"
+        points.append(Point(
+            entry_id=entry.id, minute=minute, power=entry.power,
+            mode=running.mode if entry.power else None,
+            aim_c=aim["aim_c"], aim_source=aim["aim_source"], aim_field=field,
+        ))
+    return points
 
 
 def _merged(stretches: List[Segment]) -> List[Segment]:
@@ -145,17 +215,16 @@ def preset_units(settings: AcSettings) -> List[str]:
     return sorted(set(settings.rules) | set(settings.schedules))
 
 
-def plan_for_day(settings: AcSettings, day: date, unit_ids: Iterable[str]) -> Dict[str, List[Dict[str, Any]]]:
-    """Each unit's stretches for ``day``, in the API's dict form."""
-    return {
-        unit_id: [
-            asdict(segment)
-            for segment in day_segments(
-                settings.rules.get(unit_id), settings.schedules.get(unit_id, []), day
-            )
-        ]
-        for unit_id in unit_ids
-    }
+def plan_for_day(settings: AcSettings, day: date, unit_ids: Iterable[str]) -> Dict[str, Any]:
+    """Each unit's stretches and draggable points for ``day``, in the API's dict form."""
+    units: Dict[str, List[Dict[str, Any]]] = {}
+    points: Dict[str, List[Dict[str, Any]]] = {}
+    for unit_id in unit_ids:
+        rule = settings.rules.get(unit_id)
+        entries = settings.schedules.get(unit_id, [])
+        units[unit_id] = [asdict(segment) for segment in day_segments(rule, entries, day)]
+        points[unit_id] = [asdict(point) for point in day_points(rule, entries, day)]
+    return {"units": units, "points": points}
 
 
 # ------------------------------------------------------------- recorded days

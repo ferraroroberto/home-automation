@@ -54,7 +54,17 @@ dialog.ac-day-plan { --settings-measure: 1600px; }
 .dp-key-recorded::before { border-top: 3px dotted var(--muted); }
 .dp-key-boost::before { height: 10px; border: 0; border-radius: 2px; background: color-mix(in srgb, var(--on) 24%, transparent); }
 .dp-key-strip::before { height: 6px; border: 0; border-radius: 2px; background: var(--accent); }
-.dp-time { font-size: var(--font-body-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* A fixed slot: the clock (and a drag's temperature) appearing must not re-wrap
+   the legend and shift the rows under the pointer. */
+.dp-time {
+  flex: none;
+  min-width: 13ch;
+  min-height: 1lh;
+  text-align: right;
+  font-size: var(--font-body-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 
 /* The rows: one card, the cursor placed against its padding box. */
 .dp-rows {
@@ -112,3 +122,40 @@ dialog.ac-day-plan { --settings-measure: 1600px; }
   pointer-events: none;
 }
 .dp-cursor[hidden] { display: none; }
+
+/* Editing: the bar above the legend, and the draft's handles. A handle's
+   transparent ring is its touch target; touch-action none on it lets a finger
+   drag the point while the rest of the rows still scroll the page. */
+.dp-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  margin: var(--space-sm) 0;
+}
+.dp-edit-note { flex: 1 1 16rem; margin: 0; min-width: 0; }
+.dp-edit-note:empty { display: none; }
+.dp-edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.dp-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-sm);
+  flex: 1 1 100%;
+}
+.dp-save[hidden] { display: none; }
+.dp-save .dp-field { flex: 1 1 14rem; }
+/* The field shares a row with the 48px primary. Its visible box sits inside a
+   transparent --control-inset border (base.css), so the element is 48px plus
+   both insets, and the button rises by one inset to share its bottom edge. */
+.dp-save .input-native { height: calc(48px + 2 * var(--control-inset)); }
+.dp-save .button-primary { margin-bottom: var(--control-inset); }
+
+.dp-handle { cursor: grab; touch-action: none; outline: none; }
+.dp-handle.is-dragging { cursor: grabbing; }
+.dp-handle-hit { fill: transparent; }
+.dp-handle-dot { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
+.dp-handle-off .dp-handle-dot { fill: var(--accent); }
+.dp-handle:hover .dp-handle-dot,
+.dp-handle.is-dragging .dp-handle-dot { stroke-width: 3; }
+.dp-handle:focus-visible .dp-handle-hit { fill: none; stroke: var(--accent); stroke-width: 2; }

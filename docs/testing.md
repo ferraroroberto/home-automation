@@ -176,7 +176,10 @@ Test modules are scoped **one per feature area** — `test_tabs.py` is pure nav
 and tab switching, while tab content lives in
 `test_home_tab.py`, `test_home_assistant.py`, `test_ac_tab.py`, `test_energy_tab.py`,
 `test_security_tab.py`, `test_cameras.py` and `test_presence.py`. `tests/e2e/_app.py`
-holds the shared `boot_home()` opener the feature modules use.
+holds the shared openers the feature modules use: `boot_home()`, and `boot_ac()`
+for the AC tab. A flow whose module nears the file-size limit keeps some steps
+in a `_<area>.py` module beside it (`_ac_day_plan.py` for the AC day plan),
+still run by the one flow test.
 
 **One test per flow.** The fleet budget is fewer than 15 browser tests per
 repo; this app has more distinct surfaces than that, so each surface holds one

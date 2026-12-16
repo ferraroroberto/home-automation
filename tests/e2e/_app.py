@@ -81,3 +81,17 @@ def hold_reads(page: Page, endpoint: str) -> Callable[[], None]:
     """
     page.add_init_script(_HOLD_READS_SCRIPT % json.dumps(endpoint))
     return lambda: page.evaluate("window.__e2eReleaseHeldReads()")
+
+
+def boot_ac(page: Page, base_url: str) -> None:
+    """Open the app on the AC tab once its own read of the units has drawn the rows."""
+    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    # Home's boot read already drew the AC rows, so they are visible the moment
+    # the tab opens; the tab's own read then redraws them. Wait for that read
+    # and its render, or a measurement can land on a row being replaced and
+    # read a detached node's all-zero rect (the intermittent red seen in #906).
+    with page.expect_response("**/api/units") as units:
+        page.locator("#tabAc").click()
+    units.value.finished()
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    page.wait_for_selector("#acUnits .ac-row", state="visible")

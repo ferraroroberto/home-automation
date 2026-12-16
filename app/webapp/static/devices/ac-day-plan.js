@@ -1,4 +1,4 @@
-/* AC day plan — one day of a preset, room by room, read-only (#acDayPlanDialog).
+/* AC day plan — one day of a preset, room by room (#acDayPlanDialog).
  *
  * Opened from the Day plan row under Presets on the AC tab. Reads
  * GET /api/hvac/day-plan once per open and per change of preset, comparison or
@@ -13,6 +13,13 @@
  * band. Every row also says its switches in words, so nothing rests on the
  * drawing alone.
  *
+ * Edit starts a draft of the chosen preset (ac-day-plan-draft.js): the draft
+ * is drawn solid over the saved preset, dashed, and each schedule entry that
+ * runs that day gets a handle. Sideways moves the entry's time, up or down the
+ * temperature it aims for; the server re-plans the draft on release. Save as
+ * preset writes it as a new preset; Load hands over to the Presets sheet. The
+ * draft never touches the live settings.
+ *
  * Lifecycle (data-state on #acDayPlanRows): loading, ready, empty (no preset
  * saved), error (the plan could not be read).
  */
@@ -26,6 +33,11 @@ import { sheet } from '../sheet.js';
 import { state } from '../state.js';
 import { ViewState } from '../view-state.js';
 import { modeLabel } from './unit-format.js';
+import { askPresetLoad, loadAcPresets } from './ac-presets.js';
+import {
+  changeCount, draftBase, endDraft, isDrafting, movePoint, planDraft, saveDraft,
+  snapDegrees, snapMinute, startDraft,
+} from './ac-day-plan-draft.js';
 
 const ENDPOINT = '/api/hvac/day-plan';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -42,6 +54,19 @@ const STRIP_H = 6;
 const STRIP_GAP = 2;
 // Below this width the axis shows every 6 hours instead of every 3.
 const NARROW_PX = 520;
+const AIM_TOP = 6;
+// A handle's touch target, larger than its dot so a finger can take it.
+const HANDLE_HIT_R = 14;
+const HANDLE_DOT_R = 5;
+// Movement before a drag picks its axis: a finger is never perfectly still.
+const AXIS_LOCK_PX = 6;
+const KEY_MINUTES = 5;
+const KEY_MINUTES_FAST = 30;
+const KEY_DEGREES = 0.5;
+const READ_ONLY_HOW = "Read-only. A rule's target is shown while it steers the unit; otherwise the " +
+  "schedule's set temperature. The boost band is where the unit may go while there is solar surplus.";
+const EDIT_HOW = "Drag a point sideways to move the schedule's time, on every day it runs; up or down " +
+  "for its set temperature, or the rule's target while a rule steers. Arrow keys move a focused point.";
 
 const $ = (id) => document.getElementById(id);
 
@@ -49,7 +74,19 @@ let data = null;
 let width = 0;
 let loadSeq = 0;
 let hoverMinute = null;
+let draftPlan = null;  // the draft's plan for the day, while editing
+let drag = null;
+let scaleNow = null;
+let editNote = '';
+let page = null;
 const choice = { preset: null, compare: '', date: null };
+
+// What the rows draw: the draft over the preset it came from while editing,
+// else the chosen preset and its comparison.
+function viewPlans() {
+  if (draftPlan && data && data.plans.length) return [draftPlan, data.plans[0]];
+  return data ? data.plans : [];
+}
 
 // ------------------------------------------------------------------ dates
 function today() {
@@ -110,7 +147,7 @@ function svgEl(tag, attrs, cls) {
 // least six degrees tall so a flat day does not read as a dramatic one.
 function roomScale() {
   const values = [];
-  data.plans.forEach(function (plan) {
+  viewPlans().forEach(function (plan) {
     Object.values(plan.units).forEach(function (segments) {
       segments.forEach(function (s) {
         if (s.aim_c != null) values.push(s.aim_c);
@@ -215,13 +252,13 @@ function onHours(segments) {
 function rowValue(unitId) {
   const recorded = (data.expected.rooms || {})[unitId];
   if (hoverMinute == null) {
-    return data.plans.map(function (plan) {
+    return viewPlans().map(function (plan) {
       const segments = plan.units[unitId] || [];
       const planned = segments.some(function (s) { return s.power != null; });
       return planned ? 'On ' + onHours(segments) + ' h' : 'No plan';
     }).join(' / ');
   }
-  const words = data.plans.map(function (plan) {
+  const words = viewPlans().map(function (plan) {
     return stateWords(segmentAt(plan.units[unitId] || [], hoverMinute));
   });
   const hour = Math.floor(hoverMinute / 60);
@@ -251,14 +288,16 @@ function roomRow(unit, index, scale) {
   head.append(name, value);
 
   const svg = svgEl('svg', { width: width, height: ROW_H, viewBox: '0 0 ' + width + ' ' + ROW_H }, 'dp-chart');
-  svg.setAttribute('role', 'img');
+  // While editing the row holds its focusable handles, so it is a group.
+  svg.setAttribute('role', draftPlan ? 'group' : 'img');
   svg.setAttribute('aria-label', name.textContent + ': the plan across the day');
-  const stripsH = data.plans.length * (STRIP_H + STRIP_GAP);
+  const plans = viewPlans();
+  const stripsH = plans.length * (STRIP_H + STRIP_GAP);
   const bottom = ROW_H - stripsH - 4;
-  const y = yScale(scale, 6, bottom);
+  const y = yScale(scale, AIM_TOP, bottom);
   drawGrid(svg, 2, bottom, scale, y);
 
-  const main = data.plans[0].units[unit.unit_id] || [];
+  const main = plans[0].units[unit.unit_id] || [];
   main.forEach(function (s) {
     if (!s.power || s.aim_c == null || s.boost_c == null) return;
     const top = Math.min(y(s.aim_c), y(s.boost_c));
@@ -269,7 +308,7 @@ function roomRow(unit, index, scale) {
   });
   const recorded = (data.expected.rooms || {})[unit.unit_id];
   if (recorded) svg.appendChild(svgEl('path', { d: hourlyPath(recorded, y) }, 'dp-recorded'));
-  data.plans.forEach(function (plan, p) {
+  plans.forEach(function (plan, p) {
     const segments = plan.units[unit.unit_id] || [];
     svg.appendChild(svgEl('path', { d: stepPath(segments, 'aim_c', y) }, p === 0 ? 'dp-aim' : 'dp-aim dp-aim-b'));
     const stripY = bottom + 4 + p * (STRIP_H + STRIP_GAP);
@@ -285,12 +324,234 @@ function roomRow(unit, index, scale) {
 
   const words = document.createElement('p');
   words.className = 'dp-row-changes';
-  words.textContent = data.plans.map(function (plan) {
+  words.textContent = plans.map(function (plan) {
     const line = changesLine(plan.units[unit.unit_id] || []);
-    return data.plans.length > 1 ? plan.name + ': ' + line : line;
+    return plans.length > 1 ? plan.name + ': ' + line : line;
   }).join('\n');
+  if (draftPlan) drawHandles(svg, unit, y, bottom + 4 + STRIP_H / 2);
   row.append(head, svg, words);
   return row;
+}
+
+// ------------------------------------------------------------ the handles
+// A point sits on the aim line where it sets a temperature, else on the
+// draft's on-strip: a switch-off, or an entry with nothing to aim for.
+function handleAt(point, y, stripMid) {
+  const onLine = point.power && point.aim_c != null;
+  return { x: xOf(point.minute), y: onLine ? y(point.aim_c) : stripMid, vertical: onLine && !!point.aim_field };
+}
+
+function handleLabel(unitName, point) {
+  const what = point.power ? 'on' + (point.mode ? ' ' + modeLabel(point.mode) : '') : 'off';
+  let words = unitName + ': ' + what + ' at ' + clock(point.minute);
+  if (point.power && point.aim_c != null) words += ', ' + deg(point.aim_c);
+  return words;
+}
+
+function drawHandles(svg, unit, y, stripMid) {
+  const name = svg.getAttribute('aria-label').split(':')[0];
+  (draftPlan.points[unit.unit_id] || []).forEach(function (point, i) {
+    const at = handleAt(point, y, stripMid);
+    const g = svgEl('g', { transform: 'translate(' + at.x.toFixed(1) + ',' + at.y.toFixed(1) + ')' },
+      'dp-handle' + (point.power ? '' : ' dp-handle-off'));
+    g.setAttribute('tabindex', '0');
+    g.setAttribute('role', 'button');
+    g.setAttribute('aria-roledescription', 'draggable point');
+    g.setAttribute('aria-label', handleLabel(name, point));
+    g.dataset.unitId = unit.unit_id;
+    g.dataset.point = String(i);
+    g.dataset.entryId = point.entry_id;
+    g.dataset.vertical = String(at.vertical);
+    g.append(svgEl('circle', { r: HANDLE_HIT_R }, 'dp-handle-hit'), svgEl('circle', { r: HANDLE_DOT_R }, 'dp-handle-dot'));
+    svg.appendChild(g);
+  });
+}
+
+// The aim lines' lowest pixel in a room row: the strips sit under it.
+function aimBottom() {
+  return ROW_H - viewPlans().length * (STRIP_H + STRIP_GAP) - 4;
+}
+
+function degreesPerPx() {
+  return (scaleNow.hi - scaleNow.lo) / (aimBottom() - AIM_TOP);
+}
+
+function pointOf(handle) {
+  return draftPlan.points[handle.dataset.unitId][Number(handle.dataset.point)];
+}
+
+// What the handle would set, as words beside the cursor clock.
+function dragWords(point, minute, degrees) {
+  let words = clock(snapMinute(minute));
+  if (point.power && degrees != null) words += ' · ' + deg(snapDegrees(degrees));
+  return words;
+}
+
+function startDrag(ev, handle) {
+  const point = pointOf(handle);
+  drag = {
+    handle: handle, point: point, unitId: handle.dataset.unitId,
+    x0: ev.clientX, y0: ev.clientY, axis: null,
+    minute: point.minute, degrees: point.aim_c,
+    vertical: handle.dataset.vertical === 'true',
+    transform: handle.getAttribute('transform'),
+  };
+  handle.setPointerCapture(ev.pointerId);
+  handle.classList.add('is-dragging');
+  ev.preventDefault();
+  ev.stopPropagation();
+}
+
+function moveDrag(ev) {
+  const dx = ev.clientX - drag.x0;
+  const dy = ev.clientY - drag.y0;
+  if (!drag.axis) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < AXIS_LOCK_PX) return;
+    drag.axis = Math.abs(dy) > Math.abs(dx) && drag.vertical ? 'y' : 'x';
+  }
+  const at = drag.transform.match(/translate\(([-\d.]+),([-\d.]+)\)/);
+  let x = Number(at[1]);
+  let y = Number(at[2]);
+  if (drag.axis === 'x') {
+    drag.minute = snapMinute(drag.point.minute + (dx / plotW()) * DAY_MIN);
+    x = xOf(drag.minute);
+  } else {
+    drag.degrees = snapDegrees(drag.point.aim_c - dy * degreesPerPx());
+    y = y + (drag.point.aim_c - drag.degrees) / degreesPerPx();
+  }
+  drag.handle.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
+  $('acDayPlanTime').textContent = dragWords(drag.point, drag.minute, drag.degrees);
+}
+
+async function endDrag(cancelled) {
+  const done = drag;
+  drag = null;
+  done.handle.classList.remove('is-dragging');
+  if (cancelled || !done.axis) {
+    done.handle.setAttribute('transform', done.transform);
+    $('acDayPlanTime').textContent = '';
+    return;
+  }
+  if (done.axis === 'x') movePoint(done.unitId, done.point, done.minute, null);
+  else movePoint(done.unitId, done.point, null, done.degrees);
+  await replan(done.unitId, done.point.entry_id);
+}
+
+function nudgeHandle(ev, handle) {
+  const point = pointOf(handle);
+  const vertical = handle.dataset.vertical === 'true';
+  const step = ev.shiftKey ? KEY_MINUTES_FAST : KEY_MINUTES;
+  let minute = null;
+  let degrees = null;
+  if (ev.key === 'ArrowLeft') minute = point.minute - step;
+  else if (ev.key === 'ArrowRight') minute = point.minute + step;
+  else if (ev.key === 'ArrowUp' && vertical) degrees = point.aim_c + KEY_DEGREES;
+  else if (ev.key === 'ArrowDown' && vertical) degrees = point.aim_c - KEY_DEGREES;
+  else return;
+  ev.preventDefault();
+  movePoint(handle.dataset.unitId, point, minute, degrees);
+  replan(handle.dataset.unitId, point.entry_id);
+}
+
+// Re-plan the draft and redraw; focus returns to the handle that moved.
+async function replan(unitId, entryId) {
+  editNote = '';
+  try {
+    draftPlan = await planDraft(choice.date);
+  } catch (exc) {
+    if (!isAuthRequired(exc)) editNote = 'The draft could not be planned: ' + friendlyError(exc);
+  }
+  hoverMinute = null;
+  render();
+  const again = $('acDayPlanRows').querySelector(
+    '.dp-handle[data-unit-id="' + unitId + '"][data-entry-id="' + entryId + '"]');
+  if (again) again.focus();
+}
+
+// ----------------------------------------------------------- the edit bar
+function editNoteWords() {
+  if (editNote) return editNote;
+  if (!isDrafting()) return '';
+  const n = changeCount();
+  const of = 'Draft of ' + draftBase().name + ': ';
+  return of + (n ? n + ' change' + (n === 1 ? '' : 's') + ', not saved.' : 'no changes yet.');
+}
+
+function syncEditBar() {
+  const drafting = isDrafting();
+  const ready = !!(data && data.plans.length);
+  $('acDayPlanEdit').dataset.drafting = String(drafting);
+  $('acDayPlanEditStart').hidden = drafting;
+  $('acDayPlanEditStart').disabled = !ready;
+  $('acDayPlanLoad').hidden = drafting || !ready || choice.preset === data.loaded_id;
+  $('acDayPlanDiscard').hidden = !drafting;
+  $('acDayPlanSaveRow').hidden = !drafting;
+  $('acDayPlanSave').disabled = !drafting || !changeCount();
+  $('acDayPlanPreset').disabled = drafting || !(data && data.presets.length);
+  $('acDayPlanCompare').disabled = drafting || !(data && data.presets.length >= 2);
+  $('acDayPlanEditNote').textContent = editNoteWords();
+  $('acDayPlanHow').textContent = drafting ? EDIT_HOW : READ_ONLY_HOW;
+}
+
+async function beginEdit() {
+  const preset = data && data.plans[0];
+  if (!preset) return;
+  editNote = '';
+  try {
+    await startDraft(preset);
+    draftPlan = await planDraft(choice.date);
+  } catch (exc) {
+    endDraft();
+    draftPlan = null;
+    if (!isAuthRequired(exc)) editNote = 'The preset could not be read for editing: ' + friendlyError(exc);
+    syncEditBar();
+    return;
+  }
+  hoverMinute = null;
+  $('acDayPlanSaveName').value = (preset.name + ' edited').slice(0, 40);
+  render();
+}
+
+function discardEdit() {
+  endDraft();
+  draftPlan = null;
+  editNote = '';
+  hoverMinute = null;
+  render();
+}
+
+async function saveEdit() {
+  const name = $('acDayPlanSaveName').value.trim();
+  if (!name) {
+    editNote = 'Give the new preset a name.';
+    syncEditBar();
+    $('acDayPlanSaveName').focus();
+    return;
+  }
+  $('acDayPlanSave').disabled = true;
+  let id;
+  try {
+    id = await saveDraft(name);
+  } catch (exc) {
+    if (!isAuthRequired(exc)) {
+      editNote = 'Not saved: ' + friendlyError(exc, 'the name is taken, or the draft holds something not accepted');
+    }
+    syncEditBar();
+    return;
+  }
+  endDraft();
+  draftPlan = null;
+  editNote = 'Saved as ' + name + '. Nothing changes in the house until it is loaded.';
+  if (id) choice.preset = id;
+  choice.compare = '';
+  loadAcPresets();
+  await load();
+}
+
+function handOverLoad() {
+  const id = choice.preset;
+  page.close();
+  askPresetLoad(id);
 }
 
 function outdoorRow() {
@@ -349,8 +610,9 @@ function axisRow() {
 }
 
 function legend() {
-  const items = [['dp-key-aim', data.plans[0].name]];
-  if (data.plans[1]) items.push(['dp-key-aim-b', data.plans[1].name]);
+  const plans = viewPlans();
+  const items = [['dp-key-aim', plans[0].name]];
+  if (plans[1]) items.push(['dp-key-aim-b', plans[1].name + (draftPlan ? ' (saved)' : '')]);
   items.push(['dp-key-boost', 'Solar boost'], ['dp-key-recorded', 'Recorded'], ['dp-key-strip', 'On']);
   $('acDayPlanLegend').replaceChildren.apply($('acDayPlanLegend'), items.map(function (item) {
     const span = document.createElement('span');
@@ -396,6 +658,7 @@ function render() {
   if (!data || !data.plans.length) return;
   width = contentWidth() || width || 320;
   const scale = roomScale();
+  scaleNow = scale;
   const rows = [outdoorRow(), axisRow()];
   data.units.forEach(function (unit, i) { rows.push(roomRow(unit, i, scale)); });
   const cursor = cursorEl();
@@ -406,9 +669,12 @@ function render() {
   legend();
   $('acDayPlanSource').textContent = sourceLine();
   $('acDayPlanTime').textContent = hoverMinute == null ? '' : clock(hoverMinute);
+  syncEditBar();
 }
 
 // Only the head lines and the cursor move with the pointer; the marks stay.
+// While editing, the rooms' head lines keep their summary: a line that wraps
+// differently would shift the handles under the pointer.
 function moveCursor(minute) {
   hoverMinute = minute;
   const cursor = cursorEl();
@@ -418,7 +684,7 @@ function moveCursor(minute) {
   $('acDayPlanRows').querySelectorAll('.dp-row').forEach(function (row) {
     const value = row.querySelector('.dp-row-value');
     if (row.dataset.unitId) {
-      value.textContent = rowValue(row.dataset.unitId);
+      if (!draftPlan) value.textContent = rowValue(row.dataset.unitId);
     } else if (data.outdoor.available) {
       value.textContent = minute == null
         ? (data.outdoor.forecast ? 'Forecast' : 'Recorded') + ' · mean ' + deg(data.outdoor.mean_c)
@@ -489,6 +755,15 @@ async function load() {
   }
   choice.preset = data.plans[0].id;
   if (!data.plans[1]) choice.compare = '';
+  if (isDrafting()) {
+    try {
+      draftPlan = await planDraft(choice.date);
+    } catch (exc) {
+      if (seq !== loadSeq) return;
+      if (!isAuthRequired(exc)) editNote = 'The draft could not be planned: ' + friendlyError(exc);
+    }
+    if (seq !== loadSeq) return;
+  }
   fillPickers();
   $('acDayPlanRows').dataset.state = ViewState.READY;
   render();
@@ -503,7 +778,12 @@ function setDate(iso) {
 export function wireAcDayPlan() {
   const dialog = $('acDayPlanDialog');
   if (!dialog) return;
-  const page = sheet(dialog, { model: 'instant', closeButton: $('acDayPlanClose') });
+  // Closing drops the draft: it was never saved, and nothing else holds it.
+  page = sheet(dialog, { model: 'instant', closeButton: $('acDayPlanClose'), onClose: function () {
+    endDraft();
+    draftPlan = null;
+    editNote = '';
+  } });
   $('acDayPlanRow').addEventListener('click', function () {
     choice.preset = null;
     choice.compare = '';
@@ -518,6 +798,7 @@ export function wireAcDayPlan() {
     setDate(localIsoDate(now));
   });
   $('acDayPlanPreset').addEventListener('change', function () {
+    editNote = '';
     choice.preset = $('acDayPlanPreset').value;
     if (choice.compare === choice.preset) choice.compare = '';
     load();
@@ -538,13 +819,32 @@ export function wireAcDayPlan() {
   const rowsEl = $('acDayPlanRows');
   function follow(ev) {
     const svg = ev.target.closest && ev.target.closest('svg.dp-chart');
-    if (!svg || !data || rowsEl.dataset.state !== ViewState.READY) return;
+    if (drag || !svg || !data || rowsEl.dataset.state !== ViewState.READY) return;
     moveCursor(minuteAt(ev.clientX, svg));
   }
-  // A tap on a phone places the cursor; a sideways drag moves it.
-  rowsEl.addEventListener('pointerdown', follow);
+  // A handle takes the pointer for itself; elsewhere a tap on a phone places
+  // the cursor and a sideways drag moves it.
+  rowsEl.addEventListener('pointerdown', function (ev) {
+    const handle = ev.target.closest && ev.target.closest('.dp-handle');
+    if (handle && draftPlan) startDrag(ev, handle);
+    else follow(ev);
+  });
+  rowsEl.addEventListener('pointermove', function (ev) { if (drag) moveDrag(ev); });
+  rowsEl.addEventListener('pointerup', function () { if (drag) endDrag(false); });
+  rowsEl.addEventListener('pointercancel', function () { if (drag) endDrag(true); });
+  rowsEl.addEventListener('keydown', function (ev) {
+    const handle = ev.target.closest && ev.target.closest('.dp-handle');
+    if (handle && draftPlan) nudgeHandle(ev, handle);
+  });
+  $('acDayPlanEditStart').addEventListener('click', beginEdit);
+  $('acDayPlanDiscard').addEventListener('click', discardEdit);
+  $('acDayPlanSave').addEventListener('click', saveEdit);
+  $('acDayPlanSaveName').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); saveEdit(); }
+  });
+  $('acDayPlanLoad').addEventListener('click', handOverLoad);
   rowsEl.addEventListener('pointermove', follow);
-  rowsEl.addEventListener('pointerleave', function () { if (data) moveCursor(null); });
+  rowsEl.addEventListener('pointerleave', function () { if (data && !drag) moveCursor(null); });
   new ResizeObserver(function () {
     if (dialog.open && data && rowsEl.dataset.state === ViewState.READY &&
         contentWidth() !== width) render();

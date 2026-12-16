@@ -3,7 +3,11 @@
 ``GET /api/hvac/day-plan?date=YYYY-MM-DD&preset=<id>&compare=<id>`` returns
 each unit's stretches for the day under the preset (and a second one to
 overlay), the hourly outdoor temperature, and the expected room temperature
-with the source it came from. Nothing is written and no unit is contacted.
+with the source it came from.
+
+``POST /api/hvac/day-plan/draft`` takes ``{date, settings}``, a draft in the
+preset export form, and returns the same plan for it, so the page can redraw
+an edit before it is saved. Neither writes anything or contacts a unit.
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from src._schedule_store import StoreUnreadableError
 from src.devices import hvac_day_plan as day_plan
@@ -81,7 +86,7 @@ def _plan(preset: presets.Preset, day: date, unit_ids: List[str]) -> Dict[str, A
     return {
         "id": preset.id,
         "name": preset.name,
-        "units": day_plan.plan_for_day(preset.settings, day, unit_ids),
+        **day_plan.plan_for_day(preset.settings, day, unit_ids),
     }
 
 
@@ -123,3 +128,21 @@ async def get_day_plan(
         "plans": [_plan(p, day, unit_ids) for p in chosen],
         "units": [{"unit_id": uid, "name": names.get(uid)} for uid in unit_ids],
     }
+
+
+class Draft(BaseModel):
+    """An unsaved edit of a preset: the export form, and the day to plan."""
+
+    date: Optional[str] = None
+    settings: Dict[str, Any]
+
+
+@router.post("/api/hvac/day-plan/draft")
+async def plan_draft(payload: Draft) -> Dict[str, Any]:
+    day = _day(payload.date, datetime.now(HOME_TZ).date())
+    try:
+        settings = presets.parse_settings(payload.settings)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    unit_ids = day_plan.preset_units(settings)
+    return {"date": day.isoformat(), **day_plan.plan_for_day(settings, day, unit_ids)}
