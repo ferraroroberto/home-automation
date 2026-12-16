@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import subprocess
 import time
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -796,3 +797,42 @@ def test_fetch_network_state_promotes_a_ping_reachable_nolink_device(monkeypatch
 
     assert len(state.devices) == 1
     assert state.devices[0].ping_reachable is True
+
+
+def test_resolve_ips_by_mac_prefers_router_leases_and_fills_from_the_ap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One inventory read for many MACs: the DHCP server's answer wins (#1410)."""
+    leases = [
+        {"mac": "02:00:00:00:00:01", "ip": "0.0.0.0"},  # no address yet
+        {"mac": "02:00:00:00:00:01", "ip": "192.0.2.11"},
+        {"mac": "02:00:00:00:00:01", "ip": "192.0.2.99"},  # a later, staler row
+    ]
+
+    async def _router():
+        return None, leases, []
+
+    async def _ap():
+        return None, [
+            SimpleNamespace(mac="02:00:00:00:00:01", ip="192.0.2.50"),
+            SimpleNamespace(mac="02:00:00:00:00:02", ip="192.0.2.12"),
+        ]
+
+    monkeypatch.setattr(network_client, "fetch_router", _router)
+    monkeypatch.setattr(network_client, "fetch_access_point", _ap)
+
+    found = asyncio.run(network_client.resolve_ips_by_mac(
+        ["02-00-00-00-00-01", "02:00:00:00:00:02", "02:00:00:00:00:03"]
+    ))
+
+    assert found == {"02:00:00:00:00:01": "192.0.2.11", "02:00:00:00:00:02": "192.0.2.12"}
+
+
+def test_resolve_ips_by_mac_is_empty_when_both_sources_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def _boom():
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(network_client, "fetch_router", _boom)
+    monkeypatch.setattr(network_client, "fetch_access_point", _boom)
+
+    assert asyncio.run(network_client.resolve_ips_by_mac(["02:00:00:00:00:01"])) == {}

@@ -245,16 +245,20 @@ def sync_devices_from_cloud() -> dict[str, Any]:
     Blocking (HTTP round trips to the Tuya Cloud); call it from a worker
     thread. Never logs or returns a local key.
     """
-    payload, entries = _read_payload()
-    cloud_rows = _fetch_cloud_rows(entries)
-    added, updated = _merge_cloud_rows(entries, cloud_rows)
+    cloud_rows = _fetch_cloud_rows(_read_payload()[1])
+
+    # Merge into a fresh read: an address may have moved during the cloud round trip.
+    with tuya_client.devices_file_lock:
+        payload, entries = _read_payload()
+        added, updated = _merge_cloud_rows(entries, cloud_rows)
+        if added or updated:
+            if isinstance(payload, dict):
+                payload["devices"] = entries
+            else:
+                payload = entries
+            write_json_atomic(tuya_client._DEVICE_FILE, payload)
 
     if added or updated:
-        if isinstance(payload, dict):
-            payload["devices"] = entries
-        else:
-            payload = entries
-        write_json_atomic(tuya_client._DEVICE_FILE, payload)
         logger.info(
             "💾 Tuya cloud sync: %d device(s) added, %d updated (%d total)",
             len(added), len(updated), len(entries),

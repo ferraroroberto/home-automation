@@ -137,6 +137,7 @@ from app.webapp.security_automation import start_security_schedules
 from app.webapp.speedtest_schedule import start_nightly_speedtest
 from app.webapp.telemetry_sampler import start_telemetry_sampler
 from app.webapp.tesla_sampler import start_tesla_sampler
+from app.webapp.tuya_address_monitor import start_tuya_address_monitor
 from app.webapp.wake_alarm_automation import start_wake_alarms
 from src import telemetry
 from src.automation_owner import AutomationOwnership, automation_engines_opt_in
@@ -334,6 +335,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 start_ha_trace_collector(),
                 start_searxng_watchdog(),
                 start_nightly_speedtest(),
+                start_tuya_address_monitor(),
             )
             if t is not None
         ]
