@@ -10,6 +10,8 @@ with the router set, as an exhaustive per-endpoint table would.
     (static mount)     → /static/*                        (StaticFiles, mounted in create_app — not a router)
     auth               → /api/login
     units              → /api/units*                    (MELCloud Home units)
+    hvac presets       → /api/hvac/presets*             (save, load, export AC presets)
+    hvac day plan      → /api/hvac/day-plan             (one day of a preset per room, read-only)
     energy             → /api/energy*                   (solar flow/history/cost/forecast)
     circuits           → /api/circuits*                  (Athom CT-clamp per-circuit power)
     weather            → /api/weather
@@ -127,6 +129,7 @@ from app.webapp.routers import (
     web_search,
 )
 from app.webapp.routers._helpers import BUILD_INFO, JS_BUNDLE, LONG_CACHE, STATIC_DIR
+from app.webapp.routers.hvac import day_plan as hvac_day_plan
 from app.webapp.routers.hvac import presets as hvac_presets
 from app.webapp.sampler import start_sampler
 from app.webapp.searxng_watchdog import start_searxng_watchdog
@@ -446,7 +449,7 @@ def create_app() -> FastAPI:
     ))
     # Registration order is the match order for overlapping paths.
     for module in (
-        misc, auth, units, hvac_presets, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla,
+        misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla,
         lights, cameras, security, security_schedules, security_scene,
         security_override, security_notify, network, dhcp_plan, presence,
         presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,

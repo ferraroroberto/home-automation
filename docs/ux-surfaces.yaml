@@ -396,6 +396,8 @@ surfaces:
         via: a unit row
       - to: ac.presets
         via: Presets
+      - to: ac.day-plan
+        via: Day plan
   - id: ac.presets
     area: ac
     title: Presets sheet
@@ -466,6 +468,26 @@ surfaces:
       - with no unit to switch a line says so
       - with AC automation off a line says no unit switches
     why: a schedule whose time has passed today does not fire, so a load moves units at once and has to say which
+  - id: ac.day-plan
+    area: ac
+    title: Day plan page
+    root: data-surface
+    reach:
+      - Day plan on AC
+    holds:
+      - a Preset picker with the loaded preset chosen, a Compare with picker, Weekday or Weekend, and a Date
+      - an Outdoor row with the day's hourly temperature, recorded or forecast
+      - one row per room on the same 24-hour axis and temperature scale, with the on stretches as a strip, the temperature the unit aims for as a step line, the solar boost as a band, and the room's recorded temperature on a comparable day as a dotted line
+      - under each row its switches in words, and below the rows the day the recorded line comes from
+    does:
+      - changing the preset, the comparison or the day redraws the rows without a reload
+      - a second preset overlays its own strip and a dashed line
+      - pointing at or tapping a row shows every row's values at that time
+      - nothing here changes a setting or sends anything to a unit
+    states:
+      - with no preset saved it says to save one first; a failed read says so with Retry
+      - with no comparable recorded day no expected line is drawn and a line says so
+    why: a preset is entered one schedule at a time, and this is the one place that shows what it does to every room across a day
   - id: ac.unit-sheet
     area: ac
     title: Unit sheet

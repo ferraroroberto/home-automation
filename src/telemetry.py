@@ -221,8 +221,8 @@ def init_db(path: Optional[Path] = None) -> None:
             -- whose three TEXT key columns outweigh its numeric payload
             -- (measured: ~42 bytes of key per row against the live store).
             --
-            -- No secondary index on (domain, entity_id, metric): nothing reads
-            -- this table yet, and measured against a real 168-hour fold of the
+            -- No secondary index on (domain, entity_id, metric): its one reader
+            -- asks for an hour range, the key's leading column, and measured against a real 168-hour fold of the
             -- live store one would cost 54 bytes/row on top of 78 — 150 MB of
             -- a three-year store, to serve no query. A reader that wants
             -- entity-first lookups adds it here as one more `CREATE INDEX IF
@@ -482,6 +482,32 @@ def newest_reading_ts(domain: str, path: Optional[Path] = None) -> Optional[int]
             "SELECT MAX(ts) FROM readings WHERE domain = ?", (domain,)
         ).fetchone()[0]
     return None if newest is None else int(newest)
+
+
+def read_hourly_averages(
+    *,
+    domain: str,
+    metric: str,
+    since: int,
+    until: int,
+    path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Each series' hourly average with ``since <= hour_start < until``, oldest first.
+
+    The hour range is the rollup key's leading column, so the read is one range
+    scan of the requested hours however long the history grows.
+    """
+    with _connect(path) as conn:
+        rows = conn.execute(
+            "SELECT hour_start, entity_id, avg_num FROM rollup_hourly"
+            " WHERE hour_start >= ? AND hour_start < ? AND domain = ? AND metric = ?"
+            " ORDER BY hour_start",
+            (int(since), int(until), domain, metric),
+        ).fetchall()
+    return [
+        {"hour_start": int(r["hour_start"]), "entity_id": r["entity_id"], "avg_num": r["avg_num"]}
+        for r in rows
+    ]
 
 
 # --------------------------------------------------------------- rollups
