@@ -115,10 +115,14 @@ def archive_days(
 
     Returns the epoch second before which all of the source's rows are on disk:
     the caller prunes nothing newer. A day without rows gets no file and holds
-    nothing back.
+    nothing back. Only :data:`READINGS` and :data:`ENERGY` are accepted: a
+    source names a table and columns, which cannot be bound parameters.
     """
+    if source not in (READINGS, ENERGY):
+        raise ValueError(f"not an archive source: {source.name!r}")
     settled_end = (now - SETTLE_S) - ((now - SETTLE_S) % DAY_S)
     where, params = source.where(), list(source.domains)
+    # security-exempt: the source is one of the two constants checked above; values are bound
     oldest = conn.execute(
         f"SELECT MIN(ts) FROM {source.table} WHERE {where}", params
     ).fetchone()[0]

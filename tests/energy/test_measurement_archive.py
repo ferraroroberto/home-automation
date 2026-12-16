@@ -166,3 +166,16 @@ def test_freshness_tells_stopped_from_unknown(tmp_path: Path) -> None:
     assert A.saved_state(None, settled, now=_NOW) == "unknown"
     assert A.saved_state(_NOW - 300, None, now=_NOW) == "unknown"
     assert A.last_saved_day(tmp_path / "missing", A.READINGS) is None
+
+
+def test_only_the_two_known_sources_are_read(tmp_path: Path) -> None:
+    """A source names a table and columns, which cannot be bound as parameters."""
+    db = _store(tmp_path, 3)
+    other = A.ArchiveSource(name="other", table="events", columns=("ts",))
+    conn = sqlite3.connect(db)
+    try:
+        with pytest.raises(ValueError):
+            A.archive_days(conn, other, A.archive_dir(db), _NOW)
+    finally:
+        conn.close()
+    assert not A.archive_dir(db).exists()

@@ -574,6 +574,7 @@ def _prune(conn: sqlite3.Connection, cfg: TelemetryConfig, now: int, folder: Pat
     """Save the finished days in full, then delete what is past its window."""
     source = measurement_archive.READINGS
     saved_before = measurement_archive.archive_days(conn, source, folder, now)
+    # security-exempt: where() is a code-written clause of ? placeholders; values are bound
     conn.execute(
         f"DELETE FROM readings WHERE ts < ? AND (ts < ? OR NOT ({source.where()}))",
         (now - cfg.readings_retention_seconds, saved_before, *source.domains),

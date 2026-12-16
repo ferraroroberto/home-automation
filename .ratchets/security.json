@@ -1,8 +1,4 @@
 {
   "version": 1,
-  "entries": [
-    {"key": "semgrep:sql-built-from-values:src/devices/tesla_history.py:a11fad1d32d2", "file": "src/devices/tesla_history.py"},
-    {"key": "semgrep:sql-built-from-values:src/energy/measurement_archive.py:ac87df101ad9", "file": "src/energy/measurement_archive.py"},
-    {"key": "semgrep:sql-built-from-values:src/telemetry.py:e3334b2ff619", "file": "src/telemetry.py"}
-  ]
+  "entries": []
 }
