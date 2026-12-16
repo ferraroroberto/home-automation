@@ -378,7 +378,7 @@ def _boot_boost_card(
 ) -> None:
     mock_api(sample_units)
     mock_energy(**energy_kwargs)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     # Settings since #779 (moved off the Energy tab), a sheet since #886.
     open_settings_sheet(page, "boostCoordSheet")
@@ -464,7 +464,7 @@ def _boot_pv_system(
 ) -> None:
     mock_api(sample_units)
     mock_energy(**energy_kwargs)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     # Visit Energy first: its entry loads the forecast card whose params line
     # the editor's saves are checked against. The editor itself moved off the
@@ -647,7 +647,7 @@ def _each_step_changes_root_font_size_and_persists_across_reload(
     # Persistence: Large survives a reload, and is on the root before any module
     # has run (the boot script, not the binding, is what stamps it).
     control.locator('[data-textsize="large"]').click()
-    page.reload(wait_until="domcontentloaded")
+    page.reload(wait_until="load")
     assert page.evaluate("document.documentElement.dataset.textsize") == "large"
     assert _root_px(page) == _ROOT_PX["large"]
     page.wait_for_selector("#paneHome", state="visible")

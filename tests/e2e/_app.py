@@ -41,8 +41,13 @@ _HOLD_READS_SCRIPT = """
 
 
 def boot_home(page: Page, base_url: str) -> None:
-    """Open the app and wait for the Home pane to be painted."""
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    """Open the app and wait for the Home pane to be painted.
+
+    Every navigation in this suite waits for ``load``: WebKit fires
+    DOMContentLoaded while stylesheets are still pending, so a computed style or
+    a rect read after it can be that of the unstyled page.
+    """
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
 
 
@@ -85,7 +90,7 @@ def hold_reads(page: Page, endpoint: str) -> Callable[[], None]:
 
 def boot_ac(page: Page, base_url: str) -> None:
     """Open the app on the AC tab once its own read of the units has drawn the rows."""
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     # Home's boot read already drew the AC rows, so they are visible the moment
     # the tab opens; the tab's own read then redraws them. Wait for that read
     # and its render, or a measurement can land on a row being replaced and

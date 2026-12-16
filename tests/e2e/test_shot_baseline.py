@@ -109,7 +109,7 @@ def test_screen_shots(
     mock_security()
     mock_presence()
     _stub_machine_state(page)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     tab, ready = _SCREENS[screen]
     page.wait_for_selector("#paneHome", state="visible")
     if tab:
@@ -130,7 +130,7 @@ def test_day_plan_shots(
     mock_presence()
     mock_day_plan()
     _stub_machine_state(page)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator("#tabAc").click()
     expect(page.locator("#acUnits .ac-row").first).to_be_visible()

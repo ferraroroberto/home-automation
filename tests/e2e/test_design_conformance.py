@@ -152,7 +152,7 @@ def _security_badge_counts_trouble_and_turns_danger_when_triggered(
 
     # Triggered outranks trouble: one danger badge, still AA on its fill.
     mock_security(_security("triggered", troubled=2))
-    page.reload(wait_until="domcontentloaded")
+    page.reload(wait_until="load")
     expect(badge).to_have_text("1")
     expect(badge).to_have_attribute("data-tone", "danger")
     expect(tab).to_have_accessible_name(re.compile(r"Security, 1 triggered"))
@@ -161,7 +161,7 @@ def _security_badge_counts_trouble_and_turns_danger_when_triggered(
 
     # Nothing wrong: no badge at all.
     mock_security(_security("armed", troubled=0))
-    page.reload(wait_until="domcontentloaded")
+    page.reload(wait_until="load")
     page.wait_for_selector("#homeSecurityActions .security-action")
     expect(badge).to_have_count(0)
 
@@ -355,11 +355,12 @@ _EXPECTED_BG = {"light": "rgb(255, 255, 255)", "dark": "rgb(13, 17, 23)"}
 def _set_theme_via_local_storage(page: Page, theme: str) -> None:
     """Drive the app's real theme boot: persist the key, then reload so the
     inline boot script (and main.js initTheme) applies it — never stamp
-    ``dataset.theme`` directly, that would bypass the mechanism under test."""
+    ``dataset.theme`` directly, that would bypass the mechanism under test.
+    Waits for ``load`` so the stylesheets are applied (``_app.boot_home``)."""
     page.evaluate(
         "([key, theme]) => localStorage.setItem(key, theme)", [_THEME_KEY, theme]
     )
-    page.reload(wait_until="domcontentloaded")
+    page.reload(wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
 
 
@@ -373,7 +374,7 @@ def _home_view_is_fluid_across_viewport_theme_matrix(
     mock_energy()
     mock_security()
     mock_presence()
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
 
     apply_matrix_leg(page, width, theme, set_theme=_set_theme_via_local_storage)

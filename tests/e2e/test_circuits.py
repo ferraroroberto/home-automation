@@ -101,7 +101,7 @@ def _boot_circuits(
             body=json.dumps({"meters": meters, "discovery_ok": True, "error": None}),
         ),
     )
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator("#tabIot").click()
     page.wait_for_selector("#paneIot", state="visible")

@@ -40,7 +40,7 @@ def _boot_lights(
     mock_api(sample_units)
     mock_energy()
     mock_lights(sample_lights)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     _open_lights(page)
 
@@ -94,7 +94,7 @@ def _lights_tab_distinguishes_loading_from_true_empty(
         ),
     )
     release = hold_reads(page, "/api/lights")
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     _open_lights(page)
 
@@ -127,7 +127,7 @@ def _lights_tab_shows_contextual_unavailable_state(
             body='{"detail":"raw host 192.0.2.10 timed out after 10 seconds"}',
         ),
     )
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     _open_lights(page)
 
@@ -210,7 +210,7 @@ def _lights_bulk_buttons_follow_reachable_state_and_show_progress(
     store = mock_lights(lights)
     mock_api(sample_units)
     mock_energy()
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     _open_lights(page)
 
@@ -248,7 +248,7 @@ def _lights_bulk_controls_and_detail_rename(
     store = mock_lights(sample_lights)
     mock_api(sample_units)
     mock_energy()
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     _open_lights(page)
 

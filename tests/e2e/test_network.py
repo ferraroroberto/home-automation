@@ -614,7 +614,7 @@ def _network_device_groups_create_move_rename_and_delete(
 
     # The choice persists across a reload, and so do the assignments.
     _assign_group(page, "Alpha Laptop", new_name="Elgato lights")
-    page.reload(wait_until="domcontentloaded")
+    page.reload(wait_until="load")
     # The tab is remembered: the reload lands on Devices, no tab click needed.
     page.locator("#networkDevicesOpen").click()
     expect(page.locator("#networkSheet")).to_be_visible()

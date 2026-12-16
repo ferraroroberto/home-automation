@@ -299,7 +299,7 @@ def _offline_unit_row_marked_on_home_summary(
     sample_units[1]["reachable"] = False  # unit-2 (Studio)
     mock_api(sample_units)
     mock_energy()
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#acSummary .ac-row", state="visible")
 
     row = page.locator("#acSummary .ac-row", has_text="Studio")
@@ -360,9 +360,9 @@ def _on_switch_track_is_the_accent_not_green(
     ``--accent-fill`` token so a P3 display (oklch) compares like for like."""
     mock_api(sample_units)
     page.emulate_media(color_scheme=theme)  # type: ignore[arg-type]
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.evaluate("t => localStorage.setItem('home-automation.theme', t)", theme)
-    page.reload(wait_until="domcontentloaded")
+    page.reload(wait_until="load")
     page.locator("#tabAc").click()
     page.wait_for_selector("#acUnits .ac-row", state="visible")
     assert page.evaluate("document.documentElement.dataset.theme") == theme
@@ -389,7 +389,7 @@ def _on_switch_track_is_the_accent_not_green(
 
 
 def _open_detail(page: Page, base_url: str, unit_id: str) -> None:
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.locator("#tabAc").click()
     page.wait_for_selector("#acUnits .ac-row", state="visible")
     page.locator(f'#acUnits [data-unit-id="{unit_id}"] .action-row-main').click()
@@ -662,7 +662,7 @@ def _pinned_units_filter_home_as_one_row_with_power_only(
     stays in the sheet); the pin outlives a reload and unpinning restores every
     unit."""
     mock_api(sample_units)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     rows = page.locator("#acSummary .ac-row")
     expect(rows).to_have_count(3)
     # Nothing pinned: every unit, no way-out button.
@@ -687,7 +687,7 @@ def _pinned_units_filter_home_as_one_row_with_power_only(
     page.keyboard.press("Escape")
 
     # The pin is this browser's: it survives a reload.
-    page.reload(wait_until="domcontentloaded")
+    page.reload(wait_until="load")
     expect(rows).to_have_count(1)
     expect(page.locator("#acAllUnits")).to_have_text("All 3 AC units")
 

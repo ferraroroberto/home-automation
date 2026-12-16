@@ -23,7 +23,7 @@ from tests.e2e._flow import run_flow
 def _boot(page: Page, base_url: str) -> list:
     errors: list = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     return errors
 
 

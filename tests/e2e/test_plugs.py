@@ -35,7 +35,7 @@ def _boot_plugs(
     mock_api(sample_units)
     mock_energy()
     mock_tuya(sample_plugs)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator("#tabIot").click()
     page.wait_for_selector("#paneIot", state="visible")
@@ -92,7 +92,7 @@ _FEEDBACK_PANELS = [
 ]
 
 def _open_panel(page: Page, base_url: str, panel: _FeedbackPanel) -> None:
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator(panel.tab).click()
 
@@ -208,7 +208,7 @@ def _ups_poll_failure_preserves_last_good_status(
         )
 
     page.route("**/api/ups", handle_ups)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator("#tabIot").click()
     row = page.locator("#upsRows .ups-row")
@@ -275,7 +275,7 @@ def _ups_snapshot_paints_before_live_refresh(
         ),
     )
     release = hold_reads(page, "/api/ups")
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator("#tabIot").click()
     page.locator("#upsRows .ups-row .action-row-main").click()
@@ -534,7 +534,7 @@ def _offline_device_unavailable_without_blocking_others(
     expect(page.get_by_test_id("plugs-offline-toggle")).to_have_attribute("aria-expanded", "true")
 
     # The choice persists across a reload.
-    page.reload(wait_until="domcontentloaded")
+    page.reload(wait_until="load")
     page.locator("#tabIot").click()
     expect(page.locator('[data-device-id="plug-3"]')).to_be_visible()
 
