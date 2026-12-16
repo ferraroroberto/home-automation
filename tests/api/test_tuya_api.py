@@ -247,7 +247,7 @@ def test_tuya_route_surfaces_no_ip_identity_and_refresh(
     # A no-IP device with a key reports the LAN-scan reason, not the wizard one.
     assert "No local IP" in card["error"]
 
-    # Add (the only remaining rediscovery path, #612) runs a LAN rescan
+    # Add runs a LAN rescan
     # server-side; fake both it and the cloud so the test never leaves the box.
     monkeypatch.setattr(
         "app.webapp.routers.tuya.rescan_addresses",

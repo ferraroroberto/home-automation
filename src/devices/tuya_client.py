@@ -18,7 +18,7 @@ import json
 import logging
 import threading
 from dataclasses import dataclass, field
-from typing import Any, Literal, Optional
+from typing import Any, Iterable, Literal, Optional
 
 import tinytuya
 from tinytuya import scanner as tuya_scanner
@@ -43,9 +43,9 @@ logger = logging.getLogger("tuya")
 _DEVICE_FILE = DEVICES_PATH
 _LOCAL_TIMEOUT_SECONDS = 1.0
 _LOCAL_RETRY_LIMIT = 1
-# UDP broadcast scan window for a Refresh-triggered LAN rediscovery. Long enough
-# for sleepy plugs to emit at least one beacon, short enough for an interactive
-# button press; gated to the explicit Refresh action (never a page-load read).
+# UDP broadcast scan window for a LAN rediscovery. Long enough for sleepy plugs
+# to emit at least one beacon, short enough for an interactive button press;
+# never part of a page-load read.
 _SCAN_TIME_SECONDS = 8.0
 
 # Per-device backoff for *passive* polling reads only — a device
@@ -61,6 +61,12 @@ _SCAN_TIME_SECONDS = 8.0
 
 _backoff_lock = threading.Lock()
 _backoff_state: dict[str, BackoffTracker] = {}
+
+# Every read-modify-write of devices.json holds this: the pair action, the cloud
+# sync and the automatic rediscovery run on different worker threads.
+devices_file_lock = threading.Lock()
+# Two scans at once would compete for the same UDP beacons.
+_scan_lock = threading.Lock()
 
 
 def _seconds_until_retry(device_id: str) -> Optional[float]:
@@ -93,6 +99,19 @@ def _record_backoff_success(device_id: str) -> None:
             "✅ Tuya device %s reachable again after %d failed attempt(s)",
             device_id, state.consecutive_failures,
         )
+
+
+def failing_device_ids() -> set[str]:
+    """Devices whose latest LAN attempt failed."""
+    with _backoff_lock:
+        return set(_backoff_state)
+
+
+def clear_backoff(device_ids: Iterable[str]) -> None:
+    """Let the next poll try these devices at once (their address just changed)."""
+    with _backoff_lock:
+        for device_id in device_ids:
+            _backoff_state.pop(device_id, None)
 
 
 _SWITCH_CODES = ("switch_1", "switch", "switch_led")
@@ -519,60 +538,63 @@ def _save_payload(payload: Any) -> None:
     write_json_atomic(_DEVICE_FILE, payload)
 
 
-def _apply_discovered_addresses(discovered: dict[str, dict[str, Any]]) -> list[str]:
-    """Merge scanned IPs into ``devices.json`` by device id; return updated ids.
+def apply_discovered_addresses(discovered: dict[str, dict[str, Any]]) -> list[str]:
+    """Merge discovered IPs into ``devices.json`` by device id; return updated ids.
 
     Rewrites only the address (and protocol version) of rows whose IP actually
     changed — local keys and DPS mappings are preserved untouched, and an
     unchanged scan never rewrites the file. A device may have several rows
     (snapshot + wizard); every matching row is reconciled to the same address.
     """
-    if not _DEVICE_FILE.exists():
-        raise TuyaConfigError("Missing devices.json; cannot persist rescanned addresses")
-    with _DEVICE_FILE.open("r", encoding="utf-8") as handle:
-        payload = json.load(handle)
-    entries = payload.get("devices", []) if isinstance(payload, dict) else payload
-    if not isinstance(entries, list):
-        raise TuyaConfigError("devices.json has no device list to update")
+    with devices_file_lock:
+        if not _DEVICE_FILE.exists():
+            raise TuyaConfigError("Missing devices.json; cannot persist rescanned addresses")
+        with _DEVICE_FILE.open("r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        entries = payload.get("devices", []) if isinstance(payload, dict) else payload
+        if not isinstance(entries, list):
+            raise TuyaConfigError("devices.json has no device list to update")
 
-    updated: list[str] = []
-    changed = False
-    for device in entries:
-        if not isinstance(device, dict):
-            continue
-        device_id = str(device.get("id") or device.get("dev_id") or "")
-        match = discovered.get(device_id)
-        if not match:
-            continue
-        new_ip = match["ip"]
-        if (device.get("ip") or device.get("address") or "") == new_ip:
-            continue
-        device["ip"] = new_ip
-        if "address" in device:  # keep the legacy field aligned where present
-            device["address"] = new_ip
-        if match.get("version"):
-            device["version"] = match["version"]
-        changed = True
-        if device_id not in updated:
-            updated.append(device_id)
+        updated: list[str] = []
+        changed = False
+        for device in entries:
+            if not isinstance(device, dict):
+                continue
+            device_id = str(device.get("id") or device.get("dev_id") or "")
+            match = discovered.get(device_id)
+            if not match:
+                continue
+            new_ip = match["ip"]
+            if (device.get("ip") or device.get("address") or "") == new_ip:
+                continue
+            device["ip"] = new_ip
+            if "address" in device:  # keep the legacy field aligned where present
+                device["address"] = new_ip
+            if match.get("version"):
+                device["version"] = match["version"]
+            changed = True
+            if device_id not in updated:
+                updated.append(device_id)
 
-    if changed:
-        _save_payload(payload)
-        logger.info("💾 Reconciled %d Tuya address(es) in devices.json", len(updated))
-    return updated
+        if changed:
+            _save_payload(payload)
+            logger.info("💾 Reconciled %d Tuya address(es) in devices.json", len(updated))
+        return updated
 
 
 def rescan_addresses(scan_time: float = _SCAN_TIME_SECONDS) -> dict[str, Any]:
     """Broadcast-scan the LAN and reconcile stale ``devices.json`` addresses.
 
-    The Plugs Refresh path calls this so a plug that took a new DHCP lease
-    becomes locally controllable again without a manual ``tinytuya snapshot``.
+    The pair action and :mod:`src.devices.tuya_rediscovery` call this so a device
+    that took a new DHCP lease becomes locally controllable again without a
+    manual ``tinytuya snapshot``.
     Returns a summary: total responders found, the device ids whose stored IP
     was updated, and the current ``{device_id: ip}`` map. Blocking; call via a
     worker thread.
     """
-    discovered = _scan_lan(scan_time)
-    updated = _apply_discovered_addresses(discovered) if discovered else []
+    with _scan_lock:
+        discovered = _scan_lan(scan_time)
+    updated = apply_discovered_addresses(discovered) if discovered else []
     logger.info(
         "✅ Tuya LAN rescan: %d responder(s), %d address(es) reconciled",
         len(discovered),

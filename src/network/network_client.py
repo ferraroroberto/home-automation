@@ -32,9 +32,10 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import ipaddress
 import logging
 import time
-from typing import Dict, Mapping, Optional, Tuple
+from typing import Dict, Iterable, Mapping, Optional, Tuple
 
 import requests
 
@@ -160,6 +161,49 @@ async def resolve_ip_by_mac(mac: str) -> Optional[str]:
         target, len(devices), len(leases),
     )
     return None
+
+
+def _is_host_ipv4(value: Optional[str]) -> bool:
+    try:
+        address = ipaddress.ip_address(value or "")
+    except ValueError:
+        return False
+    return address.version == 4 and not address.is_unspecified
+
+
+async def resolve_ips_by_mac(macs: Iterable[str]) -> Dict[str, str]:
+    """Current IP for each of *macs* (normalised keys), from one inventory read.
+
+    The bulk form of :func:`resolve_ip_by_mac`, for a caller re-finding many
+    devices at once. The router's lease rows come first, as the DHCP server's
+    own answer; the AP is read only for what they miss. A MAC neither knows is
+    absent, and a failed source only narrows the result. Only a real IPv4
+    address counts: a caller stores what this returns.
+    """
+    wanted = {key for key in map(_normalise_mac, macs) if key}
+    found: Dict[str, str] = {}
+    if not wanted:
+        return found
+    try:
+        _router, leases, _wlan_clients = await fetch_router()
+    except Exception as exc:  # noqa: BLE001 — recovery is best-effort, never fatal
+        logger.info("ℹ️ bulk MAC→IP resolve via router failed: %s", exc)
+        leases = []
+    for row in leases:
+        key = _normalise_mac(row.get("mac"))
+        if key in wanted and _is_host_ipv4(row.get("ip")):
+            found.setdefault(key, row["ip"])
+    if wanted - found.keys():
+        try:
+            _health, devices = await fetch_access_point()
+        except Exception as exc:  # noqa: BLE001 — recovery is best-effort, never fatal
+            logger.info("ℹ️ bulk MAC→IP resolve via AP failed: %s", exc)
+            devices = []
+        for dev in devices:
+            key = _normalise_mac(dev.mac)
+            if key in wanted and _is_host_ipv4(dev.ip):
+                found.setdefault(key, dev.ip)
+    return found
 
 
 async def resolve_wireless_client_by_mac(mac: str) -> tuple[Optional[NetDevice], int]:

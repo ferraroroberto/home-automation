@@ -55,7 +55,7 @@ def test_apply_discovered_updates_stale_ip_and_keeps_secrets(
     )
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
 
-    updated = T._apply_discovered_addresses({"plug-a": {"ip": "192.168.0.65", "version": 3.3}})
+    updated = T.apply_discovered_addresses({"plug-a": {"ip": "192.168.0.65", "version": 3.3}})
 
     assert updated == ["plug-a"]
     dev = _read_devices(path)[0]
@@ -75,7 +75,7 @@ def test_apply_discovered_recovers_device_with_no_ip(
     _write_devices(path, [{"id": "plug-b", "name": "Cortinas", "ip": "", "key": "k"}])
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
 
-    updated = T._apply_discovered_addresses({"plug-b": {"ip": "192.168.0.61", "version": 3.3}})
+    updated = T.apply_discovered_addresses({"plug-b": {"ip": "192.168.0.61", "version": 3.3}})
 
     assert updated == ["plug-b"]
     assert _read_devices(path)[0]["ip"] == "192.168.0.61"
@@ -90,7 +90,7 @@ def test_apply_discovered_is_idempotent_when_ip_unchanged(
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
     before = path.read_text(encoding="utf-8")
 
-    updated = T._apply_discovered_addresses({"plug-c": {"ip": "192.168.0.61", "version": 3.3}})
+    updated = T.apply_discovered_addresses({"plug-c": {"ip": "192.168.0.61", "version": 3.3}})
 
     assert updated == []
     assert path.read_text(encoding="utf-8") == before  # no rewrite
@@ -104,7 +104,7 @@ def test_apply_discovered_aligns_legacy_address_field(
     _write_devices(path, [{"id": "plug-d", "address": "192.168.0.9", "key": "k"}])
     monkeypatch.setattr(T, "_DEVICE_FILE", path)
 
-    T._apply_discovered_addresses({"plug-d": {"ip": "192.168.0.99", "version": 3.3}})
+    T.apply_discovered_addresses({"plug-d": {"ip": "192.168.0.99", "version": 3.3}})
 
     dev = _read_devices(path)[0]
     assert dev["ip"] == "192.168.0.99"

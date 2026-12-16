@@ -239,12 +239,10 @@ async def pair_tuya() -> Dict[str, Any]:
     story — the cloud has the identity, local key and DPS mapping, while only a
     broadcast scan knows the device's address here.
 
-    The scan is **unconditional**, not just for newly-added devices: this is
-    also the only remaining LAN-rediscovery path now that the separate Refresh
-    button is gone, so a plug that merely took a new DHCP lease has to be
-    recoverable from here too. Gated to this explicit, confirmed action — a
-    cloud round trip plus an ~8s broadcast scan is never a page-load or
-    poll-tick cost.
+    The scan is **unconditional**, not just for newly-added devices, so a plug
+    that merely took a new DHCP lease is recoverable on demand without waiting
+    for :mod:`src.devices.tuya_rediscovery`. Gated to this explicit, confirmed
+    action — a cloud round trip is never a page-load or poll-tick cost.
     """
     try:
         summary = await run_in(ON_DEMAND, sync_devices_from_cloud)
