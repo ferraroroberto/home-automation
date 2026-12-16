@@ -253,7 +253,7 @@ live-instance guard would otherwise refuse.
 
 **Screenshot baseline.** A move-only change (a stylesheet split, a markup move) must
 not change a pixel, and the gate proves it instead of asking for a look on a phone.
-`tests/e2e/test_shot_baseline.py` captures the home, AC, energy and security tabs at
+`tests/e2e/test_shot_baseline.py` captures the home, AC, energy and security tabs and the AC day plan at
 phone (390x844 at scale 3) and desktop (1280x900), light and dark, through the
 vendored `tests/e2e/_shot.py` (pinned clock, time zone and locale; Chromium only) into
 the committed `tests/e2e/shots/`. The last gate stage, `scripts/shot_baseline.py`
