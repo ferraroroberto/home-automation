@@ -145,8 +145,11 @@ dialog.ac-day-plan { --settings-measure: 1600px; }
 }
 .dp-save[hidden] { display: none; }
 .dp-save .dp-field { flex: 1 1 14rem; }
-/* The field shares a row with the 48px primary; one height keeps both edges level. */
-.dp-save .input-native { min-height: 48px; }
+/* The field shares a row with the 48px primary. Its visible box sits inside a
+   transparent --control-inset border (base.css), so the element is 48px plus
+   both insets, and the button rises by one inset to share its bottom edge. */
+.dp-save .input-native { height: calc(48px + 2 * var(--control-inset)); }
+.dp-save .button-primary { margin-bottom: var(--control-inset); }
 
 .dp-handle { cursor: grab; touch-action: none; outline: none; }
 .dp-handle.is-dragging { cursor: grabbing; }
