@@ -145,6 +145,8 @@ dialog.ac-day-plan { --settings-measure: 1600px; }
 }
 .dp-save[hidden] { display: none; }
 .dp-save .dp-field { flex: 1 1 14rem; }
+/* The field shares a row with the 48px primary; one height keeps both edges level. */
+.dp-save .input-native { min-height: 48px; }
 
 .dp-handle { cursor: grab; touch-action: none; outline: none; }
 .dp-handle.is-dragging { cursor: grabbing; }
