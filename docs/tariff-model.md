@@ -50,11 +50,13 @@ A synthetic two-day example (`tests/energy/test_bill.py`) with 85 kWh imported, 
 | `other_daily_eur` | other per-day charges |
 | `discount.pct`, `discount.annual_cap_kwh` | the discount and its yearly kWh cap (0 = no cap) |
 
-The contracted power (`fixed.contracted_power_kw`) belongs to the supply, not to a rate: it is read from the top level for every date, and it is also the limit the meter-trip warning watches ([`contracted-power.md`](contracted-power.md)).
+The contracted power (`fixed.contracted_power_kw`) belongs to the supply, not to a rate: it is read from the top level for every date, a `rate_history` entry (or a recorded invoice's `rates`) that sets it is refused, and it is also the limit the meter-trip warning watches ([`contracted-power.md`](contracted-power.md)).
 
 Surplus compensation stays in the dated `export_rates` list, which the Export compensation editor in Settings edits (the Money view's Export rate row opens it); each entry may carry 24 hourly overrides. Files with one legacy `export_eur_kwh` scalar still load.
 
 ## Recording an invoice
+
+**Which invoices fit.** The ledger expresses an invoice issued under today's contracted power and under the tariff file's one calendar (`2.0TD`, or flat). Invoices older than the monitored history can break either: a different contracted power, or the two-period peak/off-peak hours in force before 2.0TD (June 2021). No estimate reads them, so they stay out of the ledger rather than being recorded with prices that would be applied to the wrong power or hours.
 
 ```powershell
 & .\.venv\Scripts\python.exe -m src.energy.invoice_ledger add invoice.json   # or - for stdin
