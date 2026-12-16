@@ -150,25 +150,25 @@ def _a_password_is_set_from_its_sheet_and_offers_a_restart_only_when_reported(
         sheet.locator(".security-password-confirm").fill(second)
         save.click()
 
-    enter("2468", "2469")
+    enter("2468-2468", "2469-2469")
     expect(sheet.locator(".security-password-error")).to_have_text("The two passwords differ")
     assert posts == []
     surface(page, "shared.set-password")
     assert_no_horizontal_overflow(page)
     sheet.locator(".detail-close").click()
 
-    enter("2468", "2468")
+    enter("2468-2468", "2468-2468")
     expect(sheet.locator(".security-password-hint")).to_have_text(
         "Sign-ins use the new password from now on."
     )
     expect(sheet.get_by_role("button", name="Restart now")).to_be_hidden()
     sheet.get_by_role("button", name="Done").click()
     expect(state).to_have_text("Set")
-    assert posts == [{"password": "2468"}]
+    assert posts == [{"password": "2468-2468"}]
 
     # A reported restart goes through the app's own restart sheet, which still asks first.
     server["restart_needed"] = True
-    enter("1357", "1357")
+    enter("1357-1357", "1357-1357")
     sheet.get_by_role("button", name="Restart now").click()
     restart = page.locator('dialog[data-surface="app.restart-sheet"]')
     expect(restart).to_be_visible()
