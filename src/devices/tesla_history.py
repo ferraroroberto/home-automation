@@ -52,6 +52,8 @@ _SESSION_GAP_S = 3 * 3600
 # Odometer growth below this between two parked reads is GPS/rounding noise,
 # not a drive the poll cadence missed.
 _MIN_DRIVE_KM = 0.2
+#: The tables that hold built sessions; a table name cannot be a bound parameter.
+_SESSION_TABLES = ("drives", "charging_sessions")
 
 
 @dataclass(frozen=True)
@@ -278,6 +280,14 @@ def build_sessions(samples: Iterable[TeslaSample], usable_kwh: float) -> Tuple[L
     return _build_drives(ordered, usable_kwh), _build_charging(ordered)
 
 
+def _last_session_end(conn: sqlite3.Connection, table: str) -> int:
+    """The ``end_ts`` of a session table's latest row, 0 when it has none."""
+    if table not in _SESSION_TABLES:
+        raise ValueError(f"not a session table: {table!r}")
+    # security-exempt: the table is held to _SESSION_TABLES above
+    return conn.execute(f"SELECT COALESCE(MAX(end_ts), 0) FROM {table}").fetchone()[0]  # noqa: S608 — allow-listed table
+
+
 def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) -> None:
     """Store the sessions completed since the last stored one (idempotent).
 
@@ -290,7 +300,7 @@ def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) ->
     """
     with _connect(path) as conn:
         def samples_since(table: str, *, inclusive: bool) -> List[TeslaSample]:
-            since = conn.execute(f"SELECT COALESCE(MAX(end_ts), 0) FROM {table}").fetchone()[0]  # noqa: S608 — fixed table names
+            since = _last_session_end(conn, table)
             bound = ">=" if inclusive else ">"
             # security-exempt: the only interpolated part is the operator, one of the two literals above
             rows = conn.execute(f"SELECT * FROM samples WHERE ts {bound} ? ORDER BY ts", (since,)).fetchall()  # noqa: S608 — fixed operator

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import time
 from dataclasses import replace
 
@@ -198,3 +199,16 @@ def test_counter_restart_closed_session_is_stored_once(tmp_path) -> None:
         (restarted.ts, done.ts, pytest.approx(9.1)),
     ]
     assert sum(b["charged_kwh"] for b in th.history("month", db)) == pytest.approx(10.9)
+
+
+def test_last_session_end_refuses_other_tables(tmp_path) -> None:
+    """A table name cannot be bound, so only the two session tables reach the query."""
+    db = tmp_path / "tesla.sqlite3"
+    th.init_db(db)
+    conn = sqlite3.connect(db)
+    try:
+        assert th._last_session_end(conn, "drives") == 0
+        with pytest.raises(ValueError):
+            th._last_session_end(conn, "status")
+    finally:
+        conn.close()
