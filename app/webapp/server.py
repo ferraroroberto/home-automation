@@ -8,7 +8,7 @@ with the router set, as an exhaustive per-endpoint table would.
 
     misc               → /, /healthz, /api/version
     (static mount)     → /static/*                        (StaticFiles, mounted in create_app — not a router)
-    auth               → /api/login
+    auth               → /api/login, /api/remote-access   (sign-in; Settings: can other devices open the app)
     units              → /api/units*                    (MELCloud Home units)
     hvac presets       → /api/hvac/presets*             (save, load, export AC presets)
     hvac day plan      → /api/hvac/day-plan             (one day of a preset per room, read-only)
@@ -26,7 +26,6 @@ with the router set, as an exhaustive per-endpoint table would.
     security_scene     → /api/security/scene-pairings
     security_override  → /api/security/overrides
     security password  → /api/security/password       (Settings Password row, vendored)
-    remote_access      → /api/remote-access            (Settings: can other devices open the app)
     security_notify    → /api/security/notify-prefs
     network            → /api/network*                    (LAN health, AP/router reboot, device/wifi hide, wifi rename)
     dhcp_plan          → /api/network/dhcp-plan, /dhcp-overrides*, /dhcp-reservations/apply
@@ -113,7 +112,6 @@ from app.webapp.routers import (
     presence_trust,
     push,
     reminders,
-    remote_access,
     scenes,
     searxng,
     security,
@@ -458,7 +456,7 @@ def create_app() -> FastAPI:
         misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla,
         lights, cameras, security, security_schedules, security_scene,
         security_override, security_notify, network, dhcp_plan, presence,
-        presence_locate, presence_trust, push, remote_access, hyperv, searxng, ha, activity, nav_debug,
+        presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,
         wake_alarms, reminders, calendar_events, voice_commands, web_search, pc_fleet,
         actions, scenes, data_structure,
     ):

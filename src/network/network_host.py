@@ -27,7 +27,6 @@ from typing import Mapping, Optional
 from dotenv import load_dotenv
 
 from src._console_encoding import console_encoding
-from src.no_window import NO_WINDOW
 from src.network.network_types import (
     InternetHealth,
     WifiBssid,
@@ -36,6 +35,7 @@ from src.network.network_types import (
     WifiDiagnostics,
     _normalise_mac,
 )
+from src.no_window import NO_WINDOW
 from src.pools import BACKGROUND, HOT_POLL, run_in
 
 logger = logging.getLogger(__name__)

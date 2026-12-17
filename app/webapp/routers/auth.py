@@ -1,4 +1,4 @@
-"""Password → bearer-token login, plus the dedicated auth-attempt log."""
+"""Password → bearer-token login, the remote-access state, plus the dedicated auth-attempt log."""
 
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ from typing import Any, Callable, Dict, Optional
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 
+from app.webapp.bind import started_state
 from app.webapp.middleware import is_pc_itself
-from src import password
+from src import password, remote_bind
 from src.login_alert import build_login_alert
 from src.login_lockout import LockoutAlert, LoginLockout, retry_after_header
 from src.notify import Notifier
@@ -74,6 +75,22 @@ async def _maybe_json(request: Request) -> Dict[str, Any]:
         except Exception:
             return {}
     return {}
+
+
+@router.get("/api/remote-access")
+def remote_access() -> Dict[str, Any]:
+    """Whether other devices can open the app, for Settings.
+
+    ``state`` is the one the launcher started the app in, null when the app was
+    not started through it (a bare ``uvicorn``, a test): nothing is known, so
+    nothing is claimed.
+    """
+    state = started_state()
+    return {
+        "state": state,
+        "remote": state in remote_bind.REMOTE_STATES,
+        "hint": remote_bind.hint(state) if state else "",
+    }
 
 
 @router.post("/api/login")

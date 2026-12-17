@@ -40,8 +40,8 @@ from app.webapp.manager import (
     WebappStartupPending,
     load_config,
 )
-from src.no_window import NO_WINDOW
 from src._tailscale_binary import tailscale_binary
+from src.no_window import NO_WINDOW
 from src.webapp_config import append_auth_token, load_webapp_config
 
 logger = logging.getLogger(__name__)

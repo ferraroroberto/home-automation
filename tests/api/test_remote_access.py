@@ -1,4 +1,4 @@
-"""Where the webapp listens: the app's inputs to the vendored ``src/remote_bind.py`` rule.
+"""Where the webapp listens and who signs in: the app's inputs to the vendored ``src/remote_bind.py`` rule.
 
 Each state is proved with a real socket on a real certificate in a temporary
 folder: loopback until a password is set, every interface over HTTPS after, and
@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.webapp import bind as webapp_bind
 from app.webapp.middleware import BearerTokenMiddleware, is_pc_itself
-from app.webapp.routers import remote_access
+from app.webapp.routers import auth
 from src import remote_bind
 from src.webapp_config import WebappConfig
 
@@ -195,7 +195,7 @@ def test_a_remote_caller_needs_the_token_and_the_pc_does_not():
 
 def test_settings_route_names_the_state_the_launcher_resolved(monkeypatch):
     app = FastAPI()
-    app.include_router(remote_access.router)
+    app.include_router(auth.router)
     client = TestClient(app)
 
     monkeypatch.delenv(webapp_bind.REMOTE_STATE_ENV, raising=False)
