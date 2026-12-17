@@ -9,6 +9,7 @@ home-automation/
 │   │   ├── server.py          # app assembly, lifespan, auth wiring
 │   │   ├── middleware.py      # token / password gate, request logging
 │   │   ├── manager.py         # adopt-or-spawn / restart / stop for the webapp (the tray's entry to it)
+│   │   ├── bind.py            # where the webapp listens: the app's inputs to the vendored src/remote_bind.py, for both launchers
 │   │   ├── routers/           # one module per API area; hvac/ holds the routes over every AC unit at once
 │   │   └── static/            # the PWA: index.html (shell + nav), the shared modules (state, api, format, toggles, sheets) and the views that are not part of a domain
 │   │       ├── network/ security/ presence/ energy/ devices/   # the domain views' JS modules, one folder per domain

@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from scripts import gen_tailscale_cert
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 from src.devices import camera_client, camera_ffmpeg
 
 

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 GATE = REPO_ROOT / "scripts" / "verify-before-ship.ps1"

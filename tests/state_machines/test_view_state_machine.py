@@ -15,7 +15,7 @@ from typing import Any, Dict
 
 import pytest
 
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 
 _VIEW_STATE_JS = Path(__file__).resolve().parents[2] / "app" / "webapp" / "static" / "view-state.js"
 

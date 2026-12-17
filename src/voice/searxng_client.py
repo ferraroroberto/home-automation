@@ -6,7 +6,7 @@ UI-free core. Shells out to ``docker`` for the single ``searxng`` container
 against ``SEARXNG_URL`` to distinguish "container up" from "actually
 answering queries" — mirrors the ``src/devices/hyperv_client.py`` / ``ups_client``
 "shell out, flatten, partial data stays 200" shape, including the
-shared ``NO_WINDOW`` guard (``src/_no_window.py``) so no console window pops on
+shared ``NO_WINDOW`` guard (``src/no_window.py``) so no console window pops on
 each Home-view poll.
 
 Status reads degrade — a missing container, a stopped one, or an
@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
 
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 
 logger = logging.getLogger("searxng")
 

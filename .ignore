@@ -93,8 +93,10 @@
 /src/js_bundle.py
 /src/login_alert.py
 /src/login_lockout.py
+/src/no_window.py
 /src/notify
 /src/password.py
+/src/remote_bind.py
 /src/request_timing.py
 /src/restart_check.py
 /src/runtime_data.py

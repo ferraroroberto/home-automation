@@ -13,8 +13,10 @@ Standalone ``webapp.bat`` is the "server only, no tray" alternative.
 
 Two adaptations to this repo's shape vs the canonical sister managers:
 
-* Host/port are read from this repo's existing
-  :func:`src.webapp_config.load_webapp_config`, not a separate AppConfig.
+* The port is read from this repo's existing
+  :func:`src.webapp_config.load_webapp_config`, not a separate AppConfig, and
+  the host, scheme and certificate come from :mod:`app.webapp.bind`, never from
+  a setting of the manager's own.
 * The readiness probe uses stdlib ``urllib`` + an unverified SSL context
   rather than ``requests``, so the tray adds only the two dependencies the
   issue calls for (``pystray`` + ``Pillow``).
@@ -39,9 +41,10 @@ from typing import Any, Dict, List, Optional
 
 # Local imports
 from app.tray.single_instance import cross_process_lock
-from app.webapp.event_loop import LOOP_FACTORY
-from src._no_window import NO_WINDOW
-from src.webapp_config import DEFAULT_HOST, WILDCARD_HOST, load_webapp_config
+from app.webapp.bind import REMOTE_STATE_ENV, resolve_webapp_bind, serve_args
+from src.no_window import NO_WINDOW
+from src.remote_bind import CERT_DIR, CERT_NAME, KEY_NAME, LOOPBACK, Bind
+from src.webapp_config import load_webapp_config
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +68,8 @@ class WebappStartupPending(RuntimeError):
 
 @dataclass(frozen=True)
 class WebappManagerConfig:
-    """Runtime knobs; host/port come from config/webapp_config.json."""
+    """Runtime knobs; the port comes from config/webapp_config.json."""
 
-    host: str = DEFAULT_HOST
     port: int = 8447
     startup_timeout_seconds: float = 15.0
     request_timeout_seconds: float = 1.0
@@ -89,16 +91,12 @@ class WebappStatus:
 def load_config() -> WebappManagerConfig:
     """Build the manager config from the repo's webapp_config loader."""
     cfg = load_webapp_config()
-    return WebappManagerConfig(host=cfg.host, port=cfg.port, server=cfg.server)
+    return WebappManagerConfig(port=cfg.port, server=cfg.server)
 
 
-def cert_paths(project_root: Optional[Path] = None) -> Optional[tuple[Path, Path]]:
-    root = project_root or PROJECT_ROOT
-    cert = root / "webapp" / "certificates" / "cert.pem"
-    key = root / "webapp" / "certificates" / "key.pem"
-    if cert.exists() and key.exists():
-        return cert, key
-    return None
+def cert_present() -> bool:
+    """Whether a certificate pair is on disk; reading it never makes one."""
+    return (CERT_DIR / CERT_NAME).exists() and (CERT_DIR / KEY_NAME).exists()
 
 
 # gen_tailscale_cert.py --check runs synchronously before uvicorn binds, so
@@ -143,13 +141,9 @@ def _renew_tailscale_cert() -> None:
         )
 
 
-def _dial_host(host: str) -> str:
-    """The address a local probe connects to: a wildcard bind answers on loopback."""
-    return "127.0.0.1" if host == WILDCARD_HOST else host
-
-
-def _probe_url(scheme: str, host: str, port: int) -> str:
-    return f"{scheme}://{_dial_host(host)}:{port}"
+def _probe_url(scheme: str, port: int) -> str:
+    """Every bind answers on loopback, so that is where a local probe connects."""
+    return f"{scheme}://{LOOPBACK}:{port}"
 
 
 class WebappManager:
@@ -158,6 +152,10 @@ class WebappManager:
     def __init__(self, config: Optional[WebappManagerConfig] = None) -> None:
         self.config = config or WebappManagerConfig()
         self._proc: Optional[subprocess.Popen] = None
+        # What the last start resolved, and which scheme last answered /healthz:
+        # the scheme depends on the bind, not on whether a certificate is on disk.
+        self._bind: Optional[Bind] = None
+        self._answered_scheme: Optional[str] = None
         # Verification is off for the loopback health probe regardless of cert
         # source (we are the server, not a remote client; the Tailscale cert is
         # issued for the .ts.net name, not 127.0.0.1).
@@ -166,19 +164,27 @@ class WebappManager:
         self._ssl_ctx.verify_mode = ssl.CERT_NONE
 
     @property
+    def scheme(self) -> str:
+        if self._answered_scheme:
+            return self._answered_scheme
+        if self._bind:
+            return self._bind.scheme
+        return "https" if cert_present() else "http"
+
+    @property
     def base_url(self) -> str:
-        scheme = "https" if cert_paths() else "http"
-        return _probe_url(scheme, self.config.host, self.config.port)
+        return _probe_url(self.scheme, self.config.port)
 
     def is_reachable(self) -> bool:
         for scheme in ("https", "http"):
-            url = _probe_url(scheme, self.config.host, self.config.port) + "/healthz"
+            url = _probe_url(scheme, self.config.port) + "/healthz"
             try:
                 ctx = self._ssl_ctx if scheme == "https" else None
                 with urllib.request.urlopen(
                     url, timeout=self.config.request_timeout_seconds, context=ctx
                 ) as resp:
                     if resp.status == 200:
+                        self._answered_scheme = scheme
                         return True
             except (urllib.error.URLError, OSError, ValueError):
                 continue
@@ -187,7 +193,7 @@ class WebappManager:
     def is_port_in_use(self) -> bool:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(0.2)
-            return s.connect_ex((_dial_host(self.config.host), self.config.port)) == 0
+            return s.connect_ex((LOOPBACK, self.config.port)) == 0
 
     def status(self) -> WebappStatus:
         running_here = self._proc is not None and self._proc.poll() is None
@@ -245,12 +251,16 @@ class WebappManager:
                 return current
 
             _renew_tailscale_cert()
-            cmd = self._build_command()
+            bind = resolve_webapp_bind()
+            self._bind = bind
+            self._answered_scheme = None
+            cmd = self._build_command(bind)
             logger.info(f"🚀 Starting webapp: {' '.join(cmd)}")
 
             env = os.environ.copy()
             env["PYTHONIOENCODING"] = "utf-8"
             env["PYTHONUTF8"] = "1"
+            env[REMOTE_STATE_ENV] = bind.state
             # The tray serves the live instance: opt it into the automation
             # engines. No other boot sets this, so none runs them.
             env["HOME_AUTOMATION_ENGINES"] = "1"
@@ -325,33 +335,8 @@ class WebappManager:
             detail="stopped",
         )
 
-    def _build_command(self) -> List[str]:
-        py = sys.executable
-        cmd: List[str] = [
-            py,
-            "-m",
-            "app.webapp.serve",
-            "--host",
-            self.config.host,
-            "--port",
-            str(self.config.port),
-            "--log-level",
-            "warning",
-            "--loop",
-            LOOP_FACTORY,
-            "--server",
-            self.config.server,
-        ]
-        certs = cert_paths()
-        if certs is not None:
-            cert, key = certs
-            cmd.extend([
-                "--ssl-keyfile",
-                str(key),
-                "--ssl-certfile",
-                str(cert),
-            ])
-        return cmd
+    def _build_command(self, bind: Bind) -> List[str]:
+        return [sys.executable, "-m", "app.webapp.serve", *serve_args(bind, self.config.server)]
 
     def _wait_until_ready(self) -> None:
         deadline = time.time() + self.config.startup_timeout_seconds

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`src.webapp_config` — the webapp host/port + auth store."""
+"""Unit tests for :mod:`src.webapp_config` — the webapp port, remote-access setting and auth store."""
 
 from __future__ import annotations
 
@@ -16,9 +16,19 @@ def test_load_missing_file_is_defaults(tmp_path: Path) -> None:
 
 def test_save_load_round_trip(tmp_path: Path) -> None:
     path = tmp_path / "webapp_config.json"
-    save_webapp_config(WebappConfig(host="127.0.0.1", port=9000, auth_token="tok"), path)
+    save_webapp_config(WebappConfig(port=9000, remote_access=False, auth_token="tok"), path)
     cfg = load_webapp_config(path)
-    assert cfg.host == "127.0.0.1" and cfg.port == 9000 and cfg.auth_token == "tok"
+    assert cfg.port == 9000 and cfg.remote_access is False and cfg.auth_token == "tok"
+
+
+def test_remote_access_is_on_unless_the_config_turns_it_off(tmp_path: Path) -> None:
+    path = tmp_path / "webapp_config.json"
+    assert load_webapp_config(path).remote_access is True
+    path.write_text('{"port": 9000, "host": "127.0.0.1"}', encoding="utf-8")
+    # A leftover "host" key no longer picks the bind; only remote_access does.
+    assert load_webapp_config(path).remote_access is True
+    path.write_text('{"remote_access": false}', encoding="utf-8")
+    assert load_webapp_config(path).remote_access is False
 
 
 def test_out_of_range_port_raises(tmp_path: Path) -> None:
