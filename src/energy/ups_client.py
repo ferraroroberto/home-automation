@@ -15,8 +15,8 @@ from typing import Any, Dict, Iterable, Optional, Tuple
 
 from src._backoff import BackoffTracker
 from src._console_encoding import console_encoding
-from src._no_window import NO_WINDOW
 from src._numbers import optional_float
+from src.no_window import NO_WINDOW
 
 logger = logging.getLogger("ups")
 

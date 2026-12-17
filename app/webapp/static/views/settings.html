@@ -135,6 +135,15 @@
           <span class="settings-row-value" data-security-password-state></span>
           <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
         </button>
+        <!-- Read-only: what the launcher decided about opening the app from
+             another device. Stays hidden until the server names a state. -->
+        <div class="settings-row" id="securityRemoteRow" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-globe"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Remote access</span>
+            <span class="settings-row-hint" aria-live="polite" data-remote-access-hint></span>
+          </span>
+        </div>
       </section>
 
       <!-- Data structure: the app's own SQLite files, one row each. The

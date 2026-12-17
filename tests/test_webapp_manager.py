@@ -19,6 +19,7 @@ import pytest
 
 from app.webapp import manager
 from app.webapp.manager import WebappManager, WebappManagerConfig, WebappStartupPending
+from src.remote_bind import LOOPBACK, STATE_NO_PASSWORD, STATE_SELF_SIGNED, Bind
 
 # What ``connect_ex`` returns for a loopback connect that finds no listener, per
 # platform: the numbers differ, so only 0 may count as "in use". Hand-built from
@@ -184,8 +185,8 @@ class TestPortProbePerPlatform:
     def test_a_listener_on_the_loopback_port_is_in_use(self, monkeypatch, platform):
         calls = _fake_sockets(monkeypatch, {("127.0.0.1", 8447)}, _CONNECT_EX_REFUSED[platform])
 
-        assert WebappManager(WebappManagerConfig(host="0.0.0.0", port=8447)).is_port_in_use() is True
-        # The wildcard bind address is probed on loopback, over a bounded IPv4 TCP connect.
+        assert WebappManager(WebappManagerConfig(port=8447)).is_port_in_use() is True
+        # Every bind answers on loopback, so that is where it is probed, over a bounded IPv4 TCP connect.
         assert calls == [
             ("socket", socket.AF_INET, socket.SOCK_STREAM),
             ("settimeout", 0.2),
@@ -203,16 +204,54 @@ class TestPortProbePerPlatform:
 
         assert WebappManager(WebappManagerConfig(port=8447)).is_port_in_use() is False
 
-    def test_a_specific_bind_host_is_probed_as_configured(self, monkeypatch, platform):
-        _fake_sockets(monkeypatch, {("192.0.2.10", 8447)}, _CONNECT_EX_REFUSED[platform])
-
-        assert WebappManager(WebappManagerConfig(host="192.0.2.10", port=8447)).is_port_in_use() is True
-
-    @pytest.mark.parametrize(
-        ("host", "dialled"), [("0.0.0.0", "127.0.0.1"), ("192.0.2.10", "192.0.2.10")], ids=["wildcard", "specific"]
-    )
-    def test_the_health_url_dials_the_same_host_as_the_port_probe(self, monkeypatch, platform, host, dialled):
+    def test_the_health_url_dials_the_same_host_as_the_port_probe(self, monkeypatch, platform):
         monkeypatch.setattr(sys, "platform", platform)
-        monkeypatch.setattr("app.webapp.manager.cert_paths", lambda: None)
+        monkeypatch.setattr("app.webapp.manager.cert_present", lambda: False)
 
-        assert WebappManager(WebappManagerConfig(host=host, port=8447)).base_url == f"http://{dialled}:8447"
+        assert WebappManager(WebappManagerConfig(port=8447)).base_url == f"http://{LOOPBACK}:8447"
+
+
+class TestSchemeFollowsTheBind:
+    """The scheme is the bind's, not whether a certificate happens to be on disk."""
+
+    def test_a_certificate_on_disk_does_not_make_a_loopback_bind_https(self, monkeypatch):
+        monkeypatch.setattr("app.webapp.manager.cert_present", lambda: True)
+        mgr = WebappManager(WebappManagerConfig(port=8447))
+        mgr._bind = Bind(LOOPBACK, 8447, STATE_NO_PASSWORD)
+
+        assert mgr.scheme == "http"
+
+    def test_a_remote_bind_is_https(self, tmp_path):
+        mgr = WebappManager(WebappManagerConfig(port=8447))
+        mgr._bind = Bind("0.0.0.0", 8447, STATE_SELF_SIGNED, tmp_path / "cert.pem", tmp_path / "key.pem")
+
+        assert mgr.scheme == "https"
+
+    def test_the_scheme_that_answered_wins_over_a_guess(self, monkeypatch):
+        monkeypatch.setattr("app.webapp.manager.cert_present", lambda: True)
+        mgr = WebappManager(WebappManagerConfig(port=8447))
+        mgr._answered_scheme = "http"
+
+        assert mgr.base_url == f"http://{LOOPBACK}:8447"
+
+
+class TestStartResolvesTheBind:
+    def test_the_spawn_carries_the_bind_flags_and_its_state(self, monkeypatch, tmp_path):
+        bind = Bind("0.0.0.0", 8447, STATE_SELF_SIGNED, tmp_path / "cert.pem", tmp_path / "key.pem")
+        spawned: dict = {}
+        monkeypatch.setattr("app.webapp.manager.resolve_webapp_bind", lambda: bind)
+        monkeypatch.setattr("app.webapp.manager._renew_tailscale_cert", lambda: None)
+        monkeypatch.setattr(
+            "app.webapp.manager.subprocess.Popen",
+            lambda cmd, **kw: spawned.update(cmd=cmd, env=kw["env"]) or _FakeProc(),
+        )
+        mgr = WebappManager(WebappManagerConfig(port=8447))
+        monkeypatch.setattr(mgr, "status", lambda: SimpleNamespace(running=False, ownership="none"))
+
+        mgr.start(wait=False)
+
+        cmd = spawned["cmd"]
+        assert cmd[cmd.index("--host") + 1] == "0.0.0.0"
+        assert cmd[cmd.index("--ssl-certfile") + 1] == str(tmp_path / "cert.pem")
+        assert spawned["env"]["HOME_AUTOMATION_REMOTE_STATE"] == STATE_SELF_SIGNED
+        assert mgr.scheme == "https"

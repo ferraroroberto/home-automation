@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from src._no_window import NO_WINDOW
 from src.automation_owner import AutomationOwnership
+from src.no_window import NO_WINDOW
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 

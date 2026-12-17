@@ -1,6 +1,6 @@
 """Webapp configuration + secrets loader.
 
-Holds the FastAPI webapp's bind host/port and the optional auth gate
+Holds the FastAPI webapp's port, whether remote access is on, and the optional auth gate
 (`auth_token`, and the legacy plaintext `auth_password` that `src/password.py`
 checks until its own hash is stored). Authored by `scripts/gen_token.py`
 and read by the
@@ -22,15 +22,13 @@ from urllib.parse import urlencode, urlparse, urlunparse
 
 from src._atomic_json import write_json_atomic
 from src._schedule_store import read_json
+from src.remote_bind import DEFAULT_REMOTE_ACCESS, remote_access_enabled
 from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger("melcloud.webapp_config")
 
 DEFAULT_CONFIG_PATH = CONFIG_DIR / "webapp_config.json"
 
-# security-exempt: phones reach the app over the LAN and Tailscale; BearerTokenMiddleware gates remote callers when auth_token is set
-WILDCARD_HOST = "0.0.0.0"
-DEFAULT_HOST = WILDCARD_HOST
 DEFAULT_PORT = 8447
 
 
@@ -38,8 +36,9 @@ DEFAULT_PORT = 8447
 class WebappConfig:
     """User-authored, persisted webapp settings."""
 
-    host: str = DEFAULT_HOST
     port: int = DEFAULT_PORT
+    # Where the app listens comes from src/remote_bind.py; this only turns remote access off.
+    remote_access: bool = DEFAULT_REMOTE_ACCESS
     # hypercorn serves HTTP/2 over the certificate; uvicorn is the HTTP/1.1 fallback.
     server: str = "hypercorn"
     # Bearer token enforced when the request did NOT come from a loopback
@@ -70,8 +69,8 @@ def load_webapp_config(path: Optional[Path] = None) -> WebappConfig:
         return WebappConfig()
 
     cfg = WebappConfig(
-        host=str(raw.get("host", DEFAULT_HOST)),
         port=int(raw.get("port", DEFAULT_PORT)),
+        remote_access=remote_access_enabled(raw),
         server=str(raw.get("server", "hypercorn")),
         auth_token=str(raw.get("auth_token", "")),
         auth_password=str(raw.get("auth_password", "")),
@@ -84,8 +83,8 @@ def save_webapp_config(cfg: WebappConfig, path: Optional[Path] = None) -> Path:
     """Atomically write the config back to disk."""
     target = Path(path) if path is not None else DEFAULT_CONFIG_PATH
     payload = {
-        "host": cfg.host,
         "port": cfg.port,
+        "remote_access": cfg.remote_access,
         "server": cfg.server,
         "auth_token": cfg.auth_token,
         "auth_password": cfg.auth_password,

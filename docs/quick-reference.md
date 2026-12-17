@@ -18,7 +18,7 @@ A second `tray.bat` does nothing while a tray is running. `tray.bat --restart` s
 
 | Port | Serves | Notes |
 |---|---|---|
-| 8447 | The webapp | Bound on all interfaces. HTTPS (HTTP/2) when `webapp/certificates/` holds a certificate, otherwise HTTP. The tray reads host, port and server from `config/webapp_config.json` (default 8447); `scripts\webapp.bat` always serves 8447 |
+| 8447 | The webapp | On every interface over HTTPS (HTTP/2) once an app password is set and `remote_access` is not false in `config/webapp_config.json`; until then loopback over HTTP, and Settings says so ([webapp-access.md](webapp-access.md#remote-access)). The tray reads port, server and `remote_access` from that file (default 8447); `scripts\webapp.bat` always serves 8447 |
 | 8501 | Streamlit spike | Only while launched by hand |
 | :8000 | Local model hub (separate repo) | Camera scene verdict and voice web-search summaries |
 | :8443 | Voice transcriber (separate repo) | Push-to-talk transcription |

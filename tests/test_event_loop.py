@@ -18,8 +18,10 @@ from pathlib import Path
 
 import pytest
 
+from app.webapp.bind import serve_args
 from app.webapp.event_loop import LOOP_FACTORY, selector_loop_factory
 from app.webapp.manager import WebappManager, WebappManagerConfig
+from src.remote_bind import LOOPBACK, STATE_OFF, Bind
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -50,17 +52,20 @@ def test_selector_loop_factory_is_zero_arg_and_returns_an_instance():
         loop.close()
 
 
+_LOOPBACK_BIND = Bind(LOOPBACK, 18447, STATE_OFF)
+
+
 def test_manager_build_command_launches_serve_module_with_the_configured_server():
-    cmd = WebappManager(WebappManagerConfig(port=18447))._build_command()
+    cmd = WebappManager(WebappManagerConfig(port=18447))._build_command(_LOOPBACK_BIND)
     assert cmd[cmd.index("-m") + 1] == "app.webapp.serve"
     assert cmd[cmd.index("--server") + 1] == "hypercorn"
-    fallback = WebappManager(WebappManagerConfig(port=18447, server="uvicorn"))._build_command()
+    fallback = WebappManager(WebappManagerConfig(port=18447, server="uvicorn"))._build_command(_LOOPBACK_BIND)
     assert fallback[fallback.index("--server") + 1] == "uvicorn"
 
 
 def test_manager_build_command_passes_loop_factory():
     mgr = WebappManager(WebappManagerConfig(port=18447))
-    cmd = mgr._build_command()
+    cmd = mgr._build_command(_LOOPBACK_BIND)
     assert "--loop" in cmd
     assert cmd[cmd.index("--loop") + 1] == LOOP_FACTORY
 
@@ -74,10 +79,11 @@ def test_e2e_autoboot_wires_loop_factory():
     assert '"--loop",\n        LOOP_FACTORY,' in src
 
 
-def test_webapp_bat_wires_loop_factory():
+def test_webapp_bat_serves_through_the_bind_module_that_wires_the_loop_factory():
     src = (_REPO_ROOT / "scripts" / "webapp.bat").read_text(encoding="utf-8")
-    assert "app.webapp.event_loop:selector_loop_factory" in src
-    assert "--loop" in src
+    assert "-m app.webapp.bind serve" in src
+    flags = serve_args(_LOOPBACK_BIND, "hypercorn")
+    assert flags[flags.index("--loop") + 1] == LOOP_FACTORY
 
 
 async def _noop_handler(reader, writer):

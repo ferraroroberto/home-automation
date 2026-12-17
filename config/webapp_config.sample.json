@@ -1,6 +1,6 @@
 {
-  "host": "0.0.0.0",
   "port": 8447,
+  "remote_access": true,
   "auth_token": "",
   "auth_password": ""
 }

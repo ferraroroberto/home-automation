@@ -1,4 +1,18 @@
-# Webapp access: HTTPS and auth
+# Webapp access: remote access, HTTPS and auth
+
+## Remote access
+
+Where the app listens is one rule, the vendored `src/remote_bind.py`, resolved by `app/webapp/bind.py` for both launchers (the tray's `WebappManager` and `scripts/webapp.bat`). `remote_access` in `config/webapp_config.json` is on unless it is set to `false`.
+
+| State | When | Listens | Settings says |
+| --- | --- | --- | --- |
+| `tailnet` | on, a password and the access token set, a certificate in `webapp/certificates/` that this app did not make (`tailscale cert`) | every interface, HTTPS | reachable from your phone; other devices sign in |
+| `self-signed` | on, a password and the token set, no certificate there | every interface, HTTPS, with a self-signed leaf made once in that folder and renewed only within 30 days of expiry | reachable by this PC's address; tap Proceed once at the browser's warning |
+| `no-password` | on, no password (or no access token) | loopback, HTTP | set a password to open this from your phone |
+| `no-cert` | on, but the pair is unreadable, half there or cannot be made | loopback, HTTP | the certificate could not be created; see the log |
+| `off` | `remote_access` false | loopback, HTTP | remote access is off |
+
+The password counts as set only when the access token exists too, because the token is the gate in front of every remote call; saving a password in Settings creates it. Saving the first password asks for a restart, since the bind is fixed when the app starts. The launcher hands the resolved state to the server in `HOME_AUTOMATION_REMOTE_STATE`; a process started any other way (a bare `uvicorn`, a test) names no state and the Remote access row stays hidden. A browser accepts the self-signed leaf after its warning, but installing the app and the service worker need a trusted certificate, so the tailnet one stays preferred where there is a tailnet. A `host` key left in `webapp_config.json` is ignored.
 
 ## HTTPS (Tailscale cert)
 
@@ -15,7 +29,7 @@ provision the cert (auto-detects this machine's MagicDNS name):
 & .\.venv\Scripts\python.exe scripts\gen_tailscale_cert.py
 ```
 
-This writes `cert.pem` / `key.pem` into `webapp/certificates/`; restart the
+This replaces the self-signed leaf, if one was made, with `cert.pem` / `key.pem` in `webapp/certificates/`; restart the
 webapp (`tray.bat --restart`, or `scripts/webapp.bat`) and open
 `https://<pc>.<tailnet>.ts.net:8447`.
 
@@ -42,8 +56,7 @@ on first visit thanks to the Let's Encrypt cert (see
 
 ## Auth (token + password)
 
-Both layers are optional. With nothing configured the API is open (fine on a
-trusted tailnet). Loopback callers always bypass the gate.
+Remote callers always sign in once a password is set (the app listens on loopback until then, see [Remote access](#remote-access)). Loopback callers always bypass the gate.
 
 The PWA keeps a browser-local, versioned last-good snapshot of selected read-only API responses (AC units, live/today energy, plugs, lights, and network) so a reload can paint the last useful state before fresh live reads finish. Successful live reads replace the snapshot; failed reads leave the last-good snapshot intact. Security state, presence/location diagnostics, event logs, auth responses, edit forms, and command responses are intentionally excluded.
 

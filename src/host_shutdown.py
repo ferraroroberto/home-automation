@@ -15,7 +15,7 @@ import sys
 from typing import Optional
 
 from src._console_encoding import console_encoding
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 
 logger = logging.getLogger("host_shutdown")
 

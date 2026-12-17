@@ -93,7 +93,7 @@ import pytest
 from playwright.sync_api import Browser, BrowserContext, Playwright, sync_playwright
 
 from app.webapp.event_loop import LOOP_FACTORY
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 from src.runtime_data import app_dir_env_var
 from src.runtime_files import CONFIG_DIR_ENV
 from tests._progress_log import note as progress_note

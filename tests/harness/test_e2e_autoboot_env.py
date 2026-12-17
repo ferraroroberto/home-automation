@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 from src.runtime_data import app_dir_env_var
 from tests.e2e.conftest import _REPO_ROOT, _autoboot_env
 

@@ -8,7 +8,7 @@ with the router set, as an exhaustive per-endpoint table would.
 
     misc               → /, /healthz, /api/version
     (static mount)     → /static/*                        (StaticFiles, mounted in create_app — not a router)
-    auth               → /api/login
+    auth               → /api/login, /api/remote-access   (sign-in; Settings: can other devices open the app)
     units              → /api/units*                    (MELCloud Home units)
     hvac presets       → /api/hvac/presets*             (save, load, export AC presets)
     hvac day plan      → /api/hvac/day-plan             (one day of a preset per room, read-only)
@@ -78,6 +78,7 @@ from starlette.types import Scope
 from app.webapp import read_snapshot
 from app.webapp.actions_registry import warn_unconfigured_quick_actions
 from app.webapp.automation import start_automation
+from app.webapp.bind import started_state
 from app.webapp.blind_schedules import start_blind_schedules
 from app.webapp.contracted_power_monitor import start_contracted_power_monitor
 from app.webapp.ha_trace_collector import start_ha_trace_collector
@@ -139,7 +140,7 @@ from app.webapp.telemetry_sampler import start_telemetry_sampler
 from app.webapp.tesla_sampler import start_tesla_sampler
 from app.webapp.tuya_address_monitor import start_tuya_address_monitor
 from app.webapp.wake_alarm_automation import start_wake_alarms
-from src import telemetry
+from src import remote_bind, telemetry
 from src.automation_owner import AutomationOwnership, automation_engines_opt_in
 from src.compression import StreamSafeGZipMiddleware
 from src.data_structure import usage_db_path
@@ -443,7 +444,8 @@ def create_app() -> FastAPI:
     # before the alarm routes, whose `/api/security/{action}` would take the POST.
     app.include_router(security_router(
         guard=require_authenticated,
-        restart_needed=lambda: False,
+        # With no password the app started on loopback; only a restart opens it to the phone.
+        restart_needed=lambda: started_state() == remote_bind.STATE_NO_PASSWORD,
         legacy=lambda: app.state.webapp_config.auth_password,
         # Sign-in from another device also needs the access token; the first password save creates it.
         read_access_token=lambda: app.state.webapp_config.auth_token,

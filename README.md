@@ -7,6 +7,7 @@ Control your Mitsubishi Electric units from your phone — a mobile-first, insta
 The product is a **FastAPI + static PWA**: one row per unit (its mode glyph, the room → set temperatures, and the power switch one tap away); tapping a row opens the unit sheet, which sends each change as it is made — a large setpoint stepper, power, mode and fan as segmented controls, then the vanes, the temperature rule, the schedules and the name. A unit whose WiFi adapter has lost its cloud connection (MELCloud Home's own `isConnected` flag) shows **an "Offline" chip and a red avatar badge**, and every control that would write to it — the row's power switch, and the sheet's setpoint, power, mode, fan and vanes — is disabled rather than silently swallowing the command; its last-known readings stay legible, and the locally-stored settings (display name, temperature rule, schedules) remain editable. It is reachable over **Tailscale**, behind a real Let's Encrypt HTTPS endpoint (`tailscale cert`) and an optional bearer token. Two ways to reach it once running:
 
 - **Tailscale** (anywhere on the tailnet, including this PC): `https://<pc>.<tailnet>.ts.net:8447` — trusted cert, no per-device setup
+- **By this PC's address** (a phone on the same network): `https://<pc-address>:8447` — with no tailnet certificate the app serves a self-signed one, so the browser warns once; tap Proceed, then sign in. Until a password is set the app stays on this PC and Settings says so; `remote_access: false` in `config/webapp_config.json` turns it off
 - **Loopback** (plain desktop access on the PC): `http://localhost:8447` — plain HTTP; `https://localhost` would warn (the cert is for the `.ts.net` name — see [Webapp access](docs/webapp-access.md))
 
 > The **Streamlit app is a POC spike** (`app/streamlit_spike.py`) — a
@@ -89,7 +90,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | Search engine (SearXNG) — voice web-search backend | [`docs/search-engine.md`](docs/search-engine.md) |
 | Activity log and usage log | [`docs/activity-usage-logs.md`](docs/activity-usage-logs.md) |
 | Data structure: Settings shows each database's tables, links diagram and Copy Mermaid, structure only | [`docs/data-structure.md`](docs/data-structure.md) |
-| HTTPS (Tailscale cert), PWA install, token + password auth, restart from the build readout | [`docs/webapp-access.md`](docs/webapp-access.md) |
+| Remote access, HTTPS (tailnet or self-signed cert), PWA install, token + password auth, restart from the build readout | [`docs/webapp-access.md`](docs/webapp-access.md) |
 | Home scenes: one-tap Leave / Arrive / Night (blinds, AC, alarm) | [`docs/home-scenes.md`](docs/home-scenes.md) |
 | Generalized action alias (Stream Deck and similar callers) | [`docs/action-alias.md`](docs/action-alias.md) |
 | Tests: backend suite, browser e2e, runtime budgets | [`docs/testing.md`](docs/testing.md) · [`docs/playwright-ui-testing.md`](docs/playwright-ui-testing.md) |

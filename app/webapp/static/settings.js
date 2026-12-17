@@ -64,6 +64,22 @@ export function onSettingsTab(tab) {
       restart: openRestartSheet,
     });
   }
+  // Read on every look: a restart after setting the password changes the answer.
+  if (tab === 'settings') showRemoteAccess();
+}
+
+// The row says whether other devices can open the app and, when they cannot,
+// why. A server that names no state (not started by the launcher) leaves it hidden.
+async function showRemoteAccess() {
+  const row = document.getElementById('securityRemoteRow');
+  if (!row) return;
+  try {
+    const answer = await jsonApi('/api/remote-access');
+    row.querySelector('[data-remote-access-hint]').textContent = answer.hint || '';
+    row.hidden = !answer.state;
+  } catch (exc) {
+    row.hidden = true;
+  }
 }
 
 export function wireSettings() {

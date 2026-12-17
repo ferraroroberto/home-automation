@@ -30,7 +30,7 @@ call time.
 Extracted from ``src/network/network_host.py``'s ``_console_encoding()``
 after ``src/devices/hyperv_client.py`` and ``src/energy/ups_client.py`` were found shelling
 out to ``powershell.exe`` with the same shape but no decoding pin — same "one
-home so it can't drift" role as ``src/_no_window.py`` and ``src/_atomic_json.py``.
+home so it can't drift" role as ``src/no_window.py`` and ``src/_atomic_json.py``.
 """
 
 from __future__ import annotations

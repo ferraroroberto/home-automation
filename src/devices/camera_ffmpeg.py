@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Callable, Coroutine, Dict, Optional
 
 from src._atomic_json import atomic_write_bytes
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 from src.pools import STREAM, run_in
 
 logger = logging.getLogger(__name__)

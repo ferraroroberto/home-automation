@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 from tests.e2e._port_pool import PORT_POOL_HEADLINE, is_port_pool_failure
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]

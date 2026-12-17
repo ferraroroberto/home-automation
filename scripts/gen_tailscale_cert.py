@@ -43,8 +43,8 @@ TAILSCALE_TIMEOUT_S = 60
 
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from src._no_window import NO_WINDOW  # noqa: E402  — sys.path tweak above
 from src._tailscale_binary import tailscale_binary  # noqa: E402
+from src.no_window import NO_WINDOW  # noqa: E402  — sys.path tweak above
 
 
 def _tailscale_hostname(binary: str) -> str:

@@ -1394,8 +1394,9 @@ surfaces:
       - Security in Settings
     holds:
       - a Password row reading Set, Not set in the attention tone, or Unknown when it could not be read
+      - a Remote access row with one line saying whether other devices can open the app, and why not when they cannot; hidden when the app was not started by its launcher
     does:
-      - the row opens the Set password sheet
+      - the Password row opens the Set password sheet
     why: the fleet's one place to change an app's password, the same group in every app; the terminal setter stays as the fallback
     links:
       - to: shared.set-password

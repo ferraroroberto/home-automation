@@ -5,7 +5,7 @@ UI-free core. Shells out to the Hyper-V PowerShell cmdlets (``Get-VM`` /
 flattens the result into a frozen :class:`HyperVState`. Mirrors
 ``src/energy/ups_client.py``'s "shell out to a local Windows tool, parse
 ``ConvertTo-Json``, flatten" shape, including the shared ``NO_WINDOW`` guard
-(``src/_no_window.py``) so no console window pops on each Home-view poll.
+(``src/no_window.py``) so no console window pops on each Home-view poll.
 
 The VM is always addressed **by name** — this never enumerates or acts on any
 other VM (the host also runs WSL2's hidden utility VM, deliberately out of scope).
@@ -35,8 +35,8 @@ from typing import Any, Dict, Optional
 from dotenv import load_dotenv
 
 from src._console_encoding import console_encoding
-from src._no_window import NO_WINDOW
 from src.devices.actuation_guard import refuse_if_blocked
+from src.no_window import NO_WINDOW
 
 logger = logging.getLogger("hyperv")
 

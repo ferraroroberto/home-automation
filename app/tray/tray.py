@@ -38,11 +38,10 @@ from app.tray.watchdog import (
 from app.webapp.manager import (
     WebappManager,
     WebappStartupPending,
-    cert_paths,
     load_config,
 )
-from src._no_window import NO_WINDOW
 from src._tailscale_binary import tailscale_binary
+from src.no_window import NO_WINDOW
 from src.webapp_config import append_auth_token, load_webapp_config
 
 logger = logging.getLogger(__name__)
@@ -200,7 +199,7 @@ def _tailscale_hostname() -> Optional[str]:
     return None
 
 
-def _tailscale_url(port: int, token: str) -> Optional[str]:
+def _tailscale_url(port: int, token: str, scheme: str) -> Optional[str]:
     """Token-bearing tailnet URL for this app, or None if no tailnet host.
 
     The ``.ts.net`` hostname is what the Tailscale (Let's Encrypt) cert is
@@ -212,7 +211,6 @@ def _tailscale_url(port: int, token: str) -> Optional[str]:
     host = _tailscale_hostname()
     if not host:
         return None
-    scheme = "https" if cert_paths() else "http"
     return append_auth_token(f"{scheme}://{host}:{port}", token)
 
 
@@ -248,7 +246,7 @@ def _build_menu(manager: WebappManager, instance: SingleInstance, Menu, MenuItem
         tailnet host resolves.
         """
         webapp_cfg = load_webapp_config()
-        url = _tailscale_url(manager.config.port, webapp_cfg.auth_token)
+        url = _tailscale_url(manager.config.port, webapp_cfg.auth_token, manager.scheme)
         webbrowser.open(url or manager.base_url)
 
     def copy_local(icon, item):  # noqa: ARG001
@@ -261,7 +259,7 @@ def _build_menu(manager: WebappManager, instance: SingleInstance, Menu, MenuItem
 
     def copy_tailscale(icon, item):  # noqa: ARG001
         webapp_cfg = load_webapp_config()
-        url = _tailscale_url(manager.config.port, webapp_cfg.auth_token)
+        url = _tailscale_url(manager.config.port, webapp_cfg.auth_token, manager.scheme)
         if not url:
             _notify(
                 icon,

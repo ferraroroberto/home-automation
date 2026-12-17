@@ -68,6 +68,9 @@
 .unit-sheet-label { font-weight: 600; }
 .unit-mode-segmented .segmented-item .icon { width: 18px; height: 18px; }
 .unit-sheet-links { border-top: 1px solid var(--line); }
+/* The Remote access line is the whole answer to "why can't my phone open this", so it
+   wraps instead of ending in an ellipsis like a row's one-word hint. */
+#securityRemoteRow .settings-row-hint { white-space: normal; overflow: visible; text-overflow: clip; }
 .unit-sheet-links .action-row,
 .unit-sheet-links .settings-link { padding: 0; }
 /* A summary list inside a sheet. The shared rows pad themselves (4px on

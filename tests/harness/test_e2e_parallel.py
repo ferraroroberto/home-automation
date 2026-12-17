@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 from tests._progress_log import PROGRESS_ENV
 from tests.e2e import conftest as e2e_conftest
 from tests.e2e import test_browser_isolation

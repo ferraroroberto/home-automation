@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Dict, Iterable
 
 # Local imports
-from src._no_window import NO_WINDOW
+from src.no_window import NO_WINDOW
 
 logger = logging.getLogger(__name__)
 
