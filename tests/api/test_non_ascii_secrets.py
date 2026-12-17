@@ -51,8 +51,8 @@ def test_stored_hash_replaces_the_legacy_password(
     from src import password
 
     monkeypatch.setenv(password.ENV_VAR, str(tmp_path / "app_password.json"))
-    password.set_password("4321")
-    assert remote.post("/api/login", json={"password": "4321"}).json() == {"token": "test-bearer-xyz"}
+    password.set_password("43214321")
+    assert remote.post("/api/login", json={"password": "43214321"}).json() == {"token": "test-bearer-xyz"}
     assert remote.post("/api/login", json={"password": _PASSWORD}).status_code == 401
 
 
