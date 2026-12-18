@@ -56,7 +56,7 @@ on first visit thanks to the Let's Encrypt cert (see
 
 ## Auth (token + password)
 
-Remote callers always sign in once a password is set (the app listens on loopback until then, see [Remote access](#remote-access)). Loopback callers always bypass the gate.
+Remote callers always sign in once a password is set (the app listens on loopback until then, see [Remote access](#remote-access)). Callers straight from this PC always bypass the gate; a loopback request that a local proxy or tunnel forwarded (it carries a forwarding header) is a remote caller and signs in.
 
 The PWA keeps a browser-local, versioned last-good snapshot of selected read-only API responses (AC units, live/today energy, plugs, lights, and network) so a reload can paint the last useful state before fresh live reads finish. Successful live reads replace the snapshot; failed reads leave the last-good snapshot intact. Security state, presence/location diagnostics, event logs, auth responses, edit forms, and command responses are intentionally excluded.
 

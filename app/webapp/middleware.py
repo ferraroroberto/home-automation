@@ -3,8 +3,9 @@
 Mirrors the sibling fleet apps (photo-ocr, app-launcher):
 
 - Empty configured token → short-circuit, no gate.
-- Loopback callers bypass (local probes keep working tokenless); every other
-  caller, an unknown one included, signs in (``src/remote_bind.py``).
+- Callers straight from this PC bypass (local probes keep working tokenless);
+  every other caller, an unknown one or a proxy-forwarded loopback request
+  included, signs in (``src/local_caller.py``).
 - ``/``, ``/static/*``, ``/healthz``, ``/api/login`` stay reachable so the
   page can boot and swap a password for the token.
 - Otherwise accept the token from ``Authorization: Bearer …`` or
@@ -22,17 +23,18 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from src import remote_bind
+from src.local_caller import is_local_caller
 from src.secret_compare import secrets_match
 
 
 def is_pc_itself(request: Request) -> bool:
     """True when the caller is this PC: the same check that skips the token.
 
-    The app is reached directly over Tailscale HTTPS (no tunnel or proxy in
-    front), so a loopback socket address is the PC itself and never a public caller.
+    A loopback peer is not enough: a proxy or tunnel on this PC connects from
+    loopback too and stamps what it forwards, so a stamped request is remote
+    (``src/local_caller.py``).
     """
-    return not remote_bind.requires_sign_in(request.client.host if request.client else None)
+    return is_local_caller(request.client.host if request.client else None, request.headers)
 
 
 def require_authenticated(request: Request) -> None:

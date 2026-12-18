@@ -20,6 +20,7 @@ from app.webapp import bind as webapp_bind
 from app.webapp.middleware import BearerTokenMiddleware, is_pc_itself
 from app.webapp.routers import auth
 from src import remote_bind
+from src.local_caller import PROXY_HEADERS
 from src.webapp_config import WebappConfig
 
 
@@ -157,18 +158,28 @@ def test_the_self_signed_leaf_is_accepted_once_trusted_and_refused_before(certs,
         thread.join(timeout=5)
 
 
-@pytest.mark.parametrize("client", ["127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost"])
+def _request(host, headers=None):
+    client = type("C", (), {"host": host})() if host is not None else None
+    return type("R", (), {"client": client, "headers": headers or {}})()
+
+
+@pytest.mark.parametrize("client", ["127.0.0.1", "::1", "::ffff:127.0.0.1"])
 def test_this_pc_signs_in_nowhere(client):
-    request = type("R", (), {"client": type("C", (), {"host": client})()})()
+    request = _request(client)
 
     assert is_pc_itself(request) is True
 
 
-@pytest.mark.parametrize("client", ["192.0.2.10", "100.64.0.9", "", None])
+@pytest.mark.parametrize("client", ["192.0.2.10", "100.64.0.9", "localhost", "", None])
 def test_every_other_caller_signs_in_and_an_unknown_one_included(client):
-    request = type("R", (), {"client": type("C", (), {"host": client})() if client is not None else None})()
+    request = _request(client)
 
     assert is_pc_itself(request) is False
+
+
+@pytest.mark.parametrize("header", PROXY_HEADERS)
+def test_a_loopback_request_a_proxy_stamped_is_not_this_pc(header):
+    assert is_pc_itself(_request("127.0.0.1", {header: "203.0.113.7"})) is False
 
 
 def _app_with_gate() -> FastAPI:
@@ -218,3 +229,12 @@ def test_started_state_ignores_a_value_the_rule_does_not_define(monkeypatch):
     monkeypatch.setenv(webapp_bind.REMOTE_STATE_ENV, "invented")
 
     assert webapp_bind.started_state() is None
+
+
+@pytest.mark.parametrize("header", PROXY_HEADERS)
+def test_a_proxy_forwarded_loopback_request_still_needs_the_token(header):
+    app = _app_with_gate()
+    forwarded = TestClient(app, client=("127.0.0.1", 50000))
+
+    assert forwarded.get("/api/ping", headers={header: "203.0.113.7"}).status_code == 401
+    assert forwarded.get("/api/ping", headers={header: "203.0.113.7", "Authorization": "Bearer tok"}).status_code == 200
