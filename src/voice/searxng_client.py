@@ -121,7 +121,8 @@ def compose_path() -> str:
         raise SearxngConfigError(
             f"{_COMPOSE_PATH_ENV} is not set — add the SearXNG docker-compose.yml path to .env."
         )
-    return path
+    # ``~`` lets .env name the stack through the fleet's per-machine ``~/.fleet/root`` link.
+    return os.path.expanduser(path)
 
 
 def fetch_searxng_state() -> SearxngState:

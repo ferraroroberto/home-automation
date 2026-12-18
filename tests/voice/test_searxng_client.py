@@ -9,6 +9,7 @@ compose` argv each one builds, and the mapping from a non-zero exit to
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -67,6 +68,13 @@ def test_an_unconfigured_stack_path_raises_config_error(monkeypatch) -> None:
     monkeypatch.setattr(client.os, "getenv", lambda name, default=None: None)
     with pytest.raises(SearxngConfigError):
         client.compose_path()
+
+
+def test_a_home_relative_stack_path_is_expanded(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("SEARXNG_COMPOSE_PATH", "~/.fleet/root/stack/docker-compose.yml")
+    assert Path(client.compose_path()) == tmp_path / ".fleet" / "root" / "stack" / "docker-compose.yml"
 
 
 def _expire(cmd, **kwargs):
