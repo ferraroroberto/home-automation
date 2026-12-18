@@ -27,7 +27,7 @@ def test_absent_file_warns_naming_every_key(tmp_path: Path, caplog: pytest.LogCa
     with caplog.at_level(logging.WARNING, logger=_LOGGER):
         missing = warn_missing_quick_action_keys(cfg, path)
 
-    assert missing == ["plug_device_id", "ac_climate_entity"]
+    assert missing == ["plug_device_id", "ac_climate_entity", "kitchen_blind_device_ids"]
     (record,) = caplog.records
     assert "is absent" in record.getMessage()
     assert "plug_device_id" in record.getMessage()
@@ -36,7 +36,7 @@ def test_absent_file_warns_naming_every_key(tmp_path: Path, caplog: pytest.LogCa
 
 def test_partially_set_file_names_only_the_unset_key(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     path = tmp_path / "quick_actions.json"
-    path.write_text(json.dumps({"plug_device_id": _SECRET_PLUG, "ac_climate_entity": ""}), encoding="utf-8")
+    path.write_text(json.dumps({"plug_device_id": _SECRET_PLUG, "ac_climate_entity": "", "kitchen_blind_device_ids": ["b1"]}), encoding="utf-8")
     cfg = load_quick_actions_config(path)
 
     with caplog.at_level(logging.WARNING, logger=_LOGGER):
@@ -52,7 +52,9 @@ def test_partially_set_file_names_only_the_unset_key(tmp_path: Path, caplog: pyt
 
 
 def test_fully_configured_is_silent_and_never_logs_values(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    cfg = QuickActionsConfig(plug_device_id=_SECRET_PLUG, ac_climate_entity=_SECRET_AC)
+    cfg = QuickActionsConfig(
+        plug_device_id=_SECRET_PLUG, ac_climate_entity=_SECRET_AC, kitchen_blind_device_ids=("b1",)
+    )
 
     with caplog.at_level(logging.DEBUG, logger=_LOGGER):
         missing = warn_missing_quick_action_keys(cfg, tmp_path / "quick_actions.json")
@@ -74,3 +76,12 @@ def test_registry_boot_check_reads_the_config_the_handlers_use(
 
     assert len(caplog.records) == 1
     assert "plug_device_id" in caplog.records[0].getMessage()
+
+
+def test_blind_ids_load_as_a_list_and_blanks_or_a_bare_string_count_as_unset(tmp_path: Path) -> None:
+    path = tmp_path / "quick_actions.json"
+    path.write_text(json.dumps({"kitchen_blind_device_ids": ["b1", "", "b2"]}), encoding="utf-8")
+    assert load_quick_actions_config(path).kitchen_blind_device_ids == ("b1", "b2")
+
+    path.write_text(json.dumps({"kitchen_blind_device_ids": "b1"}), encoding="utf-8")
+    assert load_quick_actions_config(path).kitchen_blind_device_ids == ()
