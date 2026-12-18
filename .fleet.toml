@@ -644,3 +644,10 @@ enabled = true
 enabled  = true
 baseline = ".ratchets/security.json"
 tools    = ["ruff", "semgrep", "pip-audit"]
+
+# The voice connector's domain (the capability-manifest contract): app-launcher
+# discovers this table, reads GET /api/capabilities on `port` and exposes the
+# actions as home_list_actions / home_run_action.
+[capabilities]
+domain  = "home"
+summary = "Home devices: the quick-action smart plug, the air conditioning and the alarm."

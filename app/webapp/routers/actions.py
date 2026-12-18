@@ -1,4 +1,5 @@
-"""Generalized action alias — ``POST /api/actions/{action_id}``.
+"""Generalized action alias — ``POST /api/actions/{action_id}`` — and its
+voice capability manifest, ``GET /api/capabilities``.
 
 One stable surface over the existing per-device-family endpoints so an
 external trigger (a Stream Deck button today, anything else later) needs to
@@ -18,7 +19,7 @@ from typing import Any, Dict, Optional
 import aiohttp
 from fastapi import APIRouter, HTTPException, Request
 
-from app.webapp.actions_registry import ACTIONS
+from app.webapp.actions_registry import ACTIONS, DESCRIPTIONS
 from src import telemetry
 from src.devices.tuya_client import (
     TuyaCommandError,
@@ -30,6 +31,11 @@ from src.security.risco_client import RiscoCommandError, RiscoConfigError
 from src.voice.ha_client import HaClientError
 
 router = APIRouter()
+
+# The voice connector's capability manifest (the fleet contract in project-scaffolding's architecture decisions):
+# the contract version it speaks and the domain this app answers for.
+CAPABILITY_CONTRACT = 1
+CAPABILITY_DOMAIN = "home"
 
 # Any external caller identifies itself via this header (same convention
 # on the security router); unlike that router's fixed ha/voice-pe allowlist,
@@ -97,3 +103,25 @@ async def post_action(action_id: str, request: Request) -> Dict[str, Any]:
 
     _record_action_event(action_id, actor, "ok", None)
     return {"action_id": action_id, "ok": True, **result}
+
+
+@router.get("/api/capabilities")
+async def get_capabilities() -> Dict[str, Any]:
+    """Every registry action as a voice capability: a write with no arguments,
+    sent to ``POST /api/actions/{id}``. The connector only routes; the
+    wording and the dispatch stay here."""
+    return {
+        "contract": CAPABILITY_CONTRACT,
+        "domain": CAPABILITY_DOMAIN,
+        "capabilities": [
+            {
+                "id": action_id,
+                "kind": "write",
+                "description": DESCRIPTIONS.get(action_id, ""),
+                "method": "POST",
+                "path": f"/api/actions/{action_id}",
+                "args": {"type": "object", "properties": {}, "additionalProperties": False},
+            }
+            for action_id in ACTIONS
+        ],
+    }
