@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from src._schedule_store import read_json
 from src.runtime_files import CONFIG_DIR
@@ -37,6 +37,7 @@ class QuickActionsConfig:
 
     plug_device_id: str = ""
     ac_climate_entity: str = ""
+    kitchen_blind_device_ids: Tuple[str, ...] = ()
 
 
 def load_quick_actions_config(path: Optional[Path] = None) -> QuickActionsConfig:
@@ -48,7 +49,15 @@ def load_quick_actions_config(path: Optional[Path] = None) -> QuickActionsConfig
     return QuickActionsConfig(
         plug_device_id=str(raw.get("plug_device_id") or ""),
         ac_climate_entity=str(raw.get("ac_climate_entity") or ""),
+        kitchen_blind_device_ids=_id_list(raw.get("kitchen_blind_device_ids")),
     )
+
+
+def _id_list(value: object) -> Tuple[str, ...]:
+    """A JSON list of device ids as a tuple, dropping blanks; anything else is unset."""
+    if not isinstance(value, list):
+        return ()
+    return tuple(str(item) for item in value if str(item).strip())
 
 
 def require_plug_device_id(cfg: QuickActionsConfig) -> str:
@@ -71,11 +80,21 @@ def require_ac_climate_entity(cfg: QuickActionsConfig) -> str:
     return cfg.ac_climate_entity
 
 
+def require_kitchen_blind_device_ids(cfg: QuickActionsConfig) -> Tuple[str, ...]:
+    """Return the kitchen blind device ids, or raise if unconfigured."""
+    if not cfg.kitchen_blind_device_ids:
+        raise QuickActionConfigError(
+            "kitchen_blind_device_ids is not set — add it to config/quick_actions.json "
+            "(see config/quick_actions.sample.json)."
+        )
+    return cfg.kitchen_blind_device_ids
+
+
 def missing_quick_action_keys(cfg: QuickActionsConfig) -> List[str]:
     """Names of the config keys that are unset (empty) in ``cfg``."""
     return [
         key
-        for key in ("plug_device_id", "ac_climate_entity")
+        for key in ("plug_device_id", "ac_climate_entity", "kitchen_blind_device_ids")
         if not getattr(cfg, key)
     ]
 
@@ -93,7 +112,7 @@ def warn_missing_quick_action_keys(
     if missing:
         reason = "is absent" if not target.exists() else "has unset keys"
         logger.warning(
-            "⚠️  config/%s %s — Stream Deck plug/AC actions will fail until "
+            "⚠️  config/%s %s — Stream Deck plug/AC/blind actions will fail until "
             "%s are set (see config/quick_actions.sample.json).",
             target.name, reason, ", ".join(missing),
         )

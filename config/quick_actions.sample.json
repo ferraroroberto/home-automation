@@ -1,4 +1,5 @@
 {
   "plug_device_id": "",
-  "ac_climate_entity": ""
+  "ac_climate_entity": "",
+  "kitchen_blind_device_ids": []
 }
