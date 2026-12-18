@@ -105,6 +105,23 @@ ACTIONS: Dict[str, Handler] = {
     **{f"alarm_{action}": _make_alarm_handler(action) for action in _ALARM_ACTIONS},
 }
 
+# One line per action, spoken to the owner by a voice assistant before it
+# runs: ``GET /api/capabilities`` publishes them, and an action missing here
+# fails ``tests/api/test_actions.py``, so a new action brings its wording.
+_ALARM_DESCRIPTIONS = {
+    "disarm": "Disarm the alarm.",
+    "arm": "Arm the whole alarm.",
+    "partial": "Arm the alarm in partial mode.",
+    "perimeter": "Arm the alarm's perimeter only.",
+}
+DESCRIPTIONS: Dict[str, str] = {
+    "plug_on": "Turn the quick-action smart plug on.",
+    "plug_off": "Turn the quick-action smart plug off.",
+    "ac_on": "Turn the quick-action air conditioner on, in cooling mode.",
+    "ac_off": "Turn the quick-action air conditioner off.",
+    **{f"alarm_{action}": _ALARM_DESCRIPTIONS.get(action, "") for action in _ALARM_ACTIONS},
+}
+
 
 def warn_unconfigured_quick_actions() -> None:
     """Boot-time check of the bindings the handlers above will actually use."""

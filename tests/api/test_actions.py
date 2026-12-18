@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.webapp.actions_registry import ACTIONS, DESCRIPTIONS
 from src.quick_action_config import QuickActionsConfig
 from src.security.risco_client import RiscoCommandError, SecurityState
 
@@ -181,3 +183,32 @@ def test_action_events_are_tagged_distinctly_from_webapp_ui_calls(
     assert recorded[0]["event_type"] == "plug_on"
     assert recorded[0]["source"] == "streamdeck"
     assert recorded[0]["outcome"] == "ok"
+
+
+# ---- GET /api/capabilities: the voice connector's manifest of these actions.
+# Only the manifest is read: no action runs, so no device is touched.
+
+_ID = re.compile(r"^[a-z0-9_.-]{1,64}$")
+_METHOD_OF_KIND = {"read": "GET", "write": "POST"}
+
+
+def test_every_action_has_a_voice_description() -> None:
+    missing = sorted(a for a in ACTIONS if not DESCRIPTIONS.get(a, "").strip())
+    assert missing == [], f"actions with no voice description: {missing}"
+
+
+def test_manifest_lists_every_action_under_the_contract(client: TestClient) -> None:
+    resp = client.get("/api/capabilities")
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["contract"] == 1
+    assert body["domain"] == "home"
+    caps = body["capabilities"]
+    assert [c["id"] for c in caps] == list(ACTIONS)
+    for cap in caps:
+        assert _ID.match(cap["id"]), cap["id"]
+        assert 0 < len(cap["description"]) <= 200 and "\n" not in cap["description"]
+        assert _METHOD_OF_KIND[cap["kind"]] == cap["method"]
+        assert cap["path"] == f"/api/actions/{cap['id']}"
+        assert cap["args"]["type"] == "object"
