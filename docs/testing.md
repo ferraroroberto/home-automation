@@ -330,7 +330,7 @@ the sweep set. The run prints a one-line `[e2e] browser sweep (scope …): …`
 verdict breakdown; it can also be run standalone before removing a worktree:
 
 ```powershell
-& .\.venv\Scripts\python.exe tests\e2e\_browser_sweep.py E:\automation\home-automation-wt-1 --dry-run
+& .\.venv\Scripts\python.exe tests\e2e\_browser_sweep.py ~/.fleet/root/home-automation-wt-1 --dry-run
 ```
 
 The sweep's `wedged:out-of-scope` count is host-wide and cumulative: it holds
@@ -362,8 +362,8 @@ the sweep is defence in depth, not the protection:
   holder's cwd handle, and refuses outright when the holder is alive:
 
   ```powershell
-  & .\.venv\Scripts\python.exe scripts\unpin_directory.py E:\automation\home-automation-wt-1
-  & .\.venv\Scripts\python.exe scripts\unpin_directory.py E:\automation\home-automation-wt-1 --close
+  & .\.venv\Scripts\python.exe scripts\unpin_directory.py ~/.fleet/root/home-automation-wt-1
+  & .\.venv\Scripts\python.exe scripts\unpin_directory.py ~/.fleet/root/home-automation-wt-1 --close
   ```
 
 ```powershell
