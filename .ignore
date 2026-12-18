@@ -86,11 +86,13 @@
 /src/build_info.py
 /src/compression.py
 /src/data_structure/schema_routes.py
+/src/fleet_paths.py
 /src/fleet_root.py
 /src/google_connection_routes.py
 /src/google_oauth
 /src/health_routes.py
 /src/js_bundle.py
+/src/local_caller.py
 /src/login_alert.py
 /src/login_lockout.py
 /src/no_window.py
