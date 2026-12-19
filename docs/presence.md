@@ -81,7 +81,7 @@ Use `home` for the Arrive automation and `away` for the Leave automation. Create
 Set up each iPhone with two Personal Automations in Shortcuts:
 
 1. **Arrive**: Shortcuts → Automation → New Automation → Arrive → choose the home geofence → Run Immediately → Get Contents of URL.
-2. URL: `https://<host>:8447/api/presence/webhooks/<person_id>/home`; method: `POST`; header key: `Authorization`; header value: `Bearer <PRESENCE_WEBHOOK_SECRET>`. Do **not** use the dashboard `?token=` URL parameter here — the webhook uses its own secret.
+2. URL: `https://<host>:8447/api/presence/webhooks/<person_id>/home`; method: `POST`; header key: `Authorization`; header value: `Bearer <PRESENCE_WEBHOOK_SECRET>`. The secret goes in a header only (`Authorization: Bearer` or `X-Presence-Secret`); a `?secret=` or `?token=` URL parameter is refused.
 3. **Leave**: duplicate the automation with URL `https://<host>:8447/api/presence/webhooks/<person_id>/away`.
 4. Repeat with a different stable `<person_id>` for the other phone, for example `ana`.
 

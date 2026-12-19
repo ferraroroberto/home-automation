@@ -180,6 +180,7 @@ class WebappManager:
             url = _probe_url(scheme, self.config.port) + "/healthz"
             try:
                 ctx = self._ssl_ctx if scheme == "https" else None
+                # security-exempt: fixed loopback address of this app's own listener, never a caller's URL
                 with urllib.request.urlopen(
                     url, timeout=self.config.request_timeout_seconds, context=ctx
                 ) as resp:

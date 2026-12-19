@@ -116,7 +116,7 @@ def test_camera_stream_token_endpoint_issues_verifiable_token(
 def test_camera_stream_token_accepted_by_middleware(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Middleware accepts ``?camera_token=`` on stream/snapshot paths only.
+    """Middleware accepts the ``camera_stream`` cookie on stream/snapshot paths only.
 
     Uses a non-loopback client so the bearer gate is active.
     """
@@ -144,21 +144,18 @@ def test_camera_stream_token_accepted_by_middleware(
 
     # Valid scoped camera_token → auth passes (middleware grants access).
     scoped = issue_camera_token("test-bearer-xyz")
+    remote.cookies.set("camera_stream", scoped["token"])
     assert remote.get(
         "/api/cameras/garden/last_snapshot",
-        params={"camera_token": scoped["token"]},
     ).status_code == 404  # auth passed, no persisted frame → 404
 
-    # Invalid / garbage camera_token → 401.
+    # Scoped token must NOT grant access to non-stream paths (e.g. list cameras).
+    assert remote.get("/api/cameras").status_code == 401
+
+    # Invalid / garbage cookie → 401.
+    remote.cookies.set("camera_stream", "garbage.value")
     assert remote.get(
         "/api/cameras/garden/last_snapshot",
-        params={"camera_token": "garbage.value"},
-    ).status_code == 401
-
-    # Scoped token must NOT grant access to non-stream paths (e.g. list cameras).
-    assert remote.get(
-        "/api/cameras",
-        params={"camera_token": scoped["token"]},
     ).status_code == 401
 
 

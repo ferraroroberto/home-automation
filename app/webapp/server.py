@@ -82,7 +82,11 @@ from app.webapp.bind import started_state
 from app.webapp.blind_schedules import start_blind_schedules
 from app.webapp.contracted_power_monitor import start_contracted_power_monitor
 from app.webapp.ha_trace_collector import start_ha_trace_collector
-from app.webapp.middleware import BearerTokenMiddleware, require_authenticated
+from app.webapp.middleware import (
+    BearerTokenMiddleware,
+    SecurityHeadersMiddleware,
+    require_authenticated,
+)
 from app.webapp.observability import SlowRequestLogMiddleware, ensure_slow_log_handler
 from app.webapp.power_monitor import start_power_monitor
 from app.webapp.presence_automation import start_presence_automation
@@ -415,6 +419,9 @@ def create_app() -> FastAPI:
             tok, getattr(app.state.webapp_config, "auth_token", "")
         ),
     )
+
+    # Just outside the auth gate, so a sign-in refusal carries the headers too.
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # Splits each API answer's thread time into queueing and work per pool
     # (Server-Timing) and warns on a pile-up of requests in flight. The slow

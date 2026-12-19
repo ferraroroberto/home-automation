@@ -46,7 +46,7 @@ with AI analysis.
   `ptz_absolute` / `ptz_relative` capability flags), `GET /api/cameras/{id}/snapshot`
   (fresh JPEG, also persisted as the last frame), `GET /api/cameras/{id}/last_snapshot`
   (the persisted last frame — never hits the camera), `GET /api/cameras/{id}/stream`
-  (live MJPEG; reachable from the PWA via `?token=`), `POST /api/cameras/{id}/ptz`
+  (live MJPEG; the PWA reaches it with the short-lived `camera_stream` cookie that `POST /api/cameras/stream-token` sets), `POST /api/cameras/{id}/ptz`
   (`{action: start|stop|step, direction, zoom}`), `GET /api/cameras/{id}/ptz/status`
   (live pan/tilt/zoom + bounds), `POST /api/cameras/{id}/ptz/absolute`
   (`{pan, tilt, zoom?}`), `GET/POST /api/cameras/{id}/presets` (list / save

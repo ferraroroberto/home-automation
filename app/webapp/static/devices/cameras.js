@@ -5,8 +5,8 @@
  * — tapping it zooms the last frame, tapping the row opens the detail sheet
  * which grabs a FRESH snapshot (that becomes the new persisted last frame).
  * Live opens the full-screen view. The full-screen view
- * streams MJPEG via <img src=…/stream?camera_token=…>; thumbnails/zoom use the
- * same short-lived scoped token since an <img> can't carry a header.
+ * streams MJPEG via <img src=…/stream>; it and the thumbnails/zoom authenticate with the
+ * short-lived scoped camera cookie, since an <img> can't carry a header.
  *
  * PTZ has two modes: 'step' (one click = one fixed nudge, precise)
  * and 'hold' (press-and-hold continuous move). Cameras that support it also get
@@ -36,8 +36,8 @@ const camerasView = createViewState();
 const snapVersions = {};
 const pageNonce = Date.now();
 
-// Short-lived scoped camera token: replaces the long-lived bearer
-// in <img src> URLs so the bearer never lands in browser history or server logs.
+// Short-lived scoped camera cookie: POST /api/cameras/stream-token sets it, so neither
+// the bearer nor the scoped token lands in an <img src> URL, history or server logs.
 let _camToken = null;
 let _camTokenExpiry = 0;
 
@@ -94,7 +94,7 @@ function showCamerasState(message, retry) {
 function thumbUrl(cameraId) {
   const v = snapVersions[cameraId] || pageNonce;
   return '/api/cameras/' + encodeURIComponent(cameraId) + '/last_snapshot' +
-    (_camToken ? '?camera_token=' + encodeURIComponent(_camToken) : '?') + '&v=' + v;
+    '?v=' + v;
 }
 
 // A fresh frame was just persisted → bust the thumbnail cache and re-render.
@@ -324,8 +324,7 @@ function openCameraDetail(cameraId, trigger) {
 
 // --- full-screen live view ---------------------------------------------------
 function streamUrl(cameraId) {
-  return '/api/cameras/' + encodeURIComponent(cameraId) + '/stream' +
-    (_camToken ? '?camera_token=' + encodeURIComponent(_camToken) : '');
+  return '/api/cameras/' + encodeURIComponent(cameraId) + '/stream';
 }
 
 function setRecButton(on) {

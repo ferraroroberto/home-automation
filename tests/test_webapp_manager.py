@@ -255,3 +255,37 @@ class TestStartResolvesTheBind:
         assert cmd[cmd.index("--ssl-certfile") + 1] == str(tmp_path / "cert.pem")
         assert spawned["env"]["HOME_AUTOMATION_REMOTE_STATE"] == STATE_SELF_SIGNED
         assert mgr.scheme == "https"
+
+
+class _HealthzOk:
+    """A ``urlopen`` response that answers 200."""
+
+    status = 200
+
+    def __enter__(self) -> "_HealthzOk":
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        return None
+
+
+def test_is_reachable_probes_only_the_loopback_healthz_and_remembers_the_answering_scheme(
+    monkeypatch,
+) -> None:
+    """The readiness probe never leaves this PC: https is tried first, then http, on loopback."""
+    import urllib.error
+
+    seen: list[str] = []
+
+    def _urlopen(url, timeout, context=None):
+        seen.append(url)
+        if url.startswith("https://"):
+            raise urllib.error.URLError("no tls here")
+        return _HealthzOk()
+
+    monkeypatch.setattr(manager.urllib.request, "urlopen", _urlopen)
+    mgr = WebappManager(WebappManagerConfig(port=8447))
+
+    assert mgr.is_reachable() is True
+    assert seen == [f"https://{LOOPBACK}:8447/healthz", f"http://{LOOPBACK}:8447/healthz"]
+    assert mgr.scheme == "http"

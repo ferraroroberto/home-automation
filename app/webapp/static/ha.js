@@ -14,7 +14,7 @@
 import { api, jsonApi, isAuthRequired } from './api.js';
 import { icon } from './_vendored/icons/icons.js';
 import { createPoller } from './poll.js';
-import { els, readToken, state, toast } from './state.js';
+import { els, state, toast } from './state.js';
 import { esc, friendlyError, staleReadingNote } from './format.js';
 import { chipHtml } from './chip.js';
 import { sheet } from './sheet.js';
@@ -263,11 +263,6 @@ export function wireHa() {
   }
 }
 
-function voiceEventUrl(sessionId) {
-  const token = readToken();
-  const query = token ? '?token=' + encodeURIComponent(token) : '';
-  return '/api/ha/transcribe/sessions/' + encodeURIComponent(sessionId) + '/events' + query;
-}
 
 async function announceFinal(satellite, transcript, transcriptEl) {
   const text = String(transcript || '').trim();
@@ -410,16 +405,52 @@ async function openRecorder() {
   }
 }
 
-// Mirror the session's partial transcripts into the row while it records.
-function subscribePartials(sessionId, transcriptEl) {
-  const eventSource = new EventSource(voiceEventUrl(sessionId));
-  eventSource.addEventListener('partial', function (event) {
-    try {
-      const data = JSON.parse(event.data);
-      if (typeof data.transcript === 'string') transcriptEl.textContent = data.transcript;
-    } catch (_) { /* malformed upstream event is ignored */ }
+// One server-sent event block ("event: x" / "data: y" lines) â†’ its name and data text.
+function parseSseBlock(block) {
+  let name = 'message';
+  const data = [];
+  block.split('\n').forEach(function (line) {
+    if (line.indexOf('event:') === 0) name = line.slice(6).trim();
+    else if (line.indexOf('data:') === 0) data.push(line.slice(5).replace(/^ /, ''));
   });
-  return eventSource;
+  return { name: name, data: data.join('\n') };
+}
+
+// Mirror the session's partial transcripts into the row while it records. A
+// fetch stream rather than EventSource: EventSource cannot send the
+// Authorization header, and the credential must never ride in the URL.
+function subscribePartials(sessionId, transcriptEl) {
+  const controller = new AbortController();
+  (async function pump() {
+    try {
+      const res = await api(
+        '/api/ha/transcribe/sessions/' + encodeURIComponent(sessionId) + '/events',
+        { headers: { Accept: 'text/event-stream' }, signal: controller.signal, timeoutMs: 0 }
+      );
+      if (!res.ok || !res.body) return;
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) return;
+        buffer += decoder.decode(chunk.value, { stream: true }).replace(/\r\n/g, '\n');
+        let end = buffer.indexOf('\n\n');
+        while (end !== -1) {
+          const event = parseSseBlock(buffer.slice(0, end));
+          buffer = buffer.slice(end + 2);
+          if (event.name === 'partial') {
+            try {
+              const data = JSON.parse(event.data);
+              if (typeof data.transcript === 'string') transcriptEl.textContent = data.transcript;
+            } catch (_) { /* malformed upstream event is ignored */ }
+          }
+          end = buffer.indexOf('\n\n');
+        }
+      }
+    } catch (_) { /* partials are best-effort: an aborted or dropped stream just stops them */ }
+  })();
+  return { close: function () { controller.abort(); } };
 }
 
 // Transcribe the finished take and announce it; failures surface in the row and a toast.

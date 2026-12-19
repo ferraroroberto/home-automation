@@ -42,3 +42,12 @@ def test_verify_rejects_tampered_expiry() -> None:
     ts_str, sig = result["token"].split(".", 1)
     tampered = str(int(ts_str) + 9999) + "." + sig
     assert verify(tampered, "my-bearer") is False
+
+
+def test_empty_bearer_key_signs_and_verifies_nothing() -> None:
+    """An empty key would let anyone compute a valid signature, so it is refused."""
+    import pytest
+
+    with pytest.raises(ValueError):
+        issue("")
+    assert verify(f"{int(__import__('time').time()) + 60}.{'0' * 64}", "") is False

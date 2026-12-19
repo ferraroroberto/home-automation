@@ -413,6 +413,7 @@ def _api_request(cfg: HaConfig, method: str, path: str, body: Optional[dict] = N
     req.add_header("Authorization", f"Bearer {cfg.token}")
     req.add_header("Content-Type", "application/json")
     try:
+        # security-exempt: HA_URL is the Home Assistant VM's own LAN address from .env, which safe_outbound would refuse as private
         with urllib.request.urlopen(req, timeout=20) as resp:
             raw = resp.read().decode("utf-8")
             return resp.status, (json.loads(raw) if raw.strip() else {})

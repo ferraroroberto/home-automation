@@ -56,8 +56,8 @@ def test_stored_hash_replaces_the_legacy_password(
     assert remote.post("/api/login", json={"password": _PASSWORD}).status_code == 401
 
 
-def test_non_ascii_bearer_query_token_is_401(remote: TestClient) -> None:
-    resp = remote.get("/api/units", params={"token": "tokeñ"})
+def test_non_ascii_bearer_header_is_401(remote: TestClient) -> None:
+    resp = remote.get("/api/units", headers={"Authorization": "Bearer tokeñ".encode("latin-1")})
     assert resp.status_code == 401
 
 
@@ -67,7 +67,7 @@ def test_non_ascii_webhook_secret_is_401(
     monkeypatch.setattr("app.webapp.routers.presence._webhook_secret", lambda: "s3cret")
     resp = remote.post(
         "/api/presence/webhook",
-        params={"secret": "sécret"},
+        headers={"X-Presence-Secret": "sécret".encode("latin-1")},
         json={"person_id": "p", "state": "home"},
     )
     assert resp.status_code == 401

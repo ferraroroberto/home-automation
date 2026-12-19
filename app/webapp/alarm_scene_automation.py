@@ -56,8 +56,6 @@ from __future__ import annotations
 import json
 import logging
 import time
-import urllib.error
-import urllib.request
 import uuid
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
@@ -72,6 +70,8 @@ from src.notify import NotifierError
 from src.notify_config import build_alarm_notifier, load_notify_config
 from src.pools import BACKGROUND, run_in
 from src.push_notifications import send_push
+from src.safe_outbound import OutboundRefused
+from src.safe_outbound import fetch as safe_fetch
 from src.security.alarm_scene import (
     DEFAULT_HUB_BASE_URL,
     DEFAULT_MODEL,
@@ -217,20 +217,20 @@ def _send_telegram_photo(image: bytes, caption: str) -> bool:
     body, boundary = _multipart_photo(
         chat_id=cfg.chat_id, caption=caption[:_TELEGRAM_CAPTION_MAX], image=image
     )
-    request = urllib.request.Request(
-        _TELEGRAM_PHOTO_API.format(token=cfg.bot_token),
-        data=body,
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(request, timeout=_TELEGRAM_TIMEOUT_S) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
+        response = safe_fetch(
+            _TELEGRAM_PHOTO_API.format(token=cfg.bot_token),
+            method="POST",
+            body=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+            timeout=_TELEGRAM_TIMEOUT_S,
+        )
+        payload = json.loads(response.body.decode("utf-8"))
         if not payload.get("ok"):
             logger.warning("⚠️ Telegram sendPhoto rejected: %s", payload.get("description"))
             return False
         return True
-    except (urllib.error.URLError, ValueError) as exc:
+    except (OutboundRefused, OSError, ValueError) as exc:
         logger.warning("⚠️ Telegram sendPhoto failed: %s", exc)
         return False
 

@@ -228,11 +228,7 @@ def _check_webhook_auth(request: Request) -> None:
         raise HTTPException(status_code=503, detail="PRESENCE_WEBHOOK_SECRET is not configured")
     auth = request.headers.get("authorization", "")
     bearer = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
-    supplied = (
-        bearer
-        or request.headers.get("x-presence-secret", "").strip()
-        or request.query_params.get("secret", "").strip()
-    )
+    supplied = bearer or request.headers.get("x-presence-secret", "").strip()
     if not secrets_match(supplied, expected):
         raise HTTPException(status_code=401, detail="invalid presence webhook secret")
 

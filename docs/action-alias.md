@@ -8,7 +8,7 @@ Stream Deck button, or
 anything else later) that just wants "run this named thing" without knowing
 each domain's own path/id shape (`device_id`s, per-domain request bodies).
 It carries the same bearer-token requirement as every other API route
-(loopback exempt, remote needs `Authorization: Bearer <token>` or `?token=`).
+(loopback exempt, remote needs `Authorization: Bearer <token>`).
 
 ```powershell
 curl -X POST https://<host>:8447/api/actions/alarm_disarm -H "Authorization: Bearer <token>"
