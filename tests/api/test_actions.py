@@ -439,7 +439,7 @@ def _opened(calls: List[Any]) -> List[str]:
 
 
 def test_blinds_all_opens_every_blind(client: TestClient, blinds: List[Any]) -> None:
-    resp = client.post("/api/actions/blinds", json={"target": "all"})
+    resp = client.post("/api/actions/blinds", json={"action": "up", "target": "all"})
 
     assert resp.status_code == 200
     assert resp.json() == {
@@ -450,7 +450,7 @@ def test_blinds_all_opens_every_blind(client: TestClient, blinds: List[Any]) -> 
 
 
 def test_blinds_kitchen_opens_only_the_configured_group(client: TestClient, blinds: List[Any]) -> None:
-    resp = client.post("/api/actions/blinds", json={"target": "kitchen"})
+    resp = client.post("/api/actions/blinds", json={"action": "up", "target": "kitchen"})
 
     assert resp.status_code == 200
     assert (resp.json()["moved"], resp.json()["failed"]) == (2, 0)
@@ -458,17 +458,55 @@ def test_blinds_kitchen_opens_only_the_configured_group(client: TestClient, blin
 
 
 def test_blinds_one_named_blind_opens_exactly_that_one(client: TestClient, blinds: List[Any]) -> None:
-    resp = client.post("/api/actions/blinds", json={"target": "  test HALL "})
+    resp = client.post("/api/actions/blinds", json={"action": "up", "target": "  test HALL "})
 
     assert resp.status_code == 200
     assert resp.json()["moved"] == 1
     assert _opened(blinds) == ["test-hall-blind"]
 
 
+@pytest.mark.parametrize("spoken, move", [("up", "open"), ("down", "close"), ("stop", "stop")])
+def test_blinds_each_action_sends_its_move_to_the_named_blind(
+    client: TestClient, blinds: List[Any], spoken: str, move: str
+) -> None:
+    resp = client.post("/api/actions/blinds", json={"action": spoken, "target": "Test Hall"})
+
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "action_id": "blinds", "ok": True, "action": move, "target": "Test Hall", "moved": 1, "failed": 0,
+    }
+    assert blinds == [(move, ["test-hall-blind"]), ("settle", move, ["test-hall-blind"])]
+
+
+def test_blinds_down_all_and_stop_kitchen_resolve_the_targets_as_before(
+    client: TestClient, blinds: List[Any]
+) -> None:
+    assert client.post("/api/actions/blinds", json={"action": "down", "target": "all"}).status_code == 200
+    assert client.post("/api/actions/blinds", json={"action": " Stop ", "target": "kitchen"}).status_code == 200
+
+    assert blinds[0] == ("close", list(_BLIND_NAMES))
+    assert ("stop", list(_TEST_KITCHEN_BLINDS)) in blinds
+
+
+@pytest.mark.parametrize("action", [None, "", "  ", "lower", "open", 3])
+def test_blinds_without_a_valid_action_is_refused_with_the_valid_list_and_moves_nothing(
+    client: TestClient, blinds: List[Any], action: Any
+) -> None:
+    body: Dict[str, Any] = {"target": "all"}
+    if action is not None:
+        body["action"] = action
+
+    resp = client.post("/api/actions/blinds", json=body)
+
+    assert resp.status_code == 422
+    assert "valid actions: up, down, stop" in resp.json()["detail"]
+    assert blinds == []
+
+
 def test_blinds_unknown_name_lists_the_valid_targets_and_moves_nothing(
     client: TestClient, blinds: List[Any]
 ) -> None:
-    resp = client.post("/api/actions/blinds", json={"target": "garage"})
+    resp = client.post("/api/actions/blinds", json={"action": "up", "target": "garage"})
 
     assert resp.status_code == 422
     detail = resp.json()["detail"]
@@ -484,14 +522,24 @@ def test_blinds_a_name_shared_by_two_blinds_is_refused_not_guessed(
     _patch_blind_names(monkeypatch, {"test-a": "Twin", "test-b": "twin"})
     calls = _patch_blinds(monkeypatch, {})
 
-    resp = client.post("/api/actions/blinds", json={"target": "Twin"})
+    resp = client.post("/api/actions/blinds", json={"action": "up", "target": "Twin"})
 
     assert resp.status_code == 422
     assert "more than one blind" in resp.json()["detail"]
     assert calls == []
 
 
-@pytest.mark.parametrize("body", [None, {}, {"target": ""}, {"target": 3}, {"target": "all", "extra": 1}])
+@pytest.mark.parametrize(
+    "body",
+    [
+        None,
+        {},
+        {"action": "up"},
+        {"action": "up", "target": ""},
+        {"action": "up", "target": 3},
+        {"action": "up", "target": "all", "extra": 1},
+    ],
+)
 def test_blinds_without_a_valid_target_argument_moves_nothing(
     client: TestClient, blinds: List[Any], body: Any
 ) -> None:
@@ -514,7 +562,7 @@ def test_blinds_reports_an_offline_blind_without_failing_the_rest(
     _patch_blind_names(monkeypatch, _BLIND_NAMES)
     _patch_blinds(monkeypatch, {_TEST_KITCHEN_BLINDS[0]: False})
 
-    resp = client.post("/api/actions/blinds", json={"target": "kitchen"})
+    resp = client.post("/api/actions/blinds", json={"action": "up", "target": "kitchen"})
 
     assert resp.status_code == 200
     assert (resp.json()["moved"], resp.json()["failed"]) == (1, 1)
@@ -526,7 +574,7 @@ def test_blinds_is_an_error_when_every_blind_fails(
     _patch_blind_names(monkeypatch, _BLIND_NAMES)
     _patch_blinds(monkeypatch, {d: False for d in _BLIND_NAMES})
 
-    resp = client.post("/api/actions/blinds", json={"target": "all"})
+    resp = client.post("/api/actions/blinds", json={"action": "up", "target": "all"})
 
     assert resp.status_code == 502
     assert "did not answer" in resp.json()["detail"]
@@ -541,7 +589,7 @@ def test_blinds_kitchen_without_config_names_the_missing_key(
     calls = _patch_blinds(monkeypatch, {})
     monkeypatch.setattr(registry, "_quick_actions_config", QuickActionsConfig())
 
-    resp = client.post("/api/actions/blinds", json={"target": "kitchen"})
+    resp = client.post("/api/actions/blinds", json={"action": "up", "target": "kitchen"})
 
     assert resp.status_code == 503
     assert "kitchen_blind_device_ids" in resp.json()["detail"]
@@ -558,8 +606,9 @@ def test_manifest_declares_the_blinds_target_parameter(
     cap = caps["blinds"]
     assert (cap["kind"], cap["method"], cap["path"]) == ("write", "POST", "/api/actions/blinds")
     assert "kitchen_blinds_up" not in caps
-    assert cap["args"]["required"] == ["target"]
+    assert cap["args"]["required"] == ["action", "target"]
     assert cap["args"]["additionalProperties"] is False
+    assert cap["args"]["properties"]["action"]["enum"] == ["up", "down", "stop"]
     target = cap["args"]["properties"]["target"]
     assert target["type"] == "string"
     for valid in ("all", "kitchen", *_BLIND_NAMES.values()):
@@ -580,7 +629,7 @@ def test_manifest_still_publishes_when_the_blind_names_cannot_be_read(
 
     caps = {c["id"]: c for c in client.get("/api/capabilities").json()["capabilities"]}
 
-    assert caps["blinds"]["args"]["required"] == ["target"]
+    assert caps["blinds"]["args"]["required"] == ["action", "target"]
 
 
 def test_action_events_are_tagged_distinctly_from_webapp_ui_calls(

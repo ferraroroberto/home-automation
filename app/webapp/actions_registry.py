@@ -257,16 +257,32 @@ async def _ac_args_schema() -> Dict[str, Any]:
     }
 
 
-def _blinds_target(args: Dict[str, Any]) -> str:
-    """The ``target`` argument of the blinds action; any other argument is refused."""
-    extra = sorted(set(args) - {"target"})
+# The spoken direction of a blinds command, mapped to ``move_blinds``' own verb.
+_BLIND_DIRECTIONS: Dict[str, str] = {"up": "open", "down": "close", "stop": "stop"}
+
+
+def _blinds_arguments(args: Dict[str, Any]) -> tuple[str, str]:
+    """The ``(target, move)`` of the blinds action; any other argument is refused.
+
+    ``action`` has no default: a call that names no direction would move the
+    blinds somewhere nobody said, so it is refused with the valid values.
+    """
+    extra = sorted(set(args) - {"action", "target"})
     if extra:
-        raise BlindTargetError(f"unexpected argument(s): {', '.join(extra)}; only 'target' is accepted")
+        raise BlindTargetError(
+            f"unexpected argument(s): {', '.join(extra)}; only 'action' and 'target' are accepted"
+        )
+    directions = list(_BLIND_DIRECTIONS)
+    action = args.get("action")
+    key = action.strip().casefold() if isinstance(action, str) else ""
+    if key not in _BLIND_DIRECTIONS:
+        shown = f"'{action}' is not a valid action" if key else "'action' is required"
+        raise BlindTargetError(f"{shown}; valid actions: {', '.join(directions)}", directions)
     target = args.get("target")
     if not isinstance(target, str) or not target.strip():
         valid = valid_targets(blind_names(), _quick_actions_config.kitchen_blind_device_ids)
         raise BlindTargetError(f"'target' is required; valid targets: {', '.join(valid)}", valid)
-    return target
+    return target, _BLIND_DIRECTIONS[key]
 
 
 async def _blinds_args_schema() -> Dict[str, Any]:
@@ -280,12 +296,17 @@ async def _blinds_args_schema() -> Dict[str, Any]:
     return {
         "type": "object",
         "properties": {
+            "action": {
+                "type": "string",
+                "enum": list(_BLIND_DIRECTIONS),
+                "description": "'up' raises the blinds, 'down' lowers them, 'stop' halts them where they are.",
+            },
             "target": {
                 "type": "string",
                 "description": "'all' for every blind, or the name of one blind or group." + hint,
-            }
+            },
         },
-        "required": ["target"],
+        "required": ["action", "target"],
         "additionalProperties": False,
     }
 
@@ -293,7 +314,7 @@ async def _blinds_args_schema() -> Dict[str, Any]:
 async def _blinds(
     _actor: str, _session: Optional[aiohttp.ClientSession], args: Dict[str, Any]
 ) -> Dict[str, Any]:
-    target = _blinds_target(args)
+    target, move = _blinds_arguments(args)
     kitchen_ids = _quick_actions_config.kitchen_blind_device_ids
     if target.strip().casefold() == TARGET_KITCHEN:
         # An unbound kitchen group is a config gap (503), not an unknown name.
@@ -302,8 +323,8 @@ async def _blinds(
     if not device_ids:
         raise BlindTargetError("no blind is set up to move")
     try:
-        outcomes = await move_blinds("open", device_ids)
-        await settle_manual_move("open", outcomes)
+        outcomes = await move_blinds(move, device_ids)
+        await settle_manual_move(move, outcomes)
     finally:
         read_snapshot.invalidate("tuya")  # /api/tuya refetches on its next read
     failed = [o for o in outcomes if not o.ok and not o.superseded]
@@ -311,7 +332,7 @@ async def _blinds(
         # Every blind missed the first attempt (retries run in the background),
         # so a spoken "done" would be wrong: surface it as an error.
         raise BlindMoveError(f"{len(failed)} of {len(outcomes)} blind(s) did not answer, retrying")
-    return {"action": "open", "target": target, "moved": len(outcomes) - len(failed), "failed": len(failed)}
+    return {"action": move, "target": target, "moved": len(outcomes) - len(failed), "failed": len(failed)}
 
 
 ACTIONS: Dict[str, Handler] = {
@@ -339,7 +360,7 @@ DESCRIPTIONS: Dict[str, str] = {
     "ac_on": "Turn the quick-action air conditioner on, in cooling mode.",
     "ac_off": "Turn the quick-action air conditioner off.",
     "ac": "Control one room's air conditioner, or all of them: on or off, with an optional mode and temperature. Needs a target.",
-    "blinds": "Raise the blinds: all of them, the kitchen ones, or one blind by name. Needs a target.",
+    "blinds": "Raise, lower or stop the blinds: all of them, the kitchen ones, or one blind by name. Needs an action (up, down or stop) and a target.",
     **{f"alarm_{action}": _ALARM_DESCRIPTIONS.get(action, "") for action in _ALARM_ACTIONS},
 }
 
