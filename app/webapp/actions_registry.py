@@ -237,7 +237,10 @@ async def _ac_args_schema() -> Dict[str, Any]:
             "power": {
                 "type": "string",
                 "enum": ["on", "off"],
-                "description": "Turn the unit on or off. Leave out to keep it as it is.",
+                "description": (
+                    "Turn the unit on or off. Leave out to keep it as it is, except that a mode or "
+                    "temperature also turns an off unit on; an explicit 'off' always keeps it off."
+                ),
             },
             "mode": {
                 "type": "string",

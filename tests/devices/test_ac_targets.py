@@ -110,3 +110,24 @@ def test_a_temperature_off_the_unit_step_is_refused() -> None:
 def test_one_unit_that_cannot_take_it_refuses_the_whole_group() -> None:
     with pytest.raises(AcTargetError):
         plan_ac_changes(_DEVICES, _NAMES, ["u1", "u2"], None, "Heat", None)
+
+
+def test_a_temperature_on_an_off_unit_also_turns_it_on() -> None:
+    [change] = plan_ac_changes(_DEVICES, _NAMES, ["u1"], None, None, 24.0)
+    assert (change.power, change.set_temperature) == (True, 24.0)
+
+
+def test_a_mode_on_an_off_unit_also_turns_it_on() -> None:
+    [change] = plan_ac_changes(_DEVICES, _NAMES, ["u1"], None, "Heat", None)
+    assert (change.power, change.operation_mode) == (True, "Heat")
+
+
+def test_a_temperature_on_an_on_unit_leaves_power_alone() -> None:
+    on_unit = _unit("u3", "Gamma", power=True)
+    [change] = plan_ac_changes([on_unit], {"u3": "Gamma"}, ["u3"], None, None, 24.0)
+    assert change.power is None
+
+
+def test_an_explicit_off_is_never_overridden() -> None:
+    [change] = plan_ac_changes(_DEVICES, _NAMES, ["u1"], False, None, 24.0)
+    assert change.power is False

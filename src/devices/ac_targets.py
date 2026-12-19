@@ -120,6 +120,8 @@ def plan_ac_changes(
     """One validated :class:`AcChange` per unit, or :class:`AcTargetError` for the first unit that cannot take it.
 
     Every unit is checked before any is written, so a refusal changes nothing.
+    With ``power`` left out, a mode or temperature also switches an off unit on; an explicit
+    ``power`` is never overridden.
     """
     if power is None and mode is None and temperature is None:
         raise AcTargetError("nothing to change; give at least one of 'power', 'mode' or 'temperature'")
@@ -132,5 +134,8 @@ def plan_ac_changes(
         if temperature is not None:
             # The unit keeps its own mode when none is asked for.
             _check_temperature(temperature, resolved_mode or device.operation_mode, device, name)
-        changes.append(AcChange(unit_id, name, power, resolved_mode, temperature))
+        unit_power = power
+        if power is None and not device.power and (mode is not None or temperature is not None):
+            unit_power = True
+        changes.append(AcChange(unit_id, name, unit_power, resolved_mode, temperature))
     return changes
