@@ -82,7 +82,11 @@ from app.webapp.bind import started_state
 from app.webapp.blind_schedules import start_blind_schedules
 from app.webapp.contracted_power_monitor import start_contracted_power_monitor
 from app.webapp.ha_trace_collector import start_ha_trace_collector
-from app.webapp.middleware import BearerTokenMiddleware, require_authenticated
+from app.webapp.middleware import (
+    BearerTokenMiddleware,
+    SecurityHeadersMiddleware,
+    require_authenticated,
+)
 from app.webapp.observability import SlowRequestLogMiddleware, ensure_slow_log_handler
 from app.webapp.power_monitor import start_power_monitor
 from app.webapp.presence_automation import start_presence_automation
@@ -426,6 +430,8 @@ def create_app() -> FastAPI:
     # through it unchanged. The camera stream and snapshot are skipped by
     # content type (multipart/x-mixed-replace, image/jpeg), so no bypass path.
     app.add_middleware(StreamSafeGZipMiddleware, bypass_paths=())
+    # Outermost, so even a gzip or an auth refusal carries the security headers.
+    app.add_middleware(SecurityHeadersMiddleware)
 
     app.state.webapp_config = webapp_cfg
     app.state.login_lockout = auth.build_login_lockout()

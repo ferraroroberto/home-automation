@@ -21,6 +21,8 @@ _TOKEN_TTL = 60  # seconds
 
 
 def _sign(bearer_token: str, expiry: int) -> str:
+    if not bearer_token:
+        raise ValueError("camera token key is empty")
     msg = f"camera-stream:{expiry}".encode()
     return hmac.new(bearer_token.encode(), msg, hashlib.sha256).hexdigest()
 
@@ -34,6 +36,8 @@ def issue(bearer_token: str) -> Dict[str, Any]:
 
 def verify(camera_token: str, bearer_token: str) -> bool:
     """Return ``True`` iff ``camera_token`` is a valid, unexpired scoped token."""
+    if not bearer_token:
+        return False
     try:
         ts_str, sig = camera_token.split(".", 1)
         expiry = int(ts_str)

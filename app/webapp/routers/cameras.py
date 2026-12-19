@@ -3,7 +3,8 @@
 Read + control for the open RTSP/ONVIF cameras: list, fresh JPEG snapshot, live
 MJPEG stream, PTZ, server-side recording, and the display-name override. Auth is
 handled globally by the bearer/token middleware — the live ``<img>`` stream is
-reachable from the PWA via the same ``?token=`` the rest of the app uses.
+reachable from the PWA through the scoped ``camera_stream`` cookie that
+``POST /api/cameras/stream-token`` sets.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
+from app.webapp.middleware import CAMERA_COOKIE
 from app.webapp.routers._helpers import make_http_error_mapper
 from src.devices.camera_client import (
     CameraCommandError,
@@ -60,19 +62,31 @@ _http_error = make_http_error_mapper(CameraConfigError, CameraCommandError, noun
 
 
 @router.post("/api/cameras/stream-token")
-async def camera_stream_token(request: Request) -> Dict[str, Any]:
-    """Issue a short-lived scoped token for camera stream/snapshot img-src URLs.
+async def camera_stream_token(request: Request, response: Response) -> Dict[str, Any]:
+    """Issue a short-lived scoped token as the ``camera_stream`` cookie.
 
-    The caller must already be authenticated (bearer header or loopback).  The
-    returned token is valid for 60 s and accepted by the middleware only on the
-    ``/stream`` and ``/last_snapshot`` paths — the long-lived bearer never needs
-    to appear in a URL.
+    The caller must already be authenticated (bearer header or loopback). The
+    token lasts 60 s and the middleware accepts it only on the ``/stream`` and
+    ``/last_snapshot`` paths, so neither the long-lived bearer nor the scoped
+    token ever appears in a URL: an ``<img src>`` cannot send a header, but it
+    does send this cookie, which is HttpOnly, same-site and limited to
+    ``/api/cameras/``.
     """
     cfg = getattr(request.app.state, "webapp_config", None)
     bearer = ((cfg.auth_token if cfg else "") or "").strip()
     if not bearer:
         return {"token": "", "expires_in": 0}
-    return _issue_camera_token(bearer)
+    issued = _issue_camera_token(bearer)
+    response.set_cookie(
+        CAMERA_COOKIE,
+        issued["token"],
+        max_age=issued["expires_in"],
+        path="/api/cameras/",
+        httponly=True,
+        samesite="strict",
+        secure=request.url.scheme == "https",
+    )
+    return issued
 
 
 @router.get("/api/cameras")

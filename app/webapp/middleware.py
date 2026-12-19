@@ -8,11 +8,12 @@ Mirrors the sibling fleet apps (photo-ocr, app-launcher):
   included, signs in (``src/local_caller.py``).
 - ``/``, ``/static/*``, ``/healthz``, ``/api/login`` stay reachable so the
   page can boot and swap a password for the token.
-- Otherwise accept the token from ``Authorization: Bearer …`` or
-  ``?token=…``.
-- For camera stream/snapshot paths only: also accept ``?camera_token=…``
-  (a short-lived HMAC-signed scoped token) so ``<img src>`` URLs never
-  carry the long-lived bearer token.
+- Otherwise accept the token from ``Authorization: Bearer …`` only: a
+  credential in a URL lands in logs, history and Referer headers.
+- For camera stream/snapshot paths only: also accept the ``camera_stream``
+  cookie (a short-lived HMAC-signed scoped token that
+  ``POST /api/cameras/stream-token`` sets), because an ``<img src>`` cannot
+  send a header and its URL must stay free of any credential.
 """
 
 from __future__ import annotations
@@ -57,6 +58,9 @@ _AUTH_EXEMPT_PREFIXES = (
 )
 _AUTH_EXEMPT_EXACT = frozenset({"/", "/healthz", "/api/login"})
 
+# The cookie that carries the scoped camera token on stream/snapshot requests.
+CAMERA_COOKIE = "camera_stream"
+
 # Camera paths where <img src> must supply a scoped token instead of the bearer.
 _CAMERA_STREAM_SUFFIXES = ("/stream", "/last_snapshot")
 
@@ -92,9 +96,9 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         ):
             return await call_next(request)
 
-        # Short-lived scoped token for camera stream/snapshot img-src URLs.
+        # Short-lived scoped token (cookie) for camera stream/snapshot img-src URLs.
         if self._verify_camera_token is not None and _is_camera_stream_path(path):
-            cam_tok = request.query_params.get("camera_token", "").strip()
+            cam_tok = request.cookies.get(CAMERA_COOKIE, "").strip()
             if cam_tok and self._verify_camera_token(cam_tok):
                 return await call_next(request)
 
@@ -102,8 +106,6 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         auth_header = request.headers.get("authorization", "")
         if auth_header.lower().startswith("bearer "):
             presented = auth_header[7:].strip()
-        if not presented:
-            presented = request.query_params.get("token", "").strip()
 
         if presented and secrets_match(presented, token):
             request.state.auth_passed = True
@@ -114,3 +116,39 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
             content={"detail": "missing or invalid bearer token"},
             headers={"WWW-Authenticate": 'Bearer realm="home-automation"'},
         )
+
+
+# Sent on every response: no other site may frame the app, no browser may second-guess a content
+# type, and a link out of the app carries no Referer.
+_SECURITY_HEADERS = (
+    (b"x-frame-options", b"DENY"),
+    (b"x-content-type-options", b"nosniff"),
+    (b"referrer-policy", b"same-origin"),
+)
+
+
+class SecurityHeadersMiddleware:
+    """Add the framing, sniffing and Referer headers to every HTTP response.
+
+    A plain ASGI wrapper rather than ``BaseHTTPMiddleware`` so the camera MJPEG
+    stream keeps flowing frame by frame.
+    """
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                present = {name.lower() for name, _ in message.get("headers", [])}
+                message = dict(message)
+                message["headers"] = list(message.get("headers", [])) + [
+                    pair for pair in _SECURITY_HEADERS if pair[0] not in present
+                ]
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)

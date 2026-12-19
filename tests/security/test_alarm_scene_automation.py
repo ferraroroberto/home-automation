@@ -503,3 +503,35 @@ def test_multipart_photo_encodes_fields_and_image() -> None:
     assert b'name="photo"; filename="scene.jpg"' in body
     assert b"image/jpeg" in body
     assert b"\xff\xd8JPEG" in body
+
+
+def test_telegram_photo_goes_through_the_safe_outbound_helper(monkeypatch) -> None:
+    """The photo upload is fetched by ``safe_outbound`` (public hosts only), and a refusal is a plain False."""
+    from types import SimpleNamespace
+
+    from src.safe_outbound import OutboundRefused
+
+    monkeypatch.setattr(
+        auto, "load_notify_config", lambda: SimpleNamespace(bot_token="tok", chat_id="42")
+    )
+    calls: list = []
+
+    def fake_fetch(url, **kwargs):
+        calls.append((url, kwargs))
+        return SimpleNamespace(body=b'{"ok": true}')
+
+    monkeypatch.setattr(auto, "safe_fetch", fake_fetch)
+    assert auto._send_telegram_photo(b"\xff\xd8JPEG", "cap") is True
+    url, kwargs = calls[0]
+    assert url == "https://api.telegram.org/bottok/sendPhoto"
+    assert kwargs["method"] == "POST"
+    assert kwargs["headers"]["Content-Type"].startswith("multipart/form-data; boundary=")
+
+    def refuse(url, **kwargs):
+        raise OutboundRefused("private_address", "resolves to a non-public address")
+
+    monkeypatch.setattr(auto, "safe_fetch", refuse)
+    assert auto._send_telegram_photo(b"\xff\xd8JPEG", "cap") is False
+
+    monkeypatch.setattr(auto, "safe_fetch", lambda url, **kw: SimpleNamespace(body=b'{"ok": false}'))
+    assert auto._send_telegram_photo(b"\xff\xd8JPEG", "cap") is False

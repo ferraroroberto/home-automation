@@ -130,7 +130,10 @@ export function renderStats(devices) {
   chips.forEach(function (pair) {
     const chip = document.createElement('span');
     chip.className = 'net-stat-chip' + (pair[0] === 'Weak' && pair[1] > 0 ? ' is-weak' : '');
-    chip.innerHTML = '<span class="net-stat-num">' + pair[1] + '</span> ' + pair[0];
+    const num = document.createElement('span');
+    num.className = 'net-stat-num';
+    num.textContent = String(pair[1]);
+    chip.append(num, ' ' + pair[0]);
     els.netStats.appendChild(chip);
   });
   els.netStats.hidden = false;

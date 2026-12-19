@@ -71,8 +71,8 @@ Set or change the optional login password in **Settings › Security › Passwor
 
 The login password is stored only as a salted hash in `config/app_password.json` (git-ignored), through the vendored `src/password.py` every fleet app shares; any non-empty password works. Until it has been set, an older plaintext `auth_password` in `webapp_config.json` still signs in; after, that value is ignored and can be deleted.
 
-- Remote (LAN / Tailscale) callers must present `Authorization: Bearer <token>` or `?token=…`.
-- Open the webapp once with `?token=…`; the page stashes it in localStorage and strips it from the URL.
+- Remote (LAN / Tailscale) callers must present `Authorization: Bearer <token>`; a credential in a query string is refused (it would land in logs, history and Referer headers). The camera `<img>` paths take a short-lived `camera_stream` cookie instead, and the voice-transcription stream is read with a header.
+- Open the page (`/`) once with `?token=…`; the page stashes it in localStorage and strips it from the URL.
 - A login **password** lets a fresh device (e.g. an iOS PWA whose storage is partitioned) type a secret into the overlay instead — the server hands the token back. Failed attempts log to `webapp/auth.log`.
 
 ## Restart from the build readout

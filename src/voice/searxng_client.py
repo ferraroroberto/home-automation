@@ -216,6 +216,7 @@ def _container_status() -> str:
 
 def _probe_healthz(url: str, timeout: float = 3.0) -> bool:
     try:
+        # security-exempt: SEARXNG_URL is the owner's own local container address (loopback by default), set in .env and never read from a request
         with urllib.request.urlopen(f"{url}/healthz", timeout=timeout) as resp:
             return resp.status == 200
     except (urllib.error.URLError, OSError, ValueError):
