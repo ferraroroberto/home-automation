@@ -227,6 +227,22 @@ def test_ac_sets_temperature_and_mode_on_one_unit(client: TestClient, ac_units: 
     ]
 
 
+def test_ac_temperature_alone_turns_an_off_unit_on(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    resp = client.post("/api/actions/ac", json={"target": "Test Office", "temperature": 24})
+
+    assert resp.status_code == 200
+    assert ac_units == [
+        {"unit_id": "test-unit-office", "power": True, "operation_mode": None, "set_temperature": 24}
+    ]
+
+
+def test_ac_explicit_off_with_a_temperature_stays_off(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    resp = client.post("/api/actions/ac", json={"target": "Test Office", "power": "off", "temperature": 24})
+
+    assert resp.status_code == 200
+    assert ac_units[0]["power"] is False
+
+
 def test_ac_all_writes_every_unit(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
     resp = client.post("/api/actions/ac", json={"target": "all", "power": "off"})
 
@@ -348,6 +364,7 @@ def test_manifest_declares_the_ac_parameters(client: TestClient, ac_units: List[
     props = cap["args"]["properties"]
     assert set(props) == {"target", "power", "mode", "temperature"}
     assert props["power"]["enum"] == ["on", "off"]
+    assert "turns an off unit on" in props["power"]["description"]
     assert props["temperature"]["type"] == "number"
     for valid in ("all", "Test Office", "Test Bedroom"):
         assert valid in props["target"]["description"]
