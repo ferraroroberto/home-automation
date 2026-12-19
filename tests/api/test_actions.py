@@ -691,3 +691,105 @@ def test_manifest_lists_every_action_under_the_contract(client: TestClient) -> N
         assert _METHOD_OF_KIND[cap["kind"]] == cap["method"]
         assert cap["path"] == f"/api/actions/{cap['id']}"
         assert cap["args"]["type"] == "object"
+
+
+# ---- alarm_status: a read-only action served by GET, never the panel's write path.
+
+
+def _status_state() -> SecurityState:
+    from src.security.risco_client import SecurityZone
+
+    return SecurityState(
+        reachable=True,
+        label="Armed",
+        mode="armed",
+        zones=[
+            SecurityZone(id=1, name="Zone 1", triggered=True),
+            SecurityZone(id=2, name="Zone 2", triggered=True),
+            SecurityZone(id=3, name="Garage", triggered=False),
+        ],
+    )
+
+
+@pytest.fixture
+def alarm_status_env(monkeypatch: pytest.MonkeyPatch) -> List[str]:
+    """A faked panel read plus a tripwire on every write path; returns the write calls."""
+    import app.webapp.actions_registry as registry
+    import app.webapp.alarm_notify as alarm_notify
+    from app.webapp import read_snapshot
+
+    writes: List[str] = []
+
+    async def fake_fetch() -> SecurityState:
+        return _status_state()
+
+    async def fake_control_system(action: str, *args: Any, **kwargs: Any) -> SecurityState:
+        writes.append(action)
+        raise AssertionError("alarm_status must not send a command to the panel")
+
+    monkeypatch.setattr("app.webapp.routers.security.fetch_security_state", fake_fetch)
+    monkeypatch.setattr(registry, "fetch_security_state", fake_fetch)
+    monkeypatch.setattr(registry, "load_security_display_names", lambda: {"2": "Kitchen window"})
+    monkeypatch.setattr(alarm_notify, "control_system", fake_control_system)
+    monkeypatch.setattr(alarm_notify, "perform_manual_alarm_action", fake_control_system)
+    read_snapshot.invalidate("security")
+    return writes
+
+
+def test_alarm_status_reports_mode_label_and_triggered_zones(
+    client: TestClient, alarm_status_env: List[str]
+) -> None:
+    resp = client.get("/api/actions/alarm_status", headers={"X-Automation-Source": "voice"})
+
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "action_id": "alarm_status",
+        "ok": True,
+        "mode": "armed",
+        "label": "Armed",
+        "reachable": True,
+        "triggered_zones": ["Zone 1", "Kitchen window"],
+    }
+    assert alarm_status_env == []
+
+
+def test_alarm_status_matches_api_security(client: TestClient, alarm_status_env: List[str]) -> None:
+    status = client.get("/api/actions/alarm_status").json()
+    security = client.get("/api/security").json()
+
+    assert (status["mode"], status["label"]) == (security["mode"], security["label"])
+
+
+def test_alarm_status_refuses_an_unknown_argument(client: TestClient, alarm_status_env: List[str]) -> None:
+    resp = client.get("/api/actions/alarm_status?zone=2&mode=disarm")
+
+    assert resp.status_code == 422
+    assert "mode" in resp.json()["detail"] and "zone" in resp.json()["detail"]
+    assert alarm_status_env == []
+
+
+def test_alarm_status_ignores_the_auth_token_in_the_query(
+    client: TestClient, alarm_status_env: List[str]
+) -> None:
+    assert client.get("/api/actions/alarm_status?token=abc").status_code == 200
+
+
+def test_alarm_status_refuses_post_and_a_write_refuses_get(
+    client: TestClient, alarm_status_env: List[str]
+) -> None:
+    posted = client.post("/api/actions/alarm_status")
+    got = client.get("/api/actions/alarm_disarm")
+
+    assert (posted.status_code, posted.headers["allow"]) == (405, "GET")
+    assert (got.status_code, got.headers["allow"]) == (405, "POST")
+    assert alarm_status_env == []  # the GET did not run the disarm
+
+
+def test_manifest_publishes_alarm_status_as_a_read(client: TestClient) -> None:
+    caps = {c["id"]: c for c in client.get("/api/capabilities").json()["capabilities"]}
+
+    cap = caps["alarm_status"]
+    assert (cap["kind"], cap["method"], cap["path"]) == ("read", "GET", "/api/actions/alarm_status")
+    assert cap["description"].strip()
+    assert cap["args"] == {"type": "object", "properties": {}, "additionalProperties": False}
+    assert caps["alarm_disarm"]["kind"] == "write"
