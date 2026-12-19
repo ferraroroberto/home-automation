@@ -435,7 +435,10 @@ def test_set_arm_block_persists_and_reports_new_episode(monkeypatch, tmp_path):
     block = P.PresenceBlock(key="block:ana:" + since.isoformat(), blocking_person_ids=("ana",), since=since)
 
     # dwell_s defaults to 0, i.e. notify is due on first observation (pre-#599 shape).
-    assert B.set_arm_block(block) == B.ArmBlockObservation(changed=True, notify=True)
+    seen = datetime(2026, 7, 25, 21, 0, tzinfo=timezone.utc)
+    assert B.set_arm_block(block, at=seen) == B.ArmBlockObservation(
+        changed=True, notify=True, first_seen=seen
+    )
     assert B.load_arm_block() == {
         "blocked": True,
         "person_ids": ["ana"],
@@ -445,7 +448,10 @@ def test_set_arm_block_persists_and_reports_new_episode(monkeypatch, tmp_path):
     # itself never marks it just because a send was due.
     B.mark_arm_block_notified(block.key)
     # Same episode again - not a new observation, and already notified.
-    assert B.set_arm_block(block) == B.ArmBlockObservation(changed=False, notify=False)
+    # The episode keeps the time it was first seen, not the time of this read.
+    assert B.set_arm_block(block, at=seen + timedelta(minutes=5)) == B.ArmBlockObservation(
+        changed=False, notify=False, first_seen=seen
+    )
     # Clearing is itself a new observation, but never a notification.
     assert B.set_arm_block(None) == B.ArmBlockObservation(changed=True, notify=False)
     assert B.load_arm_block() == {"blocked": False, "person_ids": [], "since": None}

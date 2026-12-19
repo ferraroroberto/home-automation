@@ -46,10 +46,15 @@ class ArmBlockObservation:
     presence is stuck". ``notify=True`` means a notification is
     *due*, not that one was sent — the caller must attempt the send itself and
     report the outcome via :func:`mark_arm_block_notified`.
+
+    ``first_seen`` is when this episode was first observed (``None`` once the
+    block has cleared): it tells two same-key episodes apart and dates the
+    alert.
     """
 
     changed: bool
     notify: bool
+    first_seen: Optional[datetime] = None
 
 
 @dataclass(frozen=True)
@@ -169,7 +174,7 @@ class _BlockNamespace:
             meta[self._key("last_attempt_at")] = None
         if meta != before:
             _save_state(raw)
-        return ArmBlockObservation(changed=changed, notify=notify)
+        return ArmBlockObservation(changed=changed, notify=notify, first_seen=first_seen)
 
 
 _ARM_BLOCK = _BlockNamespace(
