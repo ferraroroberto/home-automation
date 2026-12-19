@@ -13,14 +13,16 @@ same underlying devices (e.g. a tap on the Security tab, which goes through
 
 from __future__ import annotations
 
+import json
 from contextlib import asynccontextmanager
 from typing import Any, Dict, Optional
 
 import aiohttp
 from fastapi import APIRouter, HTTPException, Request
 
-from app.webapp.actions_registry import ACTIONS, DESCRIPTIONS
+from app.webapp.actions_registry import ACTIONS, ARG_SCHEMAS, DESCRIPTIONS
 from src import telemetry
+from src.devices.blind_targets import BlindTargetError
 from src.devices.tuya_client import (
     TuyaCommandError,
     TuyaConfigError,
@@ -50,7 +52,26 @@ def _actor_from_request(request: Request) -> str:
     return raw[:_MAX_ACTOR_LEN] if raw else "external"
 
 
+_NO_ARGS_SCHEMA: Dict[str, Any] = {"type": "object", "properties": {}, "additionalProperties": False}
+
+
+async def _args_from_request(request: Request) -> Dict[str, Any]:
+    """The request's JSON object body; ``{}`` when it sent none."""
+    raw = await request.body()
+    if not raw.strip():
+        return {}
+    try:
+        args = json.loads(raw)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="the request body is not valid JSON")
+    if not isinstance(args, dict):
+        raise HTTPException(status_code=422, detail="the request body must be a JSON object")
+    return args
+
+
 def _http_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, BlindTargetError):
+        return HTTPException(status_code=422, detail=str(exc))
     if isinstance(exc, (RiscoConfigError, TuyaConfigError, QuickActionConfigError)):
         return HTTPException(status_code=503, detail=str(exc))
     if isinstance(exc, TuyaDeviceNotFoundError):
@@ -92,9 +113,10 @@ async def post_action(action_id: str, request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail=f"unknown action '{action_id}'")
 
     actor = _actor_from_request(request)
+    args = await _args_from_request(request)
     try:
         async with _http_session(request) as session:
-            result = await handler(actor, session)
+            result = await handler(actor, session, args)
     except Exception as exc:  # noqa: BLE001 — mapped to a clean HTTP error below
         _record_action_event(action_id, actor, "error", str(exc))
         if isinstance(exc, HTTPException):
@@ -107,8 +129,9 @@ async def post_action(action_id: str, request: Request) -> Dict[str, Any]:
 
 @router.get("/api/capabilities")
 async def get_capabilities() -> Dict[str, Any]:
-    """Every registry action as a voice capability: a write with no arguments,
-    sent to ``POST /api/actions/{id}``. The connector only routes; the
+    """Every registry action as a voice capability: a write sent to
+    ``POST /api/actions/{id}``, its arguments (the JSON body) declared by
+    ``ARG_SCHEMAS`` and none otherwise. The connector only routes; the
     wording and the dispatch stay here."""
     return {
         "contract": CAPABILITY_CONTRACT,
@@ -120,7 +143,7 @@ async def get_capabilities() -> Dict[str, Any]:
                 "description": DESCRIPTIONS.get(action_id, ""),
                 "method": "POST",
                 "path": f"/api/actions/{action_id}",
-                "args": {"type": "object", "properties": {}, "additionalProperties": False},
+                "args": ARG_SCHEMAS[action_id]() if action_id in ARG_SCHEMAS else _NO_ARGS_SCHEMA,
             }
             for action_id in ACTIONS
         ],

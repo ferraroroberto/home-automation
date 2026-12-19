@@ -25,6 +25,13 @@ from app.webapp import read_snapshot
 from app.webapp.alarm_notify import perform_manual_alarm_action
 from app.webapp.blind_schedules import settle_manual_move
 from src.devices.blind_automation import move_blinds
+from src.devices.blind_targets import (
+    TARGET_KITCHEN,
+    BlindTargetError,
+    blind_names,
+    resolve_blind_target,
+    valid_targets,
+)
 from src.devices.tuya_client import set_switch
 from src.pools import ON_DEMAND, run_in
 from src.quick_action_config import (
@@ -62,7 +69,10 @@ class BlindMoveError(RuntimeError):
     """Every blind of a group action failed its first attempt."""
 
 
-Handler = Callable[[str, Optional[aiohttp.ClientSession]], Awaitable[Dict[str, Any]]]
+# ``(actor, session, args)``: ``args`` is the request's JSON object body, ``{}`` when it sent none.
+Handler = Callable[
+    [str, Optional[aiohttp.ClientSession], Dict[str, Any]], Awaitable[Dict[str, Any]]
+]
 
 
 async def _plug_action(device_id: str, on: bool) -> Dict[str, Any]:
@@ -74,7 +84,9 @@ async def _plug_action(device_id: str, on: bool) -> Dict[str, Any]:
 
 
 def _make_plug_handler(on: bool) -> Handler:
-    async def _handler(_actor: str, _session: Optional[aiohttp.ClientSession]) -> Dict[str, Any]:
+    async def _handler(
+        _actor: str, _session: Optional[aiohttp.ClientSession], _args: Dict[str, Any]
+    ) -> Dict[str, Any]:
         device_id = require_plug_device_id(_quick_actions_config)
         return await _plug_action(device_id, on)
 
@@ -82,7 +94,9 @@ def _make_plug_handler(on: bool) -> Handler:
 
 
 def _make_alarm_handler(action: str) -> Handler:
-    async def _handler(actor: str, _session: Optional[aiohttp.ClientSession]) -> Dict[str, Any]:
+    async def _handler(
+        actor: str, _session: Optional[aiohttp.ClientSession], _args: Dict[str, Any]
+    ) -> Dict[str, Any]:
         try:
             state = await perform_manual_alarm_action(action, actor)
         finally:
@@ -95,7 +109,9 @@ def _make_alarm_handler(action: str) -> Handler:
 
 
 def _make_ac_handler(hvac_mode: str) -> Handler:
-    async def _handler(_actor: str, session: aiohttp.ClientSession) -> Dict[str, Any]:
+    async def _handler(
+        _actor: str, session: aiohttp.ClientSession, _args: Dict[str, Any]
+    ) -> Dict[str, Any]:
         entity_id = require_ac_climate_entity(_quick_actions_config)
         await HomeAssistantClient(session).call_service(
             "climate", "set_hvac_mode", entity_id, hvac_mode=hvac_mode
@@ -105,8 +121,50 @@ def _make_ac_handler(hvac_mode: str) -> Handler:
     return _handler
 
 
-async def _kitchen_blinds_up(_actor: str, _session: Optional[aiohttp.ClientSession]) -> Dict[str, Any]:
-    device_ids = list(require_kitchen_blind_device_ids(_quick_actions_config))
+def _blinds_target(args: Dict[str, Any]) -> str:
+    """The ``target`` argument of the blinds action; any other argument is refused."""
+    extra = sorted(set(args) - {"target"})
+    if extra:
+        raise BlindTargetError(f"unexpected argument(s): {', '.join(extra)}; only 'target' is accepted")
+    target = args.get("target")
+    if not isinstance(target, str) or not target.strip():
+        valid = valid_targets(blind_names(), _quick_actions_config.kitchen_blind_device_ids)
+        raise BlindTargetError(f"'target' is required; valid targets: {', '.join(valid)}", valid)
+    return target
+
+
+def _blinds_args_schema() -> Dict[str, Any]:
+    """The ``blinds`` arguments, listing the valid targets when they can be read."""
+    try:
+        targets = valid_targets(blind_names(), _quick_actions_config.kitchen_blind_device_ids)
+    except Exception:  # noqa: BLE001 — the manifest still publishes without the names
+        logger.warning("⚠️ blinds manifest: could not read the blind names", exc_info=True)
+        targets = []
+    hint = f" Valid targets: {', '.join(targets)}." if targets else ""
+    return {
+        "type": "object",
+        "properties": {
+            "target": {
+                "type": "string",
+                "description": "'all' for every blind, or the name of one blind or group." + hint,
+            }
+        },
+        "required": ["target"],
+        "additionalProperties": False,
+    }
+
+
+async def _blinds(
+    _actor: str, _session: Optional[aiohttp.ClientSession], args: Dict[str, Any]
+) -> Dict[str, Any]:
+    target = _blinds_target(args)
+    kitchen_ids = _quick_actions_config.kitchen_blind_device_ids
+    if target.strip().casefold() == TARGET_KITCHEN:
+        # An unbound kitchen group is a config gap (503), not an unknown name.
+        kitchen_ids = require_kitchen_blind_device_ids(_quick_actions_config)
+    device_ids = resolve_blind_target(target, blind_names(), kitchen_ids)
+    if not device_ids:
+        raise BlindTargetError("no blind is set up to move")
     try:
         outcomes = await move_blinds("open", device_ids)
         await settle_manual_move("open", outcomes)
@@ -117,7 +175,7 @@ async def _kitchen_blinds_up(_actor: str, _session: Optional[aiohttp.ClientSessi
         # Every blind missed the first attempt (retries run in the background),
         # so a spoken "done" would be wrong: surface it as an error.
         raise BlindMoveError(f"{len(failed)} of {len(outcomes)} blind(s) did not answer, retrying")
-    return {"action": "open", "moved": len(outcomes) - len(failed), "failed": len(failed)}
+    return {"action": "open", "target": target, "moved": len(outcomes) - len(failed), "failed": len(failed)}
 
 
 ACTIONS: Dict[str, Handler] = {
@@ -125,7 +183,7 @@ ACTIONS: Dict[str, Handler] = {
     "plug_off": _make_plug_handler(False),
     "ac_on": _make_ac_handler(_AC_ON_MODE),
     "ac_off": _make_ac_handler(_AC_OFF_MODE),
-    "kitchen_blinds_up": _kitchen_blinds_up,
+    "blinds": _blinds,
     **{f"alarm_{action}": _make_alarm_handler(action) for action in _ALARM_ACTIONS},
 }
 
@@ -143,9 +201,14 @@ DESCRIPTIONS: Dict[str, str] = {
     "plug_off": "Turn the quick-action smart plug off.",
     "ac_on": "Turn the quick-action air conditioner on, in cooling mode.",
     "ac_off": "Turn the quick-action air conditioner off.",
-    "kitchen_blinds_up": "Raise the kitchen blinds.",
+    "blinds": "Raise the blinds: all of them, the kitchen ones, or one blind by name. Needs a target.",
     **{f"alarm_{action}": _ALARM_DESCRIPTIONS.get(action, "") for action in _ALARM_ACTIONS},
 }
+
+
+# An action that takes arguments publishes its JSON Schema here, built on each
+# manifest read so it can name what is valid now; every other action takes none.
+ARG_SCHEMAS: Dict[str, Callable[[], Dict[str, Any]]] = {"blinds": _blinds_args_schema}
 
 
 def warn_unconfigured_quick_actions() -> None:
