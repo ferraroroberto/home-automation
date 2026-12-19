@@ -420,6 +420,9 @@ def create_app() -> FastAPI:
         ),
     )
 
+    # Just outside the auth gate, so a sign-in refusal carries the headers too.
+    app.add_middleware(SecurityHeadersMiddleware)
+
     # Splits each API answer's thread time into queueing and work per pool
     # (Server-Timing) and warns on a pile-up of requests in flight. The slow
     # lines stay with SlowRequestLogMiddleware, which skips streams.
@@ -430,8 +433,6 @@ def create_app() -> FastAPI:
     # through it unchanged. The camera stream and snapshot are skipped by
     # content type (multipart/x-mixed-replace, image/jpeg), so no bypass path.
     app.add_middleware(StreamSafeGZipMiddleware, bypass_paths=())
-    # Outermost, so even a gzip or an auth refusal carries the security headers.
-    app.add_middleware(SecurityHeadersMiddleware)
 
     app.state.webapp_config = webapp_cfg
     app.state.login_lockout = auth.build_login_lockout()
