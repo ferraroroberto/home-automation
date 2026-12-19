@@ -12,7 +12,7 @@ from src.devices.ac_targets import (
     plan_ac_changes,
     resolve_ac_target,
     unit_names,
-    valid_targets,
+    valid_ac_targets,
 )
 from src.devices.melcloud_client import DeviceInfo
 
@@ -36,7 +36,7 @@ _NAMES: Dict[str, str] = unit_names(_DEVICES, {"u1": "Study"})
 
 def test_a_display_name_override_wins_over_the_unit_name() -> None:
     assert _NAMES == {"u1": "Study", "u2": "Beta Room"}
-    assert valid_targets(_NAMES) == ["all", "Study", "Beta Room"]
+    assert valid_ac_targets(_NAMES) == ["all", "Study", "Beta Room"]
 
 
 def test_all_is_every_unit() -> None:

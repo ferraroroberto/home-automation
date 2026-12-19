@@ -48,7 +48,7 @@ def unit_names(devices: Sequence[DeviceInfo], overrides: Mapping[str, str]) -> D
     return {d.unit_id: (overrides.get(d.unit_id) or d.name or "").strip() for d in devices}
 
 
-def valid_targets(names: Mapping[str, str]) -> List[str]:
+def valid_ac_targets(names: Mapping[str, str]) -> List[str]:
     """Every target that resolves: ``all``, then each named unit."""
     return [TARGET_ALL, *(name for name in names.values() if name)]
 
@@ -61,7 +61,7 @@ def resolve_ac_target(target: str, names: Mapping[str, str]) -> List[str]:
     matches = [unit_id for unit_id, name in names.items() if name and _key(name) == wanted]
     if len(matches) == 1:
         return matches
-    valid = valid_targets(names)
+    valid = valid_ac_targets(names)
     reason = "is the name of more than one unit" if matches else "is not a known room"
     raise AcTargetError(f"'{target}' {reason}; valid targets: {', '.join(valid)}", valid)
 

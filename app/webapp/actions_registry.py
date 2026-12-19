@@ -32,7 +32,7 @@ from src.devices.ac_targets import (
     plan_ac_changes,
     resolve_ac_target,
     unit_names,
-    valid_targets as valid_ac_targets,
+    valid_ac_targets,
 )
 from src.devices.blind_automation import move_blinds
 from src.devices.blind_targets import (
