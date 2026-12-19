@@ -26,6 +26,8 @@ from app.webapp import read_snapshot
 from app.webapp.alarm_notify import perform_manual_alarm_action
 from app.webapp.blind_schedules import settle_manual_move
 from src.devices.ac_targets import (
+    POWER_OFF,
+    POWER_ON,
     TARGET_ALL,
     AcTargetError,
     parse_power,
@@ -150,6 +152,40 @@ async def _alarm_status(
         "label": state.label,
         "reachable": state.reachable,
         "triggered_zones": [names.get(str(z.id)) or z.name for z in state.zones if z.triggered],
+    }
+
+
+def _power_word(power: Optional[bool]) -> Optional[str]:
+    """``on`` / ``off`` as the ``ac`` action spells them; ``None`` when the unit reports none."""
+    return None if power is None else (POWER_ON if power else POWER_OFF)
+
+
+async def _ac_status(
+    _actor: str, _session: Optional[aiohttp.ClientSession], args: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Every air-conditioning unit's power, mode and temperatures, from the snapshot ``/api/units`` reads.
+
+    Read-only: it reaches no ``set_device_state``, so it never sends a command to a unit.
+    A figure the unit does not report is ``None``, never a guess.
+    """
+    if args:
+        raise ActionArgumentError(
+            f"unexpected argument(s): {', '.join(sorted(args))}; ac_status takes none"
+        )
+    devices = await read_snapshot.read_fresh("units", fetch_devices)
+    names = unit_names(devices, load_display_names())
+    return {
+        "units": [
+            {
+                "name": names[d.unit_id],
+                "power": _power_word(d.power),
+                "mode": d.operation_mode,
+                "target_temperature": d.set_temperature,
+                "room_temperature": d.room_temperature,
+                "reachable": d.reachable,
+            }
+            for d in devices
+        ]
     }
 
 
@@ -373,12 +409,13 @@ ACTIONS: Dict[str, Handler] = {
     "blinds": _blinds,
     **{f"alarm_{action}": _make_alarm_handler(action) for action in _ALARM_ACTIONS},
     "alarm_status": _alarm_status,
+    "ac_status": _ac_status,
 }
 
 # Actions that only read: the manifest publishes them as ``read`` capabilities
 # and ``GET /api/actions/{id}`` serves them, so the voice flow runs them without
 # its armed window and read-back. ``POST`` on one is refused.
-READ_ACTIONS = frozenset({"alarm_status"})
+READ_ACTIONS = frozenset({"alarm_status", "ac_status"})
 
 # One line per action, spoken to the owner by a voice assistant before it
 # runs: ``GET /api/capabilities`` publishes them, and an action missing here
@@ -398,6 +435,7 @@ DESCRIPTIONS: Dict[str, str] = {
     "blinds": "Raise, lower or stop the blinds: all of them, the kitchen ones, or one blind by name. Needs an action (up, down or stop) and a target.",
     **{f"alarm_{action}": _ALARM_DESCRIPTIONS.get(action, "") for action in _ALARM_ACTIONS},
     "alarm_status": "Say what state the alarm is in, and which zones are triggered. Changes nothing.",
+    "ac_status": "Say, for each room's air conditioner, whether it is on, its mode, its target temperature and the room temperature. Changes nothing.",
 }
 
 

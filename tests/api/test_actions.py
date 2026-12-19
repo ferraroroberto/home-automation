@@ -793,3 +793,86 @@ def test_manifest_publishes_alarm_status_as_a_read(client: TestClient) -> None:
     assert cap["description"].strip()
     assert cap["args"] == {"type": "object", "properties": {}, "additionalProperties": False}
     assert caps["alarm_disarm"]["kind"] == "write"
+
+
+# ---- ac_status: a read-only action served by GET, never a write to a unit.
+
+
+def test_ac_status_reports_each_unit_and_sends_no_command(
+    client: TestClient, ac_units: List[Dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.webapp.actions_registry as registry
+    from app.webapp import read_snapshot
+
+    units = [
+        _ac_unit("test-unit-office", "Test Office", power=True, operation_mode="Heat",
+                 set_temperature=21.5, room_temperature=19.0),
+        _ac_unit("test-unit-bed", "Test Bedroom", power=False, reachable=False,
+                 room_temperature=None),
+    ]
+
+    async def fetch() -> List[DeviceInfo]:
+        return units
+
+    monkeypatch.setattr(registry, "fetch_devices", fetch)
+    monkeypatch.setattr(registry, "load_display_names", lambda: {"test-unit-bed": "Guest Room"})
+    read_snapshot.invalidate("units")
+
+    resp = client.get("/api/actions/ac_status", headers={"X-Automation-Source": "voice"})
+
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "action_id": "ac_status",
+        "ok": True,
+        "units": [
+            {"name": "Test Office", "power": "on", "mode": "Heat", "target_temperature": 21.5,
+             "room_temperature": 19.0, "reachable": True},
+            {"name": "Guest Room", "power": "off", "mode": "Cool", "target_temperature": 24.0,
+             "room_temperature": None, "reachable": False},
+        ],
+    }
+    assert ac_units == []  # no set_device_state call
+
+
+def test_ac_status_reports_an_unknown_power_as_none(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.webapp.actions_registry as registry
+    from app.webapp import read_snapshot
+
+    async def fetch() -> List[DeviceInfo]:
+        return [_ac_unit("test-unit-office", "Test Office", power=None)]
+
+    monkeypatch.setattr(registry, "fetch_devices", fetch)
+    read_snapshot.invalidate("units")
+
+    assert client.get("/api/actions/ac_status").json()["units"][0]["power"] is None
+
+
+def test_ac_status_refuses_an_argument(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    resp = client.get("/api/actions/ac_status?target=all&power=off")
+
+    assert resp.status_code == 422
+    assert "power" in resp.json()["detail"] and "target" in resp.json()["detail"]
+    assert ac_units == []
+
+
+def test_ac_status_ignores_the_auth_token_in_the_query(client: TestClient) -> None:
+    assert client.get("/api/actions/ac_status?token=abc").status_code == 200
+
+
+def test_ac_status_refuses_post(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    resp = client.post("/api/actions/ac_status", json={"target": "all", "power": "off"})
+
+    assert (resp.status_code, resp.headers["allow"]) == (405, "GET")
+    assert ac_units == []
+
+
+def test_manifest_publishes_ac_status_as_a_read(client: TestClient) -> None:
+    caps = {c["id"]: c for c in client.get("/api/capabilities").json()["capabilities"]}
+
+    cap = caps["ac_status"]
+    assert (cap["kind"], cap["method"], cap["path"]) == ("read", "GET", "/api/actions/ac_status")
+    assert cap["description"].strip()
+    assert cap["args"] == {"type": "object", "properties": {}, "additionalProperties": False}
+    assert caps["ac"]["kind"] == "write"
