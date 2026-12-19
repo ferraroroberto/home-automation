@@ -20,7 +20,13 @@ from typing import Any, Dict, Optional
 import aiohttp
 from fastapi import APIRouter, HTTPException, Request
 
-from app.webapp.actions_registry import ACTIONS, ARG_SCHEMAS, DESCRIPTIONS
+from app.webapp.actions_registry import (
+    ACTIONS,
+    ARG_SCHEMAS,
+    DESCRIPTIONS,
+    READ_ACTIONS,
+    ActionArgumentError,
+)
 from src import telemetry
 from src.devices.ac_targets import AcTargetError
 from src.devices.blind_targets import BlindTargetError
@@ -53,6 +59,9 @@ def _actor_from_request(request: Request) -> str:
     return raw[:_MAX_ACTOR_LEN] if raw else "external"
 
 
+# The bearer token a remote caller may send in the query string; not an action argument.
+_TOKEN_PARAM = "token"
+
 _NO_ARGS_SCHEMA: Dict[str, Any] = {"type": "object", "properties": {}, "additionalProperties": False}
 
 
@@ -71,7 +80,7 @@ async def _args_from_request(request: Request) -> Dict[str, Any]:
 
 
 def _http_error(exc: Exception) -> HTTPException:
-    if isinstance(exc, (AcTargetError, BlindTargetError)):
+    if isinstance(exc, (AcTargetError, BlindTargetError, ActionArgumentError)):
         return HTTPException(status_code=422, detail=str(exc))
     if isinstance(exc, (RiscoConfigError, TuyaConfigError, QuickActionConfigError)):
         return HTTPException(status_code=503, detail=str(exc))
@@ -107,14 +116,9 @@ def _record_action_event(action_id: str, actor: str, outcome: str, error: Option
     )
 
 
-@router.post("/api/actions/{action_id}")
-async def post_action(action_id: str, request: Request) -> Dict[str, Any]:
-    handler = ACTIONS.get(action_id)
-    if handler is None:
-        raise HTTPException(status_code=404, detail=f"unknown action '{action_id}'")
-
+async def _run_action(action_id: str, request: Request, args: Dict[str, Any]) -> Dict[str, Any]:
+    handler = ACTIONS[action_id]
     actor = _actor_from_request(request)
-    args = await _args_from_request(request)
     try:
         async with _http_session(request) as session:
             result = await handler(actor, session, args)
@@ -128,10 +132,36 @@ async def post_action(action_id: str, request: Request) -> Dict[str, Any]:
     return {"action_id": action_id, "ok": True, **result}
 
 
+@router.post("/api/actions/{action_id}")
+async def post_action(action_id: str, request: Request) -> Dict[str, Any]:
+    if action_id not in ACTIONS:
+        raise HTTPException(status_code=404, detail=f"unknown action '{action_id}'")
+    if action_id in READ_ACTIONS:
+        raise HTTPException(
+            status_code=405, detail=f"'{action_id}' only reads: use GET", headers={"Allow": "GET"}
+        )
+    return await _run_action(action_id, request, await _args_from_request(request))
+
+
+@router.get("/api/actions/{action_id}")
+async def get_action(action_id: str, request: Request) -> Dict[str, Any]:
+    """Run a read-only action; its arguments are the query string, bar the auth ``token``."""
+    if action_id not in ACTIONS:
+        raise HTTPException(status_code=404, detail=f"unknown action '{action_id}'")
+    if action_id not in READ_ACTIONS:
+        # A GET must never run a write, so a mistyped link or a prefetch moves nothing.
+        raise HTTPException(
+            status_code=405, detail=f"'{action_id}' changes things: use POST", headers={"Allow": "POST"}
+        )
+    args = {k: v for k, v in request.query_params.items() if k != _TOKEN_PARAM}
+    return await _run_action(action_id, request, args)
+
+
 @router.get("/api/capabilities")
 async def get_capabilities() -> Dict[str, Any]:
     """Every registry action as a voice capability: a write sent to
-    ``POST /api/actions/{id}``, its arguments (the JSON body) declared by
+    ``POST /api/actions/{id}`` (a ``READ_ACTIONS`` one is a read, ``GET`` with its
+    arguments in the query), its arguments (the JSON body) declared by
     ``ARG_SCHEMAS`` and none otherwise. The connector only routes; the
     wording and the dispatch stay here."""
     return {
@@ -140,9 +170,9 @@ async def get_capabilities() -> Dict[str, Any]:
         "capabilities": [
             {
                 "id": action_id,
-                "kind": "write",
+                "kind": "read" if action_id in READ_ACTIONS else "write",
                 "description": DESCRIPTIONS.get(action_id, ""),
-                "method": "POST",
+                "method": "GET" if action_id in READ_ACTIONS else "POST",
                 "path": f"/api/actions/{action_id}",
                 "args": await ARG_SCHEMAS[action_id]() if action_id in ARG_SCHEMAS else _NO_ARGS_SCHEMA,
             }

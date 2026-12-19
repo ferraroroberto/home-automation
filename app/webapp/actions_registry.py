@@ -55,6 +55,8 @@ from src.quick_action_config import (
     warn_missing_quick_action_keys,
 )
 from src.security.risco_client import ACTIONS as _ALARM_ACTIONS
+from src.security.risco_client import fetch_security_state
+from src.security.security_display_names import load_security_display_names
 from src.voice.ha_client import HomeAssistantClient
 
 logger = logging.getLogger(__name__)
@@ -83,6 +85,10 @@ class BlindMoveError(RuntimeError):
 
 class AcWriteError(RuntimeError):
     """Every unit of an air-conditioning action refused its write."""
+
+
+class ActionArgumentError(ValueError):
+    """An action that takes no arguments was given one."""
 
 
 # ``(actor, session, args)``: ``args`` is the request's JSON object body, ``{}`` when it sent none.
@@ -122,6 +128,29 @@ def _make_alarm_handler(action: str) -> Handler:
         return {"action": action, "mode": state.mode, "label": state.label}
 
     return _handler
+
+
+async def _alarm_status(
+    _actor: str, _session: Optional[aiohttp.ClientSession], args: Dict[str, Any]
+) -> Dict[str, Any]:
+    """The panel's mode and label and the zones now triggered, through the snapshot ``/api/security`` reads.
+
+    Read-only: it never reaches ``perform_manual_alarm_action``, so it records no
+    manual alarm entry and leaves the presence engine alone. The cloud state
+    carries no open flag per zone, so "triggered" is the only zone state reported.
+    """
+    if args:
+        raise ActionArgumentError(
+            f"unexpected argument(s): {', '.join(sorted(args))}; alarm_status takes none"
+        )
+    state = await read_snapshot.read_fresh("security", fetch_security_state)
+    names = load_security_display_names()
+    return {
+        "mode": state.mode,
+        "label": state.label,
+        "reachable": state.reachable,
+        "triggered_zones": [names.get(str(z.id)) or z.name for z in state.zones if z.triggered],
+    }
 
 
 def _make_ac_handler(hvac_mode: str) -> Handler:
@@ -343,7 +372,13 @@ ACTIONS: Dict[str, Handler] = {
     "ac": _ac,
     "blinds": _blinds,
     **{f"alarm_{action}": _make_alarm_handler(action) for action in _ALARM_ACTIONS},
+    "alarm_status": _alarm_status,
 }
+
+# Actions that only read: the manifest publishes them as ``read`` capabilities
+# and ``GET /api/actions/{id}`` serves them, so the voice flow runs them without
+# its armed window and read-back. ``POST`` on one is refused.
+READ_ACTIONS = frozenset({"alarm_status"})
 
 # One line per action, spoken to the owner by a voice assistant before it
 # runs: ``GET /api/capabilities`` publishes them, and an action missing here
@@ -362,6 +397,7 @@ DESCRIPTIONS: Dict[str, str] = {
     "ac": "Control one room's air conditioner, or all of them: on or off, with an optional mode and temperature. Needs a target.",
     "blinds": "Raise, lower or stop the blinds: all of them, the kitchen ones, or one blind by name. Needs an action (up, down or stop) and a target.",
     **{f"alarm_{action}": _ALARM_DESCRIPTIONS.get(action, "") for action in _ALARM_ACTIONS},
+    "alarm_status": "Say what state the alarm is in, and which zones are triggered. Changes nothing.",
 }
 
 
