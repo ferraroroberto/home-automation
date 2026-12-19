@@ -14,12 +14,13 @@ the command itself. :func:`record_alarm_action` does two things:
    :class:`AlarmNotifyPrefs` is on, and only when a notifier is configured. A
    delivery failure is logged and swallowed so it can never break an automation
    loop. Manual actions never notify (the user is already at the app).
-   ``OUTCOME_BLOCKED`` is the one exception — it never notifies regardless of
-   the ``error`` toggle: a stuck-presence block is expected,
-   frequent noise, not an event worth a phone alert.
+   ``OUTCOME_BLOCKED`` notifies only when the caller keys it with a
+   ``dedupe_key``: that is the persisted-episode alert (a presence block that
+   outlived its dwell), sent under the ``error`` toggle. An unkeyed blocked
+   row is expected, frequent noise and never notifies.
 
 Persistent failures (an offline panel retried every poll) would otherwise spam:
-errors carrying a ``dedupe_key`` notify **once per local day** per key. The
+errors and blocks carrying a ``dedupe_key`` notify **once per local day** per key. The
 de-dupe state is persisted to ``logs/alarm_notify_dedupe.json`` so a tray
 restart does not reset the counter mid-day. The command is still logged every
 attempt, so the activity log shows the retries.
@@ -62,8 +63,8 @@ OUTCOME_ERROR = "error"
 # A condition that stopped an automatic action from being *attempted* at all.
 # Distinct from OUTCOME_ERROR, which means a command was sent
 # and the panel rejected it - reporting a block as "FAILED" told the user a
-# command had failed when none was ever issued. Never notifies over Telegram
-# (a stuck-presence block is expected, frequent noise); still
+# command had failed when none was ever issued. Notifies over Telegram only
+# when keyed with a ``dedupe_key`` (a block that persisted past its dwell);
 # always logged via append_activity(), same as every other outcome.
 OUTCOME_BLOCKED = "blocked"
 # The panel already reported the desired end state, so no command was ever
@@ -239,6 +240,8 @@ def _compose_message(
     suffix = f" · {detail}" if detail else ""
     if outcome == OUTCOME_BLOCKED:
         # Nothing was attempted, so this must not read as a failed command.
+        if action == "arm":
+            return f"🚧 Alarm not armed Full — {source}{suffix}: {error or 'unknown reason'}"
         return (
             f"🚧 Automatic alarm {_verb(action)} on hold — {source}{suffix}: "
             f"{error or 'unknown reason'}"
@@ -257,12 +260,14 @@ def _compose_message(
     return f"🔓 Alarm disarmed automatically — {source}{suffix}"
 
 
-def _should_notify(prefs: AlarmNotifyPrefs, source: str, action: str, outcome: str) -> bool:
+def _should_notify(
+    prefs: AlarmNotifyPrefs, source: str, action: str, outcome: str, *, keyed: bool = False
+) -> bool:
     if outcome == OUTCOME_BLOCKED:
-        # Never pushes to Telegram - a stuck-presence block is expected,
-        # frequent noise, unlike a genuine command failure. Still always
-        # logged, since append_activity() runs before this gate.
-        return False
+        # An unkeyed block is per-tick noise. A keyed one is a block that
+        # outlived its dwell, which the owner must hear about or they leave
+        # home with the alarm off.
+        return keyed and prefs.error
     if outcome == OUTCOME_ERROR:
         return prefs.error
     if outcome == OUTCOME_ALREADY:
@@ -360,8 +365,8 @@ async def record_alarm_action(
         action: the RISCO action (``arm`` / ``disarm`` / ``partial`` / ``perimeter``).
         outcome: ``ok``, ``error`` (a command was sent and the panel rejected
             it), ``blocked`` (a condition stopped the action being
-            attempted at all; worded like a block, not a failure, and never
-            notified over Telegram), or ``already`` (the panel
+            attempted at all; worded like a block, not a failure, and
+            notified over Telegram only when ``dedupe_key`` is set), or ``already`` (the panel
             already reported the desired end state, so no command was sent;
             an arm-family action never notifies, a disarm reads as a
             reminder rather than a failure).
@@ -371,7 +376,8 @@ async def record_alarm_action(
         actor: for ``source=manual`` only, which caller issued the command —
             ``webapp`` / ``ha`` / ``voice-pe``. Omitted for
             schedule/presence sources, which are already unambiguous.
-        dedupe_key: when set, an ``error`` notifies at most once per local day per key.
+        dedupe_key: when set, an ``error`` or ``blocked`` notifies at most once
+            per local day per key; a ``blocked`` outcome notifies only with one.
         now / prefs_loader / notifier_factory: injection seams for tests.
 
     Returns:
@@ -393,13 +399,12 @@ async def record_alarm_action(
         return False
 
     prefs = prefs_loader()
-    if not _should_notify(prefs, source, action, outcome):
+    if not _should_notify(prefs, source, action, outcome, keyed=dedupe_key is not None):
         return False
 
     today = (now or datetime.now()).strftime("%Y-%m-%d")
-    # OUTCOME_BLOCKED never reaches here — _should_notify() above already
-    # returned False for it.
-    if outcome == OUTCOME_ERROR and dedupe_key is not None:
+    deduped = outcome in (OUTCOME_ERROR, OUTCOME_BLOCKED) and dedupe_key is not None
+    if deduped:
         if _last_error_notify.get(dedupe_key) == today:
             return False
 
@@ -422,7 +427,7 @@ async def record_alarm_action(
     # through - marking it beforehand (the old behaviour) meant an
     # unconfigured/failing notifier silently burned the day's one alert for
     # good, with no retry.
-    if outcome == OUTCOME_ERROR and dedupe_key is not None:
+    if deduped:
         _last_error_notify[dedupe_key] = today
         _save_dedupe(_last_error_notify)
     return True

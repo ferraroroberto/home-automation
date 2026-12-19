@@ -274,10 +274,9 @@ async def _sync_arm_block_diagnostic(
         )
     # Held back until the block has persisted for `arm_block_notify_after_s`
     # because two people walking in 32 s apart briefly look exactly like a
-    # stuck presence, and used to page for it. `record_alarm_action` never
-    # pushes a `blocked` outcome to Telegram (expected, frequent noise)
-    # but always logs it, so this still records the episode every
-    # `_ARM_BLOCK_RETRY_COOLDOWN_S` for as long as it persists.
+    # stuck presence. Past the dwell the owner must hear about it once, or
+    # they leave home with the alarm off; the keyed `blocked` outcome is what
+    # `record_alarm_action` delivers.
     if not observed.notify:
         return
     # Stamp the attempt before sending, regardless of outcome, so a declined
@@ -291,8 +290,23 @@ async def _sync_arm_block_diagnostic(
         error=f"{', '.join(block.blocking_person_ids)} still reported home since {block.since.isoformat()}",
         dedupe_key=f"presence:blocked:{block.key}",
     )
+    _log_block_alert("still-home", block.key, sent)
     if sent:
         mark_arm_block_notified(block.key)
+
+
+def _log_block_alert(kind: str, key: str, sent: bool) -> None:
+    """One line per alert attempt, so a missing phone alert is diagnosable."""
+
+    if sent:
+        logger.info("ℹ️ Arm-block alert sent (%s): %s", kind, key)
+    else:
+        logger.info(
+            "ℹ️ Arm-block alert not delivered (%s): %s — error toggle off, no "
+            "notifier, same-day duplicate or send failure; retrying after cooldown",
+            kind,
+            key,
+        )
 
 
 def _unaccounted_for_reason(block) -> str:
@@ -348,13 +362,17 @@ async def _sync_staleness_block_diagnostic(
     if not observed.notify:
         return
     mark_staleness_block_attempted(block.key)
+    # The block key names only who, so the episode start keeps a second
+    # same-day episode for the same person from hitting the per-day dedupe.
+    since = (observed.first_seen or datetime.now(timezone.utc)).isoformat()
     sent = await record_alarm_action(
         source=SOURCE_PRESENCE,
         action="arm",
         outcome=OUTCOME_BLOCKED,
-        error=_unaccounted_for_reason(block),
-        dedupe_key=f"presence:stale_blocked:{block.key}",
+        error=f"{_unaccounted_for_reason(block)} (since {since})",
+        dedupe_key=f"presence:stale_blocked:{block.key}:{since}",
     )
+    _log_block_alert("stale", block.key, sent)
     if sent:
         mark_staleness_block_notified(block.key)
 
