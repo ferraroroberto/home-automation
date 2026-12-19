@@ -22,6 +22,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app.webapp.actions_registry import ACTIONS, ARG_SCHEMAS, DESCRIPTIONS
 from src import telemetry
+from src.devices.ac_targets import AcTargetError
 from src.devices.blind_targets import BlindTargetError
 from src.devices.tuya_client import (
     TuyaCommandError,
@@ -70,7 +71,7 @@ async def _args_from_request(request: Request) -> Dict[str, Any]:
 
 
 def _http_error(exc: Exception) -> HTTPException:
-    if isinstance(exc, BlindTargetError):
+    if isinstance(exc, (AcTargetError, BlindTargetError)):
         return HTTPException(status_code=422, detail=str(exc))
     if isinstance(exc, (RiscoConfigError, TuyaConfigError, QuickActionConfigError)):
         return HTTPException(status_code=503, detail=str(exc))
@@ -143,7 +144,7 @@ async def get_capabilities() -> Dict[str, Any]:
                 "description": DESCRIPTIONS.get(action_id, ""),
                 "method": "POST",
                 "path": f"/api/actions/{action_id}",
-                "args": ARG_SCHEMAS[action_id]() if action_id in ARG_SCHEMAS else _NO_ARGS_SCHEMA,
+                "args": await ARG_SCHEMAS[action_id]() if action_id in ARG_SCHEMAS else _NO_ARGS_SCHEMA,
             }
             for action_id in ACTIONS
         ],

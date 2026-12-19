@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.webapp.actions_registry import ACTIONS, DESCRIPTIONS
 from src.devices.blind_automation import BlindOutcome
+from src.devices.melcloud_client import DeviceInfo
 from src.quick_action_config import QuickActionsConfig
 from src.security.risco_client import RiscoCommandError, SecurityState
 
@@ -154,6 +155,222 @@ def test_ac_action_calls_set_hvac_mode(
     assert calls == [
         ("climate", "set_hvac_mode", _TEST_AC_CLIMATE_ENTITY, {"hvac_mode": expected_mode})
     ]
+
+
+def _ac_unit(unit_id: str, name: str, **fields: Any) -> DeviceInfo:
+    base: Dict[str, Any] = dict(
+        unit_id=unit_id, name=name, building="Fixture", power=False, operation_mode="Cool",
+        room_temperature=24.0, set_temperature=24.0, fan_speed="Auto",
+        operation_modes=["Heat", "Cool"], temp_step=0.5,
+        temp_ranges={"Heat": (10.0, 31.0), "Cool": (16.0, 31.0)},
+    )
+    return DeviceInfo(**{**base, **fields})
+
+
+_AC_UNITS = [_ac_unit("test-unit-office", "Test Office"), _ac_unit("test-unit-bed", "Test Bedroom")]
+
+
+_OFFLINE_AC: set[str] = set()
+
+
+# Autouse so no test of this file (the manifest reads included) reaches MELCloud.
+@pytest.fixture(autouse=True)
+def ac_units(monkeypatch: pytest.MonkeyPatch) -> List[Dict[str, Any]]:
+    """Two test units; the recorded ``set_device_state`` writes. Nothing reaches MELCloud."""
+    import app.webapp.actions_registry as registry
+
+    writes: List[Dict[str, Any]] = []
+
+    async def fake_fetch_devices() -> List[DeviceInfo]:
+        return list(_AC_UNITS)
+
+    async def fake_set_device_state(unit_id: str, **kwargs: Any) -> DeviceInfo:
+        writes.append({"unit_id": unit_id, **kwargs})
+        if unit_id in _OFFLINE_AC:
+            raise RuntimeError("unit offline")
+        return next(u for u in _AC_UNITS if u.unit_id == unit_id)
+
+    _OFFLINE_AC.clear()
+    monkeypatch.setattr(registry, "fetch_devices", fake_fetch_devices)
+    monkeypatch.setattr(registry, "set_device_state", fake_set_device_state)
+    monkeypatch.setattr(registry, "load_display_names", lambda: {})
+    return writes
+
+
+def test_ac_one_room_on_switches_only_that_unit(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    resp = client.post("/api/actions/ac", json={"target": "test office", "power": "on"})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert (body["ok"], body["changed"], body["failed"], body["units"]) == (True, 1, 0, ["Test Office"])
+    assert ac_units == [
+        {"unit_id": "test-unit-office", "power": True, "operation_mode": None, "set_temperature": None}
+    ]
+
+
+def test_ac_one_room_off_switches_only_that_unit(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    resp = client.post("/api/actions/ac", json={"target": "Test Bedroom", "power": "off"})
+
+    assert resp.status_code == 200
+    assert [w["unit_id"] for w in ac_units] == ["test-unit-bed"]
+    assert ac_units[0]["power"] is False
+
+
+def test_ac_sets_temperature_and_mode_on_one_unit(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    resp = client.post(
+        "/api/actions/ac", json={"target": "Test Office", "power": "on", "mode": "heat", "temperature": 21.5}
+    )
+
+    assert resp.status_code == 200
+    assert ac_units == [
+        {"unit_id": "test-unit-office", "power": True, "operation_mode": "Heat", "set_temperature": 21.5}
+    ]
+
+
+def test_ac_all_writes_every_unit(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    resp = client.post("/api/actions/ac", json={"target": "all", "power": "off"})
+
+    assert resp.status_code == 200
+    assert resp.json()["changed"] == 2
+    assert sorted(w["unit_id"] for w in ac_units) == ["test-unit-bed", "test-unit-office"]
+
+
+def test_ac_display_name_override_names_the_room(
+    client: TestClient, ac_units: List[Dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.webapp.actions_registry as registry
+
+    monkeypatch.setattr(registry, "load_display_names", lambda: {"test-unit-bed": "Guest Room"})
+
+    resp = client.post("/api/actions/ac", json={"target": "guest room", "power": "on"})
+
+    assert resp.status_code == 200
+    assert [w["unit_id"] for w in ac_units] == ["test-unit-bed"]
+
+
+def test_ac_unknown_room_lists_the_valid_ones_and_moves_nothing(
+    client: TestClient, ac_units: List[Dict[str, Any]]
+) -> None:
+    resp = client.post("/api/actions/ac", json={"target": "garage", "power": "on"})
+
+    assert resp.status_code == 422
+    detail = resp.json()["detail"]
+    for valid in ("all", "Test Office", "Test Bedroom"):
+        assert valid in detail
+    assert ac_units == []
+
+
+@pytest.mark.parametrize(
+    "extra,expected",
+    [
+        ({"temperature": 40}, "16 to 31"),
+        ({"temperature": 12}, "16 to 31"),
+        ({"mode": "Dry"}, "Heat, Cool"),
+        ({"mode": "Heat", "temperature": 5}, "10 to 31"),
+    ],
+)
+def test_ac_unsupported_settings_are_refused_with_the_valid_choices(
+    client: TestClient, ac_units: List[Dict[str, Any]], extra: Dict[str, Any], expected: str
+) -> None:
+    resp = client.post("/api/actions/ac", json={"target": "Test Office", **extra})
+
+    assert resp.status_code == 422
+    assert expected in resp.json()["detail"]
+    assert ac_units == []
+
+
+def test_ac_one_unit_that_cannot_take_the_setting_stops_the_whole_group(
+    client: TestClient, ac_units: List[Dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.webapp.actions_registry as registry
+
+    async def fetch() -> List[DeviceInfo]:
+        return [_AC_UNITS[0], _ac_unit("test-unit-bed", "Test Bedroom", operation_modes=["Cool"])]
+
+    monkeypatch.setattr(registry, "fetch_devices", fetch)
+
+    resp = client.post("/api/actions/ac", json={"target": "all", "mode": "Heat"})
+
+    assert resp.status_code == 422
+    assert "Test Bedroom" in resp.json()["detail"]
+    assert ac_units == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"power": "on"},
+        {"target": "  ", "power": "on"},
+        {"target": "Test Office"},
+        {"target": "Test Office", "power": "maybe"},
+        {"target": "Test Office", "power": True},
+        {"target": "Test Office", "temperature": "warm"},
+        {"target": "Test Office", "temperature": True},
+        {"target": "Test Office", "power": "on", "fan": "high"},
+    ],
+)
+def test_ac_malformed_arguments_are_refused_and_move_nothing(
+    client: TestClient, ac_units: List[Dict[str, Any]], body: Dict[str, Any]
+) -> None:
+    resp = client.post("/api/actions/ac", json=body)
+
+    assert resp.status_code == 422
+    assert ac_units == []
+
+
+def test_ac_reports_an_offline_unit_without_failing_the_rest(
+    client: TestClient, ac_units: List[Dict[str, Any]]
+) -> None:
+    _OFFLINE_AC.add("test-unit-bed")
+
+    resp = client.post("/api/actions/ac", json={"target": "all", "power": "on"})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert (body["changed"], body["failed"], body["units"]) == (1, 1, ["Test Office"])
+
+
+def test_ac_is_an_error_when_every_unit_fails(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    _OFFLINE_AC.update({"test-unit-office", "test-unit-bed"})
+
+    resp = client.post("/api/actions/ac", json={"target": "all", "power": "on"})
+
+    assert resp.status_code == 502
+
+
+def test_manifest_declares_the_ac_parameters(client: TestClient, ac_units: List[Dict[str, Any]]) -> None:
+    caps = {c["id"]: c for c in client.get("/api/capabilities").json()["capabilities"]}
+
+    cap = caps["ac"]
+    assert (cap["kind"], cap["method"], cap["path"]) == ("write", "POST", "/api/actions/ac")
+    assert cap["args"]["required"] == ["target"]
+    assert cap["args"]["additionalProperties"] is False
+    props = cap["args"]["properties"]
+    assert set(props) == {"target", "power", "mode", "temperature"}
+    assert props["power"]["enum"] == ["on", "off"]
+    assert props["temperature"]["type"] == "number"
+    for valid in ("all", "Test Office", "Test Bedroom"):
+        assert valid in props["target"]["description"]
+    assert "Cool, Heat" in props["mode"]["description"]
+    assert "Cool 16 to 31" in props["temperature"]["description"]
+    # The one-unit actions keep working beside it.
+    assert {"ac_on", "ac_off"} <= set(caps)
+
+
+def test_manifest_still_publishes_when_the_units_cannot_be_read(
+    client: TestClient, ac_units: List[Dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.webapp.actions_registry as registry
+
+    async def broken() -> List[DeviceInfo]:
+        raise OSError("MELCloud unreachable")
+
+    monkeypatch.setattr(registry, "fetch_devices", broken)
+
+    caps = {c["id"]: c for c in client.get("/api/capabilities").json()["capabilities"]}
+
+    assert caps["ac"]["args"]["required"] == ["target"]
+    assert "Valid targets" not in caps["ac"]["args"]["properties"]["target"]["description"]
 
 
 def _patch_blinds(monkeypatch: pytest.MonkeyPatch, ok_by_id: Dict[str, bool]) -> List[Any]:

@@ -16,14 +16,24 @@ activity log as tapping the Security tab — not just the same panel state.
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from typing import Any, Awaitable, Callable, Dict, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 import aiohttp
 
 from app.webapp import read_snapshot
 from app.webapp.alarm_notify import perform_manual_alarm_action
 from app.webapp.blind_schedules import settle_manual_move
+from src.devices.ac_targets import (
+    TARGET_ALL,
+    AcTargetError,
+    parse_power,
+    plan_ac_changes,
+    resolve_ac_target,
+    unit_names,
+    valid_targets as valid_ac_targets,
+)
 from src.devices.blind_automation import move_blinds
 from src.devices.blind_targets import (
     TARGET_KITCHEN,
@@ -32,6 +42,8 @@ from src.devices.blind_targets import (
     resolve_blind_target,
     valid_targets,
 )
+from src.devices.display_names import load_display_names
+from src.devices.melcloud_client import DeviceInfo, fetch_devices, set_device_state
 from src.devices.tuya_client import set_switch
 from src.pools import ON_DEMAND, run_in
 from src.quick_action_config import (
@@ -67,6 +79,10 @@ _AC_OFF_MODE = "off"
 
 class BlindMoveError(RuntimeError):
     """Every blind of a group action failed its first attempt."""
+
+
+class AcWriteError(RuntimeError):
+    """Every unit of an air-conditioning action refused its write."""
 
 
 # ``(actor, session, args)``: ``args`` is the request's JSON object body, ``{}`` when it sent none.
@@ -121,6 +137,123 @@ def _make_ac_handler(hvac_mode: str) -> Handler:
     return _handler
 
 
+_AC_ARGUMENTS = ("target", "power", "mode", "temperature")
+
+
+def _ac_arguments(args: Dict[str, Any]) -> Dict[str, Any]:
+    """The ``ac`` arguments, checked for shape; any argument it does not declare is refused."""
+    extra = sorted(set(args) - set(_AC_ARGUMENTS))
+    if extra:
+        raise AcTargetError(
+            f"unexpected argument(s): {', '.join(extra)}; accepted: {', '.join(_AC_ARGUMENTS)}"
+        )
+    mode = args.get("mode")
+    if mode is not None and not (isinstance(mode, str) and mode.strip()):
+        raise AcTargetError("'mode' must be a mode name")
+    temperature = args.get("temperature")
+    if temperature is not None and (isinstance(temperature, bool) or not isinstance(temperature, (int, float))):
+        raise AcTargetError("'temperature' must be a number of degrees Celsius")
+    return {**args, "power": parse_power(args.get("power"))}
+
+
+async def _ac(
+    _actor: str, _session: Optional[aiohttp.ClientSession], args: Dict[str, Any]
+) -> Dict[str, Any]:
+    settings = _ac_arguments(args)
+    devices = await read_snapshot.read_fresh("units", fetch_devices)
+    names = unit_names(devices, load_display_names())
+    target = settings.get("target")
+    if not isinstance(target, str) or not target.strip():
+        valid = valid_ac_targets(names)
+        raise AcTargetError(f"'target' is required; valid targets: {', '.join(valid)}", valid)
+    unit_ids = resolve_ac_target(target, names)
+    if not unit_ids:
+        raise AcTargetError("no air-conditioning unit is set up")
+    changes = plan_ac_changes(
+        devices, names, unit_ids, settings["power"], settings.get("mode"), settings.get("temperature")
+    )
+    try:
+        results = await asyncio.gather(
+            *(
+                set_device_state(
+                    c.unit_id,
+                    power=c.power,
+                    operation_mode=c.operation_mode,
+                    set_temperature=c.set_temperature,
+                )
+                for c in changes
+            ),
+            return_exceptions=True,
+        )
+    finally:
+        read_snapshot.invalidate("units")  # the next read shows what each unit took
+    errors = [r for r in results if isinstance(r, BaseException)]
+    for error in errors:
+        logger.warning("⚠️ ac action: a unit did not take the change: %s", error)
+    if errors and len(errors) == len(changes):
+        raise AcWriteError(f"{len(errors)} of {len(changes)} unit(s) did not answer: {errors[0]}")
+    return {
+        "target": target,
+        "units": [c.name for c, r in zip(changes, results) if not isinstance(r, BaseException)],
+        "changed": len(changes) - len(errors),
+        "failed": len(errors),
+    }
+
+
+def _ac_settings_hint(devices: List[DeviceInfo]) -> Dict[str, str]:
+    """What the units accept, as the descriptions the manifest gives the voice assistant."""
+    modes = sorted({m for d in devices for m in d.operation_modes})
+    ranges: Dict[str, Any] = {}
+    for d in devices:
+        for mode, (lo, hi) in d.temp_ranges.items():
+            old_lo, old_hi = ranges.get(mode, (lo, hi))
+            ranges[mode] = (min(lo, old_lo), max(hi, old_hi))
+    hint = {"mode": "", "temperature": ""}
+    if modes:
+        hint["mode"] = f" Valid modes: {', '.join(modes)}."
+    if ranges:
+        listed = "; ".join(f"{mode} {lo:g} to {hi:g}" for mode, (lo, hi) in sorted(ranges.items()))
+        hint["temperature"] = f" Range by mode: {listed}."
+    return hint
+
+
+async def _ac_args_schema() -> Dict[str, Any]:
+    """The ``ac`` arguments, listing the valid rooms, modes and ranges when they can be read."""
+    try:
+        devices = await read_snapshot.read_fresh("units", fetch_devices)
+        targets = valid_ac_targets(unit_names(devices, load_display_names()))
+        hints = _ac_settings_hint(devices)
+    except Exception:  # noqa: BLE001 — the manifest still publishes without the unit names
+        logger.warning("⚠️ ac manifest: could not read the units", exc_info=True)
+        targets, hints = [], {"mode": "", "temperature": ""}
+    listed = f" Valid targets: {', '.join(targets)}." if targets else ""
+    return {
+        "type": "object",
+        "properties": {
+            "target": {
+                "type": "string",
+                "description": f"'{TARGET_ALL}' for every unit, or the room name of one unit." + listed,
+            },
+            "power": {
+                "type": "string",
+                "enum": ["on", "off"],
+                "description": "Turn the unit on or off. Leave out to keep it as it is.",
+            },
+            "mode": {
+                "type": "string",
+                "description": "Operation mode to set. Leave out to keep the current one." + hints["mode"],
+            },
+            "temperature": {
+                "type": "number",
+                "description": "Target temperature in degrees Celsius, within the unit's range for the mode."
+                + hints["temperature"],
+            },
+        },
+        "required": ["target"],
+        "additionalProperties": False,
+    }
+
+
 def _blinds_target(args: Dict[str, Any]) -> str:
     """The ``target`` argument of the blinds action; any other argument is refused."""
     extra = sorted(set(args) - {"target"})
@@ -133,7 +266,7 @@ def _blinds_target(args: Dict[str, Any]) -> str:
     return target
 
 
-def _blinds_args_schema() -> Dict[str, Any]:
+async def _blinds_args_schema() -> Dict[str, Any]:
     """The ``blinds`` arguments, listing the valid targets when they can be read."""
     try:
         targets = valid_targets(blind_names(), _quick_actions_config.kitchen_blind_device_ids)
@@ -183,6 +316,7 @@ ACTIONS: Dict[str, Handler] = {
     "plug_off": _make_plug_handler(False),
     "ac_on": _make_ac_handler(_AC_ON_MODE),
     "ac_off": _make_ac_handler(_AC_OFF_MODE),
+    "ac": _ac,
     "blinds": _blinds,
     **{f"alarm_{action}": _make_alarm_handler(action) for action in _ALARM_ACTIONS},
 }
@@ -201,6 +335,7 @@ DESCRIPTIONS: Dict[str, str] = {
     "plug_off": "Turn the quick-action smart plug off.",
     "ac_on": "Turn the quick-action air conditioner on, in cooling mode.",
     "ac_off": "Turn the quick-action air conditioner off.",
+    "ac": "Control one room's air conditioner, or all of them: on or off, with an optional mode and temperature. Needs a target.",
     "blinds": "Raise the blinds: all of them, the kitchen ones, or one blind by name. Needs a target.",
     **{f"alarm_{action}": _ALARM_DESCRIPTIONS.get(action, "") for action in _ALARM_ACTIONS},
 }
@@ -208,7 +343,10 @@ DESCRIPTIONS: Dict[str, str] = {
 
 # An action that takes arguments publishes its JSON Schema here, built on each
 # manifest read so it can name what is valid now; every other action takes none.
-ARG_SCHEMAS: Dict[str, Callable[[], Dict[str, Any]]] = {"blinds": _blinds_args_schema}
+ARG_SCHEMAS: Dict[str, Callable[[], Awaitable[Dict[str, Any]]]] = {
+    "ac": _ac_args_schema,
+    "blinds": _blinds_args_schema,
+}
 
 
 def warn_unconfigured_quick_actions() -> None:
