@@ -652,4 +652,4 @@ tools    = ["ruff", "semgrep", "pip-audit"]
 # actions as home_list_actions / home_run_action.
 [capabilities]
 domain  = "home"
-summary = "Home devices: the quick-action smart plug, the air conditioning and the alarm."
+summary = "Home devices: the quick-action smart plug, the air conditioning, the blinds and the alarm."

@@ -177,62 +177,176 @@ def _patch_blinds(monkeypatch: pytest.MonkeyPatch, ok_by_id: Dict[str, bool]) ->
     return calls
 
 
-def test_kitchen_blinds_up_opens_only_the_configured_blinds(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    calls = _patch_blinds(monkeypatch, {})
+_BLIND_NAMES = {
+    "test-kitchen-blind-a": "Test Kitchen Left",
+    "test-kitchen-blind-b": "Test Kitchen Right",
+    "test-hall-blind": "Test Hall",
+}
 
-    resp = client.post("/api/actions/kitchen_blinds_up")
+
+def _patch_blind_names(monkeypatch: pytest.MonkeyPatch, names: Dict[str, str]) -> None:
+    import app.webapp.actions_registry as registry
+
+    monkeypatch.setattr(registry, "blind_names", lambda: dict(names))
+
+
+@pytest.fixture
+def blinds(monkeypatch: pytest.MonkeyPatch) -> List[Any]:
+    """The three test blinds, all answering; the recorded ``move_blinds`` calls."""
+    _patch_blind_names(monkeypatch, _BLIND_NAMES)
+    return _patch_blinds(monkeypatch, {})
+
+
+def _opened(calls: List[Any]) -> List[str]:
+    """The device ids the one recorded ``open`` move went to, in order."""
+    moves = [c for c in calls if c[0] == "open"]
+    assert len(moves) == 1
+    return moves[0][1]
+
+
+def test_blinds_all_opens_every_blind(client: TestClient, blinds: List[Any]) -> None:
+    resp = client.post("/api/actions/blinds", json={"target": "all"})
 
     assert resp.status_code == 200
     assert resp.json() == {
-        "action_id": "kitchen_blinds_up", "ok": True, "action": "open", "moved": 2, "failed": 0,
+        "action_id": "blinds", "ok": True, "action": "open", "target": "all", "moved": 3, "failed": 0,
     }
-    assert calls == [("open", list(_TEST_KITCHEN_BLINDS)), ("settle", "open", list(_TEST_KITCHEN_BLINDS))]
+    assert _opened(blinds) == list(_BLIND_NAMES)
+    assert ("settle", "open", list(_BLIND_NAMES)) in blinds
 
 
-def test_kitchen_blinds_up_reports_an_offline_blind_without_failing_the_rest(
+def test_blinds_kitchen_opens_only_the_configured_group(client: TestClient, blinds: List[Any]) -> None:
+    resp = client.post("/api/actions/blinds", json={"target": "kitchen"})
+
+    assert resp.status_code == 200
+    assert (resp.json()["moved"], resp.json()["failed"]) == (2, 0)
+    assert _opened(blinds) == list(_TEST_KITCHEN_BLINDS)
+
+
+def test_blinds_one_named_blind_opens_exactly_that_one(client: TestClient, blinds: List[Any]) -> None:
+    resp = client.post("/api/actions/blinds", json={"target": "  test HALL "})
+
+    assert resp.status_code == 200
+    assert resp.json()["moved"] == 1
+    assert _opened(blinds) == ["test-hall-blind"]
+
+
+def test_blinds_unknown_name_lists_the_valid_targets_and_moves_nothing(
+    client: TestClient, blinds: List[Any]
+) -> None:
+    resp = client.post("/api/actions/blinds", json={"target": "garage"})
+
+    assert resp.status_code == 422
+    detail = resp.json()["detail"]
+    assert "garage" in detail
+    for valid in ("all", "kitchen", *_BLIND_NAMES.values()):
+        assert valid in detail
+    assert blinds == []
+
+
+def test_blinds_a_name_shared_by_two_blinds_is_refused_not_guessed(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _patch_blind_names(monkeypatch, {"test-a": "Twin", "test-b": "twin"})
+    calls = _patch_blinds(monkeypatch, {})
+
+    resp = client.post("/api/actions/blinds", json={"target": "Twin"})
+
+    assert resp.status_code == 422
+    assert "more than one blind" in resp.json()["detail"]
+    assert calls == []
+
+
+@pytest.mark.parametrize("body", [None, {}, {"target": ""}, {"target": 3}, {"target": "all", "extra": 1}])
+def test_blinds_without_a_valid_target_argument_moves_nothing(
+    client: TestClient, blinds: List[Any], body: Any
+) -> None:
+    resp = client.post("/api/actions/blinds", json=body) if body is not None else client.post("/api/actions/blinds")
+
+    assert resp.status_code == 422
+    assert blinds == []
+
+
+def test_blinds_body_that_is_not_a_json_object_is_refused(client: TestClient, blinds: List[Any]) -> None:
+    resp = client.post("/api/actions/blinds", content=b"[1]", headers={"content-type": "application/json"})
+
+    assert resp.status_code == 422
+    assert blinds == []
+
+
+def test_blinds_reports_an_offline_blind_without_failing_the_rest(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _patch_blind_names(monkeypatch, _BLIND_NAMES)
     _patch_blinds(monkeypatch, {_TEST_KITCHEN_BLINDS[0]: False})
 
-    resp = client.post("/api/actions/kitchen_blinds_up")
+    resp = client.post("/api/actions/blinds", json={"target": "kitchen"})
 
     assert resp.status_code == 200
     assert (resp.json()["moved"], resp.json()["failed"]) == (1, 1)
 
 
-def test_kitchen_blinds_up_is_an_error_when_every_blind_fails(
+def test_blinds_is_an_error_when_every_blind_fails(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _patch_blinds(monkeypatch, {d: False for d in _TEST_KITCHEN_BLINDS})
+    _patch_blind_names(monkeypatch, _BLIND_NAMES)
+    _patch_blinds(monkeypatch, {d: False for d in _BLIND_NAMES})
 
-    resp = client.post("/api/actions/kitchen_blinds_up")
+    resp = client.post("/api/actions/blinds", json={"target": "all"})
 
     assert resp.status_code == 502
     assert "did not answer" in resp.json()["detail"]
 
 
-def test_kitchen_blinds_up_without_config_names_the_missing_key(
+def test_blinds_kitchen_without_config_names_the_missing_key(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import app.webapp.actions_registry as registry
 
+    _patch_blind_names(monkeypatch, _BLIND_NAMES)
     calls = _patch_blinds(monkeypatch, {})
     monkeypatch.setattr(registry, "_quick_actions_config", QuickActionsConfig())
 
-    resp = client.post("/api/actions/kitchen_blinds_up")
+    resp = client.post("/api/actions/blinds", json={"target": "kitchen"})
 
     assert resp.status_code == 503
     assert "kitchen_blind_device_ids" in resp.json()["detail"]
     assert calls == []
 
 
-def test_manifest_publishes_kitchen_blinds_up_as_a_write(client: TestClient) -> None:
+def test_manifest_declares_the_blinds_target_parameter(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _patch_blind_names(monkeypatch, _BLIND_NAMES)
+
     caps = {c["id"]: c for c in client.get("/api/capabilities").json()["capabilities"]}
 
-    cap = caps["kitchen_blinds_up"]
-    assert (cap["kind"], cap["method"], cap["description"]) == ("write", "POST", "Raise the kitchen blinds.")
+    cap = caps["blinds"]
+    assert (cap["kind"], cap["method"], cap["path"]) == ("write", "POST", "/api/actions/blinds")
+    assert "kitchen_blinds_up" not in caps
+    assert cap["args"]["required"] == ["target"]
+    assert cap["args"]["additionalProperties"] is False
+    target = cap["args"]["properties"]["target"]
+    assert target["type"] == "string"
+    for valid in ("all", "kitchen", *_BLIND_NAMES.values()):
+        assert valid in target["description"]
+    # Every other action still takes no arguments.
+    assert caps["plug_on"]["args"]["properties"] == {}
+
+
+def test_manifest_still_publishes_when_the_blind_names_cannot_be_read(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.webapp.actions_registry as registry
+
+    def broken() -> Dict[str, str]:
+        raise OSError("devices.json unreadable")
+
+    monkeypatch.setattr(registry, "blind_names", broken)
+
+    caps = {c["id"]: c for c in client.get("/api/capabilities").json()["capabilities"]}
+
+    assert caps["blinds"]["args"]["required"] == ["target"]
 
 
 def test_action_events_are_tagged_distinctly_from_webapp_ui_calls(
