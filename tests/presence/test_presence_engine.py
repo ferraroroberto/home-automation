@@ -52,15 +52,26 @@ def test_first_fresh_arrival_disarms_when_armed(monkeypatch, tmp_path):
     assert decision.action == "disarm"
 
 
-def test_stale_state_does_not_disarm(monkeypatch, tmp_path):
+def test_stale_chip_age_never_gates_a_disarm(monkeypatch, tmp_path):
+    """`stale_after_s` only drives the "Stale" chip: a Shortcut arrival past it
+    still disarms, and only the arrival-age bound refuses an old one."""
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
-    cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, auto_disarm_enabled=True, stale_after_s=60)
-    assert P.evaluate_alarm_decision(
-        [_person("roberto", "home", t0)],
+    cfg = P.PresenceAutomationConfig(
+        auto_arm_enabled=True, auto_disarm_enabled=True, stale_after_s=60, disarm_max_age_s=900,
+    )
+    decision = P.evaluate_alarm_decision(
+        [_person("p2", "home", t0)],
         security_mode="armed",
         config=cfg,
         at=t0 + timedelta(minutes=2),
+    )
+    assert decision is not None and decision.kind == "disarm"
+    assert P.evaluate_alarm_decision(
+        [_person("p2", "home", t0)],
+        security_mode="armed",
+        config=cfg,
+        at=t0 + timedelta(minutes=20),
     ) is None
 
 
@@ -360,7 +371,6 @@ def test_arm_block_fires_when_one_person_still_home(monkeypatch, tmp_path):
         [_person("ana", "home", t0), _person("roberto", "away", t0 + timedelta(hours=14))],
         security_mode="disarmed",
         config=cfg,
-        at=t0 + timedelta(hours=14, minutes=6),
     )
     assert block is not None
     assert block.blocking_person_ids == ("ana",)
@@ -375,7 +385,6 @@ def test_arm_block_does_not_fire_when_everyone_home(monkeypatch, tmp_path):
         [_person("ana", "home", t0), _person("roberto", "home", t0)],
         security_mode="disarmed",
         config=cfg,
-        at=t0,
     ) is None
 
 
@@ -388,7 +397,6 @@ def test_arm_block_does_not_fire_when_everyone_away(monkeypatch, tmp_path):
         [_person("ana", "away", t0), _person("roberto", "away", t0)],
         security_mode="disarmed",
         config=cfg,
-        at=t0,
     ) is None
 
 
@@ -400,7 +408,6 @@ def test_arm_block_does_not_fire_when_auto_arm_disabled(monkeypatch, tmp_path):
         [_person("ana", "home", t0), _person("roberto", "away", t0)],
         security_mode="disarmed",
         config=cfg,
-        at=t0,
     ) is None
 
 
@@ -412,21 +419,20 @@ def test_arm_block_does_not_fire_when_not_disarmed(monkeypatch, tmp_path):
         [_person("ana", "home", t0), _person("roberto", "away", t0)],
         security_mode="armed",
         config=cfg,
-        at=t0,
     ) is None
 
 
-def test_arm_block_does_not_fire_when_blocker_is_stale(monkeypatch, tmp_path):
-    # Staleness is already its own (existing) silent case - don't double-report.
+def test_arm_block_names_a_blocker_past_the_stale_age(monkeypatch, tmp_path):
+    # An old Shortcut "home" report is still home: the Settings note names her.
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, stale_after_s=60)
-    assert P.evaluate_arm_block(
+    block = P.evaluate_arm_block(
         [_person("ana", "home", t0), _person("roberto", "away", t0)],
         security_mode="disarmed",
         config=cfg,
-        at=t0 + timedelta(minutes=5),
-    ) is None
+    )
+    assert block is not None and block.blocking_person_ids == ("ana",)
 
 
 def test_set_arm_block_persists_and_reports_new_episode(monkeypatch, tmp_path):
@@ -434,24 +440,18 @@ def test_set_arm_block_persists_and_reports_new_episode(monkeypatch, tmp_path):
     since = datetime(2026, 7, 25, 20, 21, tzinfo=timezone.utc)
     block = P.PresenceBlock(key="block:ana:" + since.isoformat(), blocking_person_ids=("ana",), since=since)
 
-    # dwell_s defaults to 0, i.e. notify is due on first observation (pre-#599 shape).
     seen = datetime(2026, 7, 25, 21, 0, tzinfo=timezone.utc)
-    assert B.set_arm_block(block, at=seen) == B.ArmBlockObservation(
-        changed=True, notify=True, first_seen=seen
-    )
+    first = B.set_arm_block(block, at=seen)
+    assert first.changed is True and first.first_seen == seen
     assert B.load_arm_block() == {
         "blocked": True,
         "person_ids": ["ana"],
         "since": since.isoformat(),
     }
-    # A confirmed send is what latches "already notified" (#601) - set_arm_block
-    # itself never marks it just because a send was due.
-    B.mark_arm_block_notified(block.key)
-    # Same episode again - not a new observation, and already notified.
+    # Same episode again - not a new observation.
     # The episode keeps the time it was first seen, not the time of this read.
-    assert B.set_arm_block(block, at=seen + timedelta(minutes=5)) == B.ArmBlockObservation(
-        changed=False, notify=False, first_seen=seen
-    )
+    again = B.set_arm_block(block, at=seen + timedelta(minutes=5))
+    assert again.changed is False and again.first_seen == seen
     # Clearing is itself a new observation, but never a notification.
     assert B.set_arm_block(None) == B.ArmBlockObservation(changed=True, notify=False)
     assert B.load_arm_block() == {"blocked": False, "person_ids": [], "since": None}

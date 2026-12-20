@@ -1,9 +1,9 @@
-"""End-to-end tests for the persisted arm-block alerts.
+"""End-to-end tests for the persisted presence block alerts.
 
-A presence block that keeps auto-arm Full from firing past
-``arm_block_notify_after_s`` must reach the owner's phone exactly once per
-episode, while a block that clears inside the dwell, and a plain unkeyed
-``blocked`` row, stay silent. These drive the real episode store
+A roster member with no presence record past ``arm_block_notify_after_s``
+must reach the owner's phone exactly once per episode, while a block that
+clears inside the dwell, a plain unkeyed ``blocked`` row and the still-home
+block stay silent. These drive the real episode store
 (:mod:`src.presence.presence_blocks`) and the real
 :func:`app.webapp.alarm_notify.record_alarm_action`; only the notifier, the
 prefs and the clock are faked, so nothing reaches Telegram or the panel.
@@ -24,7 +24,7 @@ import app.webapp.alarm_notify as AN
 import app.webapp.presence_automation as PA
 import src.presence.presence_blocks as PB
 from src import activity_log
-from src.presence.presence_engine import PresenceBlock, StalePresenceBlock
+from src.presence.presence_engine import MissingPresenceBlock, PresenceBlock
 from src.security.alarm_notify_prefs import AlarmNotifyPrefs
 
 _T0 = datetime(2026, 12, 19, 9, 0, tzinfo=timezone.utc)
@@ -83,62 +83,60 @@ def _dedupe(tmp_path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-_CONFLICT = StalePresenceBlock(
-    key="stale:|missing:|contradicted:ana",
-    stale_person_ids=(),
-    contradicted_person_ids=("ana",),
-)
+_MISSING = MissingPresenceBlock(key="missing:ana", missing_person_ids=("ana",))
 
 
-def _tick_stale(monkeypatch, block) -> None:
-    monkeypatch.setattr(PA, "evaluate_staleness_block", lambda people, **kw: block)
-    asyncio.run(PA._sync_staleness_block_diagnostic())
+def _tick_missing(monkeypatch, block) -> None:
+    monkeypatch.setattr(PA, "evaluate_missing_block", lambda people, **kw: block)
+    asyncio.run(PA._sync_missing_block_diagnostic())
 
 
 def _tick_still_home(monkeypatch, block) -> None:
     monkeypatch.setattr(PA, "evaluate_arm_block", lambda people, **kw: block)
-    asyncio.run(PA._sync_arm_block_diagnostic("disarmed"))
+    PA._sync_arm_block_diagnostic("disarmed")
 
 
-def test_conflict_block_past_the_dwell_notifies_once_per_episode(monkeypatch, wired) -> None:
+def test_missing_block_past_the_dwell_notifies_once_per_episode(monkeypatch, wired) -> None:
     clock, notifier, tmp_path = wired
 
-    _tick_stale(monkeypatch, _CONFLICT)
+    _tick_missing(monkeypatch, _MISSING)
     clock.advance(_DWELL_S - 60)
-    _tick_stale(monkeypatch, _CONFLICT)
+    _tick_missing(monkeypatch, _MISSING)
     assert notifier.sent == []
 
     clock.advance(120)
-    _tick_stale(monkeypatch, _CONFLICT)
+    _tick_missing(monkeypatch, _MISSING)
     for _ in range(6):
         clock.advance(600)
-        _tick_stale(monkeypatch, _CONFLICT)
+        _tick_missing(monkeypatch, _MISSING)
 
     assert len(notifier.sent) == 1
     message = notifier.sent[0]
     assert "not armed Full" in message
     assert "ana" in message
-    assert "Shortcut" in message
-    assert any(k.startswith("presence:stale_blocked:") for k in _dedupe(tmp_path))
+    assert "no presence record" in message
+    assert any(k.startswith("presence:missing_blocked:") for k in _dedupe(tmp_path))
 
 
-def test_a_second_same_day_conflict_episode_notifies_again(monkeypatch, wired) -> None:
+def test_a_second_same_day_missing_episode_notifies_again(monkeypatch, wired) -> None:
     clock, notifier, _ = wired
 
-    _tick_stale(monkeypatch, _CONFLICT)
+    _tick_missing(monkeypatch, _MISSING)
     clock.advance(_DWELL_S + 10)
-    _tick_stale(monkeypatch, _CONFLICT)
+    _tick_missing(monkeypatch, _MISSING)
     clock.advance(60)
-    _tick_stale(monkeypatch, None)
+    _tick_missing(monkeypatch, None)
     clock.advance(60)
-    _tick_stale(monkeypatch, _CONFLICT)
+    _tick_missing(monkeypatch, _MISSING)
     clock.advance(_DWELL_S + 10)
-    _tick_stale(monkeypatch, _CONFLICT)
+    _tick_missing(monkeypatch, _MISSING)
 
     assert len(notifier.sent) == 2
 
 
-def test_still_home_block_past_the_dwell_notifies_once(monkeypatch, wired) -> None:
+def test_still_home_block_never_notifies(monkeypatch, wired) -> None:
+    """Someone still home while another person left is the normal state of a
+    partly-occupied house: the Settings note shows it, nothing pages."""
     clock, notifier, tmp_path = wired
     block = PresenceBlock(
         key="block:ana:2026-12-19T08:30:00+00:00",
@@ -152,20 +150,19 @@ def test_still_home_block_past_the_dwell_notifies_once(monkeypatch, wired) -> No
     clock.advance(600)
     _tick_still_home(monkeypatch, block)
 
-    assert len(notifier.sent) == 1
-    assert "not armed Full" in notifier.sent[0]
-    assert "ana" in notifier.sent[0]
-    assert f"presence:blocked:{block.key}" in _dedupe(tmp_path)
+    assert notifier.sent == []
+    assert _dedupe(tmp_path) == {}
+    assert PB.load_arm_block()["person_ids"] == ["ana"]
 
 
 def test_block_that_clears_inside_the_dwell_sends_nothing(monkeypatch, wired) -> None:
     clock, notifier, tmp_path = wired
 
-    _tick_stale(monkeypatch, _CONFLICT)
+    _tick_missing(monkeypatch, _MISSING)
     clock.advance(_DWELL_S // 2)
-    _tick_stale(monkeypatch, None)
+    _tick_missing(monkeypatch, None)
     clock.advance(_DWELL_S)
-    _tick_stale(monkeypatch, None)
+    _tick_missing(monkeypatch, None)
 
     assert notifier.sent == []
     assert _dedupe(tmp_path) == {}

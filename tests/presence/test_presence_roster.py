@@ -192,16 +192,13 @@ def test_missing_person_is_reported_not_swallowed(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     t0 = datetime(2026, 8, 25, 3, 40, 49, tzinfo=timezone.utc)
 
-    block = P.evaluate_staleness_block(
+    block = P.evaluate_missing_block(
         [_person("ana", "away", t0)],
         config=_cfg(),
-        at=t0,
         known_person_ids=("ana", "roberto"),
     )
     assert block is not None
     assert block.missing_person_ids == ("roberto",)
-    assert block.stale_person_ids == ()
-    assert block.all_person_ids == ("roberto",)
 
 
 def test_a_wholly_wiped_state_file_is_the_loudest_case(monkeypatch, tmp_path):
@@ -209,29 +206,27 @@ def test_a_wholly_wiped_state_file_is_the_loudest_case(monkeypatch, tmp_path):
     configured" and reported nothing. It is the worst case there is."""
 
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
-    t0 = datetime(2026, 8, 25, 3, 40, 49, tzinfo=timezone.utc)
 
-    block = P.evaluate_staleness_block(
-        [], config=_cfg(), at=t0, known_person_ids=("ana", "roberto")
+    block = P.evaluate_missing_block(
+        [], config=_cfg(), known_person_ids=("ana", "roberto")
     )
     assert block is not None
     assert block.missing_person_ids == ("ana", "roberto")
 
 
-def test_stale_and_missing_are_reported_together(monkeypatch, tmp_path):
+def test_an_old_report_is_not_missing(monkeypatch, tmp_path):
+    """Only a person with no record at all is missing; an old Shortcut report
+    is just someone who stayed put."""
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     t0 = datetime(2026, 8, 25, 3, 40, 49, tzinfo=timezone.utc)
 
-    block = P.evaluate_staleness_block(
-        [_person("ana", "away", t0 - timedelta(hours=5))],
+    block = P.evaluate_missing_block(
+        [_person("p1", "away", t0 - timedelta(hours=5))],
         config=_cfg(stale_after_s=60),
-        at=t0,
-        known_person_ids=("ana", "roberto"),
+        known_person_ids=("p1", "p2"),
     )
     assert block is not None
-    assert block.stale_person_ids == ("ana",)
-    assert block.missing_person_ids == ("roberto",)
-    assert block.all_person_ids == ("ana", "roberto")
+    assert block.missing_person_ids == ("p2",)
 
 
 def test_complete_fresh_roster_reports_nothing(monkeypatch, tmp_path):
@@ -239,10 +234,9 @@ def test_complete_fresh_roster_reports_nothing(monkeypatch, tmp_path):
     t0 = datetime(2026, 8, 25, 3, 40, 49, tzinfo=timezone.utc)
 
     assert (
-        P.evaluate_staleness_block(
+        P.evaluate_missing_block(
             [_person("ana", "away", t0), _person("roberto", "home", t0)],
             config=_cfg(),
-            at=t0,
             known_person_ids=("ana", "roberto"),
         )
         is None
@@ -261,7 +255,6 @@ def test_arm_block_defers_to_the_missing_diagnostic(monkeypatch, tmp_path):
             [_person("ana", "home", t0), _person("guest", "away", t0)],
             security_mode="disarmed",
             config=_cfg(),
-            at=t0,
             known_person_ids=("ana", "guest", "roberto"),
         )
         is None

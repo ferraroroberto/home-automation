@@ -1,10 +1,11 @@
-"""Persisted notify state for the presence block diagnostics.
+"""Persisted state for the presence block diagnostics.
 
 :mod:`src.presence.presence_engine` decides *whether* automation is blocked
 (:func:`~src.presence.presence_engine.evaluate_arm_block`,
-:func:`~src.presence.presence_engine.evaluate_staleness_block`); this module
-remembers each block episode in the presence state file and decides when a
-notification about it is due.
+:func:`~src.presence.presence_engine.evaluate_missing_block`); this module
+remembers each block episode in the presence state file and, for the missing
+block, decides when a notification about it is due. The arm block is shown in
+Settings only and never notifies.
 """
 
 from __future__ import annotations
@@ -15,8 +16,8 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 
 from src.presence.presence_engine import (
+    MissingPresenceBlock,
     PresenceBlock,
-    StalePresenceBlock,
     _automation_meta,
     _iso,
     _load_state,
@@ -29,23 +30,21 @@ from src.presence.presence_engine import (
 # independent of ``dwell_s``, which only gates the *first* attempt.
 # Without this, a send that keeps declining or failing (Telegram down, no
 # notifier configured, the ``error`` toggle off) would be re-attempted on
-# every ~10s presence poll tick instead of backing off. Shared by both block
-# namespaces below.
+# every ~10s presence poll tick instead of backing off.
 _ARM_BLOCK_RETRY_COOLDOWN_S = 300
 
 
 @dataclass(frozen=True)
 class ArmBlockObservation:
-    """What one :func:`set_arm_block` / :func:`set_staleness_block` call observed.
+    """What one :func:`set_arm_block` / :func:`set_missing_block` call observed.
 
     ``changed`` is a *new episode* (newly appeared, different blocking people,
     or newly cleared) — the log-once signal. ``notify`` additionally requires
     the episode to have persisted for the configured dwell, not to have been
     confirmed notified already, and not to be cooling down from a recent
-    attempt — which is what separates "someone is arriving" from "someone's
-    presence is stuck". ``notify=True`` means a notification is
-    *due*, not that one was sent — the caller must attempt the send itself and
-    report the outcome via :func:`mark_arm_block_notified`.
+    attempt. ``notify=True`` means a notification is *due*, not that one was
+    sent — the caller must attempt the send itself and report the outcome via
+    :func:`mark_missing_block_notified`.
 
     ``first_seen`` is when this episode was first observed (``None`` once the
     block has cleared): it tells two same-key episodes apart and dates the
@@ -59,21 +58,19 @@ class ArmBlockObservation:
 
 @dataclass(frozen=True)
 class _BlockNamespace:
-    """One block-diagnostic notification state machine over its own key space.
+    """One block-diagnostic state machine over its own key space.
 
-    The arm-block ("someone fresh is still home") and stale-block ("the engine
-    can't tell what's going on with someone") diagnostics run the *same*
-    changed / notify / dwell / cooldown contract and must never share a notify
-    latch — so each persists under an independent ``<prefix>_blocked_*`` key
-    namespace. That independence is what the ``prefix`` argument buys; a verbatim
-    copy of the whole machine would buy it too, but that is exactly the kind of
-    clone that drifts the moment one side is fixed.
+    The arm-block ("someone is still home") and missing-block ("a roster
+    member has no record") diagnostics run the same changed / notify / dwell /
+    cooldown contract under independent ``<prefix>_blocked_*`` key namespaces,
+    so one episode never clears or latches the other. Only the missing block
+    acts on ``notify``.
 
     ``person_ids_attr`` is the block dataclass's ids field
     (:class:`PresenceBlock` names it ``blocking_person_ids``,
-    :class:`StalePresenceBlock` ``stale_person_ids``). ``track_since`` adds the
-    ``<prefix>_blocked_since`` key: the arm-block diagnostic surfaces the
-    blocking person's ``state_since`` in the API payload, while the stale one
+    :class:`MissingPresenceBlock` ``missing_person_ids``). ``track_since`` adds
+    the ``<prefix>_blocked_since`` key: the arm-block diagnostic surfaces the
+    blocking person's ``state_since`` in the API payload, while the missing one
     has no equivalent timestamp and must not grow a phantom key.
     """
 
@@ -180,7 +177,7 @@ class _BlockNamespace:
 _ARM_BLOCK = _BlockNamespace(
     prefix="arm", person_ids_attr="blocking_person_ids", track_since=True
 )
-_STALE_BLOCK = _BlockNamespace(prefix="stale", person_ids_attr="all_person_ids")
+_MISSING_BLOCK = _BlockNamespace(prefix="missing", person_ids_attr="missing_person_ids")
 
 
 def load_arm_block() -> Dict[str, Any]:
@@ -189,89 +186,57 @@ def load_arm_block() -> Dict[str, Any]:
     return _ARM_BLOCK.load()
 
 
-def mark_arm_block_notified(key: str) -> None:
-    """Record that the due arm-block notification for ``key`` was delivered.
+def set_arm_block(
+    block: Optional[PresenceBlock],
+    *,
+    at: Optional[datetime] = None,
+) -> ArmBlockObservation:
+    """Persist the current arm-block diagnostic for the Settings note.
+
+    ``changed`` on the result is the log-once signal; ``notify`` is ignored,
+    because "someone is still home" never pages anyone.
+    """
+
+    return _ARM_BLOCK.set(block, at=at)
+
+
+def mark_missing_block_notified(key: str) -> None:
+    """Record that the due missing-block notification for ``key`` was delivered.
 
     Call only once the caller has confirmed the send actually went through.
     Marking it eagerly would mean a failed or unconfigured notifier
     silently burned the episode's one alert for good, since ``block.key``
-    stays stable for as long as the presence itself stays stuck.
+    stays stable for as long as the record stays missing.
     """
 
-    _ARM_BLOCK.mark_notified(key)
+    _MISSING_BLOCK.mark_notified(key)
 
 
-def mark_arm_block_attempted(key: str, *, at: Optional[datetime] = None) -> None:
-    """Stamp the last arm-block notification attempt for ``key``.
+def mark_missing_block_attempted(key: str, *, at: Optional[datetime] = None) -> None:
+    """Stamp the last missing-block notification attempt for ``key``.
 
     Call on every attempt regardless of outcome — this is what backs the
-    ``_ARM_BLOCK_RETRY_COOLDOWN_S`` floor in :func:`set_arm_block`, so a
-    declining or persistently-failing send is retried at most once per
-    cooldown window instead of on every poll tick.
+    ``_ARM_BLOCK_RETRY_COOLDOWN_S`` floor, so a declining or
+    persistently-failing send is retried at most once per cooldown window
+    instead of on every poll tick.
     """
 
-    _ARM_BLOCK.mark_attempted(key, at=at)
+    _MISSING_BLOCK.mark_attempted(key, at=at)
 
 
-def set_arm_block(
-    block: Optional[PresenceBlock],
+def set_missing_block(
+    block: Optional[MissingPresenceBlock],
     *,
     dwell_s: int = 0,
     at: Optional[datetime] = None,
 ) -> ArmBlockObservation:
-    """Persist the current arm-block diagnostic and report what to do about it.
+    """Persist the current missing-block diagnostic and report whether to notify.
 
-    The dwell clock is anchored to when *this episode* was first observed, not
-    to ``block.since``. ``since`` is the blocking person's ``state_since``,
-    which can be hours old for someone legitimately at home all day — anchoring
-    to it would fire instantly the moment anyone else left, which is the very
-    false alert this dwell exists to stop. A changed key restarts the clock.
-
-    ``dwell_s=0`` notifies on first observation.
-
-    Does **not** mark the episode notified itself — ``notify=True``
-    only reports that a send is due; the caller confirms delivery via
-    :func:`mark_arm_block_notified`, and should stamp every attempt (sent or
-    not) via :func:`mark_arm_block_attempted` so a failing send backs off
-    instead of retrying every tick.
+    The dwell clock is anchored to when *this episode* was first observed; a
+    changed key restarts it. ``dwell_s=0`` notifies on first observation.
+    Does **not** mark the episode notified itself — the caller confirms
+    delivery via :func:`mark_missing_block_notified` and stamps every attempt
+    via :func:`mark_missing_block_attempted`.
     """
 
-    return _ARM_BLOCK.set(block, dwell_s=dwell_s, at=at)
-
-
-def mark_staleness_block_notified(key: str) -> None:
-    """Record that the due stale-block notification for ``key`` was delivered.
-
-    Same confirmed-delivery contract as :func:`mark_arm_block_notified`
-    — kept in an independent
-    ``stale_blocked_*`` state namespace so it can never interact with the
-    "someone fresh is home" diagnostic's own notify latch.
-    """
-
-    _STALE_BLOCK.mark_notified(key)
-
-
-def mark_staleness_block_attempted(key: str, *, at: Optional[datetime] = None) -> None:
-    """Stamp the last stale-block notification attempt for ``key``.
-
-    Backs the same ``_ARM_BLOCK_RETRY_COOLDOWN_S`` floor as the arm-block
-    path, so a declining/failing send retries at most once per cooldown
-    window instead of on every ~10s poll tick.
-    """
-
-    _STALE_BLOCK.mark_attempted(key, at=at)
-
-
-def set_staleness_block(
-    block: Optional[StalePresenceBlock],
-    *,
-    dwell_s: int = 0,
-    at: Optional[datetime] = None,
-) -> ArmBlockObservation:
-    """Persist the current stale-block diagnostic; the companion to
-    :func:`set_arm_block` for the "webhook stale, no iCloud corroboration"
-    case — same changed/notify/dwell/cooldown contract, kept in
-    its own independent ``stale_blocked_*`` state namespace.
-    """
-
-    return _STALE_BLOCK.set(block, dwell_s=dwell_s, at=at)
+    return _MISSING_BLOCK.set(block, dwell_s=dwell_s, at=at)

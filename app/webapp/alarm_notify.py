@@ -386,7 +386,7 @@ async def record_alarm_action(
         same-day dedupe hit, a missing notifier, or a delivery failure.
         Callers that mark their own "already notified" bookkeeping
         must gate that marker on this return value, not on having merely
-        reached the send attempt — see :func:`src.presence.presence_blocks.set_arm_block`.
+        reached the send attempt — see :func:`src.presence.presence_blocks.set_missing_block`.
     """
 
     append_activity(
