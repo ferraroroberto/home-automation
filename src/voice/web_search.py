@@ -115,6 +115,7 @@ async def _fetch_results(query: str) -> List[Dict[str, Any]]:
     """GET SearXNG's JSON for ``query`` in Spanish; raise :class:`SearchBackendError`."""
     try:
         async with httpx.AsyncClient(timeout=SEARXNG_TIMEOUT_S) as client:
+            # security-exempt: the SearXNG address is the owner's own instance from config, a LAN or loopback address safe_outbound would refuse; the caller's text goes only in the query string
             resp = await client.get(
                 f"{searxng_url()}/search",
                 params={"q": query, "format": "json", "language": "es"},

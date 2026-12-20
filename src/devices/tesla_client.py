@@ -182,6 +182,7 @@ def parse_vehicle_data(payload: Dict[str, Any], ts: Optional[int] = None) -> Tes
 async def _get(session: aiohttp.ClientSession, config: TeslaAppConfig, path: str) -> aiohttp.ClientResponse:
     token = await access_token(config)
     REQUESTS.bump()
+    # security-exempt: the Fleet API host is the owner's pinned TESLA_FLEET_BASE_URL from .env, never a caller's URL
     return await session.get(
         f"{config.fleet_base_url}{path}",
         headers={"Authorization": f"Bearer {token}"},

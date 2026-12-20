@@ -172,6 +172,7 @@ def _hub_base() -> str:
 async def _fetch_machines(client: httpx.AsyncClient, base: str) -> Optional[List[Dict[str, Any]]]:
     """GET the hub machine list; ``None`` on any transport/shape failure."""
     try:
+        # security-exempt: the hub base is the owner's own local-llm-hub address (loopback by default, set only through the environment), never a caller's URL
         resp = await client.get(f"{base}/admin/api/machines/status")
         resp.raise_for_status()
         data = resp.json()
@@ -195,6 +196,7 @@ def _detail_of(resp: httpx.Response) -> str:
 async def _post_shutdown(client: httpx.AsyncClient, base: str, machine_id: str) -> str:
     """POST a satellite shutdown; ``"shutdown sent"`` on 2xx else ``"failed: …"``."""
     try:
+        # security-exempt: the hub base is the owner's own local-llm-hub address (loopback by default, set only through the environment), never a caller's URL
         resp = await client.post(f"{base}/admin/api/machines/{machine_id}/shutdown")
     except (httpx.HTTPError, OSError) as exc:
         return f"failed: {exc}"

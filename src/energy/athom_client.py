@@ -484,6 +484,7 @@ async def _read_snapshot(
     seen: set[str] = set()
     deadline = time.monotonic() + _SNAPSHOT_TIMEOUT_S
 
+    # security-exempt: the meter address is found by mDNS or set by the owner on the LAN, which safe_outbound would refuse as private
     async with session.get(f"{endpoint.base_url}/events") as response:
         if response.status >= 400:
             raise aiohttp.ClientError(f"HTTP {response.status} from {endpoint.host}")

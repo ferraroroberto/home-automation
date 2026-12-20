@@ -43,6 +43,7 @@ async def ensure_model_served(
     """
     try:
         async with httpx.AsyncClient(timeout=timeout_s) as client:
+            # security-exempt: the hub base is the owner's own local-llm-hub address (loopback by default) passed in by the feature, never a caller's URL
             resp = await client.get(
                 f"{base_url.rstrip('/')}/v1/models", headers={"X-Client-Id": client_id}
             )

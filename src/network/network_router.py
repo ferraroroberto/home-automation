@@ -161,6 +161,7 @@ class RouterClient:
         The firmware gates each ``menuData`` feed on the *current* menu page, so a
         feed read returns ``SessionTimeout`` unless that page was loaded first.
         """
+        # security-exempt: the router address is the owner's LAN gateway from config, private by design so safe_outbound would refuse it; a caller supplies no part of the URL
         return self._session.get(
             f"{self._base}/?_type=menuView&_tag={tag}",
             headers={"Referer": self._base + "/"},
@@ -185,6 +186,7 @@ class RouterClient:
         """
         if menu_view:
             self._menu_view(page_tag, timeout)
+        # security-exempt: the router address is the owner's LAN gateway from config, private by design so safe_outbound would refuse it; a caller supplies no part of the URL
         body = self._session.get(
             self._base + feed,
             headers={"Referer": f"{self._base}/?_type=menuView&_tag={page_tag}"},

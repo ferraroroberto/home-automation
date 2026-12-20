@@ -263,12 +263,14 @@ def probe_passthrough(hub: HubClient, log) -> Dict[str, Any]:
     out: Dict[str, Any] = {"ran": True, "model": cand.display}
     with httpx.Client(timeout=60.0) as c:
         # hub-client-id-exempt: benchmark that measures the hub, not an app feature
+        # security-exempt: owner-run benchmark against the local hub and its own llama-server backend; the addresses come from the hub's model list, never a caller
         rh = c.post(f"{hub.base}/v1/chat/completions", json=payload)
         out["hub_status"] = rh.status_code
         try:
             hub_content = rh.json()["choices"][0]["message"].get("content") or ""
         except Exception:  # noqa: BLE001
             hub_content = rh.text[:200]
+        # security-exempt: owner-run benchmark against the local hub and its own llama-server backend; the addresses come from the hub's model list, never a caller
         rb = c.post(f"{cand.backend_base(row).rstrip('/')}/chat/completions", json=payload)
         out["backend_status"] = rb.status_code
         try:

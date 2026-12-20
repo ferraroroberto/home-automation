@@ -45,6 +45,7 @@ async def _register() -> None:
     token = await partner_token(config)
     timeout = aiohttp.ClientTimeout(total=20)
     async with aiohttp.ClientSession(timeout=timeout) as session:
+        # security-exempt: owner-run CLI; the Fleet API host is the owner's pinned TESLA_FLEET_BASE_URL from .env
         async with session.post(
             f"{config.fleet_base_url}/api/1/partner_accounts",
             headers={"Authorization": f"Bearer {token}"},

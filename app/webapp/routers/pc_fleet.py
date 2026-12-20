@@ -54,6 +54,7 @@ async def _hub_get(url: str) -> httpx.Response:
     async with httpx.AsyncClient(
         timeout=_HUB_TIMEOUT_SECONDS, headers=_HUB_HEADERS
     ) as http_client:
+        # security-exempt: the hub base is the owner's own local-llm-hub address (loopback by default, set only through the environment); a caller supplies one path segment, which cannot change the host
         return await http_client.get(url)
 
 
@@ -62,6 +63,7 @@ async def _hub_post(url: str) -> httpx.Response:
     async with httpx.AsyncClient(
         timeout=_HUB_TIMEOUT_SECONDS, headers=_HUB_HEADERS
     ) as http_client:
+        # security-exempt: the hub base is the owner's own local-llm-hub address (loopback by default, set only through the environment); a caller supplies one path segment, which cannot change the host
         return await http_client.post(url)
 
 

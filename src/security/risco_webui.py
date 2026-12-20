@@ -32,7 +32,7 @@ import re
 from contextlib import asynccontextmanager
 from html.parser import HTMLParser
 from typing import Any, AsyncIterator, Optional, Tuple
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import aiohttp
 from dotenv import load_dotenv
@@ -99,6 +99,19 @@ class _SiteLoginParser(HTMLParser):
             self.site_id = str(data["value"])
 
 
+def _same_origin_url(root: str, location: str) -> str:
+    """Resolve a redirect ``location`` against ``root``; refuse one that leaves the WebUI's origin.
+
+    The login answers with a redirect the next request follows, carrying the session cookies, so a
+    ``Location`` naming another host must not be fetched.
+    """
+    target = urljoin(root, location)
+    want, got = urlsplit(root), urlsplit(target)
+    if (got.scheme, got.netloc) != (want.scheme, want.netloc):
+        raise RiscoCommandError("RISCO WebUI redirected the login to another host; refusing to follow it.")
+    return target
+
+
 @asynccontextmanager
 async def _webui_session() -> AsyncIterator[aiohttp.ClientSession]:
     """Log in to the native RISCO WebUI and select the configured site."""
@@ -116,11 +129,13 @@ async def _webui_login(
     pin: str,
 ) -> None:
     root = _WEBUI_ROOT
+    # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
     async with session.get(root) as response:
         await response.text()
         if response.status >= 400:
             raise RiscoCommandError(f"RISCO WebUI login page returned HTTP {response.status}.")
 
+    # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
     async with session.post(
         root,
         data={"username": username, "password": password, "RememberMe": "false"},
@@ -130,8 +145,9 @@ async def _webui_login(
         await response.text()
         if response.status not in (301, 302, 303):
             raise RiscoCommandError(f"RISCO WebUI rejected the credentials (HTTP {response.status}).")
-        site_login_url = urljoin(root, response.headers.get("Location") or "/SiteLogin/Index")
+        site_login_url = _same_origin_url(root, response.headers.get("Location") or "/SiteLogin/Index")
 
+    # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
     async with session.get(site_login_url, headers={"Referer": root}) as response:
         html = await response.text(errors="replace")
         if response.status >= 400:
@@ -151,6 +167,7 @@ async def _webui_login(
     if not site_id:
         raise RiscoCommandError("RISCO WebUI did not return a selectable alarm site.")
 
+    # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
     async with session.post(
         urljoin(root, "/SiteLogin"),
         data={"SelectedSiteId": site_id, "Pin": pin},
@@ -166,6 +183,7 @@ async def _webui_arm_disarm(action: str) -> None:
     command_type = _WEBUI_ACTION_TYPES[action]
     passcode = "" if action == "disarm" else "------"
     async with _webui_session() as session:
+        # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
         async with session.post(
             urljoin(_WEBUI_ROOT, "/Security/ArmDisarm"),
             data={"type": command_type, "passcode": passcode, "bypassZoneId": "-1"},
@@ -205,6 +223,7 @@ async def _webui_wait_for_command_refresh(
         return
     wait_seconds = min(int(str_result) + _REFRESH_PAD_S, _MAX_REFRESH_WAIT_S)
     await asyncio.sleep(wait_seconds)
+    # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
     async with session.post(
         urljoin(_WEBUI_ROOT, "/Security/ArmDisarm"),
         data={"type": "Refresh", "passcode": "------", "bypassZoneId": "-1"},
@@ -222,6 +241,7 @@ async def _webui_dismiss_alarm(session: aiohttp.ClientSession) -> None:
     alarm_time = await _webui_latest_alarm_time(session)
     if not alarm_time:
         return
+    # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
     async with session.post(
         urljoin(_WEBUI_ROOT, "/EventHistory/AlarmDismiss"),
         data={"YTime": alarm_time},
@@ -244,6 +264,7 @@ async def _webui_dismiss_alarm(session: aiohttp.ClientSession) -> None:
 
 
 async def _webui_latest_alarm_time(session: aiohttp.ClientSession) -> Optional[str]:
+    # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
     async with session.post(
         urljoin(_WEBUI_ROOT, "/EventHistory/Get"),
         headers={
@@ -278,6 +299,7 @@ async def _webui_latest_alarm_time(session: aiohttp.ClientSession) -> Optional[s
 async def _webui_state_flags() -> dict[str, Any]:
     """Read WebUI state flags that pyrisco does not expose for this panel."""
     async with _webui_session() as session:
+        # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
         async with session.post(
             urljoin(_WEBUI_ROOT, "/Security/GetCPState"),
             headers={
@@ -292,6 +314,7 @@ async def _webui_state_flags() -> dict[str, Any]:
             except Exception:  # noqa: BLE001
                 return {}
         refresh_payload: dict[str, Any] = {}
+        # security-exempt: the host is the fixed RISCO cloud root _WEBUI_ROOT and every path is a literal; the one server-supplied redirect target is origin-checked in _webui_login
         async with session.post(
             urljoin(_WEBUI_ROOT, "/Security/ArmDisarm"),
             data={"type": "Refresh", "passcode": "------", "bypassZoneId": "-1"},

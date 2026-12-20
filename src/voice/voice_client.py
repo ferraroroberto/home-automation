@@ -58,6 +58,7 @@ class VoiceTranscriberClient:
         timeout: float = 90,
     ) -> Dict[str, Any]:
         try:
+            # security-exempt: the base URL is the owner's VOICE_TRANSCRIBER_URL, a LAN address safe_outbound would refuse; a caller supplies only a session path segment
             async with self.session.request(
                 method,
                 f"{self.base_url}{path}",
@@ -124,6 +125,7 @@ class VoiceTranscriberClient:
         """Yield the upstream SSE stream without buffering."""
 
         try:
+            # security-exempt: the base URL is the owner's VOICE_TRANSCRIBER_URL, a LAN address safe_outbound would refuse; a caller supplies only a session path segment
             async with self.session.get(
                 f"{self.base_url}/api/sessions/{session_id}/events",
                 ssl=False,

@@ -161,6 +161,7 @@ async def discover_endpoints(timeout_s: float = _DISCOVERY_TIMEOUT_S) -> list[El
 async def _get_json(session: aiohttp.ClientSession, endpoint: ElgatoEndpoint, path: str) -> dict[str, Any]:
     url = f"{endpoint.base_url}{path}"
     try:
+        # security-exempt: the light address is owner-configured (ELGATO_LIGHT_HOSTS) or found by mDNS on the LAN, which safe_outbound would refuse as private
         async with session.get(url) as response:
             if response.status >= 400:
                 raise ElgatoCommandError(f"{endpoint.light_id} returned HTTP {response.status}")
@@ -182,6 +183,7 @@ async def _put_json(
 ) -> None:
     url = f"{endpoint.base_url}{path}"
     try:
+        # security-exempt: the light address is owner-configured (ELGATO_LIGHT_HOSTS) or found by mDNS on the LAN, which safe_outbound would refuse as private
         async with session.put(url, json=payload) as response:
             if response.status >= 400:
                 detail = await response.text()
