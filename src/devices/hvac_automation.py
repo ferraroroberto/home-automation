@@ -363,6 +363,29 @@ class BoostDecision:
     held: Tuple[str, ...] = ()
 
 
+def _admission_candidates(
+    wants_boost: Dict[str, bool],
+    boosted: Sequence[str],
+    shed_monotonic: Mapping[str, float],
+    now_monotonic: float,
+    readmit_dwell_s: float,
+) -> Tuple[List[str], Tuple[str, ...]]:
+    """Units that want boost and are not boosted: (free to admit, still dwelling).
+
+    A unit shed less than ``readmit_dwell_s`` ago (``shed_monotonic`` holds each
+    unit's last shed) is held out. A unit whose own draw tips the house into
+    import is otherwise admitted, deficit-shed a minute later and re-admitted
+    one settle interval after that, writing a full boost swing to the unit
+    every few minutes.
+    """
+    wanting = [uid for uid, wants in wants_boost.items() if wants and uid not in boosted]
+    dwelling = tuple(sorted(
+        uid for uid in wanting
+        if uid in shed_monotonic and now_monotonic - shed_monotonic[uid] < readmit_dwell_s
+    ))
+    return [uid for uid in wanting if uid not in dwelling], dwelling
+
+
 def next_boost_admission(
     *,
     wants_boost: Dict[str, bool],
@@ -411,12 +434,8 @@ def next_boost_admission(
        measured surplus is under ``surplus_on_w + admission_margin_w``
        (``held_margin``). A block is a **hold, not a failure**: the unit stays a
        candidate and is retried next interval.
-    5. **Re-admission dwell.** A unit shed less than ``readmit_dwell_s`` ago
-       (``shed_monotonic`` holds each unit's last shed) is not a candidate yet.
-       A unit whose own draw tips the house into import is otherwise admitted,
-       deficit-shed a minute later and re-admitted one settle interval after
-       that, writing a full boost swing to the unit every few minutes. When
-       every candidate is dwelling the decision is ``held_dwell``.
+    5. **Re-admission dwell** (:func:`_admission_candidates`): a unit shed
+       inside ``readmit_dwell_s`` is not a candidate yet (``held_dwell``).
     """
     if pv_surplus_w is None:
         return BoostDecision(reason="no_signal")
@@ -443,20 +462,11 @@ def next_boost_admission(
             return BoostDecision(reason="held_settle", held=(stoppers[0],))
         return BoostDecision(shed=(stoppers[0],), reason="shed_sequential")
 
-    boosted_set = set(boosted)
-    candidates = [
-        uid for uid, wants in wants_boost.items() if wants and uid not in boosted_set
-    ]
+    candidates, dwelling = _admission_candidates(
+        wants_boost, boosted, shed_monotonic or {}, now_monotonic, readmit_dwell_s
+    )
     if not candidates:
-        return BoostDecision(reason="idle")
-    shed_at = shed_monotonic or {}
-    dwelling = [
-        uid for uid in candidates
-        if uid in shed_at and now_monotonic - shed_at[uid] < readmit_dwell_s
-    ]
-    candidates = [uid for uid in candidates if uid not in dwelling]
-    if not candidates:
-        return BoostDecision(reason="held_dwell", held=tuple(sorted(dwelling)))
+        return BoostDecision(reason="held_dwell" if dwelling else "idle", held=dwelling)
 
     # Admission order is deterministic by unit id: with LIFO shedding, admission
     # order *is* shed order, so it must not depend on MELCloud's device-fetch

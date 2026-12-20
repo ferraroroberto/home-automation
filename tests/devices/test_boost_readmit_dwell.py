@@ -16,6 +16,7 @@ from typing import Any, Dict, List
 import pytest
 
 import app.webapp.automation as hvac
+from app.webapp.boost_transitions import Steerable
 from src.devices.hvac_automation import BoostCoordinatorConfig, TempRule
 from src.devices.melcloud_client import DeviceInfo
 
@@ -24,13 +25,13 @@ DWELL_S = hvac.AutomationConfig().boost_readmit_dwell_s
 SETTLE_S = 300
 
 
-def _item(set_temperature: float) -> "hvac._Steerable":
+def _item(set_temperature: float) -> Steerable:
     unit = DeviceInfo(
         unit_id=UID, name="Upper", building="Home", power=True, operation_mode="Heat",
         room_temperature=20.0, set_temperature=set_temperature, fan_speed="Two",
     )
     rule = TempRule(enabled=True, heat_target=19.0, boost_enabled=True, boost_offset_c=3.0)
-    return hvac._Steerable(unit=unit, rule=rule, target=19.0)
+    return Steerable(unit=unit, rule=rule, target=19.0)
 
 
 @pytest.fixture
@@ -74,7 +75,7 @@ def test_a_shed_unit_waits_out_the_dwell_before_re_admission(writes, caplog) -> 
     assert state.boost_active[UID] is False
 
     # Five minutes later the surplus is back over the entry threshold.
-    caplog.set_level(logging.INFO, logger="app.webapp.automation")
+    caplog.set_level(logging.INFO)
     _tick(state, writes, 2000.0, shed_at + SETTLE_S + 1, "b2")
     assert state.boost_active[UID] is False, "re-admitted minutes after a shed"
     held = [r.getMessage() for r in caplog.records if "re-admission held" in r.getMessage()]
