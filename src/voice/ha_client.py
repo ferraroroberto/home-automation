@@ -127,6 +127,7 @@ class HomeAssistantClient:
     ) -> Any:
         base_url = await self._base_url()
         try:
+            # security-exempt: the base URL is the owner's Home Assistant address from HA_URL, a LAN address safe_outbound would refuse; a caller supplies only an endpoint path
             async with self.session.request(
                 method,
                 f"{base_url}{path}",

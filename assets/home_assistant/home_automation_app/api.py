@@ -50,6 +50,7 @@ class HomeAutomationApi:
             headers.update(extra_headers)
         url = urljoin(self._base_url, path.lstrip("/"))
         try:
+            # security-exempt: the base URL is the owner's own app address entered in this integration's Home Assistant config flow, a LAN or tailnet address safe_outbound would refuse; a caller supplies only an endpoint path
             async with self._session.request(
                 method,
                 url,
