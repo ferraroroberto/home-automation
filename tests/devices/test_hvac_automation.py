@@ -517,3 +517,18 @@ def test_save_preserves_keys_the_store_does_not_own(tmp_path):
     assert raw["_doc"] == "why 10 minutes here"
     assert raw["settle_interval_s"] == 600
     assert load_boost_config(path).settle_interval_s == 600
+
+
+def test_a_dwelling_unit_holds_without_blocking_another_candidate():
+    """A unit shed inside the re-admission dwell is skipped, not queued ahead."""
+    dwell = dict(shed_monotonic={"a": 9_800.0}, readmit_dwell_s=1800.0)
+    only_a = _nba(wants_boost={"a": True}, **dwell)
+    assert only_a.admit is None
+    assert only_a.reason == "held_dwell"
+    assert only_a.held == ("a",)
+
+    both = _nba(wants_boost={"a": True, "b": True}, **dwell)
+    assert both.admit == "b"
+
+    over = _nba(wants_boost={"a": True}, now_monotonic=11_600.0, **dwell)
+    assert over.admit == "a"

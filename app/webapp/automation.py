@@ -43,13 +43,14 @@ import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, AsyncIterator, Collection, Dict, List, Optional, Set
+from typing import Any, AsyncIterator, Collection, Dict, List, Optional, Set, Tuple
 
 from dotenv import load_dotenv
 
 from app.webapp import read_snapshot
 from app.webapp._env import _env_bool, _env_float, _env_int
 from app.webapp._task_loop import run_loop, spawn_background_task
+from app.webapp.boost_transitions import Steerable, log_boost_hold, set_boost
 from src import telemetry
 from src._schedule_store import (
     DailyFireLatch,
@@ -60,7 +61,6 @@ from src._schedule_store import (
 from src.devices.display_names import load_display_names
 from src.devices.hvac_automation import (
     ScheduleEntry,
-    TempRule,
     boosted_target,
     load_boost_config,
     load_rules,
@@ -130,6 +130,10 @@ class AutomationConfig:
     boost_surplus_on_w: float = 1500.0
     boost_surplus_off_w: float = 500.0
     boost_min_duration_s: int = 1800  # 30 min
+    # A shed unit waits this long before it can be admitted again, so a unit
+    # whose own draw causes the deficit is not swung 22 → 18 → 22 °C every few
+    # minutes. Six settle intervals: long enough for the sun to settle.
+    boost_readmit_dwell_s: int = 1800
     verify: VerifyConfig = field(default_factory=VerifyConfig)
     idle: IdleConfig = field(default_factory=IdleConfig)
 
@@ -155,6 +159,7 @@ def load_automation_config() -> AutomationConfig:
         boost_surplus_on_w=max(0.0, _env_float("HVAC_BOOST_SURPLUS_ON_W", 1500.0)),
         boost_surplus_off_w=max(0.0, _env_float("HVAC_BOOST_SURPLUS_OFF_W", 500.0)),
         boost_min_duration_s=max(0, _env_int("HVAC_BOOST_MIN_DURATION_S", 1800)),
+        boost_readmit_dwell_s=max(0, _env_int("HVAC_BOOST_READMIT_DWELL_S", 1800)),
         verify=load_verify_config(),
         idle=load_idle_config(),
     )
@@ -338,101 +343,10 @@ FIRE_LATCH_POLICY = FireLatchPolicy(
 )
 
 
-def _set_boost(
-    state: "_EngineState",
-    uid: str,
-    unit_name: str,
-    active: bool,
-    now_monotonic: float,
-    surplus_w: Optional[float] = None,
-    reason: Optional[str] = None,
-    as_of: Optional[str] = None,
-) -> None:
-    """Update one unit's boost flag; logs to the activity feed on transitions only.
-
-    The single place ``boost_order`` (admission order, for LIFO shedding) and the
-    settle-timer stamps are maintained. **Any** change to the boosted set
-    restarts the settle timer, including an involuntary clear (a unit powered off
-    or its rule disabled): the fleet's draw just changed, so the next surplus
-    reading has to be given time to reflect that before anything else moves.
-    """
-    was_active = state.boost_active.get(uid, False)
-    state.boost_active[uid] = active
-    if active == was_active:
-        return
-    state.last_boost_change = now_monotonic
-    state.last_boost_as_of = as_of
-    if active:
-        state.boost_since[uid] = now_monotonic
-        if uid not in state.boost_order:
-            state.boost_order.append(uid)
-        telemetry.record_event_quietly(
-            "hvac", "boost_start", entity_id=uid, source="hvac_automation",
-            payload={"pv_surplus_w": surplus_w, "reason": reason},
-        )
-        logger.info(
-            "☀️ Solar boost started for '%s' (surplus %sW%s)",
-            unit_name, surplus_w, f", {reason}" if reason else "",
-        )
-    else:
-        state.boost_since.pop(uid, None)
-        if uid in state.boost_order:
-            state.boost_order.remove(uid)
-        telemetry.record_event_quietly(
-            "hvac", "boost_stop", entity_id=uid, source="hvac_automation",
-            payload={"pv_surplus_w": surplus_w, "reason": reason},
-        )
-        logger.info(
-            "☀️ Solar boost stopped for '%s'%s", unit_name, f" ({reason})" if reason else ""
-        )
-
-
-@dataclass
-class _Steerable:
-    """A unit that passed this tick's eligibility checks (on, steerable, ruled)."""
-
-    unit: DeviceInfo
-    rule: TempRule
-    target: float
-
-
-def _log_boost_hold(
-    state: "_EngineState",
-    decision,
-    surplus_w: Optional[float],
-    by_uid: Dict[str, _Steerable],
-) -> None:
-    """Record a ``held_margin`` episode once, not once per tick.
-
-    A hold is not a state transition, and the engine re-evaluates every
-    ``poll_interval_s`` — logging it per evaluation would bury the activity feed
-    under one event a minute. Edge-triggered: one event per contiguous hold
-    episode, re-armed as soon as any other decision is taken (or a different
-    candidate becomes the blocked one).
-    """
-    if decision.reason != "held_margin" or not decision.held:
-        state.boost_hold_logged = None
-        return
-    uid = decision.held[0]
-    if state.boost_hold_logged == uid:
-        return
-    state.boost_hold_logged = uid
-    telemetry.record_event_quietly(
-        "hvac", "boost_hold", entity_id=uid, source="hvac_automation",
-        payload={"pv_surplus_w": surplus_w, "reason": "held_margin"},
-    )
-    item = by_uid.get(uid)
-    logger.info(
-        "☀️ Solar boost held for '%s' — surplus %sW is under the entry threshold "
-        "plus admission margin",
-        item.unit.name if item else uid, surplus_w,
-    )
-
-
 async def _write_transition_setpoint(
     config: AutomationConfig,
     state: "_EngineState",
-    item: _Steerable,
+    item: Steerable,
     *,
     boosted: bool,
     monotonic: float,
@@ -483,7 +397,7 @@ async def _write_transition_setpoint(
 async def _coordinate_boost(
     config: AutomationConfig,
     state: "_EngineState",
-    steerable: List[_Steerable],
+    steerable: List[Steerable],
     surplus_w: Optional[float],
     as_of: Optional[str],
     monotonic: float,
@@ -495,7 +409,7 @@ async def _coordinate_boost(
     The coordinator knobs are re-read here every tick so an Energy-tab edit is
     live without a tray restart.
     """
-    by_uid: Dict[str, _Steerable] = {}
+    by_uid: Dict[str, Steerable] = {}
     wants: Dict[str, bool] = {}
     for item in steerable:
         if not item.rule.boost_enabled:
@@ -537,13 +451,15 @@ async def _coordinate_boost(
         energy_as_of=as_of,
         surplus_on_w=config.boost_surplus_on_w,
         config=coord,
+        shed_monotonic=state.boost_shed_at,
+        readmit_dwell_s=config.boost_readmit_dwell_s,
     )
 
     for uid in decision.shed:
         item = by_uid.get(uid)
         if item is None:
             continue
-        _set_boost(
+        set_boost(
             state, uid, item.unit.name, False, monotonic,
             surplus_w=surplus_w, reason=decision.reason, as_of=as_of,
         )
@@ -553,7 +469,7 @@ async def _coordinate_boost(
 
     if decision.admit is not None:
         item = by_uid[decision.admit]
-        _set_boost(
+        set_boost(
             state, decision.admit, item.unit.name, True, monotonic,
             surplus_w=surplus_w, reason=decision.reason, as_of=as_of,
         )
@@ -561,7 +477,10 @@ async def _coordinate_boost(
             config, state, item, boosted=True, monotonic=monotonic
         )
 
-    _log_boost_hold(state, decision, surplus_w, by_uid)
+    log_boost_hold(
+        state, decision, surplus_w, by_uid,
+        monotonic=monotonic, dwell_s=config.boost_readmit_dwell_s,
+    )
 
 
 def _latch_key(uid: str, sched: ScheduleEntry) -> str:
@@ -621,7 +540,7 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
     as_of = energy.as_of if energy is not None else None
 
     # --- Pass 1: schedules, then who is eligible to be steered at all. ---
-    steerable: List[_Steerable] = []
+    steerable: List[Steerable] = []
     for unit in devices:
         uid = unit.unit_id
 
@@ -636,7 +555,7 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
         rule = rules.get(uid)
         if rule is None or not rule.enabled or unit.power is not True:
             if state.boost_active.get(uid):
-                _set_boost(
+                set_boost(
                     state, uid, unit.name, False, monotonic,
                     surplus_w=surplus, reason="rule_inactive", as_of=as_of,
                 )
@@ -645,7 +564,7 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
             # Raising the setpoint of a unit that is not running only widens
             # the jump once it starts; it is left alone until it runs again.
             if state.boost_active.get(uid):
-                _set_boost(
+                set_boost(
                     state, uid, unit.name, False, monotonic,
                     surplus_w=surplus, reason="idle", as_of=as_of,
                 )
@@ -653,17 +572,17 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
         target = target_for_mode(rule, unit.operation_mode)
         if target is None:
             if state.boost_active.get(uid):
-                _set_boost(
+                set_boost(
                     state, uid, unit.name, False, monotonic,
                     surplus_w=surplus, reason="no_target", as_of=as_of,
                 )
             continue
         if not rule.boost_enabled and state.boost_active.get(uid):
-            _set_boost(
+            set_boost(
                 state, uid, unit.name, False, monotonic,
                 surplus_w=surplus, reason="boost_disabled", as_of=as_of,
             )
-        steerable.append(_Steerable(unit=unit, rule=rule, target=target))
+        steerable.append(Steerable(unit=unit, rule=rule, target=target))
 
     # --- Pass 2: one fleet-wide boost decision. Evaluated every tick,
     # deliberately not gated by the adjust throttle below, so hysteresis,
@@ -678,7 +597,7 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
 
 
 async def _nudge_setpoint(
-    config: AutomationConfig, state: "_EngineState", item: _Steerable, monotonic: float
+    config: AutomationConfig, state: "_EngineState", item: Steerable, monotonic: float
 ) -> None:
     """Move one steerable unit's setpoint a step toward its (boosted) target."""
     unit, rule = item.unit, item.rule
@@ -732,6 +651,7 @@ class _EngineState:
     last_adjust: Dict[str, float] = field(default_factory=dict)  # monotonic ts of last setpoint write
     boost_active: Dict[str, bool] = field(default_factory=dict)  # is this unit currently solar-boosted
     boost_since: Dict[str, float] = field(default_factory=dict)  # monotonic ts the current boost started
+    boost_shed_at: Dict[str, float] = field(default_factory=dict)  # monotonic ts each unit last left boost
     # "unit:entry" -> local date the schedule entry last fired.
     latch: DailyFireLatch = field(default_factory=lambda: DailyFireLatch(FIRE_LATCH_POLICY))
     # Coordinator state. boost_order is the *admission order* — an explicit
@@ -740,7 +660,7 @@ class _EngineState:
     boost_order: List[str] = field(default_factory=list)
     last_boost_change: Optional[float] = None  # monotonic ts of the last admit/shed
     last_boost_as_of: Optional[str] = None  # solar bucket that change was made against
-    boost_hold_logged: Optional[str] = None  # unit whose hold episode is already logged
+    boost_hold_logged: Optional[Tuple[str, str]] = None  # (reason, unit) hold episode already logged
     boost_settle_logged: Optional[int] = None  # settle interval already announced
     # unit id -> the background check watching that unit's latest schedule fire
     verify_tasks: Dict[str, asyncio.Task] = field(default_factory=dict)
