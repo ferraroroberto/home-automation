@@ -43,7 +43,7 @@ import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, AsyncIterator, Collection, Dict, List, Optional, Set
+from typing import Any, AsyncIterator, Collection, Dict, List, Optional, Set, Tuple
 
 from dotenv import load_dotenv
 
@@ -130,6 +130,10 @@ class AutomationConfig:
     boost_surplus_on_w: float = 1500.0
     boost_surplus_off_w: float = 500.0
     boost_min_duration_s: int = 1800  # 30 min
+    # A shed unit waits this long before it can be admitted again, so a unit
+    # whose own draw causes the deficit is not swung 22 → 18 → 22 °C every few
+    # minutes. Six settle intervals: long enough for the sun to settle.
+    boost_readmit_dwell_s: int = 1800
     verify: VerifyConfig = field(default_factory=VerifyConfig)
     idle: IdleConfig = field(default_factory=IdleConfig)
 
@@ -155,6 +159,7 @@ def load_automation_config() -> AutomationConfig:
         boost_surplus_on_w=max(0.0, _env_float("HVAC_BOOST_SURPLUS_ON_W", 1500.0)),
         boost_surplus_off_w=max(0.0, _env_float("HVAC_BOOST_SURPLUS_OFF_W", 500.0)),
         boost_min_duration_s=max(0, _env_int("HVAC_BOOST_MIN_DURATION_S", 1800)),
+        boost_readmit_dwell_s=max(0, _env_int("HVAC_BOOST_READMIT_DWELL_S", 1800)),
         verify=load_verify_config(),
         idle=load_idle_config(),
     )
@@ -376,6 +381,7 @@ def _set_boost(
         )
     else:
         state.boost_since.pop(uid, None)
+        state.boost_shed_at[uid] = now_monotonic
         if uid in state.boost_order:
             state.boost_order.remove(uid)
         telemetry.record_event_quietly(
@@ -401,8 +407,10 @@ def _log_boost_hold(
     decision,
     surplus_w: Optional[float],
     by_uid: Dict[str, _Steerable],
+    monotonic: Optional[float] = None,
+    dwell_s: int = 0,
 ) -> None:
-    """Record a ``held_margin`` episode once, not once per tick.
+    """Record a ``held_margin`` or ``held_dwell`` episode once, not once per tick.
 
     A hold is not a state transition, and the engine re-evaluates every
     ``poll_interval_s`` — logging it per evaluation would bury the activity feed
@@ -410,22 +418,33 @@ def _log_boost_hold(
     episode, re-armed as soon as any other decision is taken (or a different
     candidate becomes the blocked one).
     """
-    if decision.reason != "held_margin" or not decision.held:
+    if decision.reason not in ("held_margin", "held_dwell") or not decision.held:
         state.boost_hold_logged = None
         return
     uid = decision.held[0]
-    if state.boost_hold_logged == uid:
+    key = (decision.reason, uid)
+    if state.boost_hold_logged == key:
         return
-    state.boost_hold_logged = uid
+    state.boost_hold_logged = key
     telemetry.record_event_quietly(
         "hvac", "boost_hold", entity_id=uid, source="hvac_automation",
-        payload={"pv_surplus_w": surplus_w, "reason": "held_margin"},
+        payload={"pv_surplus_w": surplus_w, "reason": decision.reason},
     )
     item = by_uid.get(uid)
+    name = item.unit.name if item else uid
+    if decision.reason == "held_dwell":
+        shed_at = state.boost_shed_at.get(uid)
+        ago = None if shed_at is None or monotonic is None else int(monotonic - shed_at)
+        logger.info(
+            "☀️ Solar boost re-admission held for '%s' — shed %ss ago, dwell %ds "
+            "(surplus %sW)",
+            name, ago, dwell_s, surplus_w,
+        )
+        return
     logger.info(
         "☀️ Solar boost held for '%s' — surplus %sW is under the entry threshold "
         "plus admission margin",
-        item.unit.name if item else uid, surplus_w,
+        name, surplus_w,
     )
 
 
@@ -537,6 +556,8 @@ async def _coordinate_boost(
         energy_as_of=as_of,
         surplus_on_w=config.boost_surplus_on_w,
         config=coord,
+        shed_monotonic=state.boost_shed_at,
+        readmit_dwell_s=config.boost_readmit_dwell_s,
     )
 
     for uid in decision.shed:
@@ -561,7 +582,10 @@ async def _coordinate_boost(
             config, state, item, boosted=True, monotonic=monotonic
         )
 
-    _log_boost_hold(state, decision, surplus_w, by_uid)
+    _log_boost_hold(
+        state, decision, surplus_w, by_uid,
+        monotonic=monotonic, dwell_s=config.boost_readmit_dwell_s,
+    )
 
 
 def _latch_key(uid: str, sched: ScheduleEntry) -> str:
@@ -732,6 +756,7 @@ class _EngineState:
     last_adjust: Dict[str, float] = field(default_factory=dict)  # monotonic ts of last setpoint write
     boost_active: Dict[str, bool] = field(default_factory=dict)  # is this unit currently solar-boosted
     boost_since: Dict[str, float] = field(default_factory=dict)  # monotonic ts the current boost started
+    boost_shed_at: Dict[str, float] = field(default_factory=dict)  # monotonic ts each unit last left boost
     # "unit:entry" -> local date the schedule entry last fired.
     latch: DailyFireLatch = field(default_factory=lambda: DailyFireLatch(FIRE_LATCH_POLICY))
     # Coordinator state. boost_order is the *admission order* — an explicit
@@ -740,7 +765,7 @@ class _EngineState:
     boost_order: List[str] = field(default_factory=list)
     last_boost_change: Optional[float] = None  # monotonic ts of the last admit/shed
     last_boost_as_of: Optional[str] = None  # solar bucket that change was made against
-    boost_hold_logged: Optional[str] = None  # unit whose hold episode is already logged
+    boost_hold_logged: Optional[Tuple[str, str]] = None  # (reason, unit) hold episode already logged
     boost_settle_logged: Optional[int] = None  # settle interval already announced
     # unit id -> the background check watching that unit's latest schedule fire
     verify_tasks: Dict[str, asyncio.Task] = field(default_factory=dict)

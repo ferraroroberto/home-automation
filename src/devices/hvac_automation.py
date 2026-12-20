@@ -44,7 +44,7 @@ from dataclasses import asdict, dataclass, fields
 from datetime import date
 from datetime import time as wall_time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from src._atomic_json import write_json_atomic
 from src._schedule_store import (
@@ -356,8 +356,8 @@ class BoostDecision:
 
     admit: Optional[str] = None
     shed: Tuple[str, ...] = ()
-    #: ``admitted`` · ``held_margin`` · ``held_settle`` · ``shed_sequential`` ·
-    #: ``shed_deficit`` · ``no_signal`` · ``idle``.
+    #: ``admitted`` · ``held_margin`` · ``held_settle`` · ``held_dwell`` ·
+    #: ``shed_sequential`` · ``shed_deficit`` · ``no_signal`` · ``idle``.
     reason: str = "idle"
     #: Candidates blocked this tick — still candidates, retried next interval.
     held: Tuple[str, ...] = ()
@@ -374,6 +374,8 @@ def next_boost_admission(
     energy_as_of: Optional[str],
     surplus_on_w: float,
     config: BoostCoordinatorConfig,
+    shed_monotonic: Optional[Mapping[str, float]] = None,
+    readmit_dwell_s: float = 0.0,
 ) -> BoostDecision:
     """Sequence boost across the fleet: admit one, shed one, or hold.
 
@@ -409,6 +411,12 @@ def next_boost_admission(
        measured surplus is under ``surplus_on_w + admission_margin_w``
        (``held_margin``). A block is a **hold, not a failure**: the unit stays a
        candidate and is retried next interval.
+    5. **Re-admission dwell.** A unit shed less than ``readmit_dwell_s`` ago
+       (``shed_monotonic`` holds each unit's last shed) is not a candidate yet.
+       A unit whose own draw tips the house into import is otherwise admitted,
+       deficit-shed a minute later and re-admitted one settle interval after
+       that, writing a full boost swing to the unit every few minutes. When
+       every candidate is dwelling the decision is ``held_dwell``.
     """
     if pv_surplus_w is None:
         return BoostDecision(reason="no_signal")
@@ -441,6 +449,14 @@ def next_boost_admission(
     ]
     if not candidates:
         return BoostDecision(reason="idle")
+    shed_at = shed_monotonic or {}
+    dwelling = [
+        uid for uid in candidates
+        if uid in shed_at and now_monotonic - shed_at[uid] < readmit_dwell_s
+    ]
+    candidates = [uid for uid in candidates if uid not in dwelling]
+    if not candidates:
+        return BoostDecision(reason="held_dwell", held=tuple(sorted(dwelling)))
 
     # Admission order is deterministic by unit id: with LIFO shedding, admission
     # order *is* shed order, so it must not depend on MELCloud's device-fetch

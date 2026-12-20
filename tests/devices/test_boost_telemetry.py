@@ -48,4 +48,4 @@ def test_boost_hold_does_not_raise_when_telemetry_fails(failing_telemetry) -> No
 
     auto._log_boost_hold(state, _Decision(), 900.0, {})
 
-    assert state.boost_hold_logged == "u1"
+    assert state.boost_hold_logged == ("held_margin", "u1")
