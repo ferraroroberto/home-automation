@@ -61,7 +61,6 @@ from src._schedule_store import (
 from src.devices.display_names import load_display_names
 from src.devices.hvac_automation import (
     ScheduleEntry,
-    TempRule,
     boosted_target,
     load_boost_config,
     load_rules,
