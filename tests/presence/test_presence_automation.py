@@ -13,14 +13,11 @@ through the shared helper instead of calling ``control_system`` directly.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import time
 from datetime import datetime, timedelta, timezone
 
-import app.webapp.alarm_notify as AN
 import app.webapp.presence_automation as PA
-from src.activity_log import log_path_for
 from src.presence.presence_blocks import ArmBlockObservation
 from src.presence.presence_engine import PresenceDecision
 from src.security.risco_client import RiscoCommandError
@@ -81,9 +78,6 @@ def _wire_common(monkeypatch) -> None:
     monkeypatch.setattr(PA, "load_skip_away_arm_override", lambda: False)
     monkeypatch.setattr(PA, "send_push", lambda *a, **k: None)
     monkeypatch.setattr(PA, "append_trigger_log", lambda event: None)
-    # Issue #653: tick() builds an iCloud corroboration map every round. Not
-    # what these tests are about, so keep it a cheap no-op ({}).
-    monkeypatch.setattr(PA, "_build_icloud_corroboration", lambda cache: {})
     # Issue #689: tick() also refreshes the known-people roster every round.
     # Stubbed so these tests can never write the real config/presence_roster.json
     # from their `{"p1": ...}` sentinel household; the roster's own behaviour is
@@ -94,19 +88,14 @@ def _wire_common(monkeypatch) -> None:
     monkeypatch.setattr(PA, "follow_alarm", _record_follow_alarm)
     _FOLLOWED.clear()
 
-    async def fake_sync_arm_block_diagnostic(
-        security_mode: str, corroboration=None, known_person_ids=()
-    ) -> None:
+    monkeypatch.setattr(
+        PA, "_sync_arm_block_diagnostic", lambda security_mode, known_person_ids=(): None
+    )
+
+    async def fake_sync_missing_block_diagnostic(known_person_ids=()) -> None:
         pass
 
-    monkeypatch.setattr(PA, "_sync_arm_block_diagnostic", fake_sync_arm_block_diagnostic)
-
-    async def fake_sync_staleness_block_diagnostic(
-        corroboration=None, known_person_ids=()
-    ) -> None:
-        pass
-
-    monkeypatch.setattr(PA, "_sync_staleness_block_diagnostic", fake_sync_staleness_block_diagnostic)
+    monkeypatch.setattr(PA, "_sync_missing_block_diagnostic", fake_sync_missing_block_diagnostic)
     # Same treatment as the arm-block diagnostic above: a cheap local-only step
     # that is not what these tests are about. `_Config` and the `load_people`
     # sentinel are deliberately minimal, so the real helper (#598) can't read
@@ -115,7 +104,7 @@ def _wire_common(monkeypatch) -> None:
     monkeypatch.setattr(
         PA,
         "_consume_satisfied_disarm",
-        lambda security_mode, corroboration=None, known_person_ids=(): None,
+        lambda security_mode, known_person_ids=(): None,
     )
 
 
@@ -262,188 +251,96 @@ def test_sync_arm_block_diagnostic_logs_once_per_episode(monkeypatch, caplog) ->
 
     def fake_set_arm_block(b: PresenceBlock, **kw) -> ArmBlockObservation:
         # Mirrors the real function's contract: `changed` only the first time a
-        # given block key is observed. `notify` is the dwell gate (#599) and is
-        # exercised separately - this test is about the log line.
+        # given block key is observed.
         is_new = b.key not in seen_keys
         seen_keys.add(b.key)
         return ArmBlockObservation(changed=is_new, notify=False)
-
-    async def fake_record_alarm_action(**kw) -> None:
-        pass
 
     monkeypatch.setattr(PA, "load_automation_config", lambda: _Config())
     monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "roberto": object()})
     monkeypatch.setattr(PA, "evaluate_arm_block", lambda people, **kw: block)
     monkeypatch.setattr(PA, "set_arm_block", fake_set_arm_block)
-    monkeypatch.setattr(PA, "record_alarm_action", fake_record_alarm_action)
 
     with caplog.at_level(logging.INFO, logger=PA.logger.name):
-        asyncio.run(PA._sync_arm_block_diagnostic("disarmed"))
-        asyncio.run(PA._sync_arm_block_diagnostic("disarmed"))
+        PA._sync_arm_block_diagnostic("disarmed")
+        PA._sync_arm_block_diagnostic("disarmed")
 
     block_logs = [r.message for r in caplog.records if "Auto-arm blocked" in r.message]
     assert len(block_logs) == 1
     assert "ana" in block_logs[0]
 
 
-def test_sync_arm_block_diagnostic_alerts_via_telegram_once_per_episode(monkeypatch, tmp_path) -> None:
-    """Regression for #533: a UI note alone wasn't enough - the user wants a
-    proactive Telegram ping through the SAME alert path already used for a
-    presence-triggered arm that failed to confirm (``record_alarm_action``
-    with ``SOURCE_PRESENCE``/``OUTCOME_ERROR``), fired once per new blocking
-    episode - never on every ~10s poll while the same block persists.
-    """
+def test_sync_arm_block_diagnostic_never_sends_an_alert(monkeypatch) -> None:
+    """The still-home block is a Settings note only: even when the store says a
+    notification would be due, nothing is sent."""
 
     from src.presence.presence_engine import PresenceBlock
 
-    monkeypatch.setattr("src.presence.presence_engine.STATE_PATH", tmp_path / "presence_state.json")
-
     block = PresenceBlock(
-        key="block:ana:2026-07-25T20:21:21+00:00",
-        blocking_person_ids=("ana",),
+        key="block:p1:2026-07-25T20:21:21+00:00",
+        blocking_person_ids=("p1",),
         since=datetime(2026, 7, 25, 20, 21, 21, tzinfo=timezone.utc),
     )
     recorded: list[dict] = []
 
     async def fake_record_alarm_action(**kw) -> bool:
         recorded.append(kw)
-        return True  # a confirmed send - the second call must see it as notified
+        return True
 
     monkeypatch.setattr(PA, "load_automation_config", lambda: _Config())
-    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "roberto": object()})
-    monkeypatch.setattr(PA, "evaluate_arm_block", lambda people, **kw: block)
-    # First call observes a new episode past its dwell; the second (unchanged
-    # block, already notified) does not.
-    monkeypatch.setattr(
-        PA, "set_arm_block",
-        lambda b, **kw: ArmBlockObservation(changed=not recorded, notify=not recorded),
-    )
-    monkeypatch.setattr(PA, "record_alarm_action", fake_record_alarm_action)
-
-    asyncio.run(PA._sync_arm_block_diagnostic("disarmed"))
-    asyncio.run(PA._sync_arm_block_diagnostic("disarmed"))
-
-    assert len(recorded) == 1
-    call = recorded[0]
-    assert call["source"] == PA.SOURCE_PRESENCE
-    assert call["action"] == "arm"
-    assert call["outcome"] == PA.OUTCOME_BLOCKED
-    assert "ana" in call["error"]
-    assert call["dedupe_key"] == f"presence:blocked:{block.key}"
-
-
-def test_sync_arm_block_diagnostic_wires_attempt_and_notified_markers(monkeypatch) -> None:
-    """#601: the call site itself must stamp every attempt regardless of
-    outcome, and only mark the episode notified once the send is confirmed -
-    this exercises the wiring in ``_sync_arm_block_diagnostic``, not just the
-    ``presence_engine`` state machine underneath it."""
-
-    from src.presence.presence_engine import PresenceBlock
-
-    block = PresenceBlock(
-        key="block:ana:2026-07-25T20:21:21+00:00",
-        blocking_person_ids=("ana",),
-        since=datetime(2026, 7, 25, 20, 21, 21, tzinfo=timezone.utc),
-    )
-    attempted: list[str] = []
-    notified: list[str] = []
-
-    monkeypatch.setattr(PA, "load_automation_config", lambda: _Config())
-    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "roberto": object()})
+    monkeypatch.setattr(PA, "load_people", lambda: {"p1": object(), "p2": object()})
     monkeypatch.setattr(PA, "evaluate_arm_block", lambda people, **kw: block)
     monkeypatch.setattr(
         PA, "set_arm_block",
         lambda b, **kw: ArmBlockObservation(changed=True, notify=True),
     )
-    monkeypatch.setattr(PA, "mark_arm_block_attempted", lambda key, **kw: attempted.append(key))
-    monkeypatch.setattr(PA, "mark_arm_block_notified", lambda key: notified.append(key))
-
-    # A declined/failed send: the attempt is stamped, but never marked notified.
-    async def fake_declined(**kw) -> bool:
-        return False
-
-    monkeypatch.setattr(PA, "record_alarm_action", fake_declined)
-    asyncio.run(PA._sync_arm_block_diagnostic("disarmed"))
-    assert attempted == [block.key]
-    assert notified == []
-
-    # A confirmed send: also marked notified.
-    async def fake_sent(**kw) -> bool:
-        return True
-
-    monkeypatch.setattr(PA, "record_alarm_action", fake_sent)
-    asyncio.run(PA._sync_arm_block_diagnostic("disarmed"))
-    assert attempted == [block.key, block.key]
-    assert notified == [block.key]
-
-
-def test_sync_arm_block_diagnostic_does_not_alert_when_block_clears(monkeypatch) -> None:
-    """The clearing transition (block -> None) must not itself page Telegram -
-    only a newly-appearing block should."""
-
-    recorded: list[dict] = []
-
-    async def fake_record_alarm_action(**kw) -> None:
-        recorded.append(kw)
-
-    monkeypatch.setattr(PA, "load_automation_config", lambda: _Config())
-    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "roberto": object()})
-    monkeypatch.setattr(PA, "evaluate_arm_block", lambda people, **kw: None)
-    monkeypatch.setattr(
-        PA, "set_arm_block",
-        lambda b, **kw: ArmBlockObservation(changed=True, notify=False),
-    )  # clearing is itself "new"
     monkeypatch.setattr(PA, "record_alarm_action", fake_record_alarm_action)
 
-    asyncio.run(PA._sync_arm_block_diagnostic("disarmed"))
+    PA._sync_arm_block_diagnostic("disarmed")
 
     assert recorded == []
 
 
-def test_sync_arm_block_diagnostic_end_to_end_writes_activity_log(monkeypatch, tmp_path) -> None:
-    """Integration check for #533: runs the REAL ``record_alarm_action`` (not
-    mocked, unlike the tests above) so the full chain - diagnostic -> Telegram
-    call site -> activity log - is exercised together, not just each piece in
-    isolation. Safe to run for real: ``build_alarm_notifier()`` has its own
-    hard safety net that returns ``None`` whenever ``pytest`` is loaded (see
-    ``src/notify_config.py``), so no real Telegram send is attempted here -
-    only the ``logs/alarm.jsonl`` side effect is observed.
-    """
+def test_sync_missing_block_diagnostic_wires_attempt_and_notified_markers(monkeypatch) -> None:
+    """The call site stamps every attempt regardless of outcome, and marks the
+    episode notified only once the send is confirmed."""
 
-    from src.presence.presence_engine import PresenceBlock
+    from src.presence.presence_engine import MissingPresenceBlock
 
-    monkeypatch.setattr(AN, "_DEDUPE_PATH", tmp_path / "alarm_notify_dedupe.json")
-    AN._last_error_notify.clear()
-    monkeypatch.setattr("src.presence.presence_engine.STATE_PATH", tmp_path / "presence_state.json")
+    block = MissingPresenceBlock(key="missing:p1", missing_person_ids=("p1",))
+    attempted: list[str] = []
+    notified: list[str] = []
+    recorded: list[dict] = []
 
-    block = PresenceBlock(
-        key="block:ana:2026-07-25T20:21:21+00:00",
-        blocking_person_ids=("ana",),
-        since=datetime(2026, 7, 25, 20, 21, 21, tzinfo=timezone.utc),
-    )
     monkeypatch.setattr(PA, "load_automation_config", lambda: _Config())
-    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "roberto": object()})
-    monkeypatch.setattr(PA, "evaluate_arm_block", lambda people, **kw: block)
+    monkeypatch.setattr(PA, "load_people", lambda: {"p2": object()})
+    monkeypatch.setattr(PA, "evaluate_missing_block", lambda people, **kw: block)
     monkeypatch.setattr(
-        PA, "set_arm_block",
+        PA, "set_missing_block",
         lambda b, **kw: ArmBlockObservation(changed=True, notify=True),
-    )  # first observation, dwell already elapsed
+    )
+    monkeypatch.setattr(PA, "mark_missing_block_attempted", lambda key, **kw: attempted.append(key))
+    monkeypatch.setattr(PA, "mark_missing_block_notified", lambda key: notified.append(key))
 
-    asyncio.run(PA._sync_arm_block_diagnostic("disarmed"))
+    async def fake_declined(**kw) -> bool:
+        recorded.append(kw)
+        return False
 
-    lines = log_path_for("alarm").read_text(encoding="utf-8").strip().splitlines()
-    entries = [json.loads(line) for line in lines]
-    assert entries == [
-        {
-            "source": PA.SOURCE_PRESENCE,
-            "action": "arm",
-            "event": "set",
-            "outcome": PA.OUTCOME_BLOCKED,
-            "error": "ana still reported home since 2026-07-25T20:21:21+00:00",
-            "ts": entries[0]["ts"],
-            "consumer": "alarm",
-        }
-    ]
+    monkeypatch.setattr(PA, "record_alarm_action", fake_declined)
+    asyncio.run(PA._sync_missing_block_diagnostic(("p1", "p2")))
+    assert attempted == [block.key]
+    assert notified == []
+    assert recorded[0]["outcome"] == PA.OUTCOME_BLOCKED
+    assert "p1 has no presence record" in recorded[0]["error"]
+    assert recorded[0]["dedupe_key"].startswith("presence:missing_blocked:missing:p1:")
+
+    async def fake_sent(**kw) -> bool:
+        return True
+
+    monkeypatch.setattr(PA, "record_alarm_action", fake_sent)
+    asyncio.run(PA._sync_missing_block_diagnostic(("p1", "p2")))
+    assert attempted == [block.key, block.key]
+    assert notified == [block.key]
 
 
 def test_presence_tick_consumes_satisfied_disarm(monkeypatch) -> None:
@@ -457,7 +354,7 @@ def test_presence_tick_consumes_satisfied_disarm(monkeypatch) -> None:
     monkeypatch.setattr(
         PA,
         "_consume_satisfied_disarm",
-        lambda mode, corroboration=None, known_person_ids=(): seen.append(
+        lambda mode, known_person_ids=(): seen.append(
             (mode, known_person_ids)
         ),
     )
@@ -469,24 +366,22 @@ def test_presence_tick_consumes_satisfied_disarm(monkeypatch) -> None:
     assert seen == [("disarmed", ("p1",))]
 
 
-def test_presence_tick_wires_staleness_block_diagnostic(monkeypatch) -> None:
-    """tick() must call the staleness-block diagnostic every round (#653) -
-    `_wire_common` stubs it out for the apply-path tests, so this is the one
-    place that proves the call site exists."""
+def test_presence_tick_wires_missing_block_diagnostic(monkeypatch) -> None:
+    """tick() must call the missing-block diagnostic every round, handed the
+    roster - `_wire_common` stubs it out for the apply-path tests, so this is
+    the one place that proves the call site exists."""
     seen: list = []
     _wire_common(monkeypatch)
 
-    async def fake(corroboration=None, known_person_ids=()) -> None:
-        seen.append((corroboration, known_person_ids))
+    async def fake(known_person_ids=()) -> None:
+        seen.append(known_person_ids)
 
-    monkeypatch.setattr(PA, "_sync_staleness_block_diagnostic", fake)
+    monkeypatch.setattr(PA, "_sync_missing_block_diagnostic", fake)
     monkeypatch.setattr(PA, "evaluate_alarm_decision", lambda *a, **k: None)
 
     asyncio.run(PA.tick())
 
-    # It is also the diagnostic that reports a *missing* roster member (#689),
-    # so it has to be handed the roster.
-    assert seen == [({}, ("p1",))]
+    assert seen == [("p1",)]
 
 
 def _entity(entity_id: str, name: str, *, last_seen=None, at_home=None):
@@ -513,59 +408,91 @@ def _cache(entities):
     return PresenceDiagnosticsCache(entities=entities)
 
 
-def test_build_icloud_corroboration_matches_by_effective_display_name(monkeypatch) -> None:
-    """Person id "roberto" matches an iCloud entity displayed as "Roberto" -
-    already the convention this household's config follows (issue #653)."""
+def _run_tick_with_find_my(
+    monkeypatch, tmp_path, people, entities, guardians: tuple[str, ...] = ()
+) -> list[str]:
+    """Run tick() against the real engine with the given Shortcut people and
+    Find My entities; return the actions sent to the panel."""
+    import src.presence.presence_engine as P
 
-    monkeypatch.setattr(PA, "load_presence_display_names", lambda: {"dev-1": "Roberto"})
-    monkeypatch.setattr(PA, "load_people", lambda: {"roberto": object(), "ana": object()})
-
-    seen = datetime(2026, 8, 11, 5, 0, tzinfo=timezone.utc)
-    cache = _cache([_entity("dev-1", "Roberto's iPhone", last_seen=seen, at_home=False)])
-
-    corroboration = PA._build_icloud_corroboration(cache)
-
-    assert set(corroboration) == {"roberto"}
-    assert corroboration["roberto"].last_seen == seen
-    assert corroboration["roberto"].at_home is False
-
-
-def test_build_icloud_corroboration_falls_back_to_raw_device_name(monkeypatch) -> None:
+    _wire_common(monkeypatch)
+    monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
+    monkeypatch.setattr(PA, "evaluate_alarm_decision", P.evaluate_alarm_decision)
+    monkeypatch.setattr(PA, "load_people", lambda: {p.person_id: p for p in people})
+    monkeypatch.setattr(
+        PA, "load_automation_config",
+        lambda: P.PresenceAutomationConfig(
+            auto_arm_enabled=True, auto_disarm_enabled=True, arm_away_after_s=60,
+        ),
+    )
+    monkeypatch.setattr(PA, "get_cache", lambda: _cache(entities))
     monkeypatch.setattr(PA, "load_presence_display_names", lambda: {})
-    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object()})
+    monkeypatch.setattr(
+        PA, "_load_guardian_home_config", lambda: PA.GuardianHomeConfig(names=guardians)
+    )
+    sent: list[str] = []
 
-    seen = datetime(2026, 8, 11, 5, 0, tzinfo=timezone.utc)
-    cache = _cache([_entity("dev-2", "Ana", last_seen=seen, at_home=True)])
+    async def fake_confirm(action: str) -> _FakeConfirmState:
+        sent.append(action)
+        return _FakeConfirmState("armed")
 
-    corroboration = PA._build_icloud_corroboration(cache)
+    async def fake_record_alarm_action(**kw) -> None:
+        pass
 
-    assert corroboration["ana"].at_home is True
-
-
-def test_build_icloud_corroboration_skips_unmatched_and_ambiguous(monkeypatch) -> None:
-    monkeypatch.setattr(PA, "load_presence_display_names", lambda: {})
-    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "roberto": object()})
-
-    seen = datetime(2026, 8, 11, 5, 0, tzinfo=timezone.utc)
-    cache = _cache([
-        # Two entities both named "Ana" - ambiguous, must not corroborate.
-        _entity("dev-1", "Ana", last_seen=seen, at_home=True),
-        _entity("dev-2", "Ana", last_seen=seen, at_home=False),
-        # No entity matches "roberto" at all.
-    ])
-
-    corroboration = PA._build_icloud_corroboration(cache)
-
-    assert corroboration == {}
+    monkeypatch.setattr(PA, "confirm_alarm_action", fake_confirm)
+    monkeypatch.setattr(PA, "record_alarm_action", fake_record_alarm_action)
+    monkeypatch.setattr(PA, "set_kids_home_override", lambda v: None)
+    asyncio.run(PA.tick())
+    return sent
 
 
-def test_build_icloud_corroboration_skips_entity_with_no_last_seen(monkeypatch) -> None:
-    monkeypatch.setattr(PA, "load_presence_display_names", lambda: {})
-    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object()})
+def test_a_disagreeing_find_my_read_never_overrides_the_shortcut(monkeypatch, tmp_path) -> None:
+    """Both Shortcut people left; a fresher Find My read still says p1 is
+    home. The Shortcut decides: the house arms."""
+    import src.presence.presence_engine as P
 
-    cache = _cache([_entity("dev-1", "Ana", last_seen=None, at_home=True)])
+    left = datetime.now(timezone.utc) - timedelta(minutes=10)
+    people = [
+        P.PersonPresence("p1", "away", left - timedelta(days=4)),
+        P.PersonPresence("p2", "away", left),
+    ]
+    entities = [_entity("dev-1", "P1", last_seen=datetime.now(timezone.utc), at_home=True)]
 
-    assert PA._build_icloud_corroboration(cache) == {}
+    assert _run_tick_with_find_my(monkeypatch, tmp_path, people, entities) == ["arm"]
+
+
+def test_find_my_alone_never_holds_the_arm_for_a_shortcut_person(monkeypatch, tmp_path) -> None:
+    """Find My is a guardian's source only: with no guardian configured, a
+    Shortcut person's at-home Find My read holds nothing."""
+    import src.presence.presence_engine as P
+
+    left = datetime.now(timezone.utc) - timedelta(minutes=10)
+    people = [P.PersonPresence("p2", "away", left)]
+    entities = [_entity("dev-2", "P2", last_seen=datetime.now(timezone.utc), at_home=True)]
+
+    assert _run_tick_with_find_my(monkeypatch, tmp_path, people, entities) == ["arm"]
+
+
+def test_a_member_without_a_shortcut_still_holds_the_arm_via_find_my(monkeypatch, tmp_path) -> None:
+    """The guardian has no Shortcut, so Find My is their source: everyone with a
+    Shortcut left, the guardian is home, the panel gets no arm and the
+    "someone is home, not arming" notice goes out."""
+    import src.presence.presence_engine as P
+
+    left = datetime.now(timezone.utc) - timedelta(minutes=10)
+    people = [P.PersonPresence("p2", "away", left)]
+    entities = [_entity("dev-3", "Guardian", last_seen=datetime.now(timezone.utc), at_home=True)]
+    notified: list[str] = []
+
+    async def fake_notify(name: str) -> None:
+        notified.append(name)
+
+    monkeypatch.setattr(PA, "_notify_guardian_hold", fake_notify)
+    sent = _run_tick_with_find_my(
+        monkeypatch, tmp_path, people, entities, guardians=("Guardian",)
+    )
+    assert sent == []
+    assert notified == ["Guardian"]
 
 
 def test_load_guardian_home_config_parses_env(monkeypatch) -> None:

@@ -33,21 +33,18 @@ from src._schedule_store import StoreUnreadableError
 from src.notify_config import notify_best_effort
 from src.pools import BACKGROUND, run_in
 from src.presence.presence_blocks import (
-    mark_arm_block_attempted,
-    mark_arm_block_notified,
-    mark_staleness_block_attempted,
-    mark_staleness_block_notified,
+    mark_missing_block_attempted,
+    mark_missing_block_notified,
     set_arm_block,
-    set_staleness_block,
+    set_missing_block,
 )
 from src.presence.presence_display_names import load_presence_display_names
 from src.presence.presence_engine import (
-    PresenceCorroboration,
     PresenceDecision,
     append_trigger_log,
     evaluate_alarm_decision,
     evaluate_arm_block,
-    evaluate_staleness_block,
+    evaluate_missing_block,
     load_automation_config,
     load_kids_home_override,
     load_people,
@@ -67,10 +64,8 @@ from src.security.risco_client import SecurityState, fetch_security_state
 
 logger = logging.getLogger(__name__)
 
-# Default staleness bound for the guardian-home read: the same
-# 24h reasoning as the "don't trust a stale sighting" rule the webhook side
-# already applies via ``stale_after_s``, just as its own knob since a guardian
-# read comes from iCloud, not a webhook heartbeat.
+# Default staleness bound for the guardian-home read: a Find My fix older than
+# a day says nothing about who is home now, so it must never hold the arm.
 _GUARDIAN_HOME_STALE_AFTER_S_DEFAULT = 24 * 60 * 60
 
 
@@ -81,7 +76,7 @@ class GuardianHomeConfig:
     Config-driven rather than a hardcoded name in source — the repo is public.
     ``names`` are matched against each iCloud entity's *effective* display
     name (the same ``presence_display_names`` override, or raw device name,
-    the corroboration matching below already uses), case-insensitively.
+    the Presence list shows), case-insensitively.
     """
 
     names: tuple[str, ...] = ()
@@ -109,10 +104,8 @@ def _entities_by_effective_label(cache: PresenceDiagnosticsCache) -> Dict[str, l
     """Index ``cache.entities`` by effective display name (lowercased).
 
     "Effective" = the ``presence_display_names`` override, falling back to the
-    raw Find My device name — shared by :func:`_build_icloud_corroboration`
-    (matches webhook person ids) and :func:`_resolve_guardian_home` (matches
-    configured guardian names) so the two never drift apart on
-    what "the same name" means.
+    raw Find My device name — what :func:`_resolve_guardian_home` matches
+    configured guardian names against.
     """
 
     names = load_presence_display_names()
@@ -124,36 +117,6 @@ def _entities_by_effective_label(cache: PresenceDiagnosticsCache) -> Dict[str, l
     return by_name
 
 
-def _build_icloud_corroboration(
-    cache: PresenceDiagnosticsCache,
-) -> Dict[str, PresenceCorroboration]:
-    """Map webhook ``person_id`` -> iCloud corroboration signal.
-
-    Matches by case-insensitive equality between the webhook person id and the
-    iCloud entity's effective display name (the ``presence_display_names``
-    override, falling back to the raw Find My device name) — already the
-    convention this household's own config follows (person id "roberto" <->
-    the iCloud entity displayed as "Roberto"), so no new mapping config is
-    needed. A person with no match, or an ambiguous (>1) match, is simply
-    absent from the returned map — the engine treats that as "no
-    corroboration available" and falls back to today's behavior for them.
-    """
-
-    by_name = _entities_by_effective_label(cache)
-    corroboration: Dict[str, PresenceCorroboration] = {}
-    for person_id in load_people():
-        matches = by_name.get(person_id.strip().lower())
-        if not matches or len(matches) != 1:
-            continue
-        entity = matches[0]
-        if entity.last_seen is None:
-            continue
-        corroboration[person_id] = PresenceCorroboration(
-            last_seen=entity.last_seen, at_home=entity.at_home
-        )
-    return corroboration
-
-
 def _resolve_guardian_home(
     cache: PresenceDiagnosticsCache,
     guardian_config: GuardianHomeConfig,
@@ -162,13 +125,13 @@ def _resolve_guardian_home(
 ) -> Optional[str]:
     """Name of the first configured guardian whose iCloud read is home+fresh.
 
-    Unlike :func:`_build_icloud_corroboration`, this is not keyed off a
-    webhook person id — a guardian like "Nonna" has no webhook Shortcut at
-    all, only an iCloud/Find My family-sharing entity. ``None`` when no
-    guardian is configured, no entity matches, the match isn't reporting
-    ``at_home``, or the read is older than ``guardian_config.stale_after_s``
-    (default 24h) — an unestablished/stale read must never be trusted as
-    "home", the same "don't trust it" bound the webhook side already applies.
+    Find My is the presence source only for a guardian — a household member
+    with no webhook Shortcut at all, only an iCloud/Find My family-sharing
+    entity. A Shortcut person's Find My read is display-only and never reaches
+    the engine. ``None`` when no guardian is configured, no entity matches,
+    the match isn't reporting ``at_home``, or the read is older than
+    ``guardian_config.stale_after_s`` (default 24h) — an unestablished/stale
+    read must never be trusted as "home".
     """
 
     if not guardian_config.names:
@@ -202,7 +165,6 @@ def _skip_away_arm_or_off() -> bool:
 
 def _evaluate_current_decision(
     security_mode: str,
-    corroboration: Optional[Dict[str, PresenceCorroboration]] = None,
     known_person_ids: tuple[str, ...] = (),
     guardian_home_name: Optional[str] = None,
 ) -> Optional[PresenceDecision]:
@@ -226,30 +188,21 @@ def _evaluate_current_decision(
         config=config,
         at=datetime.now(timezone.utc),
         override_perimeter=load_kids_home_override(),
-        corroboration=corroboration,
         known_person_ids=known_person_ids,
         guardian_home_name=guardian_home_name,
         skip_away_arm=_skip_away_arm_or_off(),
     )
 
 
-async def _sync_arm_block_diagnostic(
+def _sync_arm_block_diagnostic(
     security_mode: str,
-    corroboration: Optional[Dict[str, PresenceCorroboration]] = None,
     known_person_ids: tuple[str, ...] = (),
 ) -> None:
-    """Update the persisted "why hasn't auto-arm fired" diagnostic.
+    """Update the persisted "why hasn't auto-arm fired" note shown in Settings.
 
-    Runs every tick regardless of whether a decision fired this round - it
-    only reads local config/state, never RISCO, so it's cheap. Logs once per
-    distinct blocking episode (new blocker(s), or the block clearing), not on
-    every poll.
-
-    The Telegram alert is gated separately, on ``notify`` rather than
-    ``changed``: a block must also have *persisted* for
-    ``arm_block_notify_after_s`` before it is worth paging about, so a block
-    that lasts hours pings exactly once and one that evaporates in 32 seconds
-    - two people walking in together - never pings at all.
+    Runs every tick — it only reads local config/state, never RISCO — and logs
+    once per distinct blocking episode. It never notifies: someone still home
+    while another person left is the normal state of a partly-occupied house.
     """
 
     config = load_automation_config()
@@ -258,10 +211,9 @@ async def _sync_arm_block_diagnostic(
         people,
         security_mode=security_mode,
         config=config,
-        corroboration=corroboration,
         known_person_ids=known_person_ids,
     )
-    observed = set_arm_block(block, dwell_s=config.arm_block_notify_after_s)
+    observed = set_arm_block(block)
     if block is None:
         if observed.changed:
             logger.info("✅ Auto-arm block cleared")
@@ -272,96 +224,40 @@ async def _sync_arm_block_diagnostic(
             ", ".join(block.blocking_person_ids),
             block.since.isoformat(),
         )
-    # Held back until the block has persisted for `arm_block_notify_after_s`
-    # because two people walking in 32 s apart briefly look exactly like a
-    # stuck presence. Past the dwell the owner must hear about it once, or
-    # they leave home with the alarm off; the keyed `blocked` outcome is what
-    # `record_alarm_action` delivers.
-    if not observed.notify:
-        return
-    # Stamp the attempt before sending, regardless of outcome, so a declined
-    # or failed send backs off for `_ARM_BLOCK_RETRY_COOLDOWN_S` instead of
-    # retrying on every ~10s poll tick.
-    mark_arm_block_attempted(block.key)
-    sent = await record_alarm_action(
-        source=SOURCE_PRESENCE,
-        action="arm",
-        outcome=OUTCOME_BLOCKED,
-        error=f"{', '.join(block.blocking_person_ids)} still reported home since {block.since.isoformat()}",
-        dedupe_key=f"presence:blocked:{block.key}",
-    )
-    _log_block_alert("still-home", block.key, sent)
-    if sent:
-        mark_arm_block_notified(block.key)
 
 
-def _log_block_alert(kind: str, key: str, sent: bool) -> None:
-    """One line per alert attempt, so a missing phone alert is diagnosable."""
-
-    if sent:
-        logger.info("ℹ️ Arm-block alert sent (%s): %s", kind, key)
-    else:
-        logger.info(
-            "ℹ️ Arm-block alert not delivered (%s): %s — error toggle off, no "
-            "notifier, same-day duplicate or send failure; retrying after cooldown",
-            kind,
-            key,
-        )
-
-
-def _unaccounted_for_reason(block) -> str:
-    """One human sentence naming who went dark and how."""
-
-    parts = []
-    if block.stale_person_ids:
-        parts.append(
-            f"{', '.join(block.stale_person_ids)} presence data is stale "
-            "with no iCloud corroboration"
-        )
-    if block.contradicted_person_ids:
-        parts.append(
-            f"{', '.join(block.contradicted_person_ids)} presence data conflicts with "
-            "a fresher iCloud reading — check their Shortcut"
-        )
-    if block.missing_person_ids:
-        parts.append(
-            f"{', '.join(block.missing_person_ids)} has no presence record at all "
-            "— tracked by the roster but absent from presence_state.json"
-        )
-    return "; ".join(parts)
-
-
-async def _sync_staleness_block_diagnostic(
-    corroboration: Optional[Dict[str, PresenceCorroboration]] = None,
+async def _sync_missing_block_diagnostic(
     known_person_ids: tuple[str, ...] = (),
 ) -> None:
-    """Alert when presence data the engine can't establish is what's blocking
-    automation — the companion to
-    :func:`_sync_arm_block_diagnostic`, which only alerts on "someone fresh is
-    still home". Without this, a person whose Shortcut simply hasn't crossed
-    their geofence in a while — or whose record has disappeared from the state
-    file outright — blocked or silently narrowed arm/disarm with zero trace
-    anywhere.
+    """Alert when a roster member with no presence record is blocking automation.
+
+    Every decision refuses to act while someone the roster knows has vanished
+    from the state file, so without this alert arm/disarm would stop with no
+    trace anywhere.
     """
 
     config = load_automation_config()
     people = list(load_people().values())
-    block = evaluate_staleness_block(
-        people,
-        config=config,
-        corroboration=corroboration,
-        known_person_ids=known_person_ids,
+    block = evaluate_missing_block(
+        people, config=config, known_person_ids=known_person_ids
     )
-    observed = set_staleness_block(block, dwell_s=config.arm_block_notify_after_s)
+    observed = set_missing_block(block, dwell_s=config.arm_block_notify_after_s)
     if block is None:
         if observed.changed:
-            logger.info("✅ Stale-presence block cleared")
+            logger.info("✅ Missing-presence block cleared")
         return
+    reason = (
+        f"{', '.join(block.missing_person_ids)} has no presence record at all "
+        "— tracked by the roster but absent from presence_state.json"
+    )
     if observed.changed:
-        logger.info("ℹ️ Auto-arm/disarm blocked: %s", _unaccounted_for_reason(block))
+        logger.info("ℹ️ Auto-arm/disarm blocked: %s", reason)
     if not observed.notify:
         return
-    mark_staleness_block_attempted(block.key)
+    # Stamp the attempt before sending, regardless of outcome, so a declined
+    # or failed send backs off for the retry cooldown instead of retrying on
+    # every ~10s poll tick.
+    mark_missing_block_attempted(block.key)
     # The block key names only who, so the episode start keeps a second
     # same-day episode for the same person from hitting the per-day dedupe.
     since = (observed.first_seen or datetime.now(timezone.utc)).isoformat()
@@ -369,17 +265,22 @@ async def _sync_staleness_block_diagnostic(
         source=SOURCE_PRESENCE,
         action="arm",
         outcome=OUTCOME_BLOCKED,
-        error=f"{_unaccounted_for_reason(block)} (since {since})",
-        dedupe_key=f"presence:stale_blocked:{block.key}:{since}",
+        error=f"{reason} (since {since})",
+        dedupe_key=f"presence:missing_blocked:{block.key}:{since}",
     )
-    _log_block_alert("stale", block.key, sent)
     if sent:
-        mark_staleness_block_notified(block.key)
+        logger.info("ℹ️ Missing-presence alert sent: %s", block.key)
+        mark_missing_block_notified(block.key)
+    else:
+        logger.info(
+            "ℹ️ Missing-presence alert not delivered: %s — error toggle off, no "
+            "notifier, same-day duplicate or send failure; retrying after cooldown",
+            block.key,
+        )
 
 
 def _consume_satisfied_disarm(
     security_mode: str,
-    corroboration: Optional[Dict[str, PresenceCorroboration]] = None,
     known_person_ids: tuple[str, ...] = (),
 ) -> None:
     """Retire an arrival that the panel being already disarmed made moot.
@@ -398,7 +299,6 @@ def _consume_satisfied_disarm(
         security_mode=security_mode,
         config=config,
         at=datetime.now(timezone.utc),
-        corroboration=corroboration,
         known_person_ids=known_person_ids,
     )
     if key is None:
@@ -605,15 +505,10 @@ async def tick() -> None:
     security = await read_snapshot.read_fresh("security", fetch_security_state)
     await _alert_on_panel_events(security)
 
-    # Built once per tick from the live iCloud diagnostics cache
-    # so a stale webhook person's last known state can be corroborated by a
-    # fresher, agreeing Find My read instead of silently blocking every
-    # decision below.
-    corroboration = _build_icloud_corroboration(get_cache())
-    # An untracked household member (e.g. "Nonna") who has no
-    # webhook Shortcut but is resolvable via the same iCloud diagnostics cache
-    # — computed once per tick like ``corroboration`` above, snapshot reused
-    # (not re-fetched) for the coordinated re-check inside the lock below.
+    # An untracked household member (e.g. "Nonna") who has no webhook
+    # Shortcut, so Find My is their presence source — computed once per tick,
+    # snapshot reused (not re-fetched) for the coordinated re-check inside the
+    # lock below.
     guardian_home_name = _resolve_guardian_home(
         get_cache(), _load_guardian_home_config(), at=datetime.now(timezone.utc)
     )
@@ -625,13 +520,13 @@ async def tick() -> None:
     # something, instead of quietly redefining who "everyone" means.
     known_person_ids = remember_known_people(load_people().keys())
 
-    await _sync_arm_block_diagnostic(security.mode, corroboration, known_person_ids)
-    await _sync_staleness_block_diagnostic(corroboration, known_person_ids)
-    _consume_satisfied_disarm(security.mode, corroboration, known_person_ids)
+    _sync_arm_block_diagnostic(security.mode, known_person_ids)
+    await _sync_missing_block_diagnostic(known_person_ids)
+    _consume_satisfied_disarm(security.mode, known_person_ids)
     _clear_skip_away_arm_on_arrival()
 
     decision = _evaluate_current_decision(
-        security.mode, corroboration, known_person_ids, guardian_home_name
+        security.mode, known_person_ids, guardian_home_name
     )
     if decision is None:
         return
@@ -648,7 +543,7 @@ async def tick() -> None:
         # read, installed in the shared snapshot so the endpoint sees it too.
         security = await read_snapshot.refresh("security", fetch_security_state)
         refreshed_decision = _evaluate_current_decision(
-            security.mode, corroboration, known_person_ids, guardian_home_name
+            security.mode, known_person_ids, guardian_home_name
         )
         # A re-check that now yields a non-command decision (the override was
         # switched on while waiting) is stale too; the next tick applies it.

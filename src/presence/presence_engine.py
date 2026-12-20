@@ -1,11 +1,10 @@
 """Webhook-backed presence state and alarm-transition decisions.
 
-iCloud/Find My remains a cached diagnostic read path. Automation decisions come
-from explicit home/away webhooks keyed by stable person ids. The one exception
-is staleness corroboration: when a person's webhook data has gone
-stale, the caller may supply a per-person :class:`PresenceCorroboration` signal
-(built from the live iCloud diagnostics cache) to vouch for it — this module
-itself stays iCloud-free; it only ever reads whatever the caller hands it.
+Automation decisions come only from explicit home/away webhooks keyed by
+stable person ids: a person's last Shortcut report is their state, however long
+ago it landed, because the Shortcut is edge-triggered (no heartbeat) and an old
+report is simply someone who stayed put. iCloud/Find My never overrides it; the
+caller reads Find My only for the untracked guardian (``guardian_home_name``).
 """
 
 from __future__ import annotations
@@ -33,8 +32,8 @@ VALID_STATES = frozenset({"home", "away"})
 class PersonPresence:
     """One webhook-backed person's latest confirmed state.
 
-    ``updated_at`` is the last-seen heartbeat (advances on every webhook ping, so
-    the staleness check stays honest). ``state_since`` is the timestamp of the
+    ``updated_at`` is the last-seen heartbeat (advances on every webhook ping,
+    so the "Stale" chip stays honest). ``state_since`` is the timestamp of the
     last *state change* — it does NOT move on same-state pings, so the alarm
     transition keys are stable. Defaulting it to ``updated_at`` keeps older
     persisted records (and direct constructions) working unchanged.
@@ -57,6 +56,8 @@ class PresenceAutomationConfig:
 
     auto_arm_enabled: bool = False
     arm_away_after_s: int = 900
+    # Display only: past this age a Shortcut person shows the "Stale" chip. It
+    # never gates a decision — see the module docstring.
     stale_after_s: int = 3600
     auto_disarm_enabled: bool = False
     arm_action: str = "arm"
@@ -65,31 +66,10 @@ class PresenceAutomationConfig:
     # disables the bound. See `evaluate_alarm_decision` for why this is a
     # disarm-only knob.
     disarm_max_age_s: int = 900
-    # How long an auto-arm block must persist before it is worth telling anyone
-    # about. "One person home, another away" is the *normal* state
-    # of a partly-occupied house; it is only diagnostic once it sticks. ``0``
-    # notifies immediately (the previous behaviour).
+    # How long a missing-record block must persist before it is worth paging
+    # about, so a state file caught mid-rewrite never alerts. ``0`` notifies
+    # immediately.
     arm_block_notify_after_s: int = 900
-    # How old a corroborating iCloud/Find My fix may be and still vouch for a
-    # stale webhook person. The webhook write path is edge-
-    # triggered only (Arrive/Leave geofence crossings, no heartbeat), so a
-    # person who simply stays put past ``stale_after_s`` isn't broken - this
-    # lets a fresher, agreeing iCloud read stand in for the missing heartbeat
-    # instead of the engine refusing every decision for the whole household.
-    icloud_corroboration_window_s: int = 21600
-
-
-@dataclass(frozen=True)
-class PresenceCorroboration:
-    """One person's iCloud/Find My corroboration signal.
-
-    Supplied per-tick by the caller (``app/webapp/presence_automation.py``,
-    which already reads the iCloud diagnostics cache) — this module never
-    fetches iCloud data itself, it only reads whatever signal it's handed.
-    """
-
-    last_seen: datetime
-    at_home: Optional[bool]
 
 
 @dataclass(frozen=True)
@@ -110,8 +90,8 @@ class PresenceBlock:
     ``home`` indefinitely (their device's "leave" webhook never fires, even
     while its "arrive" heartbeat keeps pinging) - from the engine's own
     perspective that is indistinguishable from them genuinely still being
-    home, so it correctly refuses to arm. This surfaces *that* stuck state so
-    a human can tell the difference, instead of the block being silent.
+    home, so it correctly refuses to arm. This surfaces *that* state in the
+    Presence automation note so a human can tell the difference.
     """
 
     key: str
@@ -293,9 +273,6 @@ def load_automation_config(path: Optional[Path] = None) -> PresenceAutomationCon
         # which here means *disabled* — the wrong direction for a safety bound.)
         disarm_max_age_s=_int_or(raw.get("disarm_max_age_s"), 900),
         arm_block_notify_after_s=max(0, _int_or(raw.get("arm_block_notify_after_s"), 900)),
-        icloud_corroboration_window_s=max(
-            0, _int_or(raw.get("icloud_corroboration_window_s"), 21600)
-        ),
     )
 
 
@@ -399,84 +376,16 @@ def _older_than(transition_at: datetime, stamp: datetime, max_age_s: int) -> boo
     return (stamp - transition_at).total_seconds() > max_age_s
 
 
-def _corroboration_verdict(
-    person: PersonPresence,
-    *,
-    config: PresenceAutomationConfig,
-    at: datetime,
-    corroboration: Dict[str, PresenceCorroboration],
-) -> Optional[bool]:
-    """Whether a usable iCloud/Find My signal agrees (``True``), disagrees
-    (``False``), or has nothing to say (``None``) about ``person``'s stored
-    state — a signal counts only within ``icloud_corroboration_window_s`` of
-    ``at``. Shared by :func:`_corroborated` (extends trust to a stale record)
-    and :func:`_contradicted` (revokes trust from a fresh one) so the two
-    can never disagree on what "the iCloud read says" means."""
-
-    signal = corroboration.get(person.person_id)
-    if signal is None or signal.at_home is None:
-        return None
-    age_s = (at - signal.last_seen.astimezone(timezone.utc)).total_seconds()
-    if age_s > config.icloud_corroboration_window_s:
-        return None
-    expected_at_home = person.state == "home"
-    return bool(signal.at_home) == expected_at_home
-
-
-def _corroborated(
-    person: PersonPresence,
-    *,
-    config: PresenceAutomationConfig,
-    at: datetime,
-    corroboration: Dict[str, PresenceCorroboration],
-) -> bool:
-    """True when a stale person's last known state is vouched for by a fresh,
-    agreeing iCloud/Find My signal."""
-
-    return (
-        _corroboration_verdict(person, config=config, at=at, corroboration=corroboration)
-        is True
-    )
-
-
-def _contradicted(
-    person: PersonPresence,
-    *,
-    config: PresenceAutomationConfig,
-    at: datetime,
-    corroboration: Dict[str, PresenceCorroboration],
-) -> bool:
-    """True when a fresher iCloud/Find My read disagrees with ``person``'s
-    stored webhook state — the mirror image of
-    :func:`_corroborated`: that function only ever *extends* trust to an
-    already-stale record, it has no path to *revoke* trust from a record
-    that is still fresh by the clock but simply wrong (the webhook's edge-
-    triggered ping never landed). Requires the iCloud signal to be strictly
-    newer than the webhook's own ``updated_at`` — an older, disagreeing
-    signal has nothing to say; the webhook stays authoritative when it's the
-    more recent read."""
-
-    signal = corroboration.get(person.person_id)
-    if signal is None:
-        return False
-    if signal.last_seen.astimezone(timezone.utc) <= person.updated_at.astimezone(timezone.utc):
-        return False
-    return (
-        _corroboration_verdict(person, config=config, at=at, corroboration=corroboration)
-        is False
-    )
-
-
 def missing_people(
     people: Iterable[PersonPresence], known_person_ids: Iterable[str]
 ) -> tuple[str, ...]:
     """Roster members with no record at all in the current presence state.
 
-    The freshness gate below can only reason about people it can *see*: a
+    The decision gates below can only reason about people they can *see*: a
     person whose record has vanished outright looks exactly like a household
     that never had them. Comparing against the roster is what turns that
     silence back into a fact — and every caller below treats a non-empty
-    result the way it already treats a stale person, by refusing to act.
+    result by refusing to act.
     """
 
     present = {p.person_id for p in people}
@@ -484,34 +393,11 @@ def missing_people(
     return tuple(sorted(known - present))
 
 
-def _fresh_people(
+def _accounted_for(
     people: Iterable[PersonPresence],
-    *,
-    config: PresenceAutomationConfig,
-    at: datetime,
-    corroboration: Optional[Dict[str, PresenceCorroboration]] = None,
-) -> list[PersonPresence]:
-    corroboration = corroboration or {}
-    fresh: list[PersonPresence] = []
-    for p in people:
-        if _contradicted(p, config=config, at=at, corroboration=corroboration):
-            continue
-        age_s = (at - p.updated_at.astimezone(timezone.utc)).total_seconds()
-        if age_s <= config.stale_after_s or _corroborated(
-            p, config=config, at=at, corroboration=corroboration
-        ):
-            fresh.append(p)
-    return fresh
-
-
-def _fully_fresh(
-    people: Iterable[PersonPresence],
-    config: PresenceAutomationConfig,
-    at: datetime,
-    corroboration: Optional[Dict[str, PresenceCorroboration]],
     known_person_ids: Iterable[str],
 ) -> Optional[list[PersonPresence]]:
-    """The alarm-safety input gate: a non-empty roster, no member missing, everyone fresh.
+    """The alarm-safety input gate: a non-empty roster with no member missing.
 
     ``None`` means refuse to act. A shrunken roster is not a smaller household, so
     this refuses both directions (refusing a disarm leaves the house armed, the
@@ -522,8 +408,7 @@ def _fully_fresh(
     current = list(people)
     if not current or missing_people(current, known_person_ids):
         return None
-    fresh = _fresh_people(current, config=config, at=at, corroboration=corroboration)
-    return fresh if len(fresh) == len(current) else None
+    return current
 
 
 def evaluate_alarm_decision(
@@ -533,7 +418,6 @@ def evaluate_alarm_decision(
     config: PresenceAutomationConfig,
     at: Optional[datetime] = None,
     override_perimeter: bool = False,
-    corroboration: Optional[Dict[str, PresenceCorroboration]] = None,
     known_person_ids: Iterable[str] = (),
     guardian_home_name: Optional[str] = None,
     skip_away_arm: bool = False,
@@ -542,16 +426,9 @@ def evaluate_alarm_decision(
 
     ``override_perimeter`` (the "kids home" toggle) arms perimeter instead of
     full on the everyone-away trigger; the disarm path is unaffected.
-    ``corroboration`` lets a stale person's last known state
-    stand in as fresh when a fresher, agreeing iCloud/Find My read vouches for
-    it — see :func:`_corroborated`. The reverse also holds: a
-    person's webhook state is excluded from "fresh" — regardless of its own
-    raw age — when a strictly newer iCloud/Find My read disagrees with it,
-    since a fresh-by-clock ping can still simply be wrong (a stuck Shortcut
-    automation) — see :func:`_contradicted`.
+    Each person's last Shortcut report decides, whatever its age.
     ``known_person_ids`` is the roster this household is supposed
-    to be tracking; a member with no record at all refuses every decision, the
-    same way a stale one does.
+    to be tracking; a member with no record at all refuses every decision.
     ``guardian_home_name`` is the display name of an untracked
     household member (e.g. "Nonna") whose iCloud/Find My read currently shows
     them home and fresh (<24h by default) — set by the caller, which owns the
@@ -573,17 +450,17 @@ def evaluate_alarm_decision(
     if not config.auto_arm_enabled and not config.auto_disarm_enabled:
         return None
 
-    fresh = _fully_fresh(people, config, stamp, corroboration, known_person_ids)
-    if fresh is None:
+    current = _accounted_for(people, known_person_ids)
+    if current is None:
         return None
 
-    home = [p for p in fresh if p.state == "home"]
-    away = [p for p in fresh if p.state == "away"]
+    home = [p for p in current if p.state == "home"]
+    away = [p for p in current if p.state == "away"]
 
     if home and config.auto_disarm_enabled and security_mode != "disarmed":
         return _disarm_decision(home, config=config, stamp=stamp)
 
-    if len(away) == len(fresh) and config.auto_arm_enabled and security_mode == "disarmed":
+    if len(away) == len(current) and config.auto_arm_enabled and security_mode == "disarmed":
         return _arm_decision(
             away,
             config=config,
@@ -601,8 +478,8 @@ def _disarm_decision(
     config: PresenceAutomationConfig,
     stamp: datetime,
 ) -> Optional[PresenceDecision]:
-    """The disarm branch of :func:`evaluate_alarm_decision`: someone fresh is
-    home and the panel is armed."""
+    """The disarm branch of :func:`evaluate_alarm_decision`: someone is home
+    and the panel is armed."""
 
     # Transition time, not last-seen — so a deliberate (scheduled/manual) arm
     # while people are already home isn't undone, and the key stays stable
@@ -644,8 +521,8 @@ def _arm_decision(
     guardian_home_name: Optional[str],
     skip_away_arm: bool = False,
 ) -> Optional[PresenceDecision]:
-    """The arm branch of :func:`evaluate_alarm_decision`: every fresh person is
-    away and the panel is disarmed."""
+    """The arm branch of :func:`evaluate_alarm_decision`: every tracked person
+    is away and the panel is disarmed."""
 
     # When everyone left (transition time), not last-seen — so the arm-away
     # grace counts from the actual departure and same-state pings can't keep
@@ -701,7 +578,6 @@ def satisfied_disarm_key(
     security_mode: str,
     config: PresenceAutomationConfig,
     at: Optional[datetime] = None,
-    corroboration: Optional[Dict[str, PresenceCorroboration]] = None,
     known_person_ids: Iterable[str] = (),
 ) -> Optional[str]:
     """The disarm key an already-disarmed panel has made moot.
@@ -717,7 +593,7 @@ def satisfied_disarm_key(
     moment it becomes moot, which is the honest bookkeeping: the condition
     "someone is home and the panel should be disarmed" *is* met, just not by us.
 
-    Applies the decision path's *input* gates (enabled, freshness) so it can
+    Applies the decision path's *input* gates (enabled, roster) so it can
     only ever consume a key that path would itself have considered. It
     deliberately does not check ``_manual_after``: that timestamp only moves
     forward, so consuming can never do anything but prevent a deliberate arm
@@ -726,10 +602,10 @@ def satisfied_disarm_key(
 
     if not config.auto_disarm_enabled or security_mode != "disarmed":
         return None
-    fresh = _fully_fresh(people, config, at or now_utc(), corroboration, known_person_ids)
-    if fresh is None:
+    current = _accounted_for(people, known_person_ids)
+    if current is None:
         return None
-    home = [p for p in fresh if p.state == "home"]
+    home = [p for p in current if p.state == "home"]
     if not home:
         return None
     key = f"disarm:{max(p.state_since for p in home).isoformat()}"
@@ -741,32 +617,26 @@ def evaluate_arm_block(
     *,
     security_mode: str,
     config: PresenceAutomationConfig,
-    at: Optional[datetime] = None,
-    corroboration: Optional[Dict[str, PresenceCorroboration]] = None,
     known_person_ids: Iterable[str] = (),
 ) -> Optional[PresenceBlock]:
-    """Diagnose why an otherwise-armable house hasn't auto-armed.
+    """Name who is keeping an otherwise-armable house from auto-arming.
 
-    Fires only on the specific shape "someone left, but the panel is still
-    disarmed because at least one other fresh tracked person is still home" -
-    the everyone-away condition ``evaluate_alarm_decision`` requires can't be
-    satisfied yet, but it isn't obviously *wrong* either from a house that's
-    only partly empty for a normal reason. It does not fire when everyone is
-    home (nothing has left, nothing to block) or everyone is away (arm would
-    already fire) or presence data is stale and uncorroborated (a distinct
-    case surfaced by :func:`evaluate_staleness_block` instead, not this one).
+    Fires only on the shape "someone left, but the panel is still disarmed
+    because at least one other tracked person is still home". It feeds the
+    Presence automation note in Settings; it never pages anyone, since a
+    partly-occupied house is the normal state.
     """
 
     if not config.auto_arm_enabled or security_mode != "disarmed":
         return None
-    # A missing roster member is :func:`evaluate_staleness_block`'s story to
-    # tell, not this one's — reporting "ana is still home" while the engine has
-    # lost sight of roberto entirely would name the wrong blocker.
-    fresh = _fully_fresh(people, config, at or now_utc(), corroboration, known_person_ids)
-    if fresh is None:
+    # A missing roster member is :func:`evaluate_missing_block`'s story to
+    # tell, not this one's — naming the person still home while the engine has
+    # lost sight of someone else entirely would name the wrong blocker.
+    current = _accounted_for(people, known_person_ids)
+    if current is None:
         return None
-    home = [p for p in fresh if p.state == "home"]
-    away = [p for p in fresh if p.state == "away"]
+    home = [p for p in current if p.state == "home"]
+    away = [p for p in current if p.state == "away"]
     if not home or not away:
         return None
     since = min(p.state_since for p in home)
@@ -776,107 +646,38 @@ def evaluate_arm_block(
 
 
 @dataclass(frozen=True)
-class StalePresenceBlock:
-    """Diagnostic: which tracked people the engine can't currently account for.
+class MissingPresenceBlock:
+    """Diagnostic: roster members with no presence record at all.
 
-    Two distinct ways to lose sight of someone, reported together because they
-    block automation identically and a household only cares that *someone* has
-    gone dark:
-
-    ``stale_person_ids`` — their webhook data aged out and no iCloud read
-    corroborates it. The engine knows where they last were and
-    can't vouch for it.
-
-    ``missing_person_ids`` — they have no record at all, though the roster says
-    they should. The engine doesn't know they exist any more. This
-    is the strictly worse one: a stale person still blocks the freshness gate,
-    while a vanished person would be invisible to every gate, which is how the
-    house could arm itself on a household of two with one person asleep inside.
-
-    ``contradicted_person_ids`` — their webhook data is still fresh by the
-    clock, but a strictly newer iCloud/Find My read actively disagrees with
-    it — e.g. a Shortcut ping stuck "away" from a stale Arrive
-    automation while Find My has since seen them home. Reported separately
-    from ``stale_person_ids`` because the cause (and the fix — check the
-    phone's Shortcut, not "wait for it to age out") is different: this
-    record was never going to self-correct just by getting older.
-
-    The companion to :class:`PresenceBlock`, which diagnoses the benign "someone
-    fresh is still home".
+    The engine doesn't know they exist any more, and every decision refuses to
+    act until they report again — the alternative is a vanished person being
+    invisible to every gate, which is how the house could arm itself on a
+    household of two with one person asleep inside.
     """
 
     key: str
-    stale_person_ids: tuple[str, ...]
-    missing_person_ids: tuple[str, ...] = ()
-    contradicted_person_ids: tuple[str, ...] = ()
-
-    @property
-    def all_person_ids(self) -> tuple[str, ...]:
-        """Everyone this block is about, however they went dark."""
-
-        return tuple(
-            sorted(
-                set(self.stale_person_ids)
-                | set(self.missing_person_ids)
-                | set(self.contradicted_person_ids)
-            )
-        )
+    missing_person_ids: tuple[str, ...]
 
 
-def evaluate_staleness_block(
+def evaluate_missing_block(
     people: Iterable[PersonPresence],
     *,
     config: PresenceAutomationConfig,
-    at: Optional[datetime] = None,
-    corroboration: Optional[Dict[str, PresenceCorroboration]] = None,
     known_person_ids: Iterable[str] = (),
-) -> Optional[StalePresenceBlock]:
-    """Diagnose whether presence data the engine can't establish is what's
-    blocking automation. Fires whenever a tracked person
-    fails the freshness gate ``evaluate_alarm_decision``/``evaluate_arm_block``
-    apply, **or** a roster member has no record at all — i.e. exactly the
-    conditions that otherwise stop the household's automation, or silently
-    narrow it, with no trace anywhere.
-    """
+) -> Optional[MissingPresenceBlock]:
+    """Diagnose whether a roster member with no record is blocking automation."""
 
     if not config.auto_arm_enabled and not config.auto_disarm_enabled:
         return None
-    stamp = at or now_utc()
-    current = list(people)
     # Deliberately no "nothing to say when there are no people" early return:
     # an empty state file with a non-empty roster is the *loudest* case there
     # is — the whole household's records are gone — and it must reach Telegram
     # rather than be filed as "nobody is configured".
-    missing_ids = missing_people(current, known_person_ids)
-    corroboration = corroboration or {}
-    fresh = _fresh_people(current, config=config, at=stamp, corroboration=corroboration)
-    fresh_ids = {p.person_id for p in fresh}
-    contradicted_ids = tuple(
-        sorted(
-            p.person_id
-            for p in current
-            if p.person_id not in fresh_ids
-            and _contradicted(p, config=config, at=stamp, corroboration=corroboration)
-        )
-    )
-    stale_ids = tuple(
-        sorted(
-            p.person_id
-            for p in current
-            if p.person_id not in fresh_ids and p.person_id not in contradicted_ids
-        )
-    )
-    if not stale_ids and not missing_ids and not contradicted_ids:
+    missing_ids = missing_people(list(people), known_person_ids)
+    if not missing_ids:
         return None
-    key = (
-        f"stale:{','.join(stale_ids)}|missing:{','.join(missing_ids)}"
-        f"|contradicted:{','.join(contradicted_ids)}"
-    )
-    return StalePresenceBlock(
-        key=key,
-        stale_person_ids=stale_ids,
-        missing_person_ids=missing_ids,
-        contradicted_person_ids=contradicted_ids,
+    return MissingPresenceBlock(
+        key=f"missing:{','.join(missing_ids)}", missing_person_ids=missing_ids
     )
 
 
