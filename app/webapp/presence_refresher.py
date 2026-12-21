@@ -19,6 +19,11 @@ from app.webapp._task_loop import run_loop
 from src.notify import Notifier, NotifierError
 from src.notify_config import build_alarm_notifier
 from src.pools import BACKGROUND, run_in
+from src.presence.icloud_errors import (
+    NEUTRAL_DETAIL,
+    readable_detail,
+    sign_in_error_detail,
+)
 from src.presence.presence_client import (
     TERMS_REQUIRED_DETAIL,
     PresenceAuthError,
@@ -29,7 +34,6 @@ from src.presence.presence_client import (
     fetch_presence,
     invalidate_session,
     load_presence_configs,
-    readable_detail,
     session_trust_state,
 )
 
@@ -395,7 +399,7 @@ def _fetch_account(
             config,
             False,
             reason,
-            str(exc),
+            _failure_detail(exc),
             consecutive_failures=prior_failures + 1,
             # Keep the episode's own start stamp; only a success clears it.
             failing_since=(
@@ -409,6 +413,18 @@ def _fetch_account(
 
     _notify_episode_edge(config, status, notifier_factory, now=now)
     return entities, status
+
+
+def _failure_detail(exc: Exception) -> str:
+    """The text a person sees; this app's own errors are already worded for one.
+
+    Empty when Apple said nothing usable: the reason alone then stands.
+    """
+
+    if isinstance(exc, (PresenceAuthError, PresenceTermsError, PresenceConfigError)):
+        return str(exc)
+    detail = sign_in_error_detail(exc)
+    return "" if detail == NEUTRAL_DETAIL else detail
 
 
 def _force_fresh_sign_in(

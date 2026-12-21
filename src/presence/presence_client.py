@@ -52,7 +52,6 @@ from __future__ import annotations
 import logging
 import math
 import os
-import re
 import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -64,14 +63,16 @@ from dotenv import load_dotenv
 from src._env import _env_float
 from src._numbers import optional_float
 from src.location_config import LocationConfig, load_location_config
+from src.presence.icloud_errors import (
+    is_auth_failure,
+    is_spent_challenge,
+    is_terms_failure,
+    readable_detail,
+    sign_in_error_detail,
+)
 from src.runtime_files import make_dirs
 
 logger = logging.getLogger("presence")
-
-# A real tag, comment or doctype opener — not a bare "<" in prose ("a < b").
-_MARKUP_START = re.compile(r"<\s*[A-Za-z!/?]")
-# What may dangle between Apple's message and the body it was glued to.
-_DETAIL_JOINERS = " \t\r\n:;-—"
 
 DEFAULT_SESSION_DIR = (
     Path(__file__).resolve().parents[2] / "webapp" / "icloud_session"
@@ -300,9 +301,15 @@ def fetch_presence(
         # Find My's internal re-auth (450 → accountLogin) is where Apple's
         # termsUpdateNeeded flag surfaces on an already-cached session.
         _raise_if_terms_failure(exc)
-        if _is_auth_failure(exc):
+        if is_auth_failure(exc) or _sign_in_unfinished(api):
+            logger.info(
+                "ℹ️ iCloud account %s: Find My refused (%s: %s)",
+                cfg.label,
+                type(exc).__name__,
+                readable_detail(str(exc)),
+            )
             raise PresenceAuthError(
-                f"iCloud Find My refused the session ({type(exc).__name__}: {exc}). "
+                f"iCloud Find My refused the session. {sign_in_error_detail(exc)} "
                 "Re-trust it from the app (Security → People → Accounts → Renew trust) or via "
                 "src.list_presence --account <N> --renew-trust."
             ) from exc
@@ -350,44 +357,14 @@ def _warn_once_if_untrusted(api: Any, config: PresenceConfig) -> None:
     )
 
 
-def _is_auth_failure(exc: BaseException) -> bool:
-    """Whether a fetch exception means the session itself needs re-auth.
+def _sign_in_unfinished(api: Any) -> bool:
+    """Whether pyicloud stopped at the 2FA challenge without any login data.
 
-    Lazy import: tests substitute a fake service and must not need pyicloud
-    at import time; without pyicloud nothing can be an auth failure anyway.
+    It then returns normally from the sign-in and Find My fails later as "not
+    activated", which would hide that the session needs a code.
     """
 
-    try:
-        from pyicloud.exceptions import (
-            PyiCloud2FARequiredException,
-            PyiCloud2SARequiredException,
-            PyiCloudAuthRequiredException,
-            PyiCloudFailedLoginException,
-        )
-    except ImportError:  # pragma: no cover - covered by requirements
-        return False
-    return isinstance(
-        exc,
-        (
-            PyiCloud2FARequiredException,
-            PyiCloud2SARequiredException,
-            PyiCloudAuthRequiredException,
-            PyiCloudFailedLoginException,
-        ),
-    )
-
-
-def _is_terms_failure(exc: BaseException) -> bool:
-    """Whether Apple refused the sign-in until updated terms are accepted.
-
-    Lazy import for the same reason as :func:`_is_auth_failure`.
-    """
-
-    try:
-        from pyicloud.exceptions import PyiCloudAcceptTermsException
-    except ImportError:  # pragma: no cover - covered by requirements
-        return False
-    return isinstance(exc, PyiCloudAcceptTermsException)
+    return bool(getattr(api, "requires_2fa", False)) and getattr(api, "data", None) == {}
 
 
 def _raise_if_terms_failure(exc: BaseException) -> None:
@@ -397,7 +374,7 @@ def _raise_if_terms_failure(exc: BaseException) -> None:
     accept-terms flag — the one remedy this app must never take or suggest.
     """
 
-    if _is_terms_failure(exc):
+    if is_terms_failure(exc):
         raise PresenceTermsError(TERMS_REQUIRED_DETAIL) from exc
 
 
@@ -424,21 +401,21 @@ def _build_service(config: PresenceConfig) -> Any:
         config.password,
         cookie_directory=str(config.session_dir),
         with_family=config.with_family,
+        pause_2fa=not config.request_2fa_push,
     )
 
 
 def _service_class(*, request_2fa_push: bool) -> Any:
     """Return the ``PyiCloudService`` class to build sessions with.
 
-    ``request_2fa_push=False`` returns a subclass whose
-    ``_request_2fa_code`` hook is a no-op: pyicloud calls that hook right after
-    an SRP password login that Apple answers with "2FA required", and it asks
-    Apple to push a code to every trusted device (plus an SMS attempt). In an
-    unattended process nobody ever enters that code — the session serves Find
-    My regardless — so the push is only noise. The hook is private to the
-    pinned ``pyicloud==2.6.5``; :func:`_assert_push_hook_present` (and its
-    test) makes an upgrade that renames it fail loud rather than silently
-    start pushing again.
+    ``request_2fa_push=False`` returns a subclass for the unattended process,
+    where nobody can ever enter a code. Its ``request_2fa_code`` is a no-op:
+    pyicloud calls it after a password login Apple answers with "2FA required",
+    and it pushes a code to every trusted device. Its ``authenticate`` always
+    passes ``pause_2fa=True``: without it pyicloud refuses to finish a login on
+    an untrusted session, so Find My would stop serving the moment browser
+    trust lapses. :func:`_assert_push_hook_present` (and its test) makes an
+    upgrade that renames the hook fail loud rather than silently start pushing.
     """
 
     try:
@@ -456,11 +433,20 @@ def _service_class(*, request_2fa_push: bool) -> Any:
     class _QuietPyiCloudService(PyiCloudService):  # type: ignore[misc,valid-type]
         """pyicloud session that never asks Apple to push a 2FA code."""
 
-        def _request_2fa_code(self) -> None:
+        def authenticate(
+            self,
+            force_refresh: bool = False,
+            service: Optional[str] = None,
+            pause_2fa: Optional[bool] = None,
+        ) -> None:
+            super().authenticate(force_refresh=force_refresh, service=service, pause_2fa=True)
+
+        def request_2fa_code(self) -> bool:
             logger.info(
                 "ℹ️ iCloud sign-in needs 2FA; not requesting Apple's trusted-device "
                 "push (unattended session, nobody here can enter the code)"
             )
+            return False
 
     return _QuietPyiCloudService
 
@@ -468,9 +454,9 @@ def _service_class(*, request_2fa_push: bool) -> Any:
 def _assert_push_hook_present(service_cls: Any) -> None:
     """Fail loud if pyicloud no longer exposes the hook the quiet subclass overrides."""
 
-    if not callable(getattr(service_cls, "_request_2fa_code", None)):
+    if not callable(getattr(service_cls, "request_2fa_code", None)):
         raise PresenceConfigError(
-            "pyicloud no longer defines PyiCloudService._request_2fa_code; the "
+            "pyicloud no longer defines PyiCloudService.request_2fa_code; the "
             "unattended no-push override in src.presence.presence_client must be re-pinned "
             "to the new hook before upgrading (issue #658)."
         )
@@ -521,6 +507,9 @@ def session_trust_state(config: PresenceConfig) -> Optional[bool]:
 # 2FA code Apple pushes is only valid for the auth session (scnt /
 # X-Apple-ID-Session-Id) that requested it, which lives on this exact object.
 PENDING_TRUST_TTL_S = 10 * 60
+CODE_NOT_SENT_DETAIL = (
+    "Apple accepted the password but did not send a code. Wait 15 minutes, then try again."
+)
 MAX_CODE_ATTEMPTS = 2  # rejected codes tolerated per push before a new begin is needed
 
 
@@ -557,8 +546,7 @@ def begin_trust_renewal(config: PresenceConfig) -> TrustRenewalState:
     """Ask Apple to challenge a fresh sign-in so a 2FA code reaches the owner.
 
     Builds a **fresh** service (with ``request_2fa_push=True`` — this is the
-    attended flow, the push is wanted) and forces the full challenge with
-    ``authenticate(force_refresh=True)``: token login → Apple says untrusted →
+    attended flow, the push is wanted): token login → Apple says untrusted →
     SRP password login → 2FA required → pyicloud asks Apple to push a code to
     the trusted devices. The challenged service is parked in
     :data:`_PENDING_TRUST` for :func:`complete_trust_renewal`; any previous
@@ -570,10 +558,9 @@ def begin_trust_renewal(config: PresenceConfig) -> TrustRenewalState:
     make_dirs(config.session_dir)
     try:
         api = _build_service(replace(config, request_2fa_push=True))
-        # A brand-new session dir has no token to log in with, so the build
-        # itself already ran SRP and pushed the code — forcing a second
-        # sign-in here would push twice. Only a token-authenticated build
-        # needs the challenge forced.
+        # On an untrusted or brand-new session the build itself already ran SRP
+        # and pushed the code — forcing a second sign-in here would push twice.
+        # Only a build that reused a trusted session needs a fresh login forced.
         if not bool(getattr(api, "requires_2fa", False)):
             api.authenticate(force_refresh=True)
     except Exception as exc:  # noqa: BLE001 - mapped to a user-facing state
@@ -583,11 +570,16 @@ def begin_trust_renewal(config: PresenceConfig) -> TrustRenewalState:
             type(exc).__name__,
             exc,
         )
-        if _is_terms_failure(exc):
+        if is_terms_failure(exc):
             return TrustRenewalState("terms_required", detail=TERMS_REQUIRED_DETAIL)
-        return TrustRenewalState("failed", detail=_apple_detail(exc))
+        return TrustRenewalState("failed", detail=sign_in_error_detail(exc))
 
     if bool(getattr(api, "requires_2fa", False)):
+        # False only from a real pyicloud service whose delivery request failed:
+        # it swallows that error, and no code is on its way.
+        if getattr(api, "_two_factor_code_requested", True) is False:
+            logger.warning("⚠️ iCloud account %s: Apple did not send a 2FA code", config.label)
+            return TrustRenewalState("failed", detail=CODE_NOT_SENT_DETAIL, trusted=False)
         _PENDING_TRUST[key] = _PendingTrust(api=api, started_at=time.monotonic())
         method = str(getattr(api, "two_factor_delivery_method", "unknown") or "unknown")
         detail = (
@@ -627,7 +619,7 @@ def begin_trust_renewal(config: PresenceConfig) -> TrustRenewalState:
 def complete_trust_renewal(config: PresenceConfig, code: str) -> TrustRenewalState:
     """Verify the pushed code on the pending service and prove the new trust.
 
-    ``validate_2fa_code`` in the pinned ``pyicloud==2.6.5`` already calls
+    pyicloud's ``validate_2fa_code`` already calls
     ``trust_session()`` (GET ``2sv/trust`` → new trust token) and then
     re-authenticates with ``accountLogin`` — so a ``True`` return means Apple
     both accepted the code *and* reported ``hsaTrustedBrowser`` on a fresh
@@ -663,17 +655,19 @@ def complete_trust_renewal(config: PresenceConfig, code: str) -> TrustRenewalSta
         accepted = bool(api.validate_2fa_code(code))
     except Exception as exc:  # noqa: BLE001 - mapped to a user-facing state
         _discard_pending(key)
+        if is_spent_challenge(exc):
+            return _spent_challenge(config, api)
         logger.warning(
             "⚠️ iCloud account %s: code verification failed (%s: %s)",
             config.label,
             type(exc).__name__,
             exc,
         )
-        if _is_terms_failure(exc):
+        if is_terms_failure(exc):
             return TrustRenewalState(
                 "terms_required", detail=TERMS_REQUIRED_DETAIL, trusted=False
             )
-        return TrustRenewalState("failed", detail=_apple_detail(exc), trusted=False)
+        return TrustRenewalState("failed", detail=sign_in_error_detail(exc), trusted=False)
 
     if not accepted and _apple_granted_trust_anyway(api):
         # pyicloud's trusted-device *bridge* verification can
@@ -694,6 +688,19 @@ def complete_trust_renewal(config: PresenceConfig, code: str) -> TrustRenewalSta
 
     _discard_pending(key)
     return _adopt_if_trusted(config, api)
+
+
+def _spent_challenge(config: PresenceConfig, api: Any) -> TrustRenewalState:
+    """The code used up its challenge: trusted anyway, or a new code is needed."""
+
+    if _apple_granted_trust_anyway(api):
+        return _adopt_if_trusted(config, api)
+    logger.warning("⚠️ iCloud account %s: Apple did not accept the 2FA code", config.label)
+    return TrustRenewalState(
+        "expired",
+        detail="Apple did not accept the code — start again to get a new code.",
+        trusted=False,
+    )
 
 
 def _rejected_code(config: PresenceConfig, pending: _PendingTrust, key: str) -> TrustRenewalState:
@@ -745,7 +752,7 @@ def _discard_pending(key: str) -> None:
 
 
 def _verification_path(api: Any) -> str:
-    """Name the pyicloud 2.6.5 path ``validate_2fa_code`` will take (log breadcrumb)."""
+    """Name the pyicloud path ``validate_2fa_code`` will take (log breadcrumb)."""
 
     bridge_state = getattr(api, "_trusted_device_bridge_state", None)
     if bridge_state is None:
@@ -825,37 +832,9 @@ def _quiet_adopted_service(api: Any) -> None:
 
 
 def _stop_background_refresh(api: Any) -> None:
-    # ``_devices`` is pyicloud's lazily-built FindMyiPhoneServiceManager (None
-    # until ``.devices`` is first read); its ``stop_event`` ends the monitor
-    # thread. Identity checks only — ``bool(manager)`` calls ``__len__``, which
-    # would trigger a network refresh.
-    manager = getattr(api, "_devices", None)
-    stop = getattr(manager, "stop_event", None) if manager is not None else None
-    if stop is not None and callable(getattr(stop, "set", None)):
-        stop.set()
-
-
-def readable_detail(text: str) -> str:
-    """The human-readable part of an exception text, markup dropped.
-
-    pyicloud appends Apple's raw response body to its message
-    (``"<reason> (<code>): <body>"``), and for a 409 that body is a whole HTML
-    page of script/template markup. The message always comes first, so keep
-    what precedes the first tag; plain text passes through whole. Nothing
-    readable left → ``""``, and callers show the status reason alone.
-    """
-
-    match = _MARKUP_START.search(text)
-    if match:
-        text = text[: match.start()]
-    return text.strip(_DETAIL_JOINERS)
-
-
-def _apple_detail(exc: BaseException) -> str:
-    """Apple's own message for a failed step, or a neutral fallback."""
-
-    text = readable_detail(str(exc))
-    return text or "Apple did not accept the sign-in; try again in a few minutes."
+    stop = getattr(api, "stop_monitoring", None)
+    if callable(stop):
+        stop()
 
 
 def _complete_2fa(

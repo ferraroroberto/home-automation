@@ -38,7 +38,7 @@ pyrisco==0.8.0
 
 # iCloud Find My presence spike (issue #86): read-only location proof-of-concept
 # for future presence-driven HVAC automation.
-pyicloud==2.6.5
+pyicloud==2026.12.4
 
 # Browser Web Push notifications for best-effort presence transition alerts.
 pywebpush==2.3.0

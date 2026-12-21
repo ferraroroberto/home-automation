@@ -9,32 +9,19 @@ from __future__ import annotations
 import pytest
 
 from src.presence import presence_client as P
+from src.presence.icloud_errors import (
+    is_auth_failure,
+    is_terms_failure,
+    sign_in_error_detail,
+)
 from tests.presence.test_presence_client import _FakeApi
 
 
 # ------------------------------------------------ browser-trust renewal (#659)
-class _StopEvent:
-    def __init__(self) -> None:
-        self.stopped = False
-
-    def set(self) -> None:
-        self.stopped = True
-
-
-class _FakeManager:
-    """Stands in for pyicloud's lazily-built Find My manager (monitor thread)."""
-
-    def __init__(self) -> None:
-        self.stop_event = _StopEvent()
-
-    def __len__(self) -> int:  # bool(manager) must never be consulted (network!)
-        raise AssertionError("bool()/len() on the Find My manager triggers a refresh")
-
-
 class _FakeTrustApi:
     """pyicloud through the renewal state machine: ``authenticate(force_refresh)``
     ends either challenged (2FA required, code pushed) or already trusted;
-    ``validate_2fa_code`` accepts one code and - like the real 2.6.5, which
+    ``validate_2fa_code`` accepts one code and - like the real one, which
     calls ``trust_session()`` + a fresh ``accountLogin`` inside - refreshes
     the trust flags on success."""
 
@@ -46,12 +33,15 @@ class _FakeTrustApi:
         self.is_trusted_session = False
         self.two_factor_delivery_method = "trusted_device"
         self.calls: list[str] = []
-        self._devices = None
+        self.monitoring = True
 
     def authenticate(self, force_refresh: bool = False) -> None:
         self.calls.append("authenticate:%s" % force_refresh)
         self.requires_2fa = self.challenge
         self.is_trusted_session = not self.challenge
+
+    def stop_monitoring(self) -> None:
+        self.monitoring = False
 
     def validate_2fa_code(self, code: str) -> bool:
         self.calls.append("validate")
@@ -141,7 +131,6 @@ def test_complete_trust_renewal_replaces_cache_and_clears_untrusted_latch(
     cfg = _trust_cfg(tmp_path)
     key = str(tmp_path)
     old = _FakeTrustApi()
-    old._devices = _FakeManager()
     P._SERVICE_CACHE[key] = old
     P._UNTRUSTED_WARNED.add(key)
     fresh = _FakeTrustApi()
@@ -153,7 +142,7 @@ def test_complete_trust_renewal_replaces_cache_and_clears_untrusted_latch(
     assert state.status == "trusted"
     assert state.trusted is True
     assert P._SERVICE_CACHE[key] is fresh
-    assert old._devices.stop_event.stopped is True
+    assert old.monitoring is False
     assert key not in P._UNTRUSTED_WARNED
     assert key not in P._PENDING_TRUST
     assert P.session_trust_state(cfg) is True
@@ -258,7 +247,7 @@ def test_begin_trust_renewal_maps_apple_refusal_to_failed(
     state = P.begin_trust_renewal(_trust_cfg(tmp_path))
 
     assert state.status == "failed"
-    assert "Invalid email/password" in state.detail
+    assert "Apple rejected the sign-in" in state.detail
     assert P._PENDING_TRUST == {}
 
 
@@ -301,7 +290,7 @@ def test_adopted_service_is_demoted_to_no_push_class(tmp_path) -> None:
     assert P._SERVICE_CACHE[str(tmp_path)] is api
     assert isinstance(api, PyiCloudService)
     assert type(api) is not PyiCloudService
-    assert type(api)._request_2fa_code is not PyiCloudService._request_2fa_code
+    assert type(api).request_2fa_code is not PyiCloudService.request_2fa_code
     P._SERVICE_CACHE.pop(str(tmp_path), None)
 
 
@@ -423,9 +412,9 @@ def test_fetch_presence_maps_terms_refusal_inside_find_my_reauth(
 
 
 def test_terms_refusal_is_not_an_auth_failure() -> None:
-    assert P._is_terms_failure(_terms_exc())
-    assert not P._is_auth_failure(_terms_exc())
-    assert not P._is_terms_failure(RuntimeError("network down"))
+    assert is_terms_failure(_terms_exc())
+    assert not is_auth_failure(_terms_exc())
+    assert not is_terms_failure(RuntimeError("network down"))
 
 
 def test_begin_trust_renewal_reports_terms_required_not_failed(
@@ -550,6 +539,91 @@ def test_complete_trust_renewal_failure_detail_carries_no_markup(
 
 
 def test_apple_detail_with_nothing_readable_falls_back_to_the_neutral_message() -> None:
-    assert P._apple_detail(RuntimeError(_HTML_409_BODY)) == (
+    assert sign_in_error_detail(RuntimeError(_HTML_409_BODY)) == (
         "Apple did not accept the sign-in; try again in a few minutes."
     )
+
+
+def _srp_refusal(status: int, body: str) -> Exception:
+    """pyicloud's shape for a refused ``signin/init``: a message and the wrapped error."""
+
+    from pyicloud.exceptions import (
+        PyiCloudAPIResponseException,
+        PyiCloudFailedLoginException,
+    )
+
+    inner = PyiCloudAPIResponseException("", status, _FakeHttpResponse(body))
+    return PyiCloudFailedLoginException("Failed to initiate srp authentication.", inner)
+
+
+def test_begin_trust_renewal_words_an_srp_refusal_for_a_person(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    def refuse_build(config: P.PresenceConfig) -> object:
+        raise _srp_refusal(400, '{"iteration": 0, "serviceErrors": [{"code": "-900007"}]}')
+
+    monkeypatch.setattr(P, "_build_service", refuse_build)
+
+    state = P.begin_trust_renewal(_trust_cfg(tmp_path))
+
+    assert state.status == "failed"
+    assert state.detail.startswith("Apple refused to start the sign-in (error -900007).")
+    for leaked in ("PyiCloud", "Exception", "{", "('", "srp"):
+        assert leaked not in state.detail
+
+
+def test_sign_in_error_detail_names_each_condition() -> None:
+    from pyicloud.exceptions import (
+        PyiCloudAccountLockedException,
+        PyiCloudConnectionException,
+        PyiCloudFailedLoginException,
+    )
+
+    assert "HTTP 503" in sign_in_error_detail(_srp_refusal(503, "<html>"))
+    assert "Could not reach Apple" in sign_in_error_detail(
+        PyiCloudFailedLoginException("x", PyiCloudConnectionException("Request failed"))
+    )
+    assert "locked" in sign_in_error_detail(
+        PyiCloudAccountLockedException(-20209, _FakeHttpResponse(""))  # type: ignore[arg-type]
+    )
+    assert sign_in_error_detail(RuntimeError("('x', KeyError('y'))")) == (
+        "Apple did not accept the sign-in; try again in a few minutes."
+    )
+
+
+def test_begin_trust_renewal_reports_a_code_that_was_never_sent(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    api = _FakeTrustApi()
+    api._two_factor_code_requested = False  # type: ignore[attr-defined]
+    monkeypatch.setattr(P, "_build_service", lambda config: api)
+
+    state = P.begin_trust_renewal(_trust_cfg(tmp_path))
+
+    assert (state.status, state.detail) == ("failed", P.CODE_NOT_SENT_DETAIL)
+    assert P._PENDING_TRUST == {}
+
+
+@pytest.mark.parametrize("granted", [False, True])
+def test_complete_trust_renewal_spent_challenge_needs_a_new_code(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, granted: bool
+) -> None:
+    """A rejected code uses up pyicloud's challenge, so a retry on it cannot work."""
+
+    from pyicloud.exceptions import PyiCloudTrustedDeviceChallengeRequiredException
+
+    api = _FakeBridgeTrustApi(apple_granted=granted)
+
+    def spent(code: str) -> bool:
+        raise PyiCloudTrustedDeviceChallengeRequiredException("request a new code")
+
+    api.validate_2fa_code = spent  # type: ignore[method-assign]
+    monkeypatch.setattr(P, "_build_service", lambda config: api)
+    cfg = _trust_cfg(tmp_path)
+    P.begin_trust_renewal(cfg)
+
+    state = P.complete_trust_renewal(cfg, "111111")
+
+    assert state.status == ("trusted" if granted else "expired")
+    assert P._PENDING_TRUST == {}
+    P._SERVICE_CACHE.pop(str(tmp_path), None)
