@@ -12,6 +12,7 @@ import pytest
 
 from src.location_config import LocationConfig
 from src.presence import presence_client as P
+from src.presence.icloud_errors import is_auth_failure
 
 
 class _FakeDevices:
@@ -423,10 +424,10 @@ def test_is_auth_failure_only_matches_pyicloud_auth_exceptions() -> None:
         PyiCloudNoDevicesException,
     )
 
-    assert P._is_auth_failure(PyiCloud2FARequiredException("a@example.com", None))
-    assert P._is_auth_failure(PyiCloudFailedLoginException("bad password"))
-    assert not P._is_auth_failure(PyiCloudNoDevicesException())
-    assert not P._is_auth_failure(RuntimeError("network down"))
+    assert is_auth_failure(PyiCloud2FARequiredException("a@example.com", None))
+    assert is_auth_failure(PyiCloudFailedLoginException("bad password"))
+    assert not is_auth_failure(PyiCloudNoDevicesException())
+    assert not is_auth_failure(RuntimeError("network down"))
 
 
 def test_fetch_presence_applies_code_after_fetch_when_flag_flips_inside_devices(
@@ -460,26 +461,80 @@ def test_fetch_presence_applies_code_after_fetch_when_flag_flips_inside_devices(
 
 def test_service_class_quiet_variant_never_requests_2fa_push() -> None:
     """The unattended tray must not have pyicloud ask Apple to push a 2FA code
-    (#658) - the attended CLI keeps pyicloud's real hook. The pinned
-    ``pyicloud==2.6.5`` hook must still exist, or the override is dead code."""
+    (#658) - the attended CLI keeps pyicloud's real hook. pyicloud's
+    hook must still exist, or the override is dead code."""
 
     from pyicloud import PyiCloudService
 
     assert P._service_class(request_2fa_push=True) is PyiCloudService
-    assert callable(getattr(PyiCloudService, "_request_2fa_code", None))
+    assert callable(getattr(PyiCloudService, "request_2fa_code", None))
 
     quiet = P._service_class(request_2fa_push=False)
     assert issubclass(quiet, PyiCloudService)
-    assert quiet._request_2fa_code is not PyiCloudService._request_2fa_code
+    assert quiet.request_2fa_code is not PyiCloudService.request_2fa_code
     # The override touches nothing on the instance - a bare object stands in.
-    quiet._request_2fa_code(object.__new__(quiet))
+    quiet.request_2fa_code(object.__new__(quiet))
+
+
+def test_quiet_service_always_signs_in_without_waiting_for_a_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """pyicloud leaves an untrusted login unfinished unless ``pause_2fa`` is set,
+    and its Find My re-auth calls ``authenticate`` with whatever the service was
+    built with - so an adopted, attended-built service must be forced too."""
+
+    from pyicloud import PyiCloudService
+
+    seen: list[tuple[bool, object]] = []
+    monkeypatch.setattr(
+        PyiCloudService,
+        "authenticate",
+        lambda self, force_refresh=False, service=None, pause_2fa=None: seen.append(
+            (force_refresh, pause_2fa)
+        ),
+    )
+    api = object.__new__(P._service_class(request_2fa_push=False))
+
+    api.authenticate(force_refresh=True)
+    api.authenticate(pause_2fa=False)
+
+    assert seen == [(True, True), (False, True)]
+
+
+def test_real_service_still_carries_the_code_requested_flag(tmp_path) -> None:
+    """``begin_trust_renewal`` reads it to tell an unsent code from a sent one."""
+
+    from pyicloud import PyiCloudService
+
+    api = PyiCloudService(
+        "a@example.com", "x", cookie_directory=str(tmp_path), authenticate=False
+    )
+    assert api._two_factor_code_requested is False
+
+
+def test_fetch_presence_reports_an_unfinished_sign_in_as_needing_auth(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    cfg = P.PresenceConfig(email="a@example.com", password="x", session_dir=tmp_path)
+    api = _FakeApi(requires_2fa=True)
+    api.data = {}
+    monkeypatch.setattr(P, "_build_service", lambda config: api)
+    monkeypatch.setattr(P, "load_location_config", lambda: None)
+
+    def not_activated(devices: object) -> list[object]:
+        raise RuntimeError("Find My iPhone service not available")
+
+    monkeypatch.setattr(P, "_iter_devices", not_activated)
+
+    with pytest.raises(P.PresenceAuthError, match="refused the session"):
+        P.fetch_presence(config=cfg)
 
 
 def test_assert_push_hook_present_fails_loud_when_pyicloud_renames_hook() -> None:
     class _NoHook:
         pass
 
-    with pytest.raises(P.PresenceConfigError, match="_request_2fa_code"):
+    with pytest.raises(P.PresenceConfigError, match="request_2fa_code"):
         P._assert_push_hook_present(_NoHook)
 
 
