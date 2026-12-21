@@ -61,6 +61,8 @@ PRESETS_PATH = CONFIG_DIR / "hvac_presets.json"
 BACKUP_ID = "before-last-load"
 BACKUP_NAME = "Before the last load"
 MAX_NAME = 40
+#: A few sentences: the page shows it whole, in a box.
+MAX_DESCRIPTION = 1000
 #: How long after its time a one-off still says where a unit should be. A
 #: recurring entry always does: it last ran at most a week ago.
 ONE_OFF_REACH = timedelta(days=1)
@@ -102,6 +104,9 @@ class Preset:
     #: On the automatic copy only: the preset that was loaded when it was made,
     #: so loading the copy also brings that mark back.
     was_loaded: Optional[str] = None
+    #: What the preset is for, in the owner's words. Kept out of the settings so
+    #: editing it never changes the hash that tells a loaded preset from an edited one.
+    description: str = ""
 
     @property
     def automatic(self) -> bool:
@@ -271,6 +276,15 @@ def clean_name(value: Any) -> str:
     return name
 
 
+def clean_description(value: Any) -> str:
+    """The description with its line breaks kept and stray blank space dropped."""
+    lines = [" ".join(line.split()) for line in str(value or "").strip().splitlines()]
+    text = "\n".join(lines)
+    if len(text) > MAX_DESCRIPTION:
+        raise ValueError(f"a preset description has at most {MAX_DESCRIPTION} characters")
+    return text
+
+
 # ------------------------------------------------------------- the two stores
 def current_settings() -> AcSettings:
     """The settings the engine runs now."""
@@ -293,6 +307,7 @@ def load_store(path: Optional[Path] = None) -> PresetStore:
                 saved_at=int(item["saved_at"]),
                 settings=_stored_settings(item),
                 was_loaded=item.get("was_loaded"),
+                description=str(item.get("description") or ""),
             )
             for item in raw.get("presets", [])
         )
@@ -307,7 +322,8 @@ def save_store(store: PresetStore, path: Optional[Path] = None) -> None:
         "presets": [
             {
                 "id": p.id, "name": p.name, "saved_at": p.saved_at,
-                "was_loaded": p.was_loaded, **p.settings.to_json(),
+                "was_loaded": p.was_loaded, "description": p.description,
+                **p.settings.to_json(),
             }
             for p in store.presets
         ],
@@ -345,7 +361,9 @@ def _check_free(store: PresetStore, name: str, own_id: Optional[str] = None) -> 
             raise ValueError(f"a preset named '{preset.name}' already exists")
 
 
-def create_preset(name: Any, settings: Optional[AcSettings] = None) -> Preset:
+def create_preset(
+    name: Any, settings: Optional[AcSettings] = None, description: Any = None
+) -> Preset:
     """Save a new preset: the settings in use, or imported ``settings``."""
     store = load_store()
     clean = clean_name(name)
@@ -355,6 +373,7 @@ def create_preset(name: Any, settings: Optional[AcSettings] = None) -> Preset:
         name=clean,
         saved_at=int(time.time()),
         settings=settings or current_settings(),
+        description=clean_description(description),
     )
     store = store.with_preset(preset)
     if settings is None:  # what is running now is what was just saved
@@ -369,8 +388,12 @@ def update_preset(
     name: Optional[str] = None,
     settings: Optional[AcSettings] = None,
     from_current: bool = False,
+    description: Optional[str] = None,
 ) -> Preset:
-    """Rename a preset, replace its settings, or overwrite it with those in use."""
+    """Rename a preset, describe it, replace its settings, or overwrite it with those in use.
+
+    Replacing the settings keeps the name and the description.
+    """
     store = load_store()
     preset = store.get(preset_id)
     if preset.automatic:
@@ -379,6 +402,8 @@ def update_preset(
         clean = clean_name(name)
         _check_free(store, clean, preset_id)
         preset = replace(preset, name=clean)
+    if description is not None:
+        preset = replace(preset, description=clean_description(description))
     if from_current:
         settings = current_settings()
         store = replace(store, loaded_id=preset_id)

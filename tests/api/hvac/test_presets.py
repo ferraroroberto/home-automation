@@ -259,3 +259,32 @@ def test_a_client_that_does_not_send_weekend_targets_does_not_clear_them(
     assert (body["heat_target"], body["weekend_heat_target"]) == (18.5, 19.0)
     client.put(url, json={"enabled": True, "heat_target": 18.5, "weekend_heat_target": None})
     assert client.get(url).json()["weekend_heat_target"] is None
+
+
+def test_a_description_is_listed_edited_exported_imported_and_kept_on_overwrite(
+    client: TestClient,
+) -> None:
+    preset_id = _import(client)
+    assert client.get(_URL).json()["presets"][0]["description"] == ""
+
+    body = client.put(f"{_URL}/{preset_id}", json={"description": "Made-up purpose"}).json()
+    assert body["presets"][0]["description"] == "Made-up purpose"
+    assert body["presets"][0]["name"] == "Winter"
+    # Editing the words is no edit of the plan.
+    assert client.put(f"{_URL}/{preset_id}", json={"name": "Cold"}).json()["presets"][0][
+        "description"] == "Made-up purpose"
+
+    body = client.put(f"{_URL}/{preset_id}", json={"from_current": True}).json()
+    assert body["presets"][0]["description"] == "Made-up purpose" and body["edited"] is False
+
+    exported = client.get(f"{_URL}/{preset_id}").json()
+    assert exported["description"] == "Made-up purpose"
+    copy = client.post(
+        _URL, json={"name": "Copy", "description": exported["description"], "settings": exported}
+    ).json()
+    assert {p["name"]: p["description"] for p in copy["presets"]}["Copy"] == "Made-up purpose"
+
+    assert client.put(f"{_URL}/{preset_id}", json={"description": ""}).json()["presets"][0][
+        "description"] == ""
+    too_long = client.put(f"{_URL}/{preset_id}", json={"description": "x" * 1001})
+    assert too_long.status_code == 400 and "description" in too_long.json()["detail"]

@@ -83,6 +83,9 @@
 .sheet-rows .action-row-main { padding-inline: 0; }
 .sheet-rows .action-row-trail { margin-right: 0; }
 .detail-hint { margin: 8px 0 2px; }
+/* The preset page's description: a labelled multi-line box under the name. */
+.preset-description-field { display: grid; gap: 6px; margin-top: var(--space-sm); color: var(--muted); font-weight: 600; }
+.preset-description { height: auto; min-height: 112px; resize: vertical; padding: 10px 12px; line-height: 1.4; }
 .schedule-empty { margin: var(--space-xs) 0 0; }
 /* Layout only: the full-width "+ Add ..." opener under a sheet's list. Its
    look is the vendored .button-tint. */
