@@ -24,7 +24,9 @@ from tests.e2e._ac_day_plan import (
 from tests.e2e._app import boot_ac, boot_home, hold_reads
 from tests.e2e._flow import run_flow
 from tests.e2e._geometry import (
-    apply_matrix_leg, assert_no_horizontal_overflow, effective_rect,
+    apply_matrix_leg,
+    assert_no_horizontal_overflow,
+    effective_rect,
 )
 from tests.e2e._surface import surface
 
@@ -783,7 +785,7 @@ def _presets_save_then_confirm_what_a_load_switches(
     expect(page.locator("#acPresetsValue")).to_have_text("Winter")
 
 
-# The app's own theme persistence key (state.js THEME_KEY), read by the boot script.
+# term-app-exempt: the app's own theme storage key, which its boot script reads
 _THEME_KEY = "home-automation.theme"
 _DESCRIPTION_LEGS = ((390, "light"), (390, "dark"), (772, "light"), (772, "dark"))
 
