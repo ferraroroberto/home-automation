@@ -6,6 +6,7 @@
       "name": "Winter",
       "saved_at": 1767700000,
       "was_loaded": null,
+      "description": "A made-up example: what this preset is for, why it was made, and what it leaves out.",
       "rules": {
         "12345": {
           "enabled": true,

@@ -428,14 +428,15 @@ surfaces:
     reach:
       - a preset row in the Presets sheet
     holds:
-      - the Name, and a line with what it holds
+      - the Name, a Description box, and a line with what it holds
       - "four actions: Load, Replace with the settings in use, Download, Delete"
     does:
-      - the name is saved as it changes
+      - the name and the description are saved as they change
+      - "an empty description shows a prompt to add one: what the preset is for, why it was made, what it covers and leaves out"
       - Replace and Delete ask first; neither changes the settings in use
       - Back returns to the list
     states:
-      - the automatic copy has no name to edit and cannot be replaced
+      - the automatic copy has no name or description to edit and cannot be replaced
     links:
       - to: ac.presets-confirm
         via: Load

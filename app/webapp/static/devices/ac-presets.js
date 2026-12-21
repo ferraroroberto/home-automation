@@ -24,11 +24,12 @@ const ENDPOINT = '/api/hvac/presets';
 // A load writes to each unit in turn over the cloud, a few seconds apiece.
 const LOAD_TIMEOUT_MS = 120_000;
 const MAX_NAME = 40;
+const MAX_DESCRIPTION = 1000;
 
 // This sheet's own elements by id; nothing else reads them.
 const els = Object.fromEntries([
-  'acPresetAdd', 'acPresetAskLoad', 'acPresetConfirmNote', 'acPresetDelete', 'acPresetDownload',
-  'acPresetFacts', 'acPresetFile', 'acPresetImport', 'acPresetList', 'acPresetLoad',
+  'acPresetAdd', 'acPresetAskLoad', 'acPresetConfirmNote', 'acPresetDelete', 'acPresetDescription',
+  'acPresetDescriptionRow', 'acPresetDownload', 'acPresetFacts', 'acPresetFile', 'acPresetImport', 'acPresetList', 'acPresetLoad',
   'acPresetName', 'acPresetNameRow', 'acPresetNewName', 'acPresetNewSave', 'acPresetNote',
   'acPresetReplace', 'acPresetReplaceRow', 'acPresetSwitches', 'acPresetsBack', 'acPresetsClose',
   'acPresetsDialog', 'acPresetsDone', 'acPresetsRow', 'acPresetsTitle', 'acPresetsValue',
@@ -118,6 +119,8 @@ function renderPreset() {
   if (!preset) return;
   els.acPresetName.value = preset.name;
   els.acPresetNameRow.hidden = preset.automatic;
+  els.acPresetDescription.value = preset.description || '';
+  els.acPresetDescriptionRow.hidden = preset.automatic;
   els.acPresetReplaceRow.hidden = preset.automatic;
   els.acPresetFacts.textContent = preset.automatic
     ? 'The settings the last load replaced. Loading this copy undoes that load.'
@@ -206,6 +209,15 @@ async function rename() {
   if (els.acPresetsDialog.dataset.page === 'preset') showPage('preset');
 }
 
+async function describe() {
+  const preset = openPreset();
+  const description = els.acPresetDescription.value.trim();
+  if (!preset || description === (preset.description || '')) { renderPreset(); return; }
+  await send(presetUrl(preset.id), 'PUT', { description: description },
+    description ? 'Description saved' : 'Description cleared', 'Not saved');
+  if (els.acPresetsDialog.dataset.page === 'preset') showPage('preset');
+}
+
 async function replaceWithCurrent() {
   const preset = openPreset();
   if (!preset) return;
@@ -248,7 +260,10 @@ async function importFile() {
   const label = (settings && settings.label) || file.name.replace(/\.json$/i, '');
   const name = String(label).slice(0, MAX_NAME);
   // The server names the bad field, which the page keeps to the console.
-  await send(ENDPOINT, 'POST', { name: name, settings: settings }, 'Preset imported', 'Not imported',
+  const description = settings && typeof settings.description === 'string'
+    ? settings.description.slice(0, MAX_DESCRIPTION) : undefined;
+  await send(ENDPOINT, 'POST', { name: name, description: description, settings: settings },
+    'Preset imported', 'Not imported',
     'the name is taken, or the file holds something this app does not accept');
 }
 
@@ -383,6 +398,7 @@ export function wireAcPresets(onLoaded) {
   els.acPresetName.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter') { ev.preventDefault(); els.acPresetName.blur(); }
   });
+  els.acPresetDescription.addEventListener('change', describe);
   els.acPresetAskLoad.addEventListener('click', askLoad);
   els.acPresetReplace.addEventListener('click', replaceWithCurrent);
   els.acPresetDownload.addEventListener('click', download);

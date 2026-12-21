@@ -44,12 +44,15 @@ class NewPreset(BaseModel):
 
     name: Optional[str] = None
     settings: Optional[Dict[str, Any]] = None
+    description: Optional[str] = None
 
 
 class PresetChange(BaseModel):
     """What to change; an omitted field keeps its stored value."""
 
     name: Optional[str] = None
+    #: An empty string clears it; an omitted field keeps it.
+    description: Optional[str] = None
     settings: Optional[Dict[str, Any]] = None
     from_current: bool = False
 
@@ -59,6 +62,7 @@ def _summary(preset: presets.Preset) -> Dict[str, Any]:
     return {
         "id": preset.id,
         "name": preset.name,
+        "description": preset.description,
         "saved_at": preset.saved_at,
         "automatic": preset.automatic,
         "units": len(set(preset.settings.rules) | set(preset.settings.schedules)),
@@ -107,7 +111,7 @@ async def create_preset(payload: NewPreset) -> Dict[str, Any]:
         settings = None
         if payload.settings is not None:
             settings = presets.parse_settings(payload.settings)
-        presets.create_preset(payload.name, settings)
+        presets.create_preset(payload.name, settings, payload.description)
         return _listing()
 
 
@@ -115,7 +119,12 @@ async def create_preset(payload: NewPreset) -> Dict[str, Any]:
 async def export_preset(preset_id: str) -> Dict[str, Any]:
     with _errors():
         preset = presets.load_store().get(preset_id)
-        return {"label": preset.name, "saved_at": preset.saved_at, **preset.settings.to_json()}
+        return {
+            "label": preset.name,
+            "description": preset.description,
+            "saved_at": preset.saved_at,
+            **preset.settings.to_json(),
+        }
 
 
 @router.put("/api/hvac/presets/{preset_id}")
@@ -125,7 +134,11 @@ async def change_preset(preset_id: str, payload: PresetChange) -> Dict[str, Any]
         if payload.settings is not None:
             settings = presets.parse_settings(payload.settings)
         presets.update_preset(
-            preset_id, name=payload.name, settings=settings, from_current=payload.from_current
+            preset_id,
+            name=payload.name,
+            description=payload.description,
+            settings=settings,
+            from_current=payload.from_current,
         )
         return _listing()
 

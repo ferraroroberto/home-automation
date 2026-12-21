@@ -349,3 +349,49 @@ def test_an_edit_is_recorded_once_and_a_save_without_change_is_not() -> None:
     assert event["entity_id"] == "u1" and event["payload"]["what"] == "rule"
     assert event["payload"]["settings"]["heat_target"] == 19.0
     assert event["payload"]["hash"] != event["payload"]["previous_hash"]
+
+
+# ----------------------------------------------------------------- description
+def test_a_description_is_saved_edited_cleaned_and_bounded() -> None:
+    _use(18.0)
+    preset = presets.create_preset("Winter", description="  Made-up purpose.  \n\n  Second   line. ")
+    assert presets.load_store().get(preset.id).description == "Made-up purpose.\n\nSecond line."
+    assert presets.create_preset("Plain").description == ""
+
+    presets.update_preset(preset.id, description="Another made-up text")
+    assert presets.load_store().get(preset.id).description == "Another made-up text"
+    presets.update_preset(preset.id, description="")
+    assert presets.load_store().get(preset.id).description == ""
+    with pytest.raises(ValueError):
+        presets.update_preset(preset.id, description="x" * (presets.MAX_DESCRIPTION + 1))
+    with pytest.raises(ValueError):
+        presets.create_preset("Long", description="x" * (presets.MAX_DESCRIPTION + 1))
+
+
+def test_a_file_written_before_descriptions_still_loads(stores: Path) -> None:
+    _use(18.0)
+    preset = presets.create_preset("Winter")
+    path = stores / "hvac_presets.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    for item in raw["presets"]:
+        del item["description"]
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    assert presets.load_store().get(preset.id).description == ""
+
+
+def test_overwriting_with_the_settings_in_use_keeps_the_description() -> None:
+    _use(18.0)
+    preset = presets.create_preset("Winter", description="Made-up purpose")
+    _use(20.0)
+    updated = presets.update_preset(preset.id, from_current=True)
+    assert updated.description == "Made-up purpose"
+    assert presets.load_store().get(preset.id).description == "Made-up purpose"
+
+
+def test_a_description_is_no_part_of_the_hash_that_marks_a_preset_edited() -> None:
+    settings = _use(18.0)
+    preset = presets.create_preset("Winter", description="Made-up purpose")
+    presets.update_preset(preset.id, description="Reworded")
+    assert presets.settings_hash(presets.load_store().get(preset.id).settings) == (
+        presets.settings_hash(settings))
+    assert "description" not in json.dumps(settings.to_json())

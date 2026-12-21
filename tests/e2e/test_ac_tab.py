@@ -23,7 +23,11 @@ from tests.e2e._ac_day_plan import (
 )
 from tests.e2e._app import boot_ac, boot_home, hold_reads
 from tests.e2e._flow import run_flow
-from tests.e2e._geometry import assert_no_horizontal_overflow, effective_rect
+from tests.e2e._geometry import (
+    apply_matrix_leg,
+    assert_no_horizontal_overflow,
+    effective_rect,
+)
 from tests.e2e._surface import surface
 
 
@@ -724,6 +728,11 @@ def _presets_save_then_confirm_what_a_load_switches(
         if req.method == "POST" and path == "":
             listing["presets"] = [winter, {**winter, "id": "p2", "name": req.post_data_json["name"]}]
             listing.update(loaded_id="p2", edited=False)
+        elif req.method == "PUT" and "description" in req.post_data_json:
+            listing["presets"] = [
+                {**p, "description": req.post_data_json["description"]} if p["id"] == "p1" else p
+                for p in listing["presets"]
+            ]
         elif path.endswith("/load"):
             listing.update(loaded_id="p1", edited=False)
         body = switches if path.endswith("/switches") else (
@@ -752,18 +761,69 @@ def _presets_save_then_confirm_what_a_load_switches(
     # Asking to load sends nothing: it lists what switches now.
     row.locator(".action-row-main").click()
     surface(page, "ac.presets-item")
+    # An empty description asks for one; a typed one is saved when the box loses focus.
+    description = page.locator("#acPresetDescription")
+    assert description.get_attribute("placeholder").startswith("Add a description")
+    expect(description).to_have_value("")
+    assert_no_horizontal_overflow(page)
+    description.fill("Made-up purpose of this preset.")
+    page.locator("#acPresetName").focus()
+    expect(page.locator("#acPresetsDialog .sheet-toast")).to_contain_text("Description saved")
+    assert sent[1] == ("PUT", "/p1", {"description": "Made-up purpose of this preset."})
+    expect(description).to_have_value("Made-up purpose of this preset.")
     page.locator("#acPresetAskLoad").click()
     surface(page, "ac.presets-confirm")
     rows = page.locator("#acPresetSwitches .action-row-text")
     expect(rows).to_have_text(["OfficeTurns off", "StudioTurns on · Heat"])
     assert_no_horizontal_overflow(page)
-    assert len(sent) == 1
+    assert len(sent) == 2
     page.locator("#acPresetLoad").click()
     expect(page.locator("#acPresetsDialog .sheet-toast")).to_contain_text("not switched: Studio")
-    assert sent[1][:2] == ("POST", "/p1/load")
+    assert sent[2][:2] == ("POST", "/p1/load")
     page.locator("#acPresetsDone").click()
     expect(page.locator("#acPresetsDialog")).to_be_hidden()
     expect(page.locator("#acPresetsValue")).to_have_text("Winter")
+
+
+# term-app-exempt: the app's own theme storage key, which its boot script reads
+_THEME_KEY = "home-automation.theme"
+_DESCRIPTION_LEGS = ((390, "light"), (390, "dark"), (772, "light"), (772, "dark"))
+
+
+def _preset_description_box_fits_phone_and_desktop_in_both_themes(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable,
+    leg: tuple = (390, "light"),
+) -> None:
+    """A long description stays inside the preset page and the box keeps a tappable height."""
+    width, theme = leg
+    mock_api(sample_units)
+    long_text = " ".join(["Made-up words about a preset."] * 30)
+    listing = {"presets": [{
+        "id": "p1", "name": "Winter", "description": long_text, "saved_at": 1767700000,
+        "automatic": False, "units": 3, "schedules": 8,
+    }], "loaded_id": None, "edited": False}
+    page.route("**/api/hvac/presets", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps(listing)))
+    boot_ac(page, base_url)
+
+    def set_theme(pg: Page, name: str) -> None:
+        pg.evaluate("([key, name]) => localStorage.setItem(key, name)", [_THEME_KEY, name])
+        pg.reload(wait_until="load")
+
+    apply_matrix_leg(page, width, theme, set_theme=set_theme)
+    boot_ac(page, base_url)
+    assert page.evaluate("document.documentElement.dataset.theme") == theme
+    page.locator("#acPresetsRow").click()
+    page.locator('#acPresetList [data-preset-id="p1"] .action-row-main').click()
+    surface(page, "ac.presets-item")
+    box = page.locator("#acPresetDescription")
+    expect(box).to_have_value(long_text)
+    dialog = page.locator("#acPresetsDialog").bounding_box()
+    rect = box.bounding_box()
+    assert dialog and rect
+    assert rect["x"] >= dialog["x"] and rect["x"] + rect["width"] <= dialog["x"] + dialog["width"]
+    assert effective_rect(box).visual.height >= 44
+    assert_no_horizontal_overflow(page)
 
 
 @pytest.mark.own_context  # installs the page clock, which a shared context would keep
@@ -799,6 +859,8 @@ def test_ac_tab(
         _schedules_add_through_the_staged_editor,
         _pinned_units_filter_home_as_one_row_with_power_only,
         _presets_save_then_confirm_what_a_load_switches,
+        *[(_preset_description_box_fits_phone_and_desktop_in_both_themes, {"leg": leg})
+          for leg in _DESCRIPTION_LEGS],
         day_plan_draws_each_room_and_overlays_a_second_preset,
         day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset,
         # Clock-driven, so last: the page clock stays installed.
