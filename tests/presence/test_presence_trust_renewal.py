@@ -547,7 +547,10 @@ def test_apple_detail_with_nothing_readable_falls_back_to_the_neutral_message() 
 def _srp_refusal(status: int, body: str) -> Exception:
     """pyicloud's shape for a refused ``signin/init``: a message and the wrapped error."""
 
-    from pyicloud.exceptions import PyiCloudAPIResponseException, PyiCloudFailedLoginException
+    from pyicloud.exceptions import (
+        PyiCloudAPIResponseException,
+        PyiCloudFailedLoginException,
+    )
 
     inner = PyiCloudAPIResponseException("", status, _FakeHttpResponse(body))
     return PyiCloudFailedLoginException("Failed to initiate srp authentication.", inner)
