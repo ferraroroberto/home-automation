@@ -170,6 +170,7 @@ _IMMUTABLE_SUFFIXES = frozenset({".js", ".css"})
 _DAILY_SUFFIXES = frozenset({".webmanifest", ".png", ".ico"})
 
 
+# static-mount-exempt: this repo's own static mount; moving it to static_mount.py is its own change
 class CachingStaticFiles(StaticFiles):
     """``StaticFiles`` with per-file ``Cache-Control`` + JS-import stamping.
 

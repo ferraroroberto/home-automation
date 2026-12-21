@@ -54,9 +54,9 @@ Windows / PowerShell:
 - Webapp boot check: `& .\.venv\Scripts\python.exe -m uvicorn app.webapp.server:app --host 127.0.0.1 --port 8447` then `curl -k https://127.0.0.1:8447/healthz`, `…/api/units` and `…/api/energy` (loopback bypasses the token).
 - Streamlit spike boot check: `& .\.venv\Scripts\python.exe -m streamlit run app/streamlit_spike.py --server.headless true`
 
-**Pre-ship gate — one command, routes itself:** `& .\scripts\verify-before-ship.ps1`. Runs byte-compile, then the vendored ratchets below and the backend suite through `scripts/run_ratchets.py` **unconditionally** (`tests -p no:cacheprovider --ignore=tests/e2e` — API smoke via FastAPI `TestClient` under `tests/api/` + unit tests over the `src/` domain logic; cloud fetchers are monkeypatched, nothing touches MELCloud/FusionSolar/Tuya/Risco; re-count with `--collect-only -q`, [`docs/testing.md`](docs/testing.md) § "Backend suite"), then routes **only** the browser phase.
+**Pre-ship gate — one command, routes itself:** `& .\scripts\verify-before-ship.ps1`. Runs byte-compile, then the vendored ratchets below and the backend suite through `fleet_ratchets.run_ratchets` **unconditionally** (`tests -p no:cacheprovider --ignore=tests/e2e` — API smoke via FastAPI `TestClient` under `tests/api/` + unit tests over the `src/` domain logic; cloud fetchers are monkeypatched, nothing touches MELCloud/FusionSolar/Tuya/Risco; re-count with `--collect-only -q`, [`docs/testing.md`](docs/testing.md) § "Backend suite"), then routes **only** the browser phase.
 
-**Ratchets.** Each is a vendored script configured by its `.fleet.toml [<name>_ratchet]` table, with baseline `.ratchets/<name-with-hyphens>.json`, run by `scripts/run_ratchets.py` (`python scripts/<name>_ratchet.py` runs one alone) and fixed at the source rather than with `--allow-additions`; the rule, its exit codes and how to fix a hit are in `docs/<name>-ratchet.md`.
+**Ratchets.** Each is a vendored script configured by its `.fleet.toml [<name>_ratchet]` table, with baseline `.ratchets/<name-with-hyphens>.json`, run by `fleet_ratchets.run_ratchets` (`python scripts/<name>_ratchet.py` runs one alone) and fixed at the source rather than with `--allow-additions`; the rule, its exit codes and how to fix a hit are in `docs/<name>-ratchet.md`.
 
 - `[static_ratchet]`: `docs/static-ratchet.md`. Node is a prerequisite.
 - `[comment_ratchet]`: `docs/comment-ratchet.md`. `docstrings` and `history_phrases` are on.
@@ -117,4 +117,4 @@ Proof-of-concept for reading and controlling Mitsubishi Electric HVAC units, ahe
 
 **TLS renewal:** Let's Encrypt leaf (~90 days), renewal **automated, not calendar-driven** — both boot paths (`scripts/webapp.bat`, the tray's `WebappManager.start()`) run `scripts/gen_tailscale_cert.py --check`, re-issuing only within 30 days of expiry. One-time prereq: enable HTTPS in the Tailscale admin console (DNS → HTTPS Certificates). See [`docs/webapp-access.md`](docs/webapp-access.md).
 
-See `docs/start-here.md` for setup, `README.md` for layout and usage. Before naming anything, read the fleet glossary (`docs/fleet-glossary.md`) and this repo's `GLOSSARY.md`. The glossary ratchet (`scripts/glossary_ratchet.py`) in the gate fails a new use of a word either lists under _Avoid_.
+See `docs/start-here.md` for setup, `README.md` for layout and usage. Before naming anything, read the fleet glossary (`docs/fleet-glossary.md`) and this repo's `GLOSSARY.md`. The glossary ratchet (`fleet_ratchets.glossary_ratchet`) in the gate fails a new use of a word either lists under _Avoid_.

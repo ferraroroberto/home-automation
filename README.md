@@ -55,7 +55,7 @@ From a fresh clone to a running app, credentials, HTTPS and phone access include
 
 ## Verification gate
 
-One command runs byte-compile, then `scripts/run_ratchets.py` (every ratchet enabled in `.fleet.toml`, then the backend suite), then routes the browser (e2e) phase to the size of the diff (docs-only skips it; a real UI change runs Chromium + WebKit):
+One command runs byte-compile, then `fleet_ratchets.run_ratchets` (every ratchet enabled in `.fleet.toml`, then the backend suite), then routes the browser (e2e) phase to the size of the diff (docs-only skips it; a real UI change runs Chromium + WebKit):
 
 ```powershell
 & .\scripts\verify-before-ship.ps1
@@ -94,7 +94,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | Home scenes: one-tap Leave / Arrive / Night (blinds, AC, alarm) | [`docs/home-scenes.md`](docs/home-scenes.md) |
 | Generalized action alias (Stream Deck and similar callers) | [`docs/action-alias.md`](docs/action-alias.md) |
 | Tests: backend suite, browser e2e, runtime budgets | [`docs/testing.md`](docs/testing.md) · [`docs/playwright-ui-testing.md`](docs/playwright-ui-testing.md) |
-| Every screen, sheet, dialog and state, with its `data-surface` id; `python scripts/ux_surface_map.py` writes it as a page with a diagram per area (`docs/ux-surface-map.md`, not committed) | [`docs/ux-surfaces.yaml`](docs/ux-surfaces.yaml) |
+| Every screen, sheet, dialog and state, with its `data-surface` id; `python -m fleet_ratchets.ux_surface_map` writes it as a page with a diagram per area (`docs/ux-surface-map.md`, not committed) | [`docs/ux-surfaces.yaml`](docs/ux-surfaces.yaml) |
 | Module-by-module inventory and the structure diagram | [`docs/architecture.md`](docs/architecture.md) · [`docs/architecture.mmd`](docs/architecture.mmd) |
 
 ## CLI
