@@ -6,7 +6,7 @@
 .DESCRIPTION
     Runs, fail-fast:
       1. byte-compile     — every .py under app/ src/ tests/ scripts/ assets/ parses
-      2. ratchets + unit  — scripts/run_ratchets.py runs every enabled
+      2. ratchets + unit  — fleet_ratchets.run_ratchets runs every enabled
                             .fleet.toml [<name>_ratchet] table in stage order
                             (whole tree, never routed; all of them run before the
                             verdict), then the fast backend suite (tests/,
@@ -160,14 +160,14 @@ try {
     Invoke-Stage "byte-compile" { & $py -m compileall -q app src tests scripts assets }
     # --tests comes last: the runner takes everything after it as the test command.
     Invoke-Stage "ratchets + pytest (unit, non-e2e)" {
-        & $py scripts/run_ratchets.py --tests $py -m pytest tests -p no:cacheprovider --ignore=tests/e2e
+        & $py -m fleet_ratchets.run_ratchets --tests $py -m pytest tests -p no:cacheprovider --ignore=tests/e2e
     }
     # Runtime write probe for the browser phase, first half: what already sits
     # untracked or ignored under the code folders, so the probe after the e2e and
     # shot runs names only what they wrote.
-    $runtimeWrite = "scripts/runtime_write_ratchet.py"
+    $runtimeWrite = "fleet_ratchets.runtime_write_ratchet"
     $runtimeSnapshot = Join-Path ([IO.Path]::GetTempPath()) "runtime-write-snapshot-$PID.json"
-    Invoke-Stage "runtime write probe (snapshot)" { & $py $runtimeWrite --snapshot $runtimeSnapshot }
+    Invoke-Stage "runtime write probe (snapshot)" { & $py -m $runtimeWrite --snapshot $runtimeSnapshot }
 
     # ---------------------------------------------------------------- e2e routing
     # Diff-proportionate e2e routing.
@@ -295,7 +295,7 @@ try {
     }
 
     # Runtime write probe, second half: any file the e2e and shot runs left under a code folder.
-    Invoke-Stage "runtime write probe" { & $py $runtimeWrite --probe $runtimeSnapshot }
+    Invoke-Stage "runtime write probe" { & $py -m $runtimeWrite --probe $runtimeSnapshot }
 
     $gateResult = "PASS"
     Write-Host ""

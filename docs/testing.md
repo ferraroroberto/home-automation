@@ -9,7 +9,7 @@ command runs both and routes the browser suite proportionately to the diff:
 & .\scripts\verify-before-ship.ps1
 ```
 
-Byte-compiles the repo, then runs `scripts/run_ratchets.py` unconditionally: every
+Byte-compiles the repo, then runs `fleet_ratchets.run_ratchets` unconditionally: every
 ratchet enabled in `.fleet.toml`, then the backend suite inside the runtime write
 probe. All of them run before the verdict, and a stage that exits 3 is NOT
 CONFIRMED and fails. The gate then
@@ -23,18 +23,18 @@ mixed, unmatched, or ambiguous diff fails safe to the full suite — routing
 never narrows coverage on uncertainty. On CI the full suite always runs, on Chromium only.
 The gate's last stdout line is `GATE-RESULT: PASS` or `GATE-RESULT: FAIL` on every path, so a caller that must pipe it asserts on that line instead of the pipe's exit code (`tests/ratchets/test_gate_result.py`).
 
-The static ratchet (`scripts/static_ratchet.py`, vendored byte-identical from
+The static ratchet (`fleet_ratchets.static_ratchet`, vendored byte-identical from
 `project-scaffolding`; `.fleet.toml` `[static_ratchet]`) compares the tree with
 the committed `.static-ratchet-baseline.json` and fails on any duplicate block
 (jscpd through `npx`, so Node must be installed), unused import/variable
 (ruff `F401,F841`) or ruff bug (`B`) / security (`S`) finding (`S113` strict) that
 is not already in it. Existing debt is baselined, so the
 count can only go down; shrink the baseline in the PR that removes debt with
-`python scripts/static_ratchet.py --update-baseline`. A detector that cannot run
+`python -m fleet_ratchets.static_ratchet --update-baseline`. A detector that cannot run
 (no `npx`, no network on the first `npx`, ruff missing) exits 3, which the gate
 reports as NOT CONFIRMED and fails, never as a pass.
 
-The docs ratchet (`scripts/docs_ratchet.py`, vendored byte-identical from
+The docs ratchet (`fleet_ratchets.docs_ratchet`, vendored byte-identical from
 `project-scaffolding`; `.fleet.toml` `[docs_ratchet]`) enforces the README and
 docs convention: docs state what is true now and why. It fails when the root
 `README.md` passes 40 KiB or its baselined size, and when `README.md` or any
@@ -43,7 +43,7 @@ docs convention: docs state what is true now and why. It fails when the root
 heading or a changelog heading (fenced code, URLs and link targets do not
 count). Existing markers are baselined, so each file's count can only go down;
 lower the baseline in the PR that rewords a doc with
-`python scripts/docs_ratchet.py --update-baseline`, and prefer a present-tense
+`python -m fleet_ratchets.docs_ratchet --update-baseline`, and prefer a present-tense
 sentence to `--allow-additions`. It reads the whole tree and is never
 path-routed. Exit 3 (git or a doc unreadable, a fence that never closes) is
 NOT CONFIRMED and fails, never a pass.

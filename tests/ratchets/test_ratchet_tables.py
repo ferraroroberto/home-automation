@@ -12,8 +12,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-
-from scripts.run_ratchets import enabled_stages
+from fleet_ratchets.run_ratchets import enabled_stages
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FLEET = tomllib.loads((REPO_ROOT / ".fleet.toml").read_text(encoding="utf-8"))
@@ -34,9 +33,6 @@ def test_the_ratchet_has_its_baseline_and_vendored_script(name: str) -> None:
     key = f"{name}_ratchet"
     baseline = FLEET[key].get("baseline", f".ratchets/{name.replace('_', '-')}.json")
     assert (REPO_ROOT / baseline).is_file()
-    entry = FLEET["vendored"][key]
-    assert entry["dest"] == f"scripts/{key}.py"
-    assert (REPO_ROOT / entry["dest"]).is_file()
 
 
 def test_the_declarations_only_this_repo_knows_still_hold() -> None:
@@ -48,4 +44,4 @@ def test_the_declarations_only_this_repo_knows_still_hold() -> None:
 
 def test_the_gate_runs_the_runner_around_the_unit_suite() -> None:
     gate = (REPO_ROOT / "scripts" / "verify-before-ship.ps1").read_text(encoding="utf-8")
-    assert "& $py scripts/run_ratchets.py --tests $py -m pytest tests " in gate
+    assert "& $py -m fleet_ratchets.run_ratchets --tests $py -m pytest tests " in gate

@@ -1,14 +1,15 @@
 """Remote-control security contract: this app's redirect, replay and ticket behaviour.
 
 Contract: docs/security-ratchet.md ("Safe remote control"); the checks live in
-tests/security/_security_contract.py. The security ratchet reads this file and, with
+fleet_ratchets.security_contract. The security ratchet reads this file and, with
 `require_contract = true`, fails the gate while a control is neither called nor exempted.
 """
 
 from __future__ import annotations
 
+from fleet_ratchets.security_contract import assert_redirect_to_metadata_refused
+
 from src.safe_outbound import OutboundRefused, fetch
-from tests.security._security_contract import assert_redirect_to_metadata_refused
 
 
 def test_a_redirect_to_the_metadata_address_is_refused() -> None:
