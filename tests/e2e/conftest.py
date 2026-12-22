@@ -113,6 +113,10 @@ from tests.e2e._shared_context import add_stats as add_shared_context_stats
 from tests.e2e._shared_context import write_summary as shared_context_summary
 from tests.e2e._shot import CHROMIUM_CAPTURE_ARGS
 from tests.e2e._surface import pytest_collection_modifyitems as _deselect_non_capturing
+from tests.e2e.fixtures.charger import (  # noqa: F401
+    mock_charger,
+    sample_charger,
+)
 
 # Imported so pytest registers each API-stub fixture for every test in the suite.
 from tests.e2e.fixtures.day_plan import mock_day_plan  # noqa: F401

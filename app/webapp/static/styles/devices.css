@@ -222,6 +222,8 @@
 .detail-hint.schedule-editor-next { margin-bottom: var(--space-sm); }
 /* The row's switch sits flush against the tail in a sheet. */
 .sheet-rows .action-row-meta-tail { padding-right: var(--space-sm); }
+/* A row whose figure is not known yet has an empty tail: no separator before nothing. */
+.action-row-meta-tail:empty::before { content: none; }
 /* The look is the vendored outlined destructive button (.button-tint.danger):
    red text on a hairline, never a filled button, so a destructive
    action is the least prominent control in its dialog. Layout only here. */

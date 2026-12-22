@@ -608,6 +608,7 @@ surfaces:
       - History, one chart with a Filters & sort button (a count of what differs from Day and Energy) and a line naming the period and view
       - Seasonal ceiling, the most a perfectly clear day could yield today against a June day, the peak against nameplate, yesterday's and the last 30 days' share of the ceiling, and a year chart of the ceiling over the measured days with today marked
       - Solar forecast, with a Yesterday, Today or Tomorrow switch over a curve and the measured generation
+      - Charger meter, the home charger's own house, solar and grid reading, for comparison and never added to the rest
     does:
       - Money shows the window's discounted bill and its discount cap use, the running bill (so far and projected), the last bill beside its invoice total, the invoice the prices come from, the tariff periods, the All figures row and the Export rate row
       - Filters & sort opens the History filters sheet
@@ -615,6 +616,7 @@ surfaces:
       - Export rate opens Settings and then the export compensation sheet
     states:
       - an asleep inverter dims the Solar node
+      - Charger meter hides when no charger is set up, and shows dashes when it does not answer
       - a gap in today's feed adds a note saying the totals read low for that reason
       - no history shows an empty line; no PV panel rows shows a line pointing to Settings
       - days the ceiling's outlier rules leave out are counted in a line under its chart
@@ -680,13 +682,15 @@ surfaces:
       - Plugs, with Show hidden and Pair
       - Circuits, a row per CT clamp channel, with Show hidden
       - Car, battery and last seen, with a History row
+      - Charger, its state and power, this session's energy and time, the current per phase, with a Controls row
       - Home Assistant, the virtual machine row, Voice satellites and Recent interactions
       - Network, an Internet row and an Attached devices row
     does:
       - a light, plug or circuit row opens its sheet; a row's switch or verbs act without opening it
       - the group rows open their own sheets
     states:
-      - Blinds, Plugs and Car stay hidden until they have devices
+      - Blinds, Plugs, Car and Charger stay hidden until they have devices
+      - the Charger card reads Unknown with dashes when the charger does not answer
       - the Car card shows no reading, collection off or stale figures as their own lines
       - Recent interactions hides when nothing was collected
     why: every local device is on one tab so a person looks in one place, cloud-free
@@ -703,6 +707,8 @@ surfaces:
         via: Schedule
       - to: iot.tesla-history-sheet
         via: History
+      - to: iot.charger-sheet
+        via: Controls
       - to: iot.ha-satellites-sheet
         via: Voice satellites
       - to: iot.ha-interactions-sheet
@@ -823,9 +829,26 @@ surfaces:
       - a Week or Month switch
       - Distance, Charged and Efficiency
       - Distance and Charged energy charts, Recent charging, Recent drives
-      - a note that home-charging energy is the car's own figure and drive energy is estimated from the battery drop
+      - a note that home-charging energy comes from the home charger, or from the car when the charger has no record, and drive energy is estimated from the battery drop
     does:
       - the switch changes the period
+  - id: iot.charger-sheet
+    area: devices
+    title: Charger sheet
+    root: data-surface
+    reach:
+      - Controls in Devices › Charger
+    holds:
+      - the set charging current with minus and plus, and the range the charger accepts
+      - the charging state with Start or Pause
+      - Dynamic mode
+      - Done
+    does:
+      - each change is one command, and the sheet shows the charger's own state once it has confirmed it
+      - the current is sent once the taps settle
+      - a command that is refused or not confirmed goes back to the charger's state, and a toast says so
+    states:
+      - a charger that does not answer says so at the top, and every control is off
   - id: iot.ha-satellites-sheet
     area: devices
     title: Voice satellites sheet
@@ -1597,7 +1620,9 @@ surfaces:
     does:
       - only shows; opens nothing
     states:
-      - Identified, not yet read
+      - Connected
+      - Unknown, not answering
+      - Identified, not set up when no charger address is configured
       - Not identified when config names no charger
   - id: settings.searxng-sheet
     area: settings

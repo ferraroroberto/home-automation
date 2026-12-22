@@ -59,7 +59,7 @@ def tesla_settings_body() -> Dict:
             "today_requests": 41, "month_requests": 1210, "counted_since": "2026-01-05",
             "usd_per_request": 0.002, "allowance_usd": 10.0, "allowance_requests": 5000,
         },
-        "charger": {"name": "V2C Trydan", "identified": True, "read": False},
+        "charger": {"name": "V2C Trydan", "identified": True, "configured": True, "read": True},
     }
 
 

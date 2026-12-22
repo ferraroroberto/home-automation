@@ -22,6 +22,7 @@ from src import automation_owner
 _STARTERS = (
     "start_sampler",
     "start_telemetry_sampler",
+    "start_charger_sampler",
     "start_automation",
     "start_presence_refresher",
     "start_presence_automation",

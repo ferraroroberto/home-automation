@@ -121,6 +121,13 @@ def stub_tesla_api(page: Page) -> None:
     )
 
 
+def stub_charger_api(page: Page) -> None:
+    """Keep the charger cards hidden unless a test installs ``mock_charger``."""
+    page.route("**/api/charger", lambda route: route.fulfill(
+        status=200, content_type="application/json", body='{"configured":false,"reading":null}',
+    ))
+
+
 def stub_tesla_settings_api(page: Page) -> None:
     """Answer Settings › Tesla and charger from a fixed body, not the app's own store."""
     page.route("**/api/settings/tesla", lambda route: route.fulfill(
@@ -188,6 +195,7 @@ def install_baseline_stubs(page: Page) -> None:
     stub_circuits_api(page)
     stub_network_api(page)
     stub_tesla_api(page)
+    stub_charger_api(page)
     stub_tesla_settings_api(page)
     stub_scenes_api(page)
     stub_google_connection_api(page)

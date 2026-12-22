@@ -73,6 +73,40 @@
     </div>
   </dialog>
 
+  <!-- Devices › Charger › Controls: instant. Each change is one command, and the
+       sheet shows the charger's own state once it has confirmed it. -->
+  <dialog data-track-view="charger-sheet" data-surface="iot.charger-sheet" id="chargerSheet" class="detail-dialog">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus>Charger</h2>
+        <button data-track="devices.charger-sheet-close" id="chargerSheetClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <p id="chargerSheetOffline" class="muted small detail-hint" role="status" hidden>The charger is not answering, so its settings are unknown.</p>
+      <div class="unit-setpoint">
+        <div class="unit-setpoint-stepper">
+          <button data-track="devices.charger-current-down" id="chargerCurrentDown" type="button" class="icon-button unit-setpoint-step" aria-label="Lower the charging current"><svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg></button>
+          <output id="chargerCurrent" class="unit-setpoint-value" aria-live="polite" aria-label="Charging current">—</output>
+          <button data-track="devices.charger-current-up" id="chargerCurrentUp" type="button" class="icon-button unit-setpoint-step" aria-label="Raise the charging current"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+        </div>
+        <p id="chargerCurrentRange" class="unit-setpoint-note"></p>
+      </div>
+      <div class="row">
+        <span id="chargerSheetState">Unknown</span>
+        <button data-track="devices.charger-pause" id="chargerPause" type="button" class="button-tint">Pause</button>
+      </div>
+      <div class="row">
+        <span>Dynamic mode</span>
+        <button data-track="devices.charger-dynamic" id="chargerDynamic" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Dynamic mode">
+          <span class="knob"></span><span class="toggle-label">OFF</span>
+        </button>
+      </div>
+      <p class="muted small detail-hint">In dynamic mode the charger adjusts the current itself, to the solar and house figures it measures.</p>
+      <div class="detail-actions">
+        <button data-track="devices.charger-sheet-done" id="chargerSheetDone" type="button" class="button-primary detail-save-btn">Done</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Blinds › Schedule: the daily up/down entries (#871, dense rows + the
        staged editor on top) and the alarm pairing switch (#875). -->
   <dialog data-track-view="blind-schedules-sheet" data-surface="iot.blind-schedules-sheet" id="blindSchedulesSheet" class="detail-dialog security-automation-sheet">
@@ -202,7 +236,7 @@
           <ul id="teslaDriveList" class="action-rows tesla-session-list" data-testid="tesla-drive-list"></ul>
         </div>
       </div>
-      <p class="muted small detail-hint">Home-charging energy is the car's own figure. Drive energy is estimated from the battery drop.</p>
+      <p class="muted small detail-hint">Home-charging energy comes from the home charger, or from the car when the charger has no record. Drive energy is estimated from the battery drop.</p>
       <div class="detail-actions">
         <button data-track="devices.tesla-history-done" id="teslaHistoryDone" type="button" class="button-primary detail-save-btn">Done</button>
       </div>

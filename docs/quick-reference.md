@@ -47,6 +47,7 @@ To opt a development instance in on purpose, set the variable in that one shell 
 | SearXNG watchdog | Brings the search container back | 120 s |
 | Nightly speed test | Opt-in, off by default | Once a night |
 | Tesla sampler | Off until switched on in Settings › Tesla and charger; slowed or paused by its budget guard | [tesla.md](tesla.md#cost) |
+| Charger sampler | Reads the home charger and records its charging session; idle until `V2C_CHARGER_MAC` is set | 60 s |
 
 All of these are engines (previous section). Every instance also keeps in-memory snapshots of slow reads, fetched only while someone is reading them, and logs a process-health line every 5 minutes. What the page polls, per tab, is in the [README polling table](../README.md#background-polling-what-fetches-when).
 
@@ -62,6 +63,7 @@ All of these are engines (previous section). Every instance also keeps in-memory
 | iCloud Find My and iPhone Shortcuts | Cloud and inbound webhooks | [presence.md](presence.md) |
 | Cameras, router, access point | Local network | [cameras.md](cameras.md), [network.md](network.md) |
 | Tesla | Fleet API, read-only | [tesla.md](tesla.md) |
+| V2C Trydan home charger | Local network, found by MAC; read and control | [charger.md](charger.md) |
 | Weather and solar forecast | Open-Meteo, no key | [weather-solar-forecast.md](weather-solar-forecast.md), [pv-forecast.md](pv-forecast.md) |
 | Home Assistant and voice satellites | HA calls this app's API; this app calls HA | [home-assistant-integration/](home-assistant-integration/README.md), [voice-control.md](voice-control.md) |
 | Google Calendar, Web Push, Telegram | Cloud | [timers-reminders-calendar.md](timers-reminders-calendar.md), [presence.md](presence.md#web-push-setup) |

@@ -17,13 +17,17 @@ dropped in :mod:`src.devices.tesla_client` before anything reaches here.
 
 Drive energy is estimated from the battery-% drop times the usable capacity
 (a setting, default 60 for a Model Y RWD) — an estimate, not a
-meter. Charging energy is the car's own ``charge_energy_added``.
+meter. Charging energy is the home charger's session counter
+(:mod:`src.devices.charger_sessions`) where it saw the charge, and otherwise
+the car's own ``charge_energy_added``; :func:`merge_charging` picks one of them
+so no charge counts twice.
 
 UI-free: shared by the sampler and the API.
 """
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 import time
 from dataclasses import asdict, dataclass
@@ -39,6 +43,8 @@ from src.devices.tesla_budget import DEFAULT_DB_PATH
 from src.devices.tesla_client import TeslaSample
 from src.devices.tesla_settings import load_tesla_settings
 from src.local_time import HOME_TZ
+
+logger = logging.getLogger(__name__)
 
 # A silence longer than this closes a charging run at its last charging read.
 # Generous on purpose: while charging the car is read every 2 min, but a Tesla
@@ -92,13 +98,14 @@ class ChargingSession:
 
 
 # --------------------------------------------------------------- connection
-def _connect(path: Optional[Path] = None) -> ContextManager[sqlite3.Connection]:
+def connect_store(path: Optional[Path] = None) -> ContextManager[sqlite3.Connection]:
+    """The store's connection, shared with :mod:`src.devices.charger_sessions`."""
     return _sqlite_connect(DEFAULT_DB_PATH, path)
 
 
 def init_db(path: Optional[Path] = None) -> None:
     """Create the tables if they do not exist (idempotent)."""
-    with _connect(path) as conn:
+    with connect_store(path) as conn:
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS samples (
@@ -121,16 +128,6 @@ def init_db(path: Optional[Path] = None) -> None:
                 end_pct REAL,
                 energy_kwh REAL
             );
-            CREATE TABLE IF NOT EXISTS charging_sessions (
-                start_ts INTEGER PRIMARY KEY,
-                end_ts INTEGER NOT NULL,
-                kwh_added REAL,
-                peak_kw REAL,
-                start_pct REAL,
-                end_pct REAL,
-                location TEXT NOT NULL CHECK (location IN ('home', 'away', 'unknown')),
-                source TEXT NOT NULL DEFAULT 'car'
-            );
             CREATE TABLE IF NOT EXISTS status (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 state TEXT NOT NULL,
@@ -139,13 +136,57 @@ def init_db(path: Optional[Path] = None) -> None:
             );
             """
         )
+        _ensure_charging_table(conn)
+
+
+_CHARGING_TABLE_SQL = """
+    CREATE TABLE IF NOT EXISTS charging_sessions (
+        start_ts INTEGER NOT NULL,
+        end_ts INTEGER NOT NULL,
+        kwh_added REAL,
+        peak_kw REAL,
+        start_pct REAL,
+        end_pct REAL,
+        location TEXT NOT NULL CHECK (location IN ('home', 'away', 'unknown')),
+        source TEXT NOT NULL DEFAULT 'car' CHECK (source IN ('car', 'charger')),
+        PRIMARY KEY (start_ts, source)
+    );
+"""
+
+
+def _ensure_charging_table(conn: sqlite3.Connection) -> None:
+    """Create ``charging_sessions``, or rebuild one keyed by start time alone.
+
+    The car and the charger can both open a session in the same second, so the
+    key includes the source. SQLite cannot change a key in place: the rows are
+    copied into a new table in one transaction.
+    """
+    keyed = {row["name"] for row in conn.execute("PRAGMA table_info(charging_sessions)") if row["pk"]}
+    if keyed != {"start_ts"}:
+        conn.executescript(_CHARGING_TABLE_SQL)
+        return
+    try:
+        conn.executescript(
+            "BEGIN IMMEDIATE;"
+            "ALTER TABLE charging_sessions RENAME TO charging_sessions_by_start;"
+            + _CHARGING_TABLE_SQL
+            + "INSERT INTO charging_sessions SELECT start_ts, end_ts, kwh_added, peak_kw,"
+              " start_pct, end_pct, location, source FROM charging_sessions_by_start;"
+              "DROP TABLE charging_sessions_by_start;"
+              "COMMIT;"
+        )
+    except sqlite3.Error:
+        if conn.in_transaction:
+            conn.rollback()
+        raise
+    logger.info("💾 Tesla store: charging sessions are now keyed by start and source")
 
 
 # ------------------------------------------------------------------ writes
 def record_sample(sample: TeslaSample, path: Optional[Path] = None) -> None:
     row = sample.to_dict()
     row["at_home"] = None if sample.at_home is None else int(sample.at_home)
-    with _connect(path) as conn:
+    with connect_store(path) as conn:
         conn.execute(
             """INSERT OR REPLACE INTO samples
                (ts, battery_pct, range_km, charging_state, charger_power_kw,
@@ -159,7 +200,7 @@ def record_sample(sample: TeslaSample, path: Optional[Path] = None) -> None:
 
 def record_status(state: str, error: Optional[str] = None, *, ts: Optional[int] = None,
                   path: Optional[Path] = None) -> None:
-    with _connect(path) as conn:
+    with connect_store(path) as conn:
         conn.execute(
             "INSERT OR REPLACE INTO status (id, state, checked_at, error) VALUES (1, ?, ?, ?)",
             (state, int(ts if ts is not None else time.time()), error),
@@ -278,11 +319,13 @@ def build_sessions(samples: Iterable[TeslaSample], usable_kwh: float) -> Tuple[L
 
 
 def _last_session_end(conn: sqlite3.Connection, table: str) -> int:
-    """The ``end_ts`` of a session table's latest row, 0 when it has none."""
+    """The ``end_ts`` of the car's latest row in a session table, 0 when it has none."""
     if table not in _SESSION_TABLES:
         raise ValueError(f"not a session table: {table!r}")
-    # security-exempt: the table is held to _SESSION_TABLES above
-    return conn.execute(f"SELECT COALESCE(MAX(end_ts), 0) FROM {table}").fetchone()[0]  # noqa: S608 — allow-listed table
+    # The charger's rows end on their own clock and must not move the car's scan.
+    where = " WHERE source = 'car'" if table == "charging_sessions" else ""
+    # security-exempt: the table is held to _SESSION_TABLES above, the filter is one of two literals
+    return conn.execute(f"SELECT COALESCE(MAX(end_ts), 0) FROM {table}{where}").fetchone()[0]  # noqa: S608 — allow-listed table
 
 
 def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) -> None:
@@ -295,7 +338,7 @@ def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) ->
     silence or a counter restart), so its scan starts strictly after the end:
     re-reading that sample would store it again as a one-sample session.
     """
-    with _connect(path) as conn:
+    with connect_store(path) as conn:
         def samples_since(table: str, *, inclusive: bool) -> List[TeslaSample]:
             since = _last_session_end(conn, table)
             bound = ">=" if inclusive else ">"
@@ -320,7 +363,7 @@ def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) ->
 def prune(config: TeslaHistoryConfig, path: Optional[Path] = None) -> int:
     """Drop raw samples past retention; drives and sessions are kept."""
     cutoff = int(time.time()) - config.raw_retention_days * 86400
-    with _connect(path) as conn:
+    with connect_store(path) as conn:
         deleted = conn.execute("DELETE FROM samples WHERE ts < ?", (cutoff,)).rowcount
         conn.commit()
     return deleted
@@ -329,7 +372,7 @@ def prune(config: TeslaHistoryConfig, path: Optional[Path] = None) -> int:
 # ------------------------------------------------------------------- reads
 def latest(path: Optional[Path] = None) -> Dict[str, Any]:
     """The last stored sample and the last connectivity state seen."""
-    with _connect(path) as conn:
+    with connect_store(path) as conn:
         sample = conn.execute("SELECT * FROM samples ORDER BY ts DESC LIMIT 1").fetchone()
         status = conn.execute("SELECT state, checked_at, error FROM status WHERE id = 1").fetchone()
     latest_sample = _row_to_sample(sample) if sample else None
@@ -341,13 +384,42 @@ def latest(path: Optional[Path] = None) -> Dict[str, Any]:
     }
 
 
+def _same_charge(charger: Dict[str, Any], car: Dict[str, Any]) -> bool:
+    """Whether the car's session is the charge the charger measured."""
+    return (
+        car["location"] != "away"
+        and car["start_ts"] <= charger["end_ts"]
+        and car["end_ts"] >= charger["start_ts"]
+    )
+
+
+def merge_charging(rows: Iterable[sqlite3.Row]) -> List[Dict[str, Any]]:
+    """One entry per charge, oldest first: the charger's figures win over the car's (pure).
+
+    The car's sessions at home that overlap a charger session are the same
+    energy measured twice, so they are dropped. They still give the charger's
+    entry the battery % at each end, and the kWh when the charger had none.
+    """
+    ordered = sorted((dict(r) for r in rows), key=lambda r: r["start_ts"])
+    chargers = [r for r in ordered if r["source"] == "charger"]
+    cars = [r for r in ordered if r["source"] != "charger"]
+    for charger in chargers:
+        same = [car for car in cars if _same_charge(charger, car)]
+        if not same:
+            continue
+        cars = [car for car in cars if car not in same]
+        charger["start_pct"], charger["end_pct"] = same[0]["start_pct"], same[-1]["end_pct"]
+        energies = [car["kwh_added"] for car in same if car["kwh_added"] is not None]
+        if charger["kwh_added"] is None and energies:
+            charger["kwh_added"] = round(sum(energies), 2)
+    return sorted([*chargers, *cars], key=lambda r: r["start_ts"])
+
+
 def recent_sessions(limit: int = 20, path: Optional[Path] = None) -> Dict[str, List[Dict[str, Any]]]:
-    with _connect(path) as conn:
+    with connect_store(path) as conn:
         drives = conn.execute("SELECT * FROM drives ORDER BY start_ts DESC LIMIT ?", (limit,)).fetchall()
-        charges = conn.execute(
-            "SELECT * FROM charging_sessions ORDER BY start_ts DESC LIMIT ?", (limit,)
-        ).fetchall()
-    return {"drives": [dict(r) for r in drives], "charging": [dict(r) for r in charges]}
+        charges = merge_charging(conn.execute("SELECT * FROM charging_sessions").fetchall())
+    return {"drives": [dict(r) for r in drives], "charging": charges[::-1][:limit]}
 
 
 def _bucket_start(ts: int, period: str) -> datetime:
@@ -367,9 +439,9 @@ def history(period: str, path: Optional[Path] = None) -> List[Dict[str, Any]]:
     """
     if period not in {"week", "month"}:
         raise ValueError("period must be 'week' or 'month'")
-    with _connect(path) as conn:
+    with connect_store(path) as conn:
         drives = conn.execute("SELECT start_ts, km, energy_kwh FROM drives").fetchall()
-        charges = conn.execute("SELECT start_ts, kwh_added, location FROM charging_sessions").fetchall()
+        charges = merge_charging(conn.execute("SELECT * FROM charging_sessions").fetchall())
     buckets: Dict[datetime, Dict[str, Any]] = {}
 
     def bucket(ts: int) -> Dict[str, Any]:

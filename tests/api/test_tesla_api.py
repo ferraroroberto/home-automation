@@ -13,8 +13,10 @@ import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from src.devices import tesla_budget, tesla_client, tesla_history
+from app.webapp.routers.car.charger import CHARGER_SNAPSHOT
+from src.devices import charger_client, tesla_budget, tesla_client, tesla_history
 from src.devices.tesla_client import TeslaSample
+from tests.devices._fake_charger import CHARGER_BODY
 
 
 def _sample(ts: int, **over) -> TeslaSample:
@@ -208,7 +210,16 @@ def test_the_budget_counts_requests_and_an_unreadable_count_is_unknown(client: T
     assert body["budget"] is None and body["settings"]["active_interval_s"] == 240
 
 
-def test_the_charger_is_identified_from_config_and_not_read(client: TestClient) -> None:
-    assert client.get("/api/settings/tesla").json()["charger"] == {
-        "name": "V2C Trydan", "identified": True, "read": False,
-    }
+@pytest.mark.parametrize("answers", [True, False])
+def test_the_settings_say_whether_the_charger_answers(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, answers: bool,
+) -> None:
+    named = {"name": "V2C Trydan", "identified": True}
+    assert client.get("/api/settings/tesla").json()["charger"] == {**named, "configured": False, "read": False}
+
+    async def status() -> charger_client.ChargerStatus:
+        return charger_client.ChargerStatus(True, charger_client.parse_reading(CHARGER_BODY, "6", 1) if answers else None)
+
+    monkeypatch.setattr(charger_client, "fetch_status", status)
+    CHARGER_SNAPSHOT.reset()
+    assert client.get("/api/settings/tesla").json()["charger"] == {**named, "configured": True, "read": answers}

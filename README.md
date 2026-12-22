@@ -41,6 +41,7 @@ The PWA does **not** poll everything continuously. Each tab's data is fetched on
 | UPS | 15 s | Devices, Home | Local NUT/USB-HID read. |
 | PC fleet | 15 s | Devices | Machine roster via the local hub proxy. |
 | Lights | 15 s | Devices | Elgato LAN reads. |
+| Charger | 60 s | Devices, Energy | Served from the charger sampler's last reading (home LAN). |
 | Network | once on entry, then 15 s | Devices (once), Network sheet (poll) | AP SOAP + router reads: one read on entering Devices fills the Network group, then polled only while the Network sheet is open; speed test is button-only unless the opt-in nightly run is on (off by default). |
 | Security | 10 s | Security, Home | RISCO cloud. |
 | HA VM | 30 s | Devices | Hyper-V `Get-VM` on the host. |
@@ -83,7 +84,8 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | Tuya / Smart Life plugs, covers and the Devices tab | [`docs/tuya.md`](docs/tuya.md) |
 | Elgato lights | [`docs/elgato-lights.md`](docs/elgato-lights.md) |
 | Tesla (read-only Fleet API ingestion, drives and charging sessions, the Devices car card and its history sheet, its settings and request budget) | [`docs/tesla.md`](docs/tesla.md) |
-| Declared state machines (tab view state, SearXNG, Hyper-V VM, Tesla, daily fire latch) | [`docs/state-machines.md`](docs/state-machines.md) |
+| Home charger (V2C Trydan: live reading, start/pause, current, dynamic mode, charging sessions) | [`docs/charger.md`](docs/charger.md) |
+| Declared state machines (tab view state, SearXNG, Hyper-V VM, Tesla, home charger, daily fire latch) | [`docs/state-machines.md`](docs/state-machines.md) |
 | Cameras | [`docs/cameras.md`](docs/cameras.md) · [`docs/camera-spike.md`](docs/camera-spike.md) |
 | Wake alarms and timers, reminders, calendar | [`docs/timers-reminders-calendar.md`](docs/timers-reminders-calendar.md) |
 | Voice control (hands-free, fully local), Voice PE satellites | [`docs/voice-control.md`](docs/voice-control.md) · [`docs/voice-commands-howto.md`](docs/voice-commands-howto.md) · [`docs/voice-pe-config/`](docs/voice-pe-config/README.md) · [`docs/voice-model-benchmark.md`](docs/voice-model-benchmark.md) |

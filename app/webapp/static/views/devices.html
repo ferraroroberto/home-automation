@@ -186,6 +186,60 @@
         </ul>
       </section>
 
+      <!-- Charger: the home charger's live reading from GET /api/charger
+           (devices/charger.js). Hidden until a charger is set up; a charger
+           that does not answer reads Unknown with dashes, never idle or 0 W.
+           The one link opens the control sheet. -->
+      <section id="chargerCard" class="card action-list devices-group" aria-labelledby="chargerTitle" data-testid="charger-card" hidden>
+        <div class="group-head">
+          <svg class="icon group-icon" aria-hidden="true"><use href="#i-plug-zap"></use></svg>
+          <h3 id="chargerTitle" class="group-title">Charger</h3>
+        </div>
+        <ul class="action-rows" aria-live="polite">
+          <li class="action-row">
+            <div class="action-row-main has-avatar">
+              <span id="chargerAvatar" class="row-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-battery-charging"></use></svg></span>
+              <span class="action-row-text">
+                <span id="chargerState" class="action-row-title">Unknown</span>
+                <span class="action-row-meta"><span id="chargerMode" class="action-row-meta-text"></span></span>
+              </span>
+            </div>
+            <span id="chargerPower" class="action-row-value action-row-trail">—</span>
+          </li>
+          <li class="action-row">
+            <div class="action-row-main has-avatar">
+              <span class="row-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-timer"></use></svg></span>
+              <span class="action-row-text">
+                <span class="action-row-title">This session</span>
+                <span class="action-row-meta"><span class="action-row-meta-text"></span><span id="chargerTime" class="action-row-meta-tail"></span></span>
+              </span>
+            </div>
+            <span id="chargerEnergy" class="action-row-value action-row-trail">—</span>
+          </li>
+          <li class="action-row">
+            <div class="action-row-main has-avatar">
+              <span class="row-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+              <span class="action-row-text">
+                <span class="action-row-title">Current per phase</span>
+                <span class="action-row-meta"><span class="action-row-meta-text"></span><span id="chargerPhases" class="action-row-meta-tail"></span></span>
+              </span>
+            </div>
+          </li>
+        </ul>
+        <ul class="action-rows group-links">
+          <li class="action-row">
+            <button id="chargerOpen" data-track="charger.controls" type="button" class="action-row-main has-avatar group-link" aria-haspopup="dialog">
+              <span class="row-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg></span>
+              <span class="action-row-text">
+                <span class="action-row-title">Controls</span>
+                <span class="action-row-meta"><span class="action-row-meta-text">Start or pause, current, dynamic mode</span></span>
+              </span>
+              <svg class="icon group-link-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+            </button>
+          </li>
+        </ul>
+      </section>
+
       <!-- Home Assistant (decision 1 of #872, moved from Home): the VM's power
            switch on its row (#240, Stop is confirm-gated), the voice
            satellites with push-to-talk and the recent interactions (#239)

@@ -18,6 +18,7 @@ import pytest
 import src.devices.actuation_guard as guard
 from src.devices import (
     camera_client,
+    charger_client,
     elgato_client,
     hyperv_client,
     melcloud_client,
@@ -40,6 +41,9 @@ _WRITES: dict[str, Callable[[], Union[Any, Awaitable[Any]]]] = {
     "risco control_system": lambda: risco_client.control_system("disarm"),
     "risco set_zone_bypass": lambda: risco_client.set_zone_bypass(1, True),
     "elgato set_light_state": lambda: elgato_client.set_light_state("light", on=True),
+    "charger set_paused": lambda: charger_client.set_paused(True),
+    "charger set_dynamic": lambda: charger_client.set_dynamic(False),
+    "charger set_current": lambda: charger_client.set_current(10),
     "camera ptz_start": lambda: camera_client.ptz_start("cam", pan=0.5),
     "camera ptz_stop": lambda: camera_client.ptz_stop("cam"),
     "camera ptz_step": lambda: camera_client.ptz_step("cam", pan=0.5),
