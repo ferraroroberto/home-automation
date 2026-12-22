@@ -43,7 +43,7 @@ input[type=number] { width: 84px; }
 button { padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); cursor: pointer; }
 :is(input, select, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #total { font-size: 17px; color: var(--fg); margin: 16px 0 12px; }
-@media (max-width: 600px) { th, td { padding: 8px 6px; font-size: 14px; } td:first-child { min-width: 0; } #rooms td:first-child { min-width: 110px; } #schedule :is(input, select) { width: 74px; padding: 0 4px; } :is(#effect, #accuracy) .n { white-space: normal; } .row { grid-template-columns: 1fr auto; gap: 2px 12px; } .row .bar { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 600px) { th, td { padding: 8px 6px; font-size: 14px; } td:first-child { min-width: 0; } #schedule :is(input, select) { width: 74px; padding: 0 4px; } .n:not(.row *) { white-space: normal; } .row { grid-template-columns: 1fr auto; gap: 2px 12px; } .row .bar { grid-column: 1 / -1; grid-row: 2; } }
 </style>
 </head>
 <body>
@@ -54,8 +54,9 @@ button { padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; b
 <h2>Where each room loses heat</h2>
 <p id="ranked"></p>
 <div class="card"><div class="legend" id="legend"></div><div id="bars"></div></div>
+<div class="scroll"><table id="paths"></table></div>
 <div class="scroll"><table id="rooms"></table></div>
-<p>The likely range is how far the loss can move and still match the recordings, taking the assumed values below as right. Other reasonable assumptions, such as a warmer house next door, can move a room without a sensor well outside it. The split between windows, walls, roof and air leaks comes from the areas and the assumed values below: the recordings show only a room's total. Heat from next door and from the earth under the floor comes in; a minus sign means it goes out.</p>
+<p>The likely range is how far the loss can move and still match the recordings, taking the assumed values below as right. Other reasonable assumptions, such as a warmer house next door, can move a room without a sensor well outside it. The split between windows, walls, roof and air leaks comes from the areas and the assumed values below: the recordings show only a room's total. A minus sign means heat goes out to next door or the earth.</p>
 
 <h2>What if</h2>
 <p id="whatif"></p>
@@ -111,11 +112,13 @@ function table(id, heads, rows) {
   $(id).replaceChildren(head, ...body);
 }
 
+// Hyphens that do not break, so a date stays on one line.
+const day = (iso) => iso.replaceAll("-", "\u2011");
 const largestPath = (room) => PATHS.map(([key]) => key).sort((a, b) => room.paths_w[b] - room.paths_w[a])[0];
 
 function showLosses() {
   const lived = REPORT.rooms.filter((room) => room.kind !== "garage");
-  $("intro").textContent = `Fitted to the room temperatures and AC electricity recorded from ${REPORT.from} to ${REPORT.to}. Losses are the average since ${REPORT.reference_from}, with ${REPORT.outdoor_mean_c} °C outdoors.`;
+  $("intro").textContent = `Fitted to the room temperatures and AC electricity recorded from ${day(REPORT.from)} to ${day(REPORT.to)}. Losses are the average since ${day(REPORT.reference_from)}, with ${REPORT.outdoor_mean_c} °C outdoors.`;
   const top = lived.slice(0, 3).map((room) => `${room.name} (${pathName(room, largestPath(room)).toLowerCase()})`);
   $("ranked").textContent = `The biggest losers, with their largest path: ${top.join(", ")}.`;
   $("legend").replaceChildren(...PATHS.map(([key, label]) => {
@@ -145,10 +148,11 @@ function showLosses() {
     row.append(title, bar, value);
     return row;
   }));
-  table("rooms", ["Room", "#Loss", "#Likely range", "#Per m²", ...PATHS.map(([, label]) => `#${label}`), "#From next door", "#From the earth", "#Gains 3 °C in", "#Drops in 8 h, AC off"],
+  table("paths", ["Watts lost", ...PATHS.map(([, label]) => `#${label}`), "#Total"],
+    REPORT.rooms.map((room) => [room.name, ...PATHS.map(([key]) => String(room.paths_w[key])), String(room.loss_w)]));
+  table("rooms", ["Room", "#Lost per m²", "#In from next door", "#In from the earth", "#Time to gain 3 °C", "#Drop in 8 h, AC off"],
     REPORT.rooms.map((room) => [
-      room.name, `${room.loss_w} W`, `${room.loss_low_w} to ${room.loss_high_w} W`, `${Math.round(room.loss_w / room.area_m2)} W`,
-      ...PATHS.map(([key]) => `${room.paths_w[key]} W`), `${room.from_neighbour_w} W`, `${room.from_earth_w} W`,
+      room.name, `${Math.round(room.loss_w / room.area_m2)} W`, `${room.from_neighbour_w} W`, `${room.from_earth_w} W`,
       !room.pace ? "no AC" : room.pace.warm_up_h ? `${room.pace.warm_up_h} h` : `over ${room.pace.warm_up_limit_h} h`,
       room.pace ? `${room.pace.night_drop_c.toFixed(1)} °C` : "no AC",
     ]));
