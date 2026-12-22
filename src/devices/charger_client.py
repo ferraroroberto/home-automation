@@ -277,10 +277,10 @@ async def _read_live(mac: str) -> Tuple[str, ChargerReading]:
     found = await _lookup(mac)
     if found is None or found == _host:
         raise failure
-    reading = await _read_at(found)
     logger.info("🔌 Charger %s", "found on the network" if _host is None else "moved to a new address")
+    # Kept before the read: if that read fails, the next poll still knows where to ask.
     _host = found
-    return found, reading
+    return found, await _read_at(found)
 
 
 async def fetch_status() -> ChargerStatus:

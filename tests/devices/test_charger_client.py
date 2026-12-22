@@ -63,6 +63,13 @@ def test_a_new_lease_is_found_again_by_mac_and_reading_goes_on(charger: FakeChar
     assert charger.lookups == 2
 
 
+def test_one_failed_read_after_a_lookup_does_not_lose_the_address(charger: FakeCharger) -> None:
+    charger.drop_next = 1
+    assert _fetch().reading is None
+    assert _fetch().reading is not None  # the next poll, well inside the lookup spacing
+    assert charger.lookups == 1
+
+
 def test_a_device_that_took_the_old_address_is_not_believed(
     charger: FakeCharger, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
