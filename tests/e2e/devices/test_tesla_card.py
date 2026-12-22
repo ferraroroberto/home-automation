@@ -59,11 +59,13 @@ def _car_card_shows_battery_range_charging_and_last_seen(
     expect(page.get_by_test_id("tesla-place-ago")).to_have_text(re.compile(r"^\d+ min ago$"))
     expect(page.get_by_test_id("tesla-location")).to_have_attribute("href", re.compile(r"10\.5(%2C|,)20\.5"))
     expect(page.get_by_test_id("tesla-location")).to_have_attribute("target", "_blank")
-    # The battery bar runs under the value to the same right edge as it.
-    bar = page.locator("#teslaMeter").bounding_box()
-    value = page.get_by_test_id("tesla-battery").bounding_box()
-    assert abs((bar["x"] + bar["width"]) - (value["x"] + value["width"])) <= 1
-    assert bar["y"] >= value["y"] + value["height"] - 1
+    # The battery bar runs under the value to the same right edge as it. One
+    # read for both boxes: a late card above can move the page between two.
+    bar, value = page.evaluate(
+        "() => ['teslaMeter', 'teslaBattery'].map(id => document.getElementById(id).getBoundingClientRect().toJSON())"
+    )
+    assert abs(bar["right"] - value["right"]) <= 1
+    assert bar["top"] >= value["bottom"] - 1
     # Read-only: no control, only the link that opens the history sheet.
     expect(card.locator("input, [role=switch]")).to_have_count(0)
     expect(card.locator("button")).to_have_count(1)
