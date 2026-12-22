@@ -23,21 +23,26 @@ Streaming (Fleet Telemetry) would cost less per signal, but the car has to reach
 
 Tesla's published pricing for the Fleet API is pay-per-use: **Data** requests at 500 per $1, **Commands** at 1,000 per $1, **Wakes** at 50 per $1, and **streaming signals** at 150,000 per $1. Each account gets a **$10 monthly discount**, and every response with a status below 500 is billed. Rate limits per device are 60 data requests per minute, 3 wakes per minute and 30 commands per minute. Source: `developer.tesla.com` and its `docs/fleet-api/billing-and-limits` page. Whether EU VAT applies on top is not stated there; confirm on the first invoice.
 
-The app uses only Data requests (never Wakes or Commands), and its default cadence is sized to stay inside the discount:
+The app uses only Data requests (never Wakes or Commands), so a request costs $0.002 and the discount covers 5,000 a month. The default cadence is sized to use about half of that:
 
-| Car is | Requests | Default interval | Monthly estimate |
-| --- | --- | --- | --- |
-| asleep, offline, or idle between reads | 1 state check | 900 s | ~2,900 requests, ~$5.80 |
-| driving or charging | 1 `vehicle_data` (no separate state check) | 180 s | ~1 h driving a day plus ~8 five-hour charges a month: ~1,400 requests, ~$2.80 |
-| online and idle | state check + `vehicle_data` | 900 s, then a 1,200 s pause after 900 s idle | small |
+| Car is | Each read | Default interval | Requests per month | Cost |
+| --- | --- | --- | --- | --- |
+| driving (~1 h a day) | 1 `vehicle_data`, no separate state check | 240 s (`TESLA_ACTIVE_INTERVAL_S`) | ~460 | ~$0.90 |
+| charging (~8 five-hour charges) | 1 `vehicle_data`, no separate state check | 240 s | ~600 | ~$1.20 |
+| asleep or offline (the rest of the month) | 1 state check | 1,800 s (`TESLA_IDLE_INTERVAL_S`) | ~1,320 | ~$2.65 |
+| **Total** | | | **~2,400** | **~$4.75 of the $10 discount** |
 
-A total around $8–9 a month fits inside the $10 discount. Every read logs `🚗 Tesla <state> (requests today: N)` at info level in the webapp log, so the real volume is visible. If it runs high, raise `TESLA_IDLE_INTERVAL_S` first.
+An awake, idle car takes two requests per read (state check, then `vehicle_data`). If it never slept in those remaining hours (Sentry Mode on all month, for example), they would cost ~2,640 requests and ~$5.30, for a total of ~3,700 requests and ~$7.40, still inside the discount.
+
+The price of the slow interval is resolution: the sampler can take up to 30 minutes to notice that a drive or charge has started. A shorter drive still counts, because the odometer moved between two parked reads; a charge that starts and ends between two reads is missed.
+
+Every read logs `🚗 Tesla <state> (requests today: N)` at info level in the webapp log, so the real volume is visible: ~80 a day matches the estimate, and ~160 every day would use up the discount. If it runs high, raise `TESLA_IDLE_INTERVAL_S` first.
 
 ## Never waking the car
 
 - Every idle read first asks for the vehicle's state, which Tesla answers without contacting the car. Only an `online` car gets a `vehicle_data` read.
 - While the car is driving or charging, the sampler reads `vehicle_data` directly. A car that has fallen asleep since answers with HTTP 408 and is not woken; the app records it as asleep.
-- Data reads reset the car's sleep timer, so after 15 min idle the sampler stops reading data for 20 min (state checks only), long enough for the car to fall asleep.
+- Data reads reset the car's sleep timer. The 30-minute idle interval is long enough for the car to fall asleep between two reads. If `TESLA_IDLE_INTERVAL_S` is set below `TESLA_QUIET_S` (1,200 s), a quiet window takes over: after `TESLA_IDLE_BEFORE_QUIET_S` (900 s) idle, the sampler makes only state checks for `TESLA_QUIET_S`.
 - `asleep` and `offline` are states, not errors. They log at info level and store nothing but the status row.
 
 ## Store
@@ -81,10 +86,10 @@ To rotate the key, in Git Bash:
 
 ## Owner steps
 
-The code ships and is tested without any of these; live data waits on them.
+Steps 1–4 are done: the app is approved, the key is served, the login is stored, and the sampler is on. They stay here for a new account or a fresh install. Step 5 is open.
 
-1. **Developer account and app.** Sign in at `developer.tesla.com` with the Tesla account that owns the car and create an application. Choose the read-only scopes (vehicle information, vehicle location), set an allowed redirect URI, and copy the client id and secret into `.env` (`TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, `TESLA_REDIRECT_URI`). Record here whether Tesla approved the app at once or asked for review: individual-developer approval is unconfirmed until this step runs.
-2. **Public-key domain.** The public key is served at `https://<domain>/.well-known/appspecific/com.tesla.3p.public-key.pem`, on the app's domain (`TESLA_DOMAIN` in `.env`); see [Public key](#public-key). Register the domain for the EU region once: `python -m src.list_tesla register`. Read-only access needs no virtual key on the car.
-3. **Login.** `python -m src.list_tesla auth-url`, open the printed URL, log in and approve; copy the `code` parameter from the redirect and run `python -m src.list_tesla auth-code <code>`. The tokens land in `config/tesla_tokens.json` and refresh themselves.
-4. **Probe, then enable.** `python -m src.list_tesla probe` prints the state and, if the car is awake, the sample it would store. Then set `TESLA_SAMPLER_ENABLED=1` in `.env` and restart the tray (`tray.bat --restart`).
-5. **Identify the home charger.** The make and model are unknown: the owner reported it by voice as something like "mod boost". It is not on the LAN under a recognisable name, and no Athom clamp measures its circuit. Until it is identified, home-charging kWh comes from the car's own `charge_energy_added`. Once known, check whether it has a local or cloud API with delivered kWh per session; if it does, it becomes the home-charging source (`source = 'charger'`) in a follow-up issue.
+1. **Developer account and app** (done). Sign in at `developer.tesla.com` with the Tesla account that owns the car and create an application. Choose the read-only scopes (vehicle information, vehicle location), set an allowed redirect URI, and copy the client id and secret into `.env` (`TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, `TESLA_REDIRECT_URI`). Tesla approves an individual developer's app.
+2. **Public-key domain** (done). The public key is served at `https://<domain>/.well-known/appspecific/com.tesla.3p.public-key.pem`, on the app's domain (`TESLA_DOMAIN` in `.env`); see [Public key](#public-key). Register the domain for the EU region once: `python -m src.list_tesla register`. Read-only access needs no virtual key on the car.
+3. **Login** (done). `python -m src.list_tesla auth-url`, open the printed URL, log in and approve; copy the `code` parameter from the redirect and run `python -m src.list_tesla auth-code <code>`. The tokens land in `config/tesla_tokens.json` and refresh themselves.
+4. **Probe, then enable** (done). `python -m src.list_tesla probe` prints the state and, if the car is awake, the sample it would store. Then set `TESLA_SAMPLER_ENABLED=1` in `.env` and restart the tray (`.\.venv\Scripts\python.exe -m src.restart_check restart --port 8447`).
+5. **Identify the home charger** (open). The make and model are unknown: the owner reported it by voice as something like "mod boost". It is not on the LAN under a recognisable name, and no Athom clamp measures its circuit. Until it is identified, home-charging kWh comes from the car's own `charge_energy_added`. Once known, check whether it has a local or cloud API with delivered kWh per session; if it does, it becomes the home-charging source (`source = 'charger'`) in a follow-up issue.

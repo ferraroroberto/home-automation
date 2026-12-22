@@ -9,12 +9,13 @@ The cadence is built around not keeping the car awake. Every read first asks
 for the car's connectivity state, which does not wake it; ``vehicle_data`` is
 fetched only while it is online. Then:
 
-* driving or charging — read every ``TESLA_ACTIVE_INTERVAL_S`` (180 s),
+* driving or charging — read every ``TESLA_ACTIVE_INTERVAL_S`` (240 s),
   straight to ``vehicle_data`` with no separate state check;
-* online but idle — every ``TESLA_IDLE_INTERVAL_S`` (900 s), and after
-  ``TESLA_IDLE_BEFORE_QUIET_S`` (900 s) of idling, stop reading data for
-  ``TESLA_QUIET_S`` (1200 s) so the car can fall asleep (data reads reset its
-  sleep timer; state checks do not);
+* online but idle — every ``TESLA_IDLE_INTERVAL_S`` (1800 s), long enough for
+  the car to fall asleep between reads (data reads reset its sleep timer;
+  state checks do not). Where that interval is set shorter, the quiet window
+  does the same job: after ``TESLA_IDLE_BEFORE_QUIET_S`` (900 s) of idling,
+  no data reads for ``TESLA_QUIET_S`` (1200 s);
 * asleep or offline — a state check every ``TESLA_IDLE_INTERVAL_S``.
 
 Every Fleet API request is billed (Data: 500 requests per $1, with a $10
@@ -49,8 +50,8 @@ _PRUNE_INTERVAL_S = 24 * 3600
 @dataclass(frozen=True)
 class TeslaSamplerConfig:
     enabled: bool = False
-    active_interval_s: int = 180
-    idle_interval_s: int = 900
+    active_interval_s: int = 240
+    idle_interval_s: int = 1800
     idle_before_quiet_s: int = 900
     quiet_s: int = 1200
 
@@ -59,8 +60,8 @@ def load_sampler_config() -> TeslaSamplerConfig:
     load_dotenv(override=True)
     return TeslaSamplerConfig(
         enabled=_env_bool("TESLA_SAMPLER_ENABLED", False),
-        active_interval_s=max(60, _env_int("TESLA_ACTIVE_INTERVAL_S", 180)),
-        idle_interval_s=max(60, _env_int("TESLA_IDLE_INTERVAL_S", 900)),
+        active_interval_s=max(60, _env_int("TESLA_ACTIVE_INTERVAL_S", 240)),
+        idle_interval_s=max(60, _env_int("TESLA_IDLE_INTERVAL_S", 1800)),
         idle_before_quiet_s=max(60, _env_int("TESLA_IDLE_BEFORE_QUIET_S", 900)),
         quiet_s=max(60, _env_int("TESLA_QUIET_S", 1200)),
     )
