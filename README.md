@@ -79,6 +79,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | Energy history, daily rollups and the electricity tariff | [`docs/energy-history.md`](docs/energy-history.md) · [`docs/tariff-model.md`](docs/tariff-model.md) |
 | Weather and solar forecast | [`docs/weather-solar-forecast.md`](docs/weather-solar-forecast.md) · [`docs/pv-forecast.md`](docs/pv-forecast.md) |
 | Seasonal solar ceiling | [`docs/solar-ceiling.md`](docs/solar-ceiling.md) |
+| House model: measured rooms, walls and windows from the floor plan and a phone scan | [`docs/house-model.md`](docs/house-model.md) |
 | Tuya / Smart Life plugs, covers and the Devices tab | [`docs/tuya.md`](docs/tuya.md) |
 | Elgato lights | [`docs/elgato-lights.md`](docs/elgato-lights.md) |
 | Tesla (read-only Fleet API ingestion, drives and charging sessions, the Devices car card and its history sheet) | [`docs/tesla.md`](docs/tesla.md) |

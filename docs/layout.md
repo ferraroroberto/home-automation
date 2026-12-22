@@ -45,7 +45,7 @@ home-automation/
 ├── docs/                      # durable reference, one topic per file
 ├── scripts/                   # gate, ratchets, cert and auth helpers, ops tools, the Streamlit spike launchers (launch_app.bat, launch_app.sh) and webapp.bat (headless server)
 ├── config/                    # committed *.sample.json templates; the live stores are gitignored
-└── assets/                    # tray icon, Stream Deck art and the Home Assistant integration (home_assistant/) — not served by the PWA
+└── assets/                    # tray icon, Stream Deck art, the house model page template (house_model/) and the Home Assistant integration (home_assistant/) — not served by the PWA
 ```
 
 ## Where new code goes
