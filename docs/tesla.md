@@ -67,7 +67,7 @@ The repo is public. The client secret is in `.env`; the OAuth tokens are in the 
 
 ## Public key
 
-The key pair is EC prime256v1. The private key is `tesla/private-key.pem` in the fleet runtime-data folder (on Windows `C:\sqlite\home-automation\tesla\private-key.pem`): outside the repo, never committed, logged or printed. No app code reads it, because the app sends no signed command.
+The key pair is EC prime256v1. The private key is `tesla/private-key.pem` in the fleet runtime-data folder, beside `tesla_history.sqlite3` (see [Store](#store)): outside the repo, never committed, logged or printed. No app code reads it, because the app sends no signed command.
 
 The public key is hosted on a Cloudflare Pages project made by direct upload (no Git repository), with the app's domain attached as its custom domain. The deployment holds one file, `.well-known/appspecific/com.tesla.3p.public-key.pem`.
 
