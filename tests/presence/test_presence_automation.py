@@ -515,7 +515,7 @@ def test_load_guardian_home_config_defaults_to_disabled(monkeypatch) -> None:
     assert cfg.stale_after_s == PA._GUARDIAN_HOME_STALE_AFTER_S_DEFAULT
 
 
-def test_resolve_guardian_home_matches_fresh_at_home_entity(monkeypatch) -> None:
+def test_read_guardian_matches_fresh_at_home_entity(monkeypatch) -> None:
     monkeypatch.setattr(PA, "load_presence_display_names", lambda: {"dev-nonna": "Nonna"})
 
     at = datetime(2026, 8, 25, 6, 9, tzinfo=timezone.utc)
@@ -523,10 +523,10 @@ def test_resolve_guardian_home_matches_fresh_at_home_entity(monkeypatch) -> None
     cache = _cache([_entity("dev-nonna", "Nonna's iPhone", last_seen=seen, at_home=True)])
     cfg = PA.GuardianHomeConfig(names=("Nonna",), stale_after_s=86400)
 
-    assert PA._resolve_guardian_home(cache, cfg, at=at) == "Nonna"
+    assert PA._read_guardian(cache, cfg, at=at) == PA.GuardianRead(home_name="Nonna")
 
 
-def test_resolve_guardian_home_rejects_stale_reads(monkeypatch) -> None:
+def test_read_guardian_rejects_stale_reads(monkeypatch) -> None:
     monkeypatch.setattr(PA, "load_presence_display_names", lambda: {"dev-nonna": "Nonna"})
 
     at = datetime(2026, 8, 25, 6, 9, tzinfo=timezone.utc)
@@ -534,25 +534,25 @@ def test_resolve_guardian_home_rejects_stale_reads(monkeypatch) -> None:
     cache = _cache([_entity("dev-nonna", "Nonna's iPhone", last_seen=seen, at_home=True)])
     cfg = PA.GuardianHomeConfig(names=("Nonna",), stale_after_s=86400)
 
-    assert PA._resolve_guardian_home(cache, cfg, at=at) is None
+    assert PA._read_guardian(cache, cfg, at=at) == PA.GuardianRead()
 
 
-def test_resolve_guardian_home_ignores_not_at_home(monkeypatch) -> None:
+def test_read_guardian_ignores_not_at_home(monkeypatch) -> None:
     monkeypatch.setattr(PA, "load_presence_display_names", lambda: {"dev-nonna": "Nonna"})
 
     at = datetime(2026, 8, 25, 6, 9, tzinfo=timezone.utc)
     cache = _cache([_entity("dev-nonna", "Nonna's iPhone", last_seen=at, at_home=False)])
     cfg = PA.GuardianHomeConfig(names=("Nonna",), stale_after_s=86400)
 
-    assert PA._resolve_guardian_home(cache, cfg, at=at) is None
+    assert PA._read_guardian(cache, cfg, at=at) == PA.GuardianRead()
 
 
-def test_resolve_guardian_home_no_names_configured_is_a_noop(monkeypatch) -> None:
+def test_read_guardian_no_names_configured_is_a_noop(monkeypatch) -> None:
     at = datetime(2026, 8, 25, 6, 9, tzinfo=timezone.utc)
     cache = _cache([_entity("dev-nonna", "Nonna", last_seen=at, at_home=True)])
     cfg = PA.GuardianHomeConfig(names=(), stale_after_s=86400)
 
-    assert PA._resolve_guardian_home(cache, cfg, at=at) is None
+    assert PA._read_guardian(cache, cfg, at=at) == PA.GuardianRead()
 
 
 def test_presence_tick_holds_arm_and_notifies_on_guardian_home(monkeypatch) -> None:
@@ -569,7 +569,7 @@ def test_presence_tick_holds_arm_and_notifies_on_guardian_home(monkeypatch) -> N
         transition_at=datetime(2026, 8, 25, 6, 8, 42, tzinfo=timezone.utc),
     )
     monkeypatch.setattr(PA, "evaluate_alarm_decision", lambda *a, **k: hold_decision)
-    monkeypatch.setattr(PA, "_resolve_guardian_home", lambda cache, cfg, at: "Nonna")
+    monkeypatch.setattr(PA, "_read_guardian", lambda cache, cfg, at: PA.GuardianRead(home_name="Nonna"))
 
     applied: list[tuple] = []
     notified: list[str] = []

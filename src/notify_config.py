@@ -132,8 +132,8 @@ async def notify_best_effort(
     *,
     label: str,
     notifier_factory: Callable[[], Optional[Notifier]] = build_alarm_notifier,
-) -> None:
-    """Best-effort Telegram send, next to the factory it calls.
+) -> bool:
+    """Best-effort Telegram send, next to the factory it calls; ``True`` once sent.
 
     Collapses the identical "build the notifier, no-op if unconfigured,
     thread the blocking send off the event loop, swallow ``NotifierError``
@@ -150,9 +150,11 @@ async def notify_best_effort(
     notifier = notifier_factory()
     if notifier is None:
         logger.info("ℹ️ %s not sent to Telegram: notifier not configured", label)
-        return
+        return False
     try:
         # notifier.send_text is blocking network I/O; keep it off the event loop.
         await run_in(BACKGROUND, notifier.send_text, text)
     except NotifierError as exc:  # delivery must never break the caller's loop
         logger.warning("⚠️ %s Telegram notify failed: %s", label, exc)
+        return False
+    return True
