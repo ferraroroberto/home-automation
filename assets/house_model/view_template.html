@@ -174,10 +174,11 @@ function project(at) {
 
 // Step the camera in or out until the house fills the canvas, whatever their two shapes.
 function fitCamera() {
-  const points = HOUSE.rooms.flatMap((r) => r.floor_polygon.flatMap((p) => [[...p, r.floor_m], [...p, r.floor_m + (r.ceiling.mean_m || FALLBACK_HEIGHT_M)]]));
+  const top = (r) => r.floor_m + Math.max(FALLBACK_HEIGHT_M, ...r.walls.flatMap((w) => w.heights_m || []));
+  const points = HOUSE.rooms.flatMap((r) => r.floor_polygon.flatMap((p) => [[...p, r.floor_m], [...p, top(r)]]));
   for (let i = 0; i < 8; i++) {
     matrix = viewMatrix(stage.clientWidth / stage.clientHeight);
-    camera.distance *= Math.max(...points.flatMap(project).map(Math.abs)) / 0.95;
+    camera.distance *= Math.max(...points.flatMap(project).map(Math.abs)) / 0.92;
   }
 }
 
