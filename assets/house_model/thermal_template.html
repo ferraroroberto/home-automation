@@ -250,7 +250,7 @@ function update() {
   const total = (rows) => rows.reduce((sum, row) => sum + row.kwhPerDay, 0);
   const change = total(after) - total(before);
   $("total").textContent = `AC electricity: ${total(after).toFixed(1)} kWh a day, ${Math.abs(change) < 0.05 ? "the same as" : `${Math.abs(change).toFixed(1)} kWh (${Math.round((100 * Math.abs(change)) / total(before))}%) ${change < 0 ? "less" : "more"} than`} the house as it is.`;
-  const pair = (a, b, digits, unit) => (a.toFixed(digits) === b.toFixed(digits) ? `${b.toFixed(digits)} ${unit}` : `${a.toFixed(digits)} → ${b.toFixed(digits)} ${unit}`);
+  const pair = (a, b, digits, unit) => (a.toFixed(digits) === b.toFixed(digits) ? `${b.toFixed(digits)} ${unit}` : `${a.toFixed(digits)}, now ${b.toFixed(digits)} ${unit}`);
   table("effect", ["Room", "#Electricity a day", "#Mean, 07:00 to 23:00", "#Cold daytime hours a day"], after.map((row, i) => [
     names.get(row.room), pair(before[i].kwhPerDay, row.kwhPerDay, 1, "kWh"), pair(before[i].dayMean, row.dayMean, 1, "°C"), pair(before[i].coldHours, row.coldHours, 1, "h"),
   ]));
