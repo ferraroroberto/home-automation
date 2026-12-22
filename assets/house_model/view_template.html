@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House model</title>
+<style>
+:root { color-scheme: light dark; --canvas: #ffffff; --card: #ffffff; --border: #d1d9e0; --fg: #1f2328; --fg-muted: #656d76; --accent: #0969da; --accent-text: #0550ae; }
+@media (prefers-color-scheme: dark) { :root { --canvas: #0d1117; --card: #161b22; --border: #30363d; --fg: #e6edf3; --fg-muted: #7d8590; --accent: #2f81f7; --accent-text: #58a6ff; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 17px; margin: 24px 0 8px; }
+p { margin: 0 0 12px; color: var(--fg-muted); }
+#stage { position: relative; height: min(68vh, 680px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); touch-action: none; }
+canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+.label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; text-align: center; font-size: 12px; line-height: 1.2; color: #10161f; background: rgba(255, 255, 255, .82); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0; }
+button { min-height: 44px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg); font: inherit; cursor: pointer; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.key { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-muted); font-size: 14px; }
+.key i { width: 14px; height: 14px; border-radius: 3px; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 14px; color: var(--fg-muted); font-weight: 600; }
+.n { text-align: right; white-space: nowrap; }
+li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>House model</h1>
+<p>Drag to turn, scroll or pinch to zoom. The walls nearest to you are hidden so you can see into the rooms. Pick one floor to see room names; zoom in to show more of them.</p>
+<div class="bar" id="floors" role="group" aria-label="Floors shown"></div>
+<div id="stage"><canvas id="view" aria-label="3D view of the house"></canvas></div>
+<div class="bar" id="keys"></div>
+<h2>Checks</h2>
+<div class="scroll"><table id="checks"></table></div>
+<h2>Rooms</h2>
+<div class="scroll"><table id="rooms"></table></div>
+<h2>Windows, glazed doors and skylights</h2>
+<div class="scroll"><table id="glazing"></table></div>
+<h2>AC units and radiators</h2>
+<div class="scroll"><table id="heat"></table></div>
+<h2>Not settled</h2>
+<ul id="open"></ul>
+</main>
+<script>
+"use strict";
+const HOUSE = __HOUSE_GEOMETRY__;
+const COLORS = {
+  floor: [0.80, 0.70, 0.57], terrace: [0.74, 0.77, 0.80], garage: [0.62, 0.65, 0.69], wall: [0.93, 0.92, 0.89],
+  glass: [0.33, 0.64, 0.92], door: [0.62, 0.42, 0.24], open: [0.80, 0.70, 0.57],
+  radiator: [0.93, 0.50, 0.15], ac: [0.10, 0.62, 0.56], assumed: [0.82, 0.20, 0.44],
+};
+const KEYS = [["glass", "Glazing"], ["door", "Door"], ["radiator", "Radiator"], ["ac", "AC unit"], ["assumed", "Position not confirmed by the scan"]];
+const GLAZED = ["window", "glass_door", "skylight"];
+const FALLBACK_HEIGHT_M = 2.6;
+// With one floor shown, a room open to the roof would hide the rooms behind it.
+const ONE_FLOOR_CAP_M = 3.3;
+const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
+const fixed = (v, unit) => (v === null || v === undefined ? "unknown" : `${v.toFixed(unit === "m" ? 2 : 1)} ${unit}`);
+const compass = (a) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(a / 45) % 8];
+
+// Geometry: a flat list of coloured triangles, wound so a wall's front is its room side.
+function buildMesh(levels) {
+  const data = [];
+  const cap = levels.length === 1 ? ONE_FLOOR_CAP_M : Infinity;
+  const triangle = (a, b, c, color) => {
+    const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const size = Math.hypot(...n) || 1;
+    for (const p of [a, b, c]) data.push(...p, ...n.map((v) => v / size), ...color);
+  };
+  const quad = (a, b, c, d, color) => { triangle(a, b, c, color); triangle(a, c, d, color); };
+  // A panel on the inside of a wall, `depth` into the room, between two heights.
+  const panel = (start, end, low, high, depth, color, solid) => {
+    const length = Math.hypot(end[0] - start[0], end[1] - start[1]) || 1;
+    const nx = -(end[1] - start[1]) / length * depth, ny = (end[0] - start[0]) / length * depth;
+    const a = [start[0] + nx, start[1] + ny], b = [end[0] + nx, end[1] + ny];
+    quad([...b, low], [...a, low], [...a, high], [...b, high], color);
+    if (!solid) return;
+    // Its back too, so it still reads as a whole when the wall it hangs on is the hidden one.
+    quad([...start, low], [...end, low], [...end, high], [...start, high], color);
+    quad([...a, high], [...start, high], [...end, high], [...b, high], color);
+    quad([...a, low], [...start, low], [...start, high], [...a, high], color);
+    quad([...end, low], [...b, low], [...b, high], [...end, high], color);
+  };
+  // Openings are typed in either direction; walls run with the room on their left.
+  const along = (item, wall) => {
+    const dot = (item.end[0] - item.start[0]) * (wall.end[0] - wall.start[0]) + (item.end[1] - item.start[1]) * (wall.end[1] - wall.start[1]);
+    return dot >= 0 ? [item.start, item.end] : [item.end, item.start];
+  };
+  for (const room of HOUSE.rooms) {
+    if (!levels.includes(room.level)) continue;
+    const z = room.floor_m, outdoor = room.kind === "terrace";
+    for (const t of room.floor_triangles) triangle(...t.map((p) => [...p, z]), COLORS[room.kind] || COLORS.floor);
+    for (const wall of room.walls) {
+      const heights = (wall.heights_m || [outdoor ? 0.9 : FALLBACK_HEIGHT_M, outdoor ? 0.9 : FALLBACK_HEIGHT_M]).map((h) => (room.ceiling.mean_m > 5 ? Math.min(h, cap) : h));
+      const at = (t) => [wall.start[0] + (wall.end[0] - wall.start[0]) * t, wall.start[1] + (wall.end[1] - wall.start[1]) * t];
+      for (let i = 0; i + 1 < heights.length; i++) {
+        const p = at(i / (heights.length - 1)), q = at((i + 1) / (heights.length - 1));
+        quad([...q, z], [...p, z], [...p, z + heights[i]], [...q, z + heights[i + 1]], COLORS.wall);
+      }
+    }
+    for (const o of room.openings) {
+      if (o.bottom_m + o.height_m > 5 && cap < 5) continue;
+      const color = GLAZED.includes(o.kind) ? COLORS.glass : o.kind === "open" ? COLORS.open : COLORS.door;
+      if (o.kind === "skylight") {
+        const top = z + (room.ceiling.mean_m || FALLBACK_HEIGHT_M), [x0, y0, x1, y1] = o.rect;
+        quad([x0, y0, top], [x1, y0, top], [x1, y1, top], [x0, y1, top], color);
+        quad([x0, y1, top], [x1, y1, top], [x1, y0, top], [x0, y0, top], color);
+      } else if (o.shape === "round") {
+        const [s, e] = along(o, room.walls[o.wall]), r = [o.width_m / 2, o.height_m / 2], n = 24;
+        const mid = [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2], d = [(e[0] - s[0]) / o.width_m, (e[1] - s[1]) / o.width_m];
+        const spot = (k) => { const t = -k / n * 2 * Math.PI, h = Math.cos(t) * r[0]; return [mid[0] + d[0] * h - d[1] * 0.03, mid[1] + d[1] * h + d[0] * 0.03, z + o.bottom_m + r[1] + Math.sin(t) * r[1]]; };
+        const centre = [mid[0] - d[1] * 0.03, mid[1] + d[0] * 0.03, z + o.bottom_m + r[1]];
+        for (let k = 0; k < n; k++) triangle(centre, spot(k), spot(k + 1), color);
+      } else panel(...along(o, room.walls[o.wall]), z + o.bottom_m, z + o.bottom_m + o.height_m, 0.03, color, false);
+    }
+    for (const h of room.heat_sources) {
+      const color = h.position !== "seen" ? COLORS.assumed : h.kind === "radiator" ? COLORS.radiator : COLORS.ac;
+      panel(...along(h, room.walls[h.wall]), z + h.bottom_m, z + h.bottom_m + h.height_m, h.kind === "radiator" ? 0.1 : 0.22, color, true);
+    }
+  }
+  return new Float32Array(data);
+}
+
+const canvas = document.getElementById("view"), stage = document.getElementById("stage");
+const gl = canvas.getContext("webgl", { antialias: true });
+const corners = HOUSE.rooms.flatMap((r) => r.floor_polygon);
+const middle = [0, 1].map((i) => (Math.min(...corners.map((p) => p[i])) + Math.max(...corners.map((p) => p[i]))) / 2);
+const camera = { turn: -0.35, tilt: 1.15, distance: 23 };
+let shown = HOUSE.levels.map((l) => l.id), vertices = 0, matrix = null, labels = [];
+
+function setUp() {
+  const program = gl.createProgram();
+  const add = (type, source) => { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(program, s); };
+  add(gl.VERTEX_SHADER, "attribute vec3 p,n,c;uniform mat4 m;varying vec3 v;void main(){gl_Position=m*vec4(p,1.);float l=.72+.28*abs(dot(n,normalize(vec3(.35,.55,.75))));v=c*l;}");
+  add(gl.FRAGMENT_SHADER, "precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}");
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  ["p", "n", "c"].forEach((name, i) => {
+    const at = gl.getAttribLocation(program, name);
+    gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, 3, gl.FLOAT, false, 36, i * 12);
+  });
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  return gl.getUniformLocation(program, "m");
+}
+
+function viewMatrix(aspect) {
+  const { turn, tilt, distance } = camera;
+  const back = [Math.sin(turn) * Math.cos(tilt), -Math.cos(turn) * Math.cos(tilt), Math.sin(tilt)];
+  const right = [Math.cos(turn), Math.sin(turn), 0];
+  const up = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]];
+  const target = [...middle, 1.5], eye = target.map((t, i) => t + back[i] * distance);
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const f = 1 / Math.tan(0.4) / Math.max(1, 1 / aspect), near = 0.5, far = 120, a = (far + near) / (near - far), b = 2 * far * near / (near - far);
+  const x = f / aspect, rows = [right.map((v) => v * x), up.map((v) => v * f), back.map((v) => v * a), back.map((v) => -v)];
+  const shift = [-dot(right, eye) * x, -dot(up, eye) * f, -dot(back, eye) * a + b, dot(back, eye)];
+  return new Float32Array([0, 1, 2].flatMap((i) => rows.map((r) => r[i])).concat(shift));
+}
+
+// Where a point lands on the canvas, from -1 to 1 both ways.
+function project(at) {
+  const [x, y, , k] = [0, 1, 2, 3].map((r) => matrix[r] * at[0] + matrix[4 + r] * at[1] + matrix[8 + r] * at[2] + matrix[12 + r]);
+  return [x / k, y / k];
+}
+
+// Step the camera in or out until the house fills the canvas, whatever their two shapes.
+function fitCamera() {
+  const top = (r) => r.floor_m + Math.max(FALLBACK_HEIGHT_M, ...r.walls.flatMap((w) => w.heights_m || []));
+  const points = HOUSE.rooms.flatMap((r) => r.floor_polygon.flatMap((p) => [[...p, r.floor_m], [...p, top(r)]]));
+  for (let i = 0; i < 8; i++) {
+    matrix = viewMatrix(stage.clientWidth / stage.clientHeight);
+    camera.distance *= Math.max(...points.flatMap(project).map(Math.abs)) / 0.92;
+  }
+}
+
+function draw() {
+  const w = stage.clientWidth, h = stage.clientHeight, ratio = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
+  matrix = viewMatrix(w / h);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(uniform, false, matrix);
+  gl.drawArrays(gl.TRIANGLES, 0, vertices);
+  for (const { node, at } of labels) {
+    const [x, y] = project(at);
+    node.style.left = `${(x + 1) / 2 * w}px`;
+    node.style.top = `${(1 - y) / 2 * h}px`;
+  }
+  // Labels run from the largest room down; one that would cover an earlier label is hidden.
+  const placed = [];
+  for (const { node } of labels) {
+    const a = node.getBoundingClientRect();
+    const covered = placed.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
+    node.style.visibility = covered ? "hidden" : "visible";
+    if (!covered) placed.push(a);
+  }
+}
+
+// The largest floor triangle's middle is always inside the room, unlike the average of its corners.
+function labelSpot(room) {
+  const size = ([a, b, c]) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
+  const box = [0, 1].map((i) => { const v = room.floor_polygon.map((p) => p[i]); return (Math.min(...v) + Math.max(...v)) / 2; });
+  if (room.floor_polygon.length === 4) return box;
+  const t = [...room.floor_triangles].sort((p, q) => size(q) - size(p))[0];
+  return [0, 1].map((i) => (t[0][i] + t[1][i] + t[2][i]) / 3);
+}
+
+function show(levels) {
+  shown = levels;
+  const mesh = buildMesh(shown);
+  vertices = mesh.length / 9;
+  gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+  labels.forEach(({ node }) => node.remove());
+  labels = HOUSE.rooms.filter((r) => shown.length === 1 && shown.includes(r.level)).sort((a, b) => b.area_m2 - a.area_m2).map((room) => {
+    const node = document.createElement("div");
+    node.className = "label";
+    node.append(room.name, document.createElement("br"), `${room.area_m2.toFixed(1)} m²`);
+    stage.append(node);
+    return { node, at: [...labelSpot(room), room.floor_m + 0.1] };
+  });
+  document.querySelectorAll("#floors button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.levels === shown.join())));
+  draw();
+}
+
+function table(id, head, rows) {
+  const node = document.getElementById(id);
+  const line = (cells, tag) => {
+    const tr = node.insertRow();
+    cells.forEach((cell, i) => {
+      const box = document.createElement(tag);
+      box.textContent = cell;
+      if (head[i].startsWith("#")) box.className = "n";
+      tr.append(box);
+    });
+  };
+  line(head.map((h) => h.replace("#", "")), "th");
+  if (rows.length) rows.forEach((r) => line(r, "td"));
+  else line(head.map((_, i) => (i ? "" : "None")), "td");
+}
+
+const choices = [["Whole house", HOUSE.levels.map((l) => l.id)], ...HOUSE.levels.map((l) => [l.name, [l.id]])];
+for (const [name, levels] of choices) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = name;
+  button.dataset.levels = levels.join();
+  button.addEventListener("click", () => show(levels));
+  document.getElementById("floors").append(button);
+}
+for (const [color, name] of KEYS) {
+  const key = document.createElement("span"), dot = document.createElement("i");
+  key.className = "key";
+  dot.style.background = css(COLORS[color]);
+  key.append(dot, name);
+  document.getElementById("keys").append(key);
+}
+table("checks", ["Check", "Result", "Detail"], HOUSE.checks.map((c) => [c.check, c.result, c.detail]));
+table("rooms", ["Room", "#Area", "#Plan", "#Scan", "#Ceiling", "#Volume"], HOUSE.rooms.map((r) => [
+  r.name, fixed(r.area_m2, "m²"), fixed(r.plan_area_m2, "m²"), fixed(r.scan_area_m2, "m²"),
+  r.ceiling.shape === "sloped" ? `${r.ceiling.low_m.toFixed(1)} to ${r.ceiling.high_m.toFixed(1)} m` : r.kind === "terrace" ? "open" : fixed(r.ceiling.mean_m, "m"),
+  r.kind === "terrace" ? "" : fixed(r.volume_m3, "m³"),
+]));
+const each = (key) => HOUSE.rooms.flatMap((r) => r[key].map((item) => [r, item]));
+table("glazing", ["Room", "Type", "Faces", "#Size", "#Area", "Source"], each("openings").filter(([, o]) => GLAZED.includes(o.kind)).map(([r, o]) => [
+  r.name, `${o.shape === "round" ? "round " : ""}${o.kind.replace("_", " ")}`, o.kind === "skylight" ? "up" : compass(o.azimuth_deg),
+  o.kind === "skylight" ? "" : `${o.width_m.toFixed(2)} x ${o.height_m.toFixed(2)} m`, fixed(o.area_m2, "m²"), o.source,
+]));
+table("heat", ["Room", "Type", "Detail", "Position"], each("heat_sources").map(([r, h]) => [
+  r.name, h.kind === "radiator" ? "radiator" : "AC unit", h.kind === "radiator" ? `${h.elements} elements` : h.unit_name || "", h.position === "seen" ? h.source : `not confirmed: ${h.source}`,
+]));
+for (const point of HOUSE.open_points) {
+  const item = document.createElement("li");
+  item.textContent = point;
+  document.getElementById("open").append(item);
+}
+if (!HOUSE.open_points.length) document.getElementById("open").textContent = "Nothing.";
+
+let uniform = null;
+if (gl) {
+  uniform = setUp();
+  fitCamera();
+  show(shown);
+  // Until someone moves the view, a new window size gets a new fit.
+  let moved = false;
+  new ResizeObserver(() => { if (!moved) fitCamera(); draw(); }).observe(stage);
+  const pointers = new Map();
+  canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); });
+  for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => pointers.delete(e.pointerId));
+  const zoom = (factor) => { moved = true; camera.distance = Math.min(60, Math.max(6, camera.distance * factor)); draw(); };
+  canvas.addEventListener("pointermove", (e) => {
+    const last = pointers.get(e.pointerId);
+    if (!last) return;
+    const gap = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    const before = pointers.size === 2 ? gap() : 0;
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (before) { zoom(before / Math.max(1, gap())); return; }
+    moved = true;
+    camera.turn -= (e.clientX - last[0]) * 0.008;
+    camera.tilt = Math.min(1.55, Math.max(0.1, camera.tilt + (e.clientY - last[1]) * 0.008));
+    draw();
+  });
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
+} else {
+  stage.textContent = "This browser cannot draw the 3D view. The tables below hold the whole model.";
+}
+</script>
+</body>
+</html>
