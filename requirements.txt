@@ -74,6 +74,8 @@ paramiko==5.0.0
 
 # Windows system tray that owns the webapp lifecycle (tray.bat -> -m app.tray)
 pystray>=0.19
+# CVE-2026-137940 (Pillow) is accepted in the security baseline because ImageMath, the affected module, is not used
+# here. Remove this note and that one entry once Pillow ships a fixed release.
 Pillow>=10.0
 
 # Icon generation — dev-only: scripts/gen_icons.py calls project-scaffolding's
