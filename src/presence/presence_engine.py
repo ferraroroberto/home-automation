@@ -420,6 +420,7 @@ def evaluate_alarm_decision(
     override_perimeter: bool = False,
     known_person_ids: Iterable[str] = (),
     guardian_home_name: Optional[str] = None,
+    guardian_unread: bool = False,
     skip_away_arm: bool = False,
 ) -> Optional[PresenceDecision]:
     """Return the next alarm action, or ``None`` when no action is safe.
@@ -440,6 +441,12 @@ def evaluate_alarm_decision(
     the branch below) so the underlying "everyone away" arm trigger is left
     unconsumed — once the guardian leaves or their read goes stale, the same
     departure episode can still arm normally.
+
+    ``guardian_unread`` says a configured guardian's read is not established,
+    which is not the same as away: the arm about to be issued becomes a
+    ``guardian_unread`` decision, returned on every call until the caller
+    records it (once the owner has been told). It leaves the ``arm`` key
+    unconsumed too, so a read that arrives later still holds or arms.
 
     ``skip_away_arm`` (the one-shot "Don't arm when away" toggle) turns the
     arm that is about to be issued into a ``skip_arm`` decision carrying the
@@ -467,6 +474,7 @@ def evaluate_alarm_decision(
             stamp=stamp,
             override_perimeter=override_perimeter,
             guardian_home_name=guardian_home_name,
+            guardian_unread=guardian_unread,
             skip_away_arm=skip_away_arm,
         )
     return None
@@ -519,6 +527,7 @@ def _arm_decision(
     stamp: datetime,
     override_perimeter: bool,
     guardian_home_name: Optional[str],
+    guardian_unread: bool = False,
     skip_away_arm: bool = False,
 ) -> Optional[PresenceDecision]:
     """The arm branch of :func:`evaluate_alarm_decision`: every tracked person
@@ -547,6 +556,17 @@ def _arm_decision(
         )
     key = f"arm:{all_away_since.isoformat()}"
     if key != _last_key("arm") and not _manual_after(all_away_since):
+        if guardian_unread:
+            unread_key = f"guardian_unread:{all_away_since.isoformat()}"
+            if unread_key == _last_key("guardian_unread"):
+                return None
+            return PresenceDecision(
+                kind="guardian_unread",
+                action="wait",
+                key=unread_key,
+                reason="everyone tracked away, but guardian presence not read yet",
+                transition_at=all_away_since,
+            )
         if skip_away_arm:
             # Last, after every gate above: the skip only replaces an arm that
             # was about to be sent, and shares its key so recording it consumes
