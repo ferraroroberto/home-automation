@@ -22,7 +22,7 @@
                             (--snapshot before, --probe after), which fails on any
                             untracked or ignored file they leave under a code folder.
       4. shot baseline    — scripts/shot_baseline.py: compares the screenshots the e2e
-                            slice recaptured (tests/e2e/test_shot_baseline.py: phone +
+                            slice recaptured (tests/e2e/webapp/test_shot_baseline.py: phone +
                             desktop, light + dark) with the committed PNGs under
                             tests/e2e/shots, fails on a visible change, restores the
                             tree; runs the capture itself when the slice did not;
@@ -284,7 +284,7 @@ try {
         if ($env:CI -eq "true") {
             Write-Host "[SKIP] shot baseline - the baseline is this machine's pixels, not a CI runner's" -ForegroundColor DarkGray
         } else {
-            $sliceCaptured = ($e2eArgs -contains "tests/e2e") -or ($e2eArgs -contains "tests/e2e/test_shot_baseline.py")
+            $sliceCaptured = ($e2eArgs -contains "tests/e2e") -or ($e2eArgs -contains "tests/e2e/webapp/test_shot_baseline.py")
             if ($sliceCaptured) {
                 $since = $shotSince.ToString([Globalization.CultureInfo]::InvariantCulture)
                 Invoke-Stage "shot baseline (compare)" { & $py "scripts/shot_baseline.py" --check-tree --since $since }

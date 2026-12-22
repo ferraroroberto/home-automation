@@ -828,7 +828,7 @@ def _neutral_driver_cwd() -> Iterator[str]:
     Only the driver's *spawn* needs the neutral cwd — the driver's own working
     directory is fixed at spawn and is what every later ``launch()`` inherits —
     so this restores the caller's cwd immediately, and pytest carries on from
-    the checkout as before. ``tests/e2e/test_browser_isolation.py`` pins it.
+    the checkout as before. ``tests/e2e/webapp/test_browser_isolation.py`` pins it.
     """
     original = os.getcwd()
     neutral = tempfile.gettempdir()
@@ -859,7 +859,7 @@ def playwright(browser_name: str) -> Iterator[Playwright]:
 
     Per-projection drivers keep #440's guarantee (a wedged teardown is still
     bounded and still force-killed) while confining the damage to the projection
-    that actually wedged. `tests/e2e/test_browser_isolation.py` pins this.
+    that actually wedged. `tests/e2e/webapp/test_browser_isolation.py` pins this.
 
     Started from a neutral cwd so nothing it spawns can pin this checkout —
     see `_neutral_driver_cwd` (#681).

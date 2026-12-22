@@ -139,7 +139,7 @@ dropped from what it inherits; and `load_dotenv` is off
 `.env`, `devices.json` or a non-sample file under `config/` fails the run at
 teardown, naming the file, and a missing watch report is NOT CONFIRMED, never a
 pass. Both suites' own test process is held to the same files by
-`tests/conftest.py`: a test that changes one fails, naming it. `tests/harness/test_e2e_isolation.py` holds the environment, the hook and
+`tests/conftest.py`: a test that changes one fails, naming it. `tests/unit/harness/test_e2e_isolation.py` holds the environment, the hook and
 every store's default path without a browser. A new store takes its default path
 from `src.runtime_files.CONFIG_DIR`. mDNS discovery needs no configuration, so the
 same wrapper switches it off (`block_lan_discovery`): the instance finds no Elgato
@@ -157,7 +157,7 @@ database. The controller alone writes the progress log (report lines tagged
 them in), runs the browser-helper sweep and the wedged-helper count, and refuses
 an occupied port before a worker starts. `test_browser_isolation.py` carries an
 `xdist_group`, because its ledger needs both projections in one process.
-`tests/harness/test_e2e_parallel.py` pins these. A test that is red on workers and
+`tests/unit/harness/test_e2e_parallel.py` pins these. A test that is red on workers and
 green serially shares state: fix that rather than re-running. The Mac nightly runs
 serially.
 
@@ -204,7 +204,7 @@ Steps run as follows:
 - A module-level fixture that installs routes runs once per test, so a flow
   passes the same call as `run_flow(..., per_step=...)` to repeat it before
   every step.
-- `tests/harness/test_e2e_flow.py` pins the reset, the fresh-fixture copies, the
+- `tests/unit/harness/test_e2e_flow.py` pins the reset, the fresh-fixture copies, the
   WebKit skip and the step name on a failure.
 
 **Loopback sockets.** Every closed TCP connection to the app leaves an (ephemeral
@@ -220,7 +220,7 @@ page that is fine. The harness keeps its share small:
   with its own `browser_context_args` (a phone viewport) gets its own context by
   that key. The reset cannot undo **context-level** state, so a test that
   installs the page clock carries `@pytest.mark.own_context` (a fresh context,
-  closed afterwards); `tests/harness/test_e2e_shared_context.py` fails a test
+  closed afterwards); `tests/unit/harness/test_e2e_shared_context.py` fails a test
   file that installs the clock without it. A reset that raises discards the
   context. `test_shot_baseline.py` leases its pinned variant contexts from the
   same pool (`LeasingBrowser`), so the four screens of one variant reuse its sockets.
@@ -232,7 +232,7 @@ page that is fine. The harness keeps its share small:
   `ERR_ADDRESS_IN_USE` (or Playwright's Node-side `connect ENOBUFS`) leads with
   `PORT POOL EXHAUSTED`, and the run ends with a section of that name listing the
   tests: wait a few minutes and re-run, don't debug the page.
-  `tests/harness/test_e2e_port_pool.py` pins both in a child pytest.
+  `tests/unit/harness/test_e2e_port_pool.py` pins both in a child pytest.
 - **Measure before cutting more.** Sample `netstat -ano -p tcp` once a second
   through a full run and count the distinct loopback `TIME_WAIT` pairs whose
   server end is a port that began listening during the run (the host's other apps
@@ -256,7 +256,7 @@ live-instance guard would otherwise refuse.
 
 **Screenshot baseline.** A move-only change (a stylesheet split, a markup move) must
 not change a pixel, and the gate proves it instead of asking for a look on a phone.
-`tests/e2e/test_shot_baseline.py` captures the home, AC, energy and security tabs and the AC day plan at
+`tests/e2e/webapp/test_shot_baseline.py` captures the home, AC, energy and security tabs and the AC day plan at
 phone (390x844 at scale 3) and desktop (1280x900), light and dark, through the
 vendored `tests/e2e/_shot.py` (pinned clock, time zone and locale; Chromium only) into
 the committed `tests/e2e/shots/`. The last gate stage, `scripts/shot_baseline.py`
@@ -273,7 +273,7 @@ verification run leaves no rewritten PNG behind. Exit 3 is NOT CONFIRMED and fai
 - A drift is either an intended UI change (re-baseline) or something unpinned on screen
   (fix the capture). Never widen a band or allowlist a shot to get green.
 - Re-baseline a deliberate UI change in the same PR: run
-  `& .\.venv\Scripts\python.exe -m pytest tests/e2e/test_shot_baseline.py --browser chromium`,
+  `& .\.venv\Scripts\python.exe -m pytest tests/e2e/webapp/test_shot_baseline.py --browser chromium`,
   review `git diff --stat -- tests/e2e/shots` and the moved images, then
   `git add tests/e2e/shots` and commit them with the change.
 
@@ -309,7 +309,7 @@ horizontal overflow, live Chart.js tick/cue config) go through
 `project-scaffolding/tests/e2e/_geometry.py` (like `app/tray/single_instance.py`;
 never fork it, upstream changes first). It also ships `assert_unpainted` (a row verb
 draws no fill, border or shadow at rest, in both themes), which the row-verb tests call.
-`tests/e2e/test_design_conformance.py` runs
+`tests/e2e/webapp/test_design_conformance.py` runs
 the helper's 320/390/430/772px × light/dark matrix against the home view,
 driving the theme through the app's own `home-automation.theme` localStorage
 boot path with a per-leg check that the theme actually applied.
@@ -356,7 +356,7 @@ the sweep is defence in depth, not the protection:
   (`_neutral_driver_cwd` in `tests/e2e/conftest.py`). Every browser and helper
   inherits the driver's working directory, so none of them ever roots in this
   checkout and a wedged one pins a directory nobody wants to delete.
-  `tests/e2e/test_browser_isolation.py` pins that arrangement.
+  `tests/e2e/webapp/test_browser_isolation.py` pins that arrangement.
 - **The remedy**, if something pins a directory anyway, is
   `scripts/unpin_directory.py` — no reboot needed. It closes the wedged
   holder's cwd handle, and refuses outright when the holder is alive:

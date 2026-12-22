@@ -27,4 +27,4 @@ The derived values reach the browser as `phase` (searxng, hyperv), `awake` (tesl
 
 ## Proof
 
-Each machine has a test carrying a `state-machine-proof: <name>` marker that drives an illegal move and asserts it is refused: `tests/state_machines/test_view_state_machine.py` (runs the real `view-state.js` under Node with a stubbed DOM) and `tests/state_machines/test_declared_state_machines.py`. No test touches Docker, Hyper-V or Tesla: the derive functions are pure and the action paths are monkeypatched to fail if reached.
+Each machine has a test carrying a `state-machine-proof: <name>` marker that drives an illegal move and asserts it is refused: `tests/unit/webapp/test_view_state_machine.py` (runs the real `view-state.js` under Node with a stubbed DOM) and `tests/unit/webapp/test_declared_state_machines.py`. No test touches Docker, Hyper-V or Tesla: the derive functions are pure and the action paths are monkeypatched to fail if reached.

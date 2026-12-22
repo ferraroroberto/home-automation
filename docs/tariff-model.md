@@ -33,7 +33,7 @@ The per-period rows under the headline price each hour at its period's marginal 
 
 The **discount cap** is the annual kWh cap prorated by the period's days. A billing period that uses less than its cap passes the rest on to the next one; the chain restarts wherever the ledger has a gap.
 
-A synthetic two-day example (`tests/energy/test_bill.py`) with 85 kWh imported, 150 kWh exported, a 42.5 % discount capped at 365 kWh a year, a 5.11 % electricity tax and 21 % VAT works out to power €0.79, energy €12.10, discount €0.47, compensation €9.00, other €0.03, electricity tax €0.18, meter €0.05, VAT €0.77: €4.45.
+A synthetic two-day example (`tests/unit/energy/test_bill.py`) with 85 kWh imported, 150 kWh exported, a 42.5 % discount capped at 365 kWh a year, a 5.11 % electricity tax and 21 % VAT works out to power €0.79, energy €12.10, discount €0.47, compensation €9.00, other €0.03, electricity tax €0.18, meter €0.05, VAT €0.77: €4.45.
 
 ## Dated rates
 

@@ -26,4 +26,4 @@ The blinds and AC steps run in parallel. The alarm step runs last, so the house 
 
 ## Testing
 
-Nothing in the test suites actuates a device. `tests/api/test_scenes_api.py` fakes the blinds, the units and the alarm. The browser suite stubs `/api/scenes` for every test (`tests/e2e/fixtures/stubs.py`), and any unstubbed POST answers 503. A live run on the real house is an owner check.
+Nothing in the test suites actuates a device. `tests/api/devices/test_scenes_api.py` fakes the blinds, the units and the alarm. The browser suite stubs `/api/scenes` for every test (`tests/e2e/fixtures/stubs.py`), and any unstubbed POST answers 503. A live run on the real house is an owner check.
