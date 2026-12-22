@@ -564,7 +564,7 @@ def _arm_decision(
                 kind="guardian_unread",
                 action="wait",
                 key=unread_key,
-                reason="everyone tracked away, but guardian presence not read yet",
+                reason="everyone tracked away, but guardian presence is not established",
                 transition_at=all_away_since,
             )
         if skip_away_arm:

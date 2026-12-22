@@ -76,6 +76,16 @@ _GUARDIAN_READ_WAIT_S_DEFAULT = 20 * 60
 # Floor between attempts to deliver that message when a send fails.
 _UNREAD_NOTICE_RETRY_S = 5 * 60
 
+# Why a guardian's read is not established, and what the owner is told about it.
+_REASON_UNREAD = "unread"
+_REASON_MISSING = "missing"
+_REASON_AMBIGUOUS = "ambiguous"
+_UNREAD_NOTICE_CAUSE = {
+    _REASON_UNREAD: "Find My has not said whether the guardian is home",
+    _REASON_MISSING: "the guardian's device was not found in Find My",
+    _REASON_AMBIGUOUS: "more than one Find My device matches the guardian's name",
+}
+
 
 @dataclass(frozen=True)
 class GuardianHomeConfig:
@@ -94,12 +104,14 @@ class GuardianHomeConfig:
 
 @dataclass
 class _UnreadWait:
-    """The arm currently waiting for a guardian read: which departure, and when
-    its notice is due. In memory: a restart starts a new iCloud read, so it
-    starts a new wait; a notice already sent is recorded in the state file."""
+    """The arm currently waiting for a guardian read: which departure, when
+    its notice is due, and the reason last logged. In memory: a restart starts a
+    new iCloud read, so it starts a new wait; a notice already sent is recorded
+    in the state file."""
 
     key: str = ""
     notice_due: Optional[datetime] = None
+    reason: str = ""
 
 
 _UNREAD_WAIT = _UnreadWait()
@@ -146,13 +158,18 @@ def _entities_by_effective_label(cache: PresenceDiagnosticsCache) -> Dict[str, l
 class GuardianRead:
     """What Find My says about the configured guardians right now.
 
-    ``home_name`` is a guardian confirmed home. ``unread`` means at least one
-    guardian could not be read, so "nobody home" is not established; it is never
-    folded into away. Both unset: no guardian is home, or none is configured.
+    ``home_name`` is a guardian confirmed home. ``unread_reason`` says why at
+    least one guardian could not be read (a ``_REASON_*`` value), so "nobody
+    home" is not established; it is never folded into away. Both unset: no
+    guardian is home, or none is configured.
     """
 
     home_name: Optional[str] = None
-    unread: bool = False
+    unread_reason: Optional[str] = None
+
+    @property
+    def unread(self) -> bool:
+        return self.unread_reason is not None
 
 
 def _read_guardian(
@@ -168,30 +185,37 @@ def _read_guardian(
     entity. A Shortcut person's Find My read is display-only and never reaches
     the engine.
 
-    Unread: the guardian's entity carries no location, or it is missing while
-    the cache was never filled or an account's fetch failed. A fix older than
-    ``guardian_config.stale_after_s`` (default 24h), or a complete read that has
-    no such entity, is not home: neither may hold the arm forever.
+    Unread: the guardian's entity carries no location, is absent from the read
+    (``missing`` once every account answered), or shares its name with another
+    entity (``ambiguous``). None of these says the guardian left. A fix older
+    than ``guardian_config.stale_after_s`` (default 24h) is not home: it must
+    not hold the arm forever. With several unread guardians the first one's
+    reason is kept.
     """
 
     if not guardian_config.names:
         return GuardianRead()
     complete = cache.refreshed_at is not None and cache.reason == "ok"
-    unread = False
+    unread_reason: Optional[str] = None
     by_name = _entities_by_effective_label(cache)
     for name in guardian_config.names:
         matches = by_name.get(name.strip().lower(), [])
-        if len(matches) != 1:
-            unread = unread or not complete
+        if len(matches) > 1:
+            unread_reason = unread_reason or _REASON_AMBIGUOUS
+            continue
+        if not matches:
+            unread_reason = unread_reason or (
+                _REASON_MISSING if complete else _REASON_UNREAD
+            )
             continue
         entity = matches[0]
         if entity.at_home is None or entity.last_seen is None:
-            unread = True
+            unread_reason = unread_reason or _REASON_UNREAD
             continue
         age_s = (at - entity.last_seen.astimezone(timezone.utc)).total_seconds()
         if entity.at_home and age_s < guardian_config.stale_after_s:
             return GuardianRead(home_name=name)
-    return GuardianRead(unread=unread)
+    return GuardianRead(unread_reason=unread_reason)
 
 
 def _skip_away_arm_or_off() -> bool:
@@ -396,8 +420,10 @@ async def _notify_guardian_hold(guardian_name: str) -> None:
     await notify_best_effort(text, label="Guardian-hold")
 
 
-async def _wait_for_guardian_read(decision: PresenceDecision, read_wait_s: int) -> None:
-    """Hold an arm whose guardian read is missing; tell the owner past the bound.
+async def _wait_for_guardian_read(
+    decision: PresenceDecision, reason: str, read_wait_s: int
+) -> None:
+    """Hold an arm whose guardian read is not established; tell the owner past the bound.
 
     Never arms, however long the wait: only a read can say the house is empty.
     The decision is recorded once the message is out, which ends the notices for
@@ -408,15 +434,20 @@ async def _wait_for_guardian_read(decision: PresenceDecision, read_wait_s: int) 
     if _UNREAD_WAIT.key != decision.key or _UNREAD_WAIT.notice_due is None:
         _UNREAD_WAIT.key = decision.key
         _UNREAD_WAIT.notice_due = now + timedelta(seconds=read_wait_s)
-        logger.info(
-            "🛡️ arm deferred: guardian presence not read yet (notice in %ds)", read_wait_s
-        )
+        _UNREAD_WAIT.reason = ""
         _append_decision_trigger_log(decision, "deferred")
+    if _UNREAD_WAIT.reason != reason:
+        _UNREAD_WAIT.reason = reason
+        logger.info(
+            "🛡️ arm deferred: guardian presence not established (%s), notice due %s",
+            reason,
+            _UNREAD_WAIT.notice_due.isoformat(),
+        )
     if now < _UNREAD_WAIT.notice_due:
         return
-    logger.warning("⚠️ Arm still deferred: guardian presence unread past the bound")
+    logger.warning("⚠️ Arm still deferred past the bound: guardian presence %s", reason)
     sent = await notify_best_effort(
-        "⚠️ Everyone left, but Find My has not said whether the guardian is home, "
+        f"⚠️ Everyone left, but {_UNREAD_NOTICE_CAUSE[reason]}, "
         "so the alarm was not armed. If the house is empty, arm it yourself. It "
         "arms on its own only once Find My shows nobody home.",
         label="Guardian-unread",
@@ -486,7 +517,9 @@ async def _apply_non_command_decision(
         _append_decision_trigger_log(decision, "held")
         return True
     if decision.kind == "guardian_unread":
-        await _wait_for_guardian_read(decision, read_wait_s)
+        await _wait_for_guardian_read(
+            decision, guardian.unread_reason or _REASON_UNREAD, read_wait_s
+        )
         return True
     if decision.kind == "skip_arm":
         await _apply_away_arm_skip(decision)

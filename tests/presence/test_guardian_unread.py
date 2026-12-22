@@ -30,9 +30,9 @@ class _Security:
     ac_lost = False
 
 
-def _guardian(*, at_home, last_seen) -> PresenceEntity:
+def _guardian(*, at_home, last_seen, entity_id="dev-g") -> PresenceEntity:
     return PresenceEntity(
-        entity_id="dev-g",
+        entity_id=entity_id,
         name="Guardian",
         model=None,
         device_class=None,
@@ -233,8 +233,73 @@ def test_no_configured_guardian_arms_on_an_empty_cache(house, monkeypatch) -> No
     assert house.armed == ["arm"]
 
 
-def test_a_healthy_read_without_the_guardian_or_a_stale_one_still_arms(house) -> None:
+def test_a_stale_guardian_fix_still_arms(house) -> None:
     house.read(_guardian(at_home=True, last_seen=house.now - timedelta(days=2)))
     house.tick()
 
     assert house.armed == ["arm"]
+
+
+def _read_without_guardian(house: _House) -> None:
+    house.read()
+
+
+def _read_with_two_guardians(house: _House) -> None:
+    house.read(
+        _guardian(at_home=False, last_seen=house.now),
+        _guardian(at_home=False, last_seen=house.now, entity_id="dev-g2"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("fill", "log_reason", "notice"),
+    [
+        (_read_without_guardian, "missing", "was not found in Find My"),
+        (_read_with_two_guardians, "ambiguous", "more than one Find My device"),
+    ],
+)
+def test_a_complete_read_without_one_guardian_match_defers_and_says_why(
+    house, caplog, fill, log_reason, notice
+) -> None:
+    fill(house)
+    with caplog.at_level(logging.INFO, logger=PA.__name__):
+        house.tick()
+        house.tick(timedelta(seconds=10))
+
+    assert house.armed == []
+    assert house.trigger == ["deferred"]
+    deferred = [r.getMessage() for r in caplog.records if "arm deferred" in r.getMessage()]
+    assert len(deferred) == 1
+    assert log_reason in deferred[0]
+
+    house.tick(timedelta(seconds=PA._GUARDIAN_READ_WAIT_S_DEFAULT))
+    house.tick(timedelta(hours=2))
+
+    assert house.armed == []
+    assert len(house.notified) == 1
+    assert notice in house.notified[0]
+    assert "not armed" in house.notified[0]
+
+
+def test_a_missing_guardian_found_again_as_away_arms(house) -> None:
+    _read_without_guardian(house)
+    house.tick()
+    assert house.armed == []
+    house.read(_guardian(at_home=False, last_seen=house.now))
+    house.tick(timedelta(seconds=10))
+
+    assert house.armed == ["arm"]
+
+
+def test_a_read_that_turns_out_to_lack_the_guardian_keeps_the_first_deadline(
+    house, caplog
+) -> None:
+    with caplog.at_level(logging.INFO, logger=PA.__name__):
+        house.tick()
+        _read_without_guardian(house)
+        house.tick(timedelta(seconds=PA._GUARDIAN_READ_WAIT_S_DEFAULT))
+
+    deferred = [r.getMessage() for r in caplog.records if "arm deferred" in r.getMessage()]
+    assert ["unread" in deferred[0], "missing" in deferred[1]] == [True, True]
+    assert house.trigger == ["deferred", "not armed"]
+    assert "was not found in Find My" in house.notified[0]
