@@ -19,6 +19,7 @@ with the router set, as an exhaustive per-endpoint table would.
     blind_schedules    → /api/blinds/schedules, /api/blinds/alarm-pairing
     ups                → /api/ups*                        (USB UPS + notify prefs)
     tesla              → /api/tesla*                      (read-only car card, history, sessions; its settings at /api/settings/tesla)
+    charger            → /api/charger*                    (V2C home charger: live reading, start/pause, current, dynamic mode)
     lights             → /api/lights*                     (Elgato lights)
     cameras            → /api/cameras*                    (RTSP/ONVIF, snapshot, stream, PTZ, presets)
     security           → /api/security, /api/security/events, /api/security/{action}, zones
@@ -67,7 +68,7 @@ import mimetypes
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import AsyncIterator
+from typing import AsyncIterator, List
 
 import aiohttp
 from fastapi import FastAPI
@@ -80,6 +81,7 @@ from app.webapp.actions_registry import warn_unconfigured_quick_actions
 from app.webapp.automation import start_automation
 from app.webapp.bind import started_state
 from app.webapp.blind_schedules import start_blind_schedules
+from app.webapp.charger_sampler import start_charger_sampler
 from app.webapp.contracted_power_monitor import start_contracted_power_monitor
 from app.webapp.ha_trace_collector import start_ha_trace_collector
 from app.webapp.middleware import (
@@ -134,6 +136,7 @@ from app.webapp.routers import (
     web_search,
 )
 from app.webapp.routers._helpers import BUILD_INFO, JS_BUNDLE, LONG_CACHE, STATIC_DIR
+from app.webapp.routers.car import charger
 from app.webapp.routers.hvac import day_plan as hvac_day_plan
 from app.webapp.routers.hvac import presets as hvac_presets
 from app.webapp.sampler import start_sampler
@@ -270,6 +273,29 @@ async def _cancel_all(tasks: list[asyncio.Task]) -> None:
             await task
 
 
+def _start_engines() -> List["asyncio.Task"]:
+    """Start every automation loop; one that is switched off returns no task."""
+    started = (
+        start_sampler(),
+        start_telemetry_sampler(),
+        start_tesla_sampler(),
+        start_charger_sampler(),
+        start_automation(),
+        start_presence_refresher(),
+        start_presence_automation(),
+        start_security_schedules(),
+        start_blind_schedules(),
+        start_wake_alarms(),
+        start_power_monitor(),
+        start_contracted_power_monitor(),
+        start_ha_trace_collector(),
+        start_searxng_watchdog(),
+        start_nightly_speedtest(),
+        start_tuya_address_monitor(),
+    )
+    return [task for task in started if task is not None]
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Own background tasks for the process life."""
@@ -325,26 +351,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "ℹ️  automation ownership acquired (pid=%s, %s) — write-side loops enabled",
             os.getpid(), engines_why,
         )
-        tasks = [
-            t for t in (
-                start_sampler(),
-                start_telemetry_sampler(),
-                start_tesla_sampler(),
-                start_automation(),
-                start_presence_refresher(),
-                start_presence_automation(),
-                start_security_schedules(),
-                start_blind_schedules(),
-                start_wake_alarms(),
-                start_power_monitor(),
-                start_contracted_power_monitor(),
-                start_ha_trace_collector(),
-                start_searxng_watchdog(),
-                start_nightly_speedtest(),
-                start_tuya_address_monitor(),
-            )
-            if t is not None
-        ]
+        tasks = _start_engines()
     else:
         logger.warning(
             "⚠️  automation ownership held by another process (%s) — serving read-only, no write-side loops",
@@ -461,7 +468,7 @@ def create_app() -> FastAPI:
     ))
     # Registration order is the match order for overlapping paths.
     for module in (
-        misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla,
+        misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla, charger,
         lights, cameras, security, security_schedules, security_scene,
         security_override, security_notify, network, dhcp_plan, presence,
         presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,

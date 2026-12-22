@@ -101,6 +101,13 @@ function renderBudget(budget) {
   setText('teslaCountedNote', counted);
 }
 
+// A charger that is set up but did not answer is unknown, not disconnected.
+function chargerHint(charger) {
+  if (!charger.identified) return 'Not identified';
+  if (!charger.configured) return 'Identified, not set up';
+  return charger.read ? 'Connected' : 'Unknown, not answering';
+}
+
 function render() {
   if (!current) return;
   const settings = current.settings;
@@ -123,7 +130,7 @@ function render() {
 
   const charger = current.charger;
   setRowValue('teslaChargerValue', charger.identified ? charger.name : 'Unknown');
-  setText('teslaChargerHint', !charger.identified ? 'Not identified' : charger.read ? 'Connected' : 'Identified, not yet read');
+  setText('teslaChargerHint', chargerHint(charger));
 }
 
 export async function loadTeslaSettings() {

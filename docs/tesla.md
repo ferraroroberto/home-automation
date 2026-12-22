@@ -76,7 +76,7 @@ A count or a settings file that cannot be read means no read, and the sheet says
 
 - `samples` — battery %, range (km), charging state, charger power (kW), energy added (kWh), odometer (km), gear, speed (km/h), `at_home`. Kept `TESLA_RAW_RETENTION_DAYS` (90).
 - `drives` — start/end, km from the odometer, battery % at each end, and energy estimated as the %-drop times the usable battery setting (60 kWh, a Model Y RWD). Built from consecutive parked reads, so a short trip the poll missed still counts when the odometer moved.
-- `charging_sessions` — start/end, kWh added (the car's own per-session counter, final value from the closing read), peak kW, battery % at each end, home/away/unknown, and `source` (`car`).
+- `charging_sessions` — start/end, kWh added (the car's own per-session counter, final value from the closing read), peak kW, battery % at each end, home/away/unknown, and `source`: `car`, or `charger` for the rows the [home charger](charger.md#charging-sessions) writes. Where both saw the same home charge, the history uses the charger's figure.
 - `status` — the last connectivity state and when it was checked.
 - `request_counts` — billed requests per local day, for the budget guard.
 
@@ -90,7 +90,7 @@ Weekly and monthly figures (km, drive kWh, charged kWh, home-charged kWh, kWh pe
 
 The Devices tab's **Car** card (`static/devices/tesla.js`, `styles/tesla.css`) polls `GET /api/tesla` every minute while Devices is open. It shows battery % with a level meter, range, the charging state (with power and energy added while charging), and last seen: the state word and the age of the latest reading, with the avatar's alive badge only while the car answered online. The card stays hidden while the car is not configured. Once it is configured but has no stored reading, it shows an empty state that says whether collection is off. When a refresh fails after a good read, the figures stay on screen and the header says when they were last updated. The card has no controls; its one link opens the history sheet.
 
-The **Car history** sheet (`static/devices/tesla-history.js`, markup in `views/devices-dialogs.html`) reads `/api/tesla/history` and `/api/tesla/sessions` each time it opens and when the Week/Month toggle changes, never on a timer. It shows the current period's distance, charged energy and efficiency (kWh per 100 km), a bar chart of km and a stacked bar chart of charged kWh split home and away for the last 12 weeks or months (a period with no activity is an empty bar), and the latest five charging sessions and drives. Drive energy is the battery drop times the usable battery setting, so efficiency is an estimate; home-charging kWh is the car's own counter until the home charger is read. With no stored drive or session it shows an empty state that says whether collection is off.
+The **Car history** sheet (`static/devices/tesla-history.js`, markup in `views/devices-dialogs.html`) reads `/api/tesla/history` and `/api/tesla/sessions` each time it opens and when the Week/Month toggle changes, never on a timer. It shows the current period's distance, charged energy and efficiency (kWh per 100 km), a bar chart of km and a stacked bar chart of charged kWh split home and away for the last 12 weeks or months (a period with no activity is an empty bar), and the latest five charging sessions and drives. Drive energy is the battery drop times the usable battery setting, so efficiency is an estimate; home-charging kWh is the home charger's, or the car's own counter for a charge the charger has no record of. With no stored drive or session it shows an empty state that says whether collection is off.
 
 ## Privacy
 
@@ -112,10 +112,10 @@ To rotate the key, in Git Bash:
 
 ## Owner steps
 
-Steps 1–4 are done: the app is approved, the key is served, the login is stored, and the sampler is on. They stay here for a new account or a fresh install. In step 5 the charger is identified but not read yet.
+Steps 1–4 are done: the app is approved, the key is served, the login is stored, and the sampler is on. They stay here for a new account or a fresh install.
 
 1. **Developer account and app** (done). Sign in at `developer.tesla.com` with the Tesla account that owns the car and create an application. Choose the read-only scopes (vehicle information, vehicle location), set an allowed redirect URI, and copy the client id and secret into `.env` (`TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, `TESLA_REDIRECT_URI`). Tesla approves an individual developer's app.
 2. **Public-key domain** (done). The public key is served at `https://<domain>/.well-known/appspecific/com.tesla.3p.public-key.pem`, on the app's domain (`TESLA_DOMAIN` in `.env`); see [Public key](#public-key). Register the domain for the EU region once: `python -m src.list_tesla register`. Read-only access needs no virtual key on the car.
 3. **Login** (done). `python -m src.list_tesla auth-url`, open the printed URL, log in and approve; copy the `code` parameter from the redirect and run `python -m src.list_tesla auth-code <code>`. The tokens land in `config/tesla_tokens.json` and refresh themselves.
 4. **Probe, then enable** (done). `python -m src.list_tesla probe` prints the state and, if the car is awake, the sample it would store. Then switch on **Collect car data** in Settings › Tesla and charger; no restart is needed.
-5. **Identify the home charger** (done). It is a V2C Trydan, recorded as `home_charger` in the settings, and Settings shows it as *Identified, not yet read*. It has a local HTTP API with energy per session; until the app reads it, home-charging kWh comes from the car's own `charge_energy_added`.
+5. **Identify the home charger** (done). It is a V2C Trydan, recorded as `home_charger` in the settings, and read and controlled over its local HTTP API: [`charger.md`](charger.md). Set `V2C_CHARGER_MAC` in `.env`. Home-charging kWh then comes from the charger (`source = 'charger'`), with the car's own `charge_energy_added` as the fallback.

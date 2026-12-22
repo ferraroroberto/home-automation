@@ -131,6 +131,16 @@ def _isolate_tesla_settings(tmp_path, monkeypatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_live_charger(monkeypatch) -> None:
+    """No test reads the owner's charger: none is set up, and no address is remembered."""
+    import src.devices.charger_client as charger_client
+
+    monkeypatch.setattr(charger_client, "load_dotenv", lambda **_kw: None)
+    monkeypatch.delenv("V2C_CHARGER_MAC", raising=False)
+    charger_client.reset_state()
+
+
+@pytest.fixture(autouse=True)
 def _isolate_presence_state(tmp_path, monkeypatch) -> None:
     """Point the presence state file at a temp path.
 

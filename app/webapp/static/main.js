@@ -48,6 +48,7 @@ import { onUpsTab, restoreUpsSnapshot } from './energy/ups.js';
 import { wirePowerNotify } from './energy/ups-notify.js';
 import { wirePcFleet, onPcFleetTab } from './devices/pc-fleet.js';
 import { onVmTab, restoreVmSnapshot, wireVm } from './devices/vm.js';
+import { onChargerTab, wireCharger } from './devices/charger.js';
 import { onTeslaTab } from './devices/tesla.js';
 import { restyleTeslaHistoryCharts, wireTeslaHistory } from './devices/tesla-history.js';
 import { onTeslaSettingsTab, wireTeslaSettings } from './devices/tesla-settings.js';
@@ -161,6 +162,7 @@ setSignInHandler(loadUnits);
   wireCircuitDetail();
   wirePowerNotify();
   wirePcFleet();
+  wireCharger();
   wireTeslaHistory();
   wireTeslaSettings();
   wireLightControls();
@@ -198,7 +200,7 @@ setSignInHandler(loadUnits);
   wireTabs(function (tab) {
     // dynamic-id-exempt: `tab` is one of the fixed nav tab keys, never user content
     usage.trackView(tab);
-    onUnitsTab(tab); onEnergyTab(tab); onPlugsTab(tab); onCircuitsTab(tab); onUpsTab(tab); onPcFleetTab(tab); onVmTab(tab); onTeslaTab(tab); onTeslaSettingsTab(tab); onSearxngTab(tab); onHaTab(tab); onLightsTab(tab); onBlindSchedulesTab(tab); onNetworkTab(tab); onSecurityTab(tab); onCamerasTab(tab); onWakeAlarmsTab(tab); onRemindersTab(tab); onSettingsTab(tab);
+    onUnitsTab(tab); onEnergyTab(tab); onPlugsTab(tab); onCircuitsTab(tab); onUpsTab(tab); onPcFleetTab(tab); onVmTab(tab); onChargerTab(tab); onTeslaTab(tab); onTeslaSettingsTab(tab); onSearxngTab(tab); onHaTab(tab); onLightsTab(tab); onBlindSchedulesTab(tab); onNetworkTab(tab); onSecurityTab(tab); onCamerasTab(tab); onWakeAlarmsTab(tab); onRemindersTab(tab); onSettingsTab(tab);
   });
 
   // AC units only matter on Home and AC (their rows), so poll them

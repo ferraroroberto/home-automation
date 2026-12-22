@@ -1,4 +1,4 @@
-"""The declared lifecycle states: container phase, VM phase, vehicle state.
+"""The declared lifecycle states: container phase, VM phase, vehicle state, charge state.
 
 Each concept has one enum and one derive function in its owner module, and the
 readers (watchdog, power toggle, sampler, JS views) ask the derived value
@@ -10,14 +10,18 @@ monkeypatched so it fails loudly if it is ever reached.
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
 
 import pytest
 
 from app.webapp import searxng_watchdog as wd
 from app.webapp import tesla_sampler as sampler
 from src._schedule_store import DailyFireLatch, FireLatchPolicy, derive_fire_day_state
+from src.devices import charger_client as C
 from src.devices import hyperv_client as H
 from src.devices import tesla_client as T
+from src.devices.charger_sessions import SessionTracker, record_reading
 from src.voice import searxng_client as S
 
 
@@ -138,6 +142,23 @@ def test_a_non_awake_reading_never_advances_the_idle_clock() -> None:
         sampler.note_reading(cadence, config, T.TeslaReading(state=word.value), now=500.0)
         assert cadence.idle_since is None
         assert cadence.quiet_until == 0.0
+
+
+# ---------------------------------------------------------- charge state
+@pytest.mark.parametrize("code", [None, 3, 9, -1])
+def test_an_undeclared_charge_code_is_unknown_and_opens_no_session(code: object, tmp_path: Path) -> None:
+    """state-machine-proof: charge-state
+
+    A code the owner does not declare is unknown, never disconnected, and it
+    moves neither an open session nor the tracker.
+    """
+    assert C.derive_charge_state(code) is C.ChargeState.UNKNOWN
+    reading = C.parse_reading(json.dumps({"ChargeState": code, "ChargeEnergy": 5}), "6", 100)
+    assert (reading.charging, reading.plugged_in) == (None, None)
+    tracker = SessionTracker(open_start=50, seen=True)
+    store = tmp_path / "untouched.sqlite3"
+    record_reading(tracker, reading, store)
+    assert tracker == SessionTracker(open_start=50, seen=True) and not store.exists()
 
 
 # ------------------------------------------------------- daily fire latch

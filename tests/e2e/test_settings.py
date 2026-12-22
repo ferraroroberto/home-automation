@@ -272,7 +272,7 @@ def _tesla_section_shows_collection_budget_and_charger(
 
     values = {
         "#teslaCollectionValue": "On · 4 / 30 min", "#teslaBudgetValue": "$2.42 of $10",
-        "#teslaChargerValue": "V2C Trydan", "#teslaChargerHint": "Identified, not yet read",
+        "#teslaChargerValue": "V2C Trydan", "#teslaChargerHint": "Connected",
     }
     for selector, text in values.items():
         shown = page.locator(selector)

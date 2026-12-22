@@ -33,7 +33,9 @@ from typing import Any, Dict, Literal, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
+from app.webapp.routers.car.charger import CHARGER_SNAPSHOT
 from src.devices import tesla_auth, tesla_budget, tesla_history
+from src.devices.charger_client import ChargerStatus
 from src.devices.tesla_client import VehicleState
 from src.devices.tesla_settings import (
     LIMITS,
@@ -141,37 +143,44 @@ def _budget(settings: TeslaSettings) -> Optional[Dict[str, Any]]:
     }
 
 
-def _settings_body(settings: TeslaSettings) -> Dict[str, Any]:
+def _settings_body(settings: TeslaSettings, charger: ChargerStatus) -> Dict[str, Any]:
     values = asdict(settings)
-    charger = values.pop("home_charger")
+    name = values.pop("home_charger")
     return {
         "configured": tesla_auth.is_configured(tesla_auth.load_app_config()),
         "credentials": credentials_set(),
         "settings": values,
         "limits": {name: {"min": low, "max": high} for name, (low, high) in LIMITS.items()},
         "budget": _budget(settings),
-        "charger": {"name": charger or None, "identified": bool(charger), "read": False},
+        "charger": {
+            "name": name or None,
+            "identified": bool(name),
+            "configured": charger.configured,
+            "read": charger.reading is not None,
+        },
     }
 
 
-def _read_settings() -> Dict[str, Any]:
-    return _settings_body(load_tesla_settings())
+def _read_settings(charger: ChargerStatus) -> Dict[str, Any]:
+    return _settings_body(load_tesla_settings(), charger)
 
 
-def _save_settings(changes: Dict[str, Any]) -> Dict[str, Any]:
-    return _settings_body(save_tesla_settings(changes))
+def _save_settings(changes: Dict[str, Any], charger: ChargerStatus) -> Dict[str, Any]:
+    return _settings_body(save_tesla_settings(changes), charger)
 
 
 @settings_router.get("/api/settings/tesla")
 async def get_tesla_settings() -> Dict[str, Any]:
     """The settings in force, which secrets are set, the month's requests and the charger."""
-    return await run_in(ON_DEMAND, _read_settings)
+    charger, _ = await CHARGER_SNAPSHOT.read()
+    return await run_in(ON_DEMAND, _read_settings, charger)
 
 
 @settings_router.put("/api/settings/tesla")
 async def update_tesla_settings(body: TeslaSettingsPayload) -> Dict[str, Any]:
     """Save the sent fields; the sampler applies them on its next tick."""
+    charger, _ = await CHARGER_SNAPSHOT.read()
     try:
-        return await run_in(ON_DEMAND, _save_settings, body.model_dump(exclude_none=True))
+        return await run_in(ON_DEMAND, _save_settings, body.model_dump(exclude_none=True), charger)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
