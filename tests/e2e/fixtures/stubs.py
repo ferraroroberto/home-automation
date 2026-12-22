@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import BrowserContext, Page, Route
 
+from tests.e2e.fixtures.tesla import tesla_settings_body
+
 _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # The vendored usage log posts views and taps from every page, so it is
 # answered here rather than counted: no test is about it, and none should
@@ -119,6 +121,13 @@ def stub_tesla_api(page: Page) -> None:
     )
 
 
+def stub_tesla_settings_api(page: Page) -> None:
+    """Answer Settings › Tesla and charger from a fixed body, not the app's own store."""
+    page.route("**/api/settings/tesla", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps(tesla_settings_body()),
+    ) if route.request.method == "GET" else route.fallback())
+
+
 SCENES_BODY = (
     '{"scenes":['
     '{"id":"leave","label":"Leave","steps":["Blinds down","AC off","Alarm full"]},'
@@ -179,6 +188,7 @@ def install_baseline_stubs(page: Page) -> None:
     stub_circuits_api(page)
     stub_network_api(page)
     stub_tesla_api(page)
+    stub_tesla_settings_api(page)
     stub_scenes_api(page)
     stub_google_connection_api(page)
 

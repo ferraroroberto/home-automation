@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "active_interval_s": 240,
+  "idle_interval_s": 1800,
+  "usable_kwh": 60,
+  "home_radius_m": 150,
+  "budget_share": 0.8,
+  "home_charger": "V2C Trydan"
+}

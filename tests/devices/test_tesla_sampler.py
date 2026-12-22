@@ -5,15 +5,20 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import sqlite3
 import time
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from app.webapp import tesla_sampler as ts
+from src.devices import tesla_budget as tb
 from src.devices import tesla_history as th
 from src.devices.tesla_client import TeslaReading, TeslaSample
+from src.devices.tesla_settings import save_tesla_settings
+from src.local_time import HOME_TZ
 
 CONFIG = ts.TeslaSamplerConfig(enabled=True, active_interval_s=120, idle_interval_s=600,
                                idle_before_quiet_s=900, quiet_s=1200)
@@ -38,7 +43,7 @@ def test_cadence_fast_while_active_slow_while_idle() -> None:
 
 def _default_config(monkeypatch) -> ts.TeslaSamplerConfig:
     """The shipped cadence, with no override from this machine's ``.env``."""
-    for key in ("ACTIVE_INTERVAL_S", "IDLE_INTERVAL_S", "IDLE_BEFORE_QUIET_S", "QUIET_S"):
+    for key in ("IDLE_BEFORE_QUIET_S", "QUIET_S"):
         monkeypatch.delenv(f"TESLA_{key}", raising=False)
     monkeypatch.setattr(ts, "load_dotenv", lambda **kw: None)
     return ts.load_sampler_config()
@@ -55,7 +60,8 @@ def test_default_interval_per_state(tmp_path, monkeypatch, reading, interval_s) 
     """The loop's own ticks, on a fake clock, read the car at the budgeted interval."""
     monkeypatch.setattr(th, "DEFAULT_DB_PATH", tmp_path / "tesla.sqlite3")
     th.init_db()
-    config = _default_config(monkeypatch)
+    _default_config(monkeypatch)
+    save_tesla_settings({"enabled": True})
     clock = {"now": 0.0}
     monkeypatch.setattr(ts, "time", SimpleNamespace(monotonic=lambda: clock["now"]))
     reads: list[float] = []
@@ -69,7 +75,7 @@ def test_default_interval_per_state(tmp_path, monkeypatch, reading, interval_s) 
     async def run() -> None:
         state = ts.CadenceState()
         while clock["now"] <= 3 * interval_s:
-            await ts._tick(config, th.TeslaHistoryConfig(), state)
+            await ts._tick(state)
             clock["now"] += ts._LOOP_TICK_S
 
     asyncio.run(run())
@@ -105,6 +111,7 @@ def test_asleep_tick_stores_nothing_and_logs_asleep(tmp_path, monkeypatch, caplo
     db = tmp_path / "tesla.sqlite3"
     monkeypatch.setattr(th, "DEFAULT_DB_PATH", db)
     th.init_db()
+    save_tesla_settings({"enabled": True})
     asked = []
 
     async def fake_read(*, with_data: bool = True, known_awake: bool = False) -> TeslaReading:
@@ -113,7 +120,7 @@ def test_asleep_tick_stores_nothing_and_logs_asleep(tmp_path, monkeypatch, caplo
 
     monkeypatch.setattr(ts.tesla_client, "read_vehicle", fake_read)
     with caplog.at_level(logging.INFO, logger=ts.logger.name):
-        asyncio.run(ts._tick(CONFIG, th.TeslaHistoryConfig(), ts.CadenceState()))
+        asyncio.run(ts._tick(ts.CadenceState()))
 
     assert asked == [True]
     latest = th.latest()
@@ -129,15 +136,80 @@ def test_online_tick_stores_a_sample(tmp_path, monkeypatch) -> None:
         return TeslaReading("online", _sample(ts=int(time.time())))
 
     monkeypatch.setattr(ts.tesla_client, "read_vehicle", fake_read)
-    asyncio.run(ts._tick(CONFIG, th.TeslaHistoryConfig(), ts.CadenceState()))
+    save_tesla_settings({"enabled": True})
+    asyncio.run(ts._tick(ts.CadenceState()))
 
     sample = th.latest()["sample"]
     assert sample["battery_pct"] == 60.0 and sample["range_km"] == 300.0
     assert sample["charging_state"] == "Disconnected" and sample["odometer_km"] == 100.0
 
 
-def test_disabled_by_default(monkeypatch, tmp_path) -> None:
-    monkeypatch.delenv("TESLA_SAMPLER_ENABLED", raising=False)
-    monkeypatch.setattr(ts, "load_dotenv", lambda **kw: None)
-    monkeypatch.setattr(th, "DEFAULT_DB_PATH", tmp_path / "tesla.sqlite3")
-    assert ts.start_tesla_sampler() is None
+class _Sampler:
+    """The loop's own ticks on a fake clock, against a car that is always driving."""
+
+    def __init__(self, tmp_path: Path, monkeypatch) -> None:
+        monkeypatch.setattr(th, "DEFAULT_DB_PATH", tmp_path / "tesla.sqlite3")
+        th.init_db()
+        self.now = 0.0
+        self.reads: list[float] = []
+        self.state = ts.CadenceState()
+        monkeypatch.setattr(ts, "load_dotenv", lambda **kw: None)
+        monkeypatch.setattr(ts, "time", SimpleNamespace(monotonic=lambda: self.now))
+        monkeypatch.setattr(ts.tesla_client, "read_vehicle", self._read)
+
+    async def _read(self, *, with_data: bool = True, known_awake: bool = False) -> TeslaReading:
+        self.reads.append(self.now)
+        return TeslaReading("online", _sample(shift_state="D", speed_kmh=50.0))
+
+    def run(self, seconds: int) -> list[float]:
+        """Tick for ``seconds``; return when it read, from the start of the run."""
+        self.reads, start = [], self.now
+        while self.now < start + seconds:
+            asyncio.run(ts._tick(self.state))
+            self.now += ts._LOOP_TICK_S
+        return [at - start for at in self.reads]
+
+
+def test_off_by_default_and_a_saved_setting_applies_on_the_next_tick(tmp_path, monkeypatch) -> None:
+    sampler = _Sampler(tmp_path, monkeypatch)
+    assert sampler.run(300) == []
+
+    save_tesla_settings({"enabled": True})
+    assert sampler.run(480) == [0, 240]
+
+    save_tesla_settings({"active_interval_s": 60})
+    assert sampler.run(180) == [0, 60, 120]
+
+    save_tesla_settings({"enabled": False})
+    assert sampler.run(300) == []
+
+
+def _count_requests(monkeypatch, usage: tb.Usage) -> None:
+    monkeypatch.setattr(tb, "load_usage", lambda: usage)
+
+
+def test_the_budget_guard_stretches_then_stops_the_ticks(tmp_path, monkeypatch, caplog) -> None:
+    sampler = _Sampler(tmp_path, monkeypatch)
+    save_tesla_settings({"enabled": True})
+    now = datetime(2026, 6, 16, tzinfo=HOME_TZ)  # 15 of June's 30 days are left
+    evaluate = tb.evaluate
+    monkeypatch.setattr(tb, "evaluate", lambda settings, usage: evaluate(settings, usage, now))
+    week_ago = now.timestamp() - 7 * 86400
+
+    # 1,440 of the 4,000 requests are left for 15 days: one every 900 s.
+    _count_requests(monkeypatch, tb.Usage(today=0, month=2560, recent=2000, recent_since=week_ago))
+    with caplog.at_level(logging.INFO, logger=ts.logger.name):
+        assert sampler.run(1800) == [0, 900]
+    assert sum("budget guard: slowed" in r.getMessage() for r in caplog.records) == 1
+
+    _count_requests(monkeypatch, tb.Usage(today=0, month=3998, recent=2000, recent_since=week_ago))
+    assert sampler.run(7200) == []
+
+
+def test_an_unreadable_count_reads_nothing(tmp_path, monkeypatch) -> None:
+    sampler = _Sampler(tmp_path, monkeypatch)
+    save_tesla_settings({"enabled": True})
+    tb.DEFAULT_DB_PATH.write_bytes(b"not a database" * 100)
+    with pytest.raises(sqlite3.DatabaseError):  # the loop shell logs it and ticks again
+        sampler.run(30)
+    assert sampler.reads == []

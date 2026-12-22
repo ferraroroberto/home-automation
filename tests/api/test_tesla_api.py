@@ -13,7 +13,7 @@ import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from src.devices import tesla_client, tesla_history
+from src.devices import tesla_budget, tesla_client, tesla_history
 from src.devices.tesla_client import TeslaSample
 
 
@@ -147,3 +147,68 @@ def test_sessions_come_from_the_store_without_location_detail(client: TestClient
 @pytest.mark.parametrize("limit", [0, 101])
 def test_sessions_limit_is_bounded(client: TestClient, store: Path, limit: int) -> None:
     assert client.get(f"/api/tesla/sessions?limit={limit}").status_code == 422
+
+
+_SECRETS = {
+    "TESLA_CLIENT_ID": "client-id-value", "TESLA_CLIENT_SECRET": "client-secret-value",
+    "TESLA_VIN": "vin-value", "TESLA_DOMAIN": "domain-value",
+}
+
+
+@pytest.fixture
+def secrets_in_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list:
+    """An app identity in the environment and a login on disk; returns every secret value."""
+    monkeypatch.setattr("src.devices.tesla_auth.load_dotenv", lambda **_kw: None)
+    for name, value in _SECRETS.items():
+        monkeypatch.setenv(name, value)
+    tokens = tmp_path / "tokens.json"
+    tokens.write_text('{"access_token": "access-value", "refresh_token": "refresh-value"}', encoding="utf-8")
+    monkeypatch.setenv("TESLA_TOKENS_PATH", str(tokens))
+    return [*_SECRETS.values(), "access-value", "refresh-value"]
+
+
+def test_settings_say_which_secrets_are_set_and_never_their_value(
+    client: TestClient, secrets_in_env: list, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answers = [client.get("/api/settings/tesla"), client.put("/api/settings/tesla", json={"enabled": True})]
+    for answer in answers:
+        assert answer.status_code == 200
+        assert answer.json()["credentials"] == {"client_id": True, "client_secret": True, "login": True}
+        for value in secrets_in_env:
+            assert value not in answer.text
+
+    monkeypatch.setenv("TESLA_CLIENT_SECRET", "")
+    assert client.get("/api/settings/tesla").json()["credentials"]["client_secret"] is False
+
+
+def test_a_saved_setting_is_echoed_and_reaches_the_car_card(client: TestClient, store: Path) -> None:
+    body = client.put("/api/settings/tesla", json={"enabled": True, "idle_interval_s": 3600}).json()
+    assert body["settings"]["enabled"] is True and body["settings"]["idle_interval_s"] == 3600
+    assert body["settings"]["active_interval_s"] == 240
+    assert client.get("/api/settings/tesla").json()["settings"] == body["settings"]
+    assert client.get("/api/tesla").json()["sampler_enabled"] is True
+
+
+@pytest.mark.parametrize("body", [{"idle_interval_s": 5}, {"budget_share": 2}])
+def test_a_setting_out_of_range_is_refused(client: TestClient, body: dict) -> None:
+    before = client.get("/api/settings/tesla").json()["settings"]
+    assert client.put("/api/settings/tesla", json={"enabled": True, **body}).status_code == 400
+    assert client.get("/api/settings/tesla").json()["settings"] == before
+
+
+def test_the_budget_counts_requests_and_an_unreadable_count_is_unknown(client: TestClient) -> None:
+    for _ in range(5):
+        tesla_budget.record_request()
+    budget = client.get("/api/settings/tesla").json()["budget"]
+    assert (budget["today_requests"], budget["month_requests"], budget["guard"]) == (5, 5, "clear")
+    assert (budget["budget_requests"], budget["allowance_requests"]) == (4000, 5000)
+
+    tesla_budget.DEFAULT_DB_PATH.write_bytes(b"not a database" * 100)
+    body = client.get("/api/settings/tesla").json()
+    assert body["budget"] is None and body["settings"]["active_interval_s"] == 240
+
+
+def test_the_charger_is_identified_from_config_and_not_read(client: TestClient) -> None:
+    assert client.get("/api/settings/tesla").json()["charger"] == {
+        "name": "V2C Trydan", "identified": True, "read": False,
+    }

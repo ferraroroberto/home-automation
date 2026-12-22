@@ -82,7 +82,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | House model: measured rooms, walls and windows from the floor plan and a phone scan | [`docs/house-model.md`](docs/house-model.md) |
 | Tuya / Smart Life plugs, covers and the Devices tab | [`docs/tuya.md`](docs/tuya.md) |
 | Elgato lights | [`docs/elgato-lights.md`](docs/elgato-lights.md) |
-| Tesla (read-only Fleet API ingestion, drives and charging sessions, the Devices car card and its history sheet) | [`docs/tesla.md`](docs/tesla.md) |
+| Tesla (read-only Fleet API ingestion, drives and charging sessions, the Devices car card and its history sheet, its settings and request budget) | [`docs/tesla.md`](docs/tesla.md) |
 | Declared state machines (tab view state, SearXNG, Hyper-V VM, Tesla, daily fire latch) | [`docs/state-machines.md`](docs/state-machines.md) |
 | Cameras | [`docs/cameras.md`](docs/cameras.md) · [`docs/camera-spike.md`](docs/camera-spike.md) |
 | Wake alarms and timers, reminders, calendar | [`docs/timers-reminders-calendar.md`](docs/timers-reminders-calendar.md) |

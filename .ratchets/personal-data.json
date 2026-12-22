@@ -56,7 +56,6 @@
     {"key": "scripts/verify-before-ship.ps1", "counts": {"term-app": 3}},
     {"key": "src/__init__.py", "counts": {"term-app": 1}},
     {"key": "src/devices/pc_fleet_prefs.py", "counts": {"term-domain": 11}},
-    {"key": "src/devices/tesla_history.py", "counts": {"term-app": 1}},
     {"key": "src/energy/energy_history.py", "counts": {"term-app": 2}},
     {"key": "src/host_shutdown.py", "counts": {"term-domain": 1}},
     {"key": "src/network/network_history.py", "counts": {"term-app": 2}},

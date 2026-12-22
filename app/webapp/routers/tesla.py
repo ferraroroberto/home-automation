@@ -1,4 +1,4 @@
-"""Tesla read API: GET-only, served from the local store.
+"""Tesla API: GET-only car routes from the local store, and the owner's settings.
 
 ``GET /api/tesla`` backs the Devices car card: whether the car is set up,
 its latest stored sample and the last state seen. ``GET /api/tesla/history``
@@ -6,9 +6,15 @@ and ``GET /api/tesla/sessions`` back the card's history sheet: per-week or
 per-month figures and the latest drives and charging sessions.
 
 No route here calls Tesla: the sampler (``app/webapp/tesla_sampler.py``) is
-the only reader of the car, and this route reads what it stored. There is no
-write, wake or command route, and ``tests/api/test_tesla_api.py`` fails if one
-is added.
+the only reader of the car, and these routes read what it stored. ``router``
+has no write, wake or command route, and ``tests/api/test_tesla_api.py`` fails
+if one is added.
+
+``settings_router`` serves Settings › Tesla and charger: ``GET`` and ``PUT
+/api/settings/tesla`` read and save this app's own settings, never the car's.
+The body says whether each secret is set, never its value, and carries the
+month's request count, its cost and what the budget guard is doing. A count
+that cannot be read makes ``budget`` null (unknown), never zero.
 
 Until the Fleet API app and an owner login exist the store is never opened,
 so an unconfigured install creates no database, and every route answers
@@ -19,16 +25,29 @@ state word.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Literal
+import logging
+import sqlite3
+from dataclasses import asdict
+from typing import Any, Dict, Literal, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel
 
-from app.webapp.tesla_sampler import load_sampler_config
-from src.devices import tesla_auth, tesla_history
+from src.devices import tesla_auth, tesla_budget, tesla_history
 from src.devices.tesla_client import VehicleState
-from src.pools import HOT_POLL, run_in
+from src.devices.tesla_settings import (
+    LIMITS,
+    TeslaSettings,
+    credentials_set,
+    load_tesla_settings,
+    save_tesla_settings,
+)
+from src.pools import HOT_POLL, ON_DEMAND, run_in
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
+settings_router = APIRouter()
 
 
 def _configured() -> bool:
@@ -40,10 +59,11 @@ def _configured() -> bool:
 
 
 def _status() -> Dict[str, Any]:
+    settings = load_tesla_settings()
     out: Dict[str, Any] = {
         "configured": _configured(),
-        "sampler_enabled": load_sampler_config().enabled,
-        "usable_kwh": tesla_history.load_history_config().usable_kwh,
+        "sampler_enabled": settings.enabled,
+        "usable_kwh": settings.usable_kwh,
         "sample": None,
         "state": None,
         "awake": False,
@@ -67,7 +87,7 @@ def _history(period: str) -> Dict[str, Any]:
     configured = _configured()
     return {
         "configured": configured,
-        "sampler_enabled": load_sampler_config().enabled,
+        "sampler_enabled": load_tesla_settings().enabled,
         "period": period,
         "buckets": tesla_history.history(period) if configured else [],
     }
@@ -89,3 +109,69 @@ async def get_tesla_history(period: Literal["week", "month"] = "week") -> Dict[s
 async def get_tesla_sessions(limit: int = Query(10, ge=1, le=100)) -> Dict[str, Any]:
     """The latest drives and charging sessions, newest first."""
     return await run_in(HOT_POLL, _sessions, limit)
+
+
+class TeslaSettingsPayload(BaseModel):
+    """A partial update from the Settings sheets; an omitted field keeps its value."""
+
+    enabled: Optional[bool] = None
+    active_interval_s: Optional[float] = None
+    idle_interval_s: Optional[float] = None
+    usable_kwh: Optional[float] = None
+    home_radius_m: Optional[float] = None
+    budget_share: Optional[float] = None
+
+
+def _budget(settings: TeslaSettings) -> Optional[Dict[str, Any]]:
+    """The month against the budget, or ``None`` when the count cannot be read."""
+    try:
+        usage = tesla_budget.load_usage()
+    except (sqlite3.Error, OSError) as exc:
+        logger.warning("⚠️ Tesla request count unreadable: %s", exc)
+        return None
+    status = tesla_budget.evaluate(settings, usage)
+    return {
+        **asdict(status),
+        "today_requests": usage.today,
+        "month_requests": usage.month,
+        "counted_since": usage.counted_since.isoformat() if usage.counted_since else None,
+        "usd_per_request": tesla_budget.USD_PER_REQUEST,
+        "allowance_usd": tesla_budget.ALLOWANCE_USD,
+        "allowance_requests": tesla_budget.ALLOWANCE_REQUESTS,
+    }
+
+
+def _settings_body(settings: TeslaSettings) -> Dict[str, Any]:
+    values = asdict(settings)
+    charger = values.pop("home_charger")
+    return {
+        "configured": tesla_auth.is_configured(tesla_auth.load_app_config()),
+        "credentials": credentials_set(),
+        "settings": values,
+        "limits": {name: {"min": low, "max": high} for name, (low, high) in LIMITS.items()},
+        "budget": _budget(settings),
+        "charger": {"name": charger or None, "identified": bool(charger), "read": False},
+    }
+
+
+def _read_settings() -> Dict[str, Any]:
+    return _settings_body(load_tesla_settings())
+
+
+def _save_settings(changes: Dict[str, Any]) -> Dict[str, Any]:
+    return _settings_body(save_tesla_settings(changes))
+
+
+@settings_router.get("/api/settings/tesla")
+async def get_tesla_settings() -> Dict[str, Any]:
+    """The settings in force, which secrets are set, the month's requests and the charger."""
+    return await run_in(ON_DEMAND, _read_settings)
+
+
+@settings_router.put("/api/settings/tesla")
+async def update_tesla_settings(body: TeslaSettingsPayload) -> Dict[str, Any]:
+    """Save the sent fields; the sampler applies them on its next tick."""
+    try:
+        return await run_in(ON_DEMAND, _save_settings, body.model_dump(exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

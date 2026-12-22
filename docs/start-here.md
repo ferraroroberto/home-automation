@@ -296,7 +296,7 @@ Register the developer app, publish the public key and log in once, following [t
 ```
 
 - **Check:** it prints `state:` with the car's state and no `error:` line.
-- **If it fails:** `state: unconfigured` means the `TESLA_*` keys are not set; an `error:` line names a failed login. Reads are billed by Tesla; the sampler stays off until `TESLA_SAMPLER_ENABLED=1`.
+- **If it fails:** `state: unconfigured` means the `TESLA_*` keys are not set; an `error:` line names a failed login. Reads are billed by Tesla; the sampler stays off until **Collect car data** is on in Settings › Tesla and charger.
 
 ## Next
 

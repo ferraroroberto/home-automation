@@ -22,8 +22,9 @@ from tests.e2e._flow import run_flow
 from tests.e2e._geometry import assert_no_horizontal_overflow
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.stubs import google_connection_body
+from tests.e2e.fixtures.tesla import tesla_settings_body
 
-GROUPS = ["Display", "Notifications", "Home & people", "Energy", "Voice", "Google", "Security", "Data structure", "Updates", "Diagnostics"]
+GROUPS = ["Display", "Notifications", "Home & people", "Energy", "Tesla and charger", "Voice", "Google", "Security", "Data structure", "Updates", "Diagnostics"]
 
 
 # The sheets this test is the first (or only) to open; the rest are captured by
@@ -32,6 +33,8 @@ _SHEET_SURFACES = {
     "notifyAlarmSheet": "settings.notify-alarm-sheet",
     "notifyUpsSheet": "settings.notify-ups-sheet",
     "searxngSheet": "settings.searxng-sheet",
+    "teslaCollectionSheet": "settings.tesla-collection-sheet",
+    "teslaBudgetSheet": "settings.tesla-budget-sheet",
     "contractedPowerSheet": "energy.contracted-power-sheet",
 }
 
@@ -93,7 +96,7 @@ def _settings_is_inset_groups_and_every_row_opens_its_sheet(
     surface(page, "settings.root")
 
     rows = pane.locator("[data-settings-sheet]")
-    assert rows.count() == 12
+    assert rows.count() == 14
     for index in range(rows.count()):
         row = rows.nth(index)
         sheet_id = row.get_attribute("data-settings-sheet")
@@ -248,6 +251,125 @@ def _google_row_states_its_connection_and_the_sheet_how_to_reconnect(
     surface(page, "settings.google-detail")
     sheet.get_by_role("button", name="Done").click()
     expect(sheet).to_be_hidden()
+
+
+_TESLA_LEGS = [(390, "light"), (390, "dark"), (1280, "light"), (1280, "dark")]
+
+
+def _tesla_section_shows_collection_budget_and_charger(
+    leg, page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable,
+) -> None:
+    width, theme = leg
+    page.set_viewport_size({"width": width, "height": 844})
+    # term-app-exempt: the app's own theme storage key, which its boot script reads
+    page.add_init_script(f"localStorage.setItem('home-automation.theme', {json.dumps(theme)})")
+    mock_api(sample_units)
+    mock_energy()
+    boot_home(page, base_url)
+    open_settings(page)
+    assert page.evaluate("document.documentElement.dataset.theme") == theme
+
+    values = {
+        "#teslaCollectionValue": "On · 4 / 30 min", "#teslaBudgetValue": "$2.42 of $10",
+        "#teslaChargerValue": "V2C Trydan", "#teslaChargerHint": "Identified, not yet read",
+    }
+    for selector, text in values.items():
+        shown = page.locator(selector)
+        expect(shown).to_have_text(text)
+        assert shown.evaluate("e => e.scrollWidth <= e.clientWidth"), selector
+    page.locator("#teslaChargerValue").scroll_into_view_if_needed()
+    assert_no_horizontal_overflow(page)
+    surface(page, "settings.tesla-charger")
+
+    page.locator('[data-settings-sheet="teslaCollectionSheet"]').click()
+    for selector, text in (("#teslaClientSecret", "Set"), ("#teslaLogin", "Not set")):
+        expect(page.locator(selector)).to_have_text(text)
+    for selector, value in (
+        ("#teslaActiveMin", "4"), ("#teslaIdleMin", "30"), ("#teslaUsableKwh", "60"), ("#teslaHomeRadius", "150"),
+    ):
+        expect(page.locator(selector)).to_have_value(value)
+    assert_no_horizontal_overflow(page)
+    page.locator("#teslaCollectionSheet [data-sheet-done]").click()
+
+    page.locator('[data-settings-sheet="teslaBudgetSheet"]').click()
+    expect(page.locator("#teslaBudgetPct")).to_have_value("80")
+    expect(page.locator("#teslaBudgetLimit")).to_have_text("4,000 · $8.00")
+    expect(page.locator("#teslaToday")).to_have_text("41 · $0.08")
+    expect(page.locator("#teslaMonth")).to_have_text("1,210 · $2.42")
+    expect(page.locator("#teslaProjected")).to_have_text("2,400 · $4.80")
+    expect(page.locator("#teslaGuardNote")).to_contain_text("On course")
+    assert_no_horizontal_overflow(page)
+
+
+@pytest.mark.chromium_only
+def _tesla_settings_save_one_field_and_roll_back_a_refused_one(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable,
+) -> None:
+    mock_api(sample_units)
+    mock_energy()
+    body, puts = tesla_settings_body(), []
+
+    def answer(route) -> None:
+        if route.request.method == "PUT":
+            puts.append(json.loads(route.request.post_data or "{}"))
+            if "usable_kwh" in puts[-1]:
+                route.fulfill(status=400, content_type="application/json", body='{"detail": "refused"}')
+                return
+            body["settings"].update(puts[-1])
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route("**/api/settings/tesla", answer)
+    boot_home(page, base_url)
+    open_settings_sheet(page, "teslaCollectionSheet")
+
+    idle = page.locator("#teslaIdleMin")
+    idle.fill("60")
+    idle.press("Tab")
+    expect(page.locator("#teslaCollectionValue")).to_have_text("On · 4 / 60 min")
+    page.locator("#teslaEnabled").click()
+    expect(page.locator("#teslaCollectionValue")).to_have_text("Off")
+
+    # Out of range is refused in the page; a refusal by the server rolls back too.
+    idle.fill("0")
+    idle.press("Tab")
+    expect(page.locator("#toast")).to_contain_text("between 1 and 360 min")
+    expect(idle).to_have_value("60")
+    battery = page.locator("#teslaUsableKwh")
+    battery.fill("70")
+    battery.press("Tab")
+    expect(battery).to_have_value("60")
+    assert puts == [{"idle_interval_s": 3600}, {"enabled": False}, {"usable_kwh": 70}]
+
+
+@pytest.mark.chromium_only
+def _tesla_budget_says_slowed_paused_or_unknown(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable,
+) -> None:
+    page.set_viewport_size({"width": 390, "height": 844})
+    mock_api(sample_units)
+    mock_energy()
+    body = tesla_settings_body()
+    page.route("**/api/settings/tesla", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps(body),
+    ))
+    boot_home(page, base_url)
+    slowed = {**body["budget"], "guard": "slowed", "active_interval_s": 900, "idle_interval_s": 2700}
+    value, note = page.locator("#teslaBudgetValue"), page.locator("#teslaGuardNote")
+    for budget, shown, said in (
+        (slowed, "Slowed · $2.42 of $10", "every 15 min while driving or charging, 45 min while parked"),
+        ({**slowed, "guard": "paused"}, "Paused · $2.42 of $10", "not read until next month"),
+        (None, "Unknown", "could not be read"),
+    ):
+        body["budget"] = budget
+        open_settings(page)
+        expect(value).to_have_text(shown)
+        expect(value).to_have_attribute("data-tone", "attention")
+        assert value.evaluate("e => e.scrollWidth <= e.clientWidth"), shown
+        expect(note).to_contain_text(said)
+        page.locator("#paneSettings .settings-page-close").click()
 
 
 def _column(name: str, pk: int = 0) -> Dict:
@@ -687,6 +809,9 @@ def test_settings(
         _update_automatically_is_off_by_default_and_shows_what_the_server_kept,
         _google_row_states_its_connection_and_the_sheet_how_to_reconnect,
         _data_structure_rows_open_a_sheet_and_copy_mermaid_without_a_clipboard_api,
+        *[(_tesla_section_shows_collection_budget_and_charger, {"leg": leg}) for leg in _TESLA_LEGS],
+        _tesla_settings_save_one_field_and_roll_back_a_refused_one,
+        _tesla_budget_says_slowed_paused_or_unknown,
         _measurements_row_says_saved_stopped_or_unknown,
         _stored_values_read_in_the_summary_and_populate_the_fields,
         _editing_the_settle_interval_and_margin_persists_and_updates_the_summary,

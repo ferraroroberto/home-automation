@@ -16,7 +16,8 @@ Never raises: every failure becomes a :class:`TeslaReading` with
 ``state="error"`` and a backoff window, so a broken login or a Tesla outage
 cannot kill the sampler or flood the API. Coordinates are reduced to an
 ``at_home`` flag here and dropped; they never leave this module and are never
-logged. Every request is counted so the sampler can log the cost.
+logged. Every request is counted before it is sent (``tesla_budget``); one that
+cannot be counted is not sent.
 
 UI-free; used by ``app/webapp/tesla_sampler.py`` and ``src/list_tesla.py``.
 """
@@ -28,14 +29,12 @@ import os
 import threading
 import time
 from dataclasses import asdict, dataclass
-from datetime import date
 from enum import Enum
 from typing import Any, Dict, Optional
 
 import aiohttp
 
 from src._backoff import BackoffTracker
-from src._env import _env_float
 from src._numbers import optional_float
 from src.devices.tesla_auth import (
     TeslaAppConfig,
@@ -43,7 +42,10 @@ from src.devices.tesla_auth import (
     is_configured,
     load_app_config,
 )
+from src.devices.tesla_budget import record_request
+from src.devices.tesla_settings import load_tesla_settings
 from src.location_config import load_location_config
+from src.pools import BACKGROUND, run_in
 from src.presence.presence_client import distance_m
 
 logger = logging.getLogger("tesla")
@@ -121,24 +123,6 @@ class TeslaReading:
         return self.state == VehicleState.ONLINE
 
 
-class _RequestCounter:
-    """Requests made today, so the sampler can log the billed volume."""
-
-    def __init__(self) -> None:
-        self.day = date.today()
-        self.count = 0
-
-    def bump(self) -> int:
-        today = date.today()
-        if today != self.day:
-            self.day, self.count = today, 0
-        self.count += 1
-        return self.count
-
-
-REQUESTS = _RequestCounter()
-
-
 def _miles_to_km(value: Any) -> Optional[float]:
     if value is None:
         return None
@@ -154,8 +138,7 @@ def _at_home(lat: Any, lon: Any) -> Optional[bool]:
     home = load_location_config()
     if lat_f is None or lon_f is None or home is None:
         return None
-    radius = _env_float("TESLA_HOME_RADIUS_M", 150.0)
-    return distance_m(lat_f, lon_f, home.lat, home.lon) <= radius
+    return distance_m(lat_f, lon_f, home.lat, home.lon) <= load_tesla_settings().home_radius_m
 
 
 def parse_vehicle_data(payload: Dict[str, Any], ts: Optional[int] = None) -> TeslaSample:
@@ -181,7 +164,7 @@ def parse_vehicle_data(payload: Dict[str, Any], ts: Optional[int] = None) -> Tes
 
 async def _get(session: aiohttp.ClientSession, config: TeslaAppConfig, path: str) -> aiohttp.ClientResponse:
     token = await access_token(config)
-    REQUESTS.bump()
+    await run_in(BACKGROUND, record_request)
     # security-exempt: the Fleet API host is the owner's pinned TESLA_FLEET_BASE_URL from .env, never a caller's URL
     return await session.get(
         f"{config.fleet_base_url}{path}",

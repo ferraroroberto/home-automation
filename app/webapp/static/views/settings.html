@@ -103,6 +103,33 @@
         </button>
       </section>
 
+      <!-- The car's data collection, its request budget and the home charger
+           (devices/tesla-settings.js reads /api/settings/tesla when Settings
+           opens). The charger row is read-only. -->
+      <h3 class="settings-group-label" id="settingsTeslaHead">Tesla and charger</h3>
+      <section class="card settings-group" aria-labelledby="settingsTeslaHead">
+        <button type="button" class="settings-row" data-settings-sheet="teslaCollectionSheet" data-track="settings.teslaCollectionSheet" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-car"></use></svg>
+          <span class="settings-row-label">Car data collection</span>
+          <span id="teslaCollectionValue" class="settings-row-value"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-settings-sheet="teslaBudgetSheet" data-track="settings.teslaBudgetSheet" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-gauge"></use></svg>
+          <span class="settings-row-label">Request budget</span>
+          <span id="teslaBudgetValue" class="settings-row-value"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <div class="settings-row" data-surface="settings.tesla-charger">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-plug-zap"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Home charger</span>
+            <span id="teslaChargerHint" class="settings-row-hint"></span>
+          </span>
+          <span id="teslaChargerValue" class="settings-row-value"></span>
+        </div>
+      </section>
+
       <h3 class="settings-group-label" id="settingsVoiceHead">Voice</h3>
       <section class="card settings-group" aria-labelledby="settingsVoiceHead">
         <button type="button" class="settings-row" data-settings-sheet="searxngSheet" data-track="settings.searxngSheet" aria-haspopup="dialog">

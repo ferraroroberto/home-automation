@@ -39,6 +39,30 @@ def sample_tesla() -> Dict:
     }
 
 
+def tesla_settings_body() -> Dict:
+    """``GET /api/settings/tesla``: collection on, the guard clear, the charger from config."""
+    return {
+        "configured": True,
+        "credentials": {"client_id": True, "client_secret": True, "login": False},
+        "settings": {
+            "enabled": True, "active_interval_s": 240, "idle_interval_s": 1800,
+            "usable_kwh": 60.0, "home_radius_m": 150.0, "budget_share": 0.8,
+        },
+        "limits": {
+            "active_interval_s": {"min": 60, "max": 3600}, "idle_interval_s": {"min": 60, "max": 21600},
+            "usable_kwh": {"min": 10, "max": 200}, "home_radius_m": {"min": 50, "max": 2000},
+            "budget_share": {"min": 0.1, "max": 1.0},
+        },
+        "budget": {
+            "guard": "clear", "budget_requests": 4000, "projected_requests": 2400,
+            "active_interval_s": 240, "idle_interval_s": 1800,
+            "today_requests": 41, "month_requests": 1210, "counted_since": "2026-01-05",
+            "usd_per_request": 0.002, "allowance_usd": 10.0, "allowance_requests": 5000,
+        },
+        "charger": {"name": "V2C Trydan", "identified": True, "read": False},
+    }
+
+
 @pytest.fixture
 def mock_tesla(page: Page) -> Callable[[Dict], None]:
     """Stub ``GET /api/tesla`` on ``page`` with ``body`` (over the autouse stub)."""

@@ -112,6 +112,25 @@ def _isolate_device_files(tmp_path, monkeypatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _isolate_tesla_settings(tmp_path, monkeypatch) -> None:
+    """Start every test with no saved Tesla settings and no counted request.
+
+    The ``.env`` fallback is off too: the checkout's own values are the owner's.
+    """
+    import src.devices.tesla_auth as tesla_auth
+    import src.devices.tesla_budget as tesla_budget
+    import src.devices.tesla_history as tesla_history
+    import src.devices.tesla_settings as tesla_settings
+
+    monkeypatch.setattr(tesla_settings, "DEFAULT_PATH", tmp_path / "tesla_settings.json")
+    for module in (tesla_auth, tesla_history, tesla_settings):
+        monkeypatch.setattr(module, "load_dotenv", lambda **_kw: None)
+    monkeypatch.setattr(tesla_budget, "DEFAULT_DB_PATH", tmp_path / "tesla_requests.sqlite3")
+    for name in ("SAMPLER_ENABLED", "ACTIVE_INTERVAL_S", "IDLE_INTERVAL_S", "USABLE_KWH", "HOME_RADIUS_M"):
+        monkeypatch.delenv(f"TESLA_{name}", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _isolate_presence_state(tmp_path, monkeypatch) -> None:
     """Point the presence state file at a temp path.
 
