@@ -166,6 +166,21 @@ function viewMatrix(aspect) {
   return new Float32Array([0, 1, 2].flatMap((i) => rows.map((r) => r[i])).concat(shift));
 }
 
+// Where a point lands on the canvas, from -1 to 1 both ways.
+function project(at) {
+  const [x, y, , k] = [0, 1, 2, 3].map((r) => matrix[r] * at[0] + matrix[4 + r] * at[1] + matrix[8 + r] * at[2] + matrix[12 + r]);
+  return [x / k, y / k];
+}
+
+// Step the camera in or out until the house fills the canvas, whatever their two shapes.
+function fitCamera() {
+  const points = HOUSE.rooms.flatMap((r) => r.floor_polygon.flatMap((p) => [[...p, r.floor_m], [...p, r.floor_m + (r.ceiling.mean_m || FALLBACK_HEIGHT_M)]]));
+  for (let i = 0; i < 8; i++) {
+    matrix = viewMatrix(stage.clientWidth / stage.clientHeight);
+    camera.distance *= Math.max(...points.flatMap(project).map(Math.abs)) / 0.95;
+  }
+}
+
 function draw() {
   const w = stage.clientWidth, h = stage.clientHeight, ratio = window.devicePixelRatio || 1;
   if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
@@ -176,9 +191,9 @@ function draw() {
   gl.uniformMatrix4fv(uniform, false, matrix);
   gl.drawArrays(gl.TRIANGLES, 0, vertices);
   for (const { node, at } of labels) {
-    const [x, y, , k] = [0, 1, 2, 3].map((r) => matrix[r] * at[0] + matrix[4 + r] * at[1] + matrix[8 + r] * at[2] + matrix[12 + r]);
-    node.style.left = `${(x / k + 1) / 2 * w}px`;
-    node.style.top = `${(1 - y / k) / 2 * h}px`;
+    const [x, y] = project(at);
+    node.style.left = `${(x + 1) / 2 * w}px`;
+    node.style.top = `${(1 - y) / 2 * h}px`;
   }
   // Labels run from the largest room down; one that would cover an earlier label is hidden.
   const placed = [];
@@ -272,12 +287,15 @@ if (!HOUSE.open_points.length) document.getElementById("open").textContent = "No
 let uniform = null;
 if (gl) {
   uniform = setUp();
+  fitCamera();
   show(shown);
-  new ResizeObserver(draw).observe(stage);
+  // Until someone moves the view, a new window size gets a new fit.
+  let moved = false;
+  new ResizeObserver(() => { if (!moved) fitCamera(); draw(); }).observe(stage);
   const pointers = new Map();
   canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); });
   for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => pointers.delete(e.pointerId));
-  const zoom = (factor) => { camera.distance = Math.min(60, Math.max(6, camera.distance * factor)); draw(); };
+  const zoom = (factor) => { moved = true; camera.distance = Math.min(60, Math.max(6, camera.distance * factor)); draw(); };
   canvas.addEventListener("pointermove", (e) => {
     const last = pointers.get(e.pointerId);
     if (!last) return;
@@ -285,6 +303,7 @@ if (gl) {
     const before = pointers.size === 2 ? gap() : 0;
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (before) { zoom(before / Math.max(1, gap())); return; }
+    moved = true;
     camera.turn -= (e.clientX - last[0]) * 0.008;
     camera.tilt = Math.min(1.55, Math.max(0.1, camera.tilt + (e.clientY - last[1]) * 0.008));
     draw();
