@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House heat model</title>
+<style>
+:root { color-scheme: light dark; --canvas: #ffffff; --card: #ffffff; --border: #d1d9e0; --fg: #1f2328; --fg-muted: #656d76; --accent: #0969da; --window: #257de0; --wall: #f47230; --roof: #00b894; --air: #f2a600; }
+@media (prefers-color-scheme: dark) { :root { --canvas: #0d1117; --card: #161b22; --border: #30363d; --fg: #e6edf3; --fg-muted: #8d96a0; --accent: #58a6ff; --window: #338ced; --wall: #e76624; --roof: #00a888; --air: #d28e05; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 17px; margin: 32px 0 8px; }
+p { margin: 0 0 12px; color: var(--fg-muted); max-width: 75ch; }
+.card { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 16px; margin-bottom: 12px; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--card); margin-bottom: 12px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 14px; color: var(--fg-muted); font-weight: 600; }
+td:first-child { min-width: 140px; }
+.n { text-align: right; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; font-size: 14px; color: var(--fg-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; }
+.row { display: grid; grid-template-columns: 170px 1fr 150px; gap: 12px; align-items: center; padding: 5px 0; }
+.row b { font-weight: 500; }
+.row small { color: var(--fg-muted); }
+.bar { display: flex; gap: 2px; height: 18px; }
+.bar i { display: block; min-width: 1px; }
+.bar i:last-child { border-radius: 0 4px 4px 0; }
+.bar i:hover { opacity: .8; }
+#tip { position: fixed; pointer-events: none; background: var(--fg); color: var(--canvas); border-radius: 6px; padding: 4px 8px; font-size: 13px; display: none; z-index: 1; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }
+label { display: block; font-size: 14px; color: var(--fg-muted); }
+label output { color: var(--fg); font-weight: 600; }
+input, select, button { font: inherit; color: var(--fg); min-height: 44px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=number], select { background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; }
+input[type=number] { width: 84px; }
+button { padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); cursor: pointer; }
+:is(input, select, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#total { font-size: 17px; color: var(--fg); margin: 16px 0 12px; }
+@media (max-width: 600px) { .row { grid-template-columns: 1fr auto; gap: 2px 12px; } .row .bar { grid-column: 1 / -1; grid-row: 2; } }
+</style>
+</head>
+<body>
+<main>
+<h1>House heat model</h1>
+<p id="intro"></p>
+
+<h2>Where each room loses heat</h2>
+<p id="ranked"></p>
+<div class="card"><div class="legend" id="legend"></div><div id="bars"></div></div>
+<div class="scroll"><table id="rooms"></table></div>
+<p>The likely range is how far the loss can move and still match the recordings, taking the assumed values below as right. Other reasonable assumptions, such as a warmer house next door, can move a room without a sensor well outside it. The split between windows, walls, roof and air leaks comes from the areas and the assumed values below: the recordings show only a room's total. Heat from next door and from the earth under the floor comes in; a minus sign means it goes out.</p>
+
+<h2>What if</h2>
+<p id="whatif"></p>
+<div class="card">
+  <div class="controls" id="building"></div>
+</div>
+<div class="scroll"><table id="schedule"></table></div>
+<button id="reset" type="button">Back to today's house</button>
+<p id="total" aria-live="polite"></p>
+<div class="scroll"><table id="effect"></table></div>
+<p>Compare the changes, not the absolute figures: the model starts from a daily schedule that is the same every day, and real days differ.</p>
+
+<h2>How well it predicts</h2>
+<p>One week in four was kept out of the fit. On those days the model saw only the weather and the AC's electricity, never a room temperature. The last column is the error of simply repeating the day before, which does see yesterday's temperatures.</p>
+<div class="scroll"><table id="accuracy"></table></div>
+
+<h2>Assumed values</h2>
+<p>The fit starts from these and moves them only as far as the recordings ask. A better value for any of them goes in the settings file.</p>
+<div class="scroll"><table id="assumed"></table></div>
+</main>
+<div id="tip"></div>
+<script>
+/*__THERMAL_ENGINE__*/
+</script>
+<script>
+"use strict";
+const REPORT = __HOUSE_THERMAL__;
+const MODEL = REPORT.what_if;
+const PATHS = [["window", "Windows"], ["wall", "Walls"], ["roof", "Roof"], ["air", "Air leaks"]];
+const $ = (id) => document.getElementById(id);
+const names = new Map(REPORT.rooms.map((room) => [room.id, room.name]));
+const pathName = (room, key) => (room.kind === "garage" && key === "window" ? "Garage door" : PATHS.find((p) => p[0] === key)[1]);
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function table(id, heads, rows) {
+  const head = element("tr");
+  heads.forEach((h) => head.append(element("th", h.replace(/^#/, ""), h.startsWith("#") ? "n" : "")));
+  const body = rows.map((cells) => {
+    const row = element("tr");
+    cells.forEach((cell, i) => {
+      const td = element("td", undefined, heads[i].startsWith("#") ? "n" : "");
+      td.append(cell);
+      row.append(td);
+    });
+    return row;
+  });
+  $(id).replaceChildren(head, ...body);
+}
+
+const largestPath = (room) => PATHS.map(([key]) => key).sort((a, b) => room.paths_w[b] - room.paths_w[a])[0];
+
+function showLosses() {
+  const lived = REPORT.rooms.filter((room) => room.kind !== "garage");
+  $("intro").textContent = `Fitted to the room temperatures and AC electricity recorded from ${REPORT.from} to ${REPORT.to}. Losses are the average since ${REPORT.reference_from}, with ${REPORT.outdoor_mean_c} °C outdoors.`;
+  const top = lived.slice(0, 3).map((room) => `${room.name} (${pathName(room, largestPath(room)).toLowerCase()})`);
+  $("ranked").textContent = `The biggest losers, with their largest path: ${top.join(", ")}.`;
+  $("legend").replaceChildren(...PATHS.map(([key, label]) => {
+    const item = element("span");
+    const swatch = element("i");
+    swatch.style.background = `var(--${key})`;
+    item.append(swatch, label);
+    return item;
+  }));
+  const most = Math.max(...REPORT.rooms.map((room) => room.loss_w));
+  $("bars").replaceChildren(...REPORT.rooms.map((room) => {
+    const row = element("div", undefined, "row");
+    const title = element("div");
+    title.append(element("b", room.name));
+    if (!room.sensor) title.append(element("small", room.kind === "garage" ? " unheated" : " no sensor"));
+    const bar = element("div", undefined, "bar");
+    PATHS.forEach(([key]) => {
+      if (room.paths_w[key] <= 0) return;
+      const part = element("i");
+      part.style.width = `${(100 * room.paths_w[key]) / most}%`;
+      part.style.background = `var(--${key})`;
+      part.dataset.tip = `${room.name}, ${pathName(room, key).toLowerCase()}: ${room.paths_w[key]} W`;
+      bar.append(part);
+    });
+    const value = element("div", `${room.loss_w} W `, "n");
+    value.append(element("small", `${room.loss_low_w} to ${room.loss_high_w}`));
+    row.append(title, bar, value);
+    return row;
+  }));
+  table("rooms", ["Room", "#Loss", "#Likely range", "#Per m²", ...PATHS.map(([, label]) => `#${label}`), "#From next door", "#From the earth", "#Gains 3 °C in", "#Drops in 8 h, AC off"],
+    REPORT.rooms.map((room) => [
+      room.name, `${room.loss_w} W`, `${room.loss_low_w} to ${room.loss_high_w} W`, `${Math.round(room.loss_w / room.area_m2)} W`,
+      ...PATHS.map(([key]) => `${room.paths_w[key]} W`), `${room.from_neighbour_w} W`, `${room.from_earth_w} W`,
+      !room.pace ? "no AC" : room.pace.warm_up_h ? `${room.pace.warm_up_h} h` : `over ${room.pace.warm_up_limit_h} h`,
+      room.pace ? `${room.pace.night_drop_c.toFixed(1)} °C` : "no AC",
+    ]));
+}
+
+function showTooltips() {
+  const tip = $("tip");
+  document.addEventListener("pointermove", (event) => {
+    const text = event.target.dataset ? event.target.dataset.tip : undefined;
+    tip.style.display = text ? "block" : "none";
+    if (!text) return;
+    tip.textContent = text;
+    tip.style.left = `${Math.min(event.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
+    tip.style.top = `${event.clientY + 16}px`;
+  });
+}
+
+// The slider's value over the assumed one scales the fitted conductance, so a room that
+// loses more than assumed keeps doing so.
+const assumedValue = (key) => REPORT.assumptions.find((row) => row.key === key).value;
+const BUILDING = [
+  { path: "window", key: "u_window", label: "Windows, U-value", unit: "W/m²K", min: 0.7, max: 5.7, step: 0.1 },
+  { path: "wall", key: "u_wall", label: "Outside walls, U-value", unit: "W/m²K", min: 0.15, max: 2, step: 0.05 },
+  { path: "roof", key: "u_roof", label: "Roof, U-value", unit: "W/m²K", min: 0.15, max: 2, step: 0.05 },
+  { path: "air", key: "air_changes", label: "Air leaks", unit: "changes an hour", min: 0.1, max: 1.5, step: 0.05 },
+];
+const COMFORT = { label: "Count a daytime hour as cold below", unit: "°C", min: 15, max: 22, step: 0.5, value: 18 };
+let units = [];
+const baseline = simulateHouse(MODEL, MODEL.units, () => 1);
+
+function slider(spec, id) {
+  const label = element("label", `${spec.label}: `);
+  const shown = element("output");
+  const input = element("input");
+  Object.assign(input, { type: "range", id, min: spec.min, max: spec.max, step: spec.step, value: spec.value });
+  const show = () => { shown.textContent = `${input.value} ${spec.unit}`; };
+  input.addEventListener("input", () => { show(); update(); });
+  show();
+  label.append(shown, input);
+  return label;
+}
+
+function buildControls() {
+  units = MODEL.units.map((unit) => ({ ...unit, on: [...unit.on] }));
+  const scope = element("select");
+  scope.id = "scope";
+  scope.append(new Option("Whole house", ""), ...REPORT.rooms.filter((r) => r.kind !== "garage").map((r) => new Option(r.name, r.id)));
+  scope.addEventListener("change", update);
+  const where = element("label", "Building changes apply to ");
+  where.append(element("br"), scope);
+  $("building").replaceChildren(where, ...BUILDING.map((spec) => slider({ ...spec, value: assumedValue(spec.key) }, `set-${spec.path}`)), slider(COMFORT, "set-comfort"));
+  table("schedule", ["AC in", "Target, as the unit reads it", "On from", "Off at"], units.map(scheduleRow));
+  update();
+}
+
+function scheduleRow(unit) {
+  const target = element("input");
+  Object.assign(target, { type: "number", min: 10, max: 28, step: 0.5, value: unit.target_c, ariaLabel: `Target in ${names.get(unit.room)}` });
+  const hours = (label) => {
+    const select = element("select");
+    select.ariaLabel = `${label} in ${names.get(unit.room)}`;
+    for (let h = 0; h < 24; h++) select.append(new Option(`${String(h).padStart(2, "0")}:00`, h));
+    return select;
+  };
+  const from = hours("On from"), to = hours("Off at");
+  from.prepend(new Option("Never", ""));
+  // The first hour that follows an hour off, so a schedule across midnight reads right.
+  const first = unit.on.findIndex((on, h) => on && !unit.on[(h + 23) % 24]);
+  from.value = unit.on.some(Boolean) ? String(Math.max(0, first)) : "";
+  to.value = String((Math.max(0, first) + unit.on.filter(Boolean).length) % 24);
+  const reschedule = () => {
+    const start = Number(from.value), length = (Number(to.value) - start + 24) % 24 || 24;
+    unit.on = unit.on.map((_, h) => from.value !== "" && (h - start + 24) % 24 < length);
+    update();
+  };
+  from.addEventListener("change", reschedule);
+  to.addEventListener("change", reschedule);
+  target.addEventListener("input", () => {
+    if (!target.checkValidity() || target.value === "") return;
+    unit.target_c = Number(target.value);
+    update();
+  });
+  return [names.get(unit.room), target, from, to];
+}
+
+function update() {
+  if (!$("set-comfort")) return;
+  const scope = $("scope").value, comfort = Number($("set-comfort").value);
+  const factor = Object.fromEntries(BUILDING.map((spec) => [spec.path, Number($(`set-${spec.path}`).value) / assumedValue(spec.key)]));
+  const garage = new Set(REPORT.rooms.filter((r) => r.kind === "garage").map((r) => r.id));
+  const scale = (link) => (link.path in factor && !garage.has(link.room) && (!scope || link.room === scope) ? factor[link.path] : 1);
+  const before = summarize(MODEL, MODEL.units, baseline, comfort);
+  const after = summarize(MODEL, units, simulateHouse(MODEL, units, scale), comfort);
+  const total = (rows) => rows.reduce((sum, row) => sum + row.kwhPerDay, 0);
+  const change = total(after) - total(before);
+  $("total").textContent = `AC electricity: ${total(after).toFixed(1)} kWh a day, ${Math.abs(change) < 0.05 ? "the same as" : `${Math.abs(change).toFixed(1)} kWh (${Math.round((100 * Math.abs(change)) / total(before))}%) ${change < 0 ? "less" : "more"} than`} the house as it is.`;
+  const pair = (a, b, digits, unit) => (a.toFixed(digits) === b.toFixed(digits) ? `${b.toFixed(digits)} ${unit}` : `${a.toFixed(digits)} → ${b.toFixed(digits)} ${unit}`);
+  table("effect", ["Room", "#Electricity a day", "#Mean, 07:00 to 23:00", "#Cold daytime hours a day"], after.map((row, i) => [
+    names.get(row.room), pair(before[i].kwhPerDay, row.kwhPerDay, 1, "kWh"), pair(before[i].dayMean, row.dayMean, 1, "°C"), pair(before[i].coldHours, row.coldHours, 1, "h"),
+  ]));
+}
+
+function showAccuracy() {
+  const metered = MODEL.units.reduce((sum, unit) => sum + unit.metered_kwh_day, 0);
+  const modelled = summarize(MODEL, MODEL.units, baseline, 18).reduce((sum, row) => sum + row.kwhPerDay, 0);
+  $("whatif").textContent = `Change the building or the AC and compare with the house as it is, over the last ${(MODEL.outside.length - MODEL.settle_h) / 24} days' weather. For those days the model says ${modelled.toFixed(1)} kWh a day where the meters say ${metered.toFixed(1)}.`;
+  table("accuracy", ["Room", "#Typical error, days kept out", "#Too warm (+) or cold (-)", "#9 hours in 10 within", "#Typical error, fitted days", "#Repeating yesterday"],
+    REPORT.rooms.filter((room) => room.accuracy).map(({ name, accuracy: a }) => [
+      name, `${a.held_out_rmse_c.toFixed(1)} °C`, `${a.held_out_bias_c > 0 ? "+" : ""}${a.held_out_bias_c.toFixed(1)} °C`, `${a.held_out_p90_c.toFixed(1)} °C`,
+      `${a.fitted_rmse_c.toFixed(1)} °C`, `${a.yesterday_rmse_c.toFixed(1)} °C`,
+    ]));
+  table("assumed", ["What", "#Value"], REPORT.assumptions.map((row) => [row.basis, `${row.value} ${row.unit}`]));
+}
+
+showLosses();
+showTooltips();
+showAccuracy();
+buildControls();
+$("reset").addEventListener("click", buildControls);
+</script>
+</body>
+</html>
