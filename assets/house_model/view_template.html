@@ -84,6 +84,8 @@ function buildMesh(levels) {
     const a = [start[0] + nx, start[1] + ny], b = [end[0] + nx, end[1] + ny];
     quad([...b, low], [...a, low], [...a, high], [...b, high], color);
     if (!solid) return;
+    // Its back too, so it still reads as a whole when the wall it hangs on is the hidden one.
+    quad([...start, low], [...end, low], [...end, high], [...start, high], color);
     quad([...a, high], [...start, high], [...end, high], [...b, high], color);
     quad([...a, low], [...start, low], [...start, high], [...a, high], color);
     quad([...end, low], [...b, low], [...b, high], [...end, high], color);
