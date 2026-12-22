@@ -1,6 +1,7 @@
 {
   "version": 1,
   "entries": [
-    {"key": "pip-audit:CVE-2026-137940:pillow", "file": "requirements.txt"}
+    {"key": "pip-audit:CVE-2026-137940:pillow", "file": "requirements.txt"},
+    {"key": "pip-audit:CVE-2026-150361:zeep", "file": "requirements.txt", "reason": "onvif-zeep-async 4.3.0 pins zeep<5; the flaw is in signed-response verification, which neither the app nor the library uses (username sign-in only); owner accepted 2026-12-22; remove when onvif-zeep-async allows zeep 5 (#1491)"}
   ]
 }
