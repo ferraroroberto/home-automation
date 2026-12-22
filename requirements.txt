@@ -84,6 +84,9 @@ Pillow>=10.0
 # the runtime webapp never imports this.
 resvg-py>=0.3.0
 
+# House model (src/energy/house_model): reads and fits a multi-million-point phone scan
+numpy>=1.26
+
 # Streamlit POC spike (independent throwaway data/debug view)
 streamlit>=1.30.0
 
