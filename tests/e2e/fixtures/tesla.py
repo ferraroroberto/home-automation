@@ -36,6 +36,8 @@ def sample_tesla() -> Dict:
         "state": "online",
         "awake": True,
         "checked_at": now - 300,
+        # Synthetic coordinates: never a real place.
+        "location": {"ts": now - 300, "lat": 10.5, "lon": 20.5, "place": "At home"},
     }
 
 

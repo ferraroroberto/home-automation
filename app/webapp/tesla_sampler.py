@@ -167,6 +167,8 @@ async def _tick(state: CadenceState) -> None:
         note_reading(state, config, reading, now)
         try:
             await run_in(BACKGROUND, tesla_history.record_status, reading.state, reading.error)
+            if reading.position is not None:
+                await run_in(BACKGROUND, tesla_history.record_position, reading.position)
             if reading.sample is not None:
                 await run_in(BACKGROUND, tesla_history.record_sample, reading.sample)
                 await run_in(BACKGROUND, tesla_history.refresh_sessions, history)

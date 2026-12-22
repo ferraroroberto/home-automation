@@ -130,8 +130,8 @@
       </section>
 
       <!-- Car: the Tesla's last stored reading from GET /api/tesla (battery,
-           range, charging, last seen). Read-only: no verb, no switch; the one
-           link opens the history sheet. Hidden until the Fleet API app and
+           range, charging, last known location, last seen). Read-only: no verb,
+           no switch; Location opens a maps app and History opens a sheet. Hidden until the Fleet API app and
            login are set up; the empty state covers a set-up car with no
            stored reading yet. -->
       <section id="teslaCard" class="card action-list devices-group tesla-card" aria-labelledby="teslaTitle" data-testid="tesla-card" hidden>
@@ -142,16 +142,16 @@
         </div>
         <div id="teslaEmpty" class="group-note" role="status" hidden></div>
         <ul id="teslaRows" class="action-rows" aria-live="polite" hidden>
-          <li class="action-row">
+          <li class="action-row tesla-battery-row">
             <div class="action-row-main has-avatar">
               <span class="row-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-battery"></use></svg></span>
               <span class="action-row-text">
                 <span class="action-row-title">Battery</span>
                 <span class="action-row-meta"><span class="action-row-meta-text"></span><span id="teslaRange" class="action-row-meta-tail" data-testid="tesla-range"></span></span>
-                <span id="teslaMeter" class="meter tesla-meter" role="meter" aria-label="Battery level" aria-valuemin="0" aria-valuemax="100"><span id="teslaMeterFill" class="meter-fill"></span></span>
               </span>
             </div>
             <span id="teslaBattery" class="action-row-value action-row-trail" data-testid="tesla-battery">—</span>
+            <span id="teslaMeter" class="meter tesla-meter" role="meter" aria-label="Battery level" aria-valuemin="0" aria-valuemax="100"><span id="teslaMeterFill" class="meter-fill"></span></span>
           </li>
           <li class="action-row">
             <div class="action-row-main has-avatar">
@@ -161,6 +161,15 @@
                 <span class="action-row-meta"><span class="action-row-meta-text"></span><span id="teslaChargingMeta" class="action-row-meta-tail"></span></span>
               </span>
             </div>
+          </li>
+          <li class="action-row">
+            <a id="teslaLocation" data-track="tesla.location" class="action-row-main has-avatar group-link" target="_blank" rel="noopener noreferrer" data-testid="tesla-location">
+              <span class="row-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-map-pin"></use></svg></span>
+              <span class="action-row-text">
+                <span class="action-row-title">Location</span>
+                <span class="action-row-meta"><span id="teslaPlace" class="action-row-meta-text" data-testid="tesla-place"></span><span id="teslaPlaceAgo" class="action-row-meta-tail" data-testid="tesla-place-ago"></span></span>
+              </span>
+            </a>
           </li>
           <li class="action-row">
             <div class="action-row-main has-avatar">
