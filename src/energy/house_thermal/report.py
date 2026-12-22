@@ -7,7 +7,14 @@ from typing import Any
 
 import numpy as np
 
-from src.energy.house_thermal.fit import Fit, accuracy, factors, heat_inputs, scales, simulate
+from src.energy.house_thermal.fit import (
+    Fit,
+    accuracy,
+    factors,
+    heat_inputs,
+    scales,
+    simulate,
+)
 from src.energy.house_thermal.network import BOUNDARIES, LOSS_PATHS
 from src.energy.house_thermal.settings import Unit
 from src.energy.house_thermal.simulate import assemble, run
