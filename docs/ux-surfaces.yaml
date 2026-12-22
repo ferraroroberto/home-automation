@@ -681,7 +681,7 @@ surfaces:
       - Blinds, an All blinds row, one row per cover with Up, Stop and Down, and a Schedule row
       - Plugs, with Show hidden and Pair
       - Circuits, a row per CT clamp channel, with Show hidden
-      - Car, battery and last seen, with a History row
+      - Car, battery, location and last seen, with a History row; Location opens a maps app
       - Charger, its state and power, this session's energy and time, the current per phase, with a Controls row
       - Home Assistant, the virtual machine row, Voice satellites and Recent interactions
       - Network, an Internet row and an Attached devices row

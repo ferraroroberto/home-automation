@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 
 from src.devices import tesla_history as th
-from src.devices.tesla_client import TeslaSample
+from src.devices.tesla_client import TeslaPosition, TeslaSample
 
 T0 = 1_760_000_000  # a fixed instant; buckets below are checked relative to it
 
@@ -111,6 +111,19 @@ def test_store_round_trip_is_idempotent(tmp_path) -> None:
         assert sum(b["charged_home_kwh"] for b in buckets) == pytest.approx(9.1)
     week = th.history("week", db)[0]
     assert week["kwh_per_100km"] == pytest.approx(24.0)
+
+
+def test_only_the_latest_position_is_kept(tmp_path) -> None:
+    db = tmp_path / "tesla.sqlite3"
+    th.init_db(db)
+    assert th.last_position(db) is None
+
+    th.record_position(TeslaPosition(T0, 10.5, 20.5, True), db)
+    th.record_position(TeslaPosition(T0 + 60, 11.5, 21.5, None), db)
+
+    assert th.last_position(db) == TeslaPosition(T0 + 60, 11.5, 21.5, None)
+    with th.connect_store(db) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM position").fetchone()[0] == 1
 
 
 def test_prune_drops_old_samples_but_keeps_sessions(tmp_path) -> None:

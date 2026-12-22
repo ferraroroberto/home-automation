@@ -1,7 +1,8 @@
 """Tesla API: GET-only car routes from the local store, and the owner's settings.
 
 ``GET /api/tesla`` backs the Devices car card: whether the car is set up,
-its latest stored sample and the last state seen. ``GET /api/tesla/history``
+its latest stored sample, the last state seen and the last known position,
+labelled from the owner's saved places without any outside lookup. ``GET /api/tesla/history``
 and ``GET /api/tesla/sessions`` back the card's history sheet: per-week or
 per-month figures and the latest drives and charging sessions.
 
@@ -45,6 +46,7 @@ from src.devices.tesla_settings import (
     save_tesla_settings,
 )
 from src.pools import HOT_POLL, ON_DEMAND, run_in
+from src.presence.presence_places import load_presence_places, resolve_place
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +62,25 @@ def _configured() -> bool:
     return True
 
 
+def _location() -> Optional[Dict[str, Any]]:
+    """The last known position for the card, or ``None`` when none was ever read.
+
+    ``place`` is "At home", a saved place's name, "Away", or ``None`` when no
+    home location is set to compare against. No geocoding service is asked:
+    the coordinates leave only when the owner taps the row.
+    """
+    position = tesla_history.last_position()
+    if position is None:
+        return None
+    place: Optional[str] = "At home"
+    if not position.at_home:
+        place = resolve_place(latitude=position.lat, longitude=position.lon, at_home=False,
+                              has_location=True, places=load_presence_places())
+        if position.at_home is None and place == "Away":
+            place = None
+    return {"ts": position.ts, "lat": position.lat, "lon": position.lon, "place": place}
+
+
 def _status() -> Dict[str, Any]:
     settings = load_tesla_settings()
     out: Dict[str, Any] = {
@@ -70,17 +91,18 @@ def _status() -> Dict[str, Any]:
         "state": None,
         "awake": False,
         "checked_at": None,
+        "location": None,
     }
     if out["configured"]:
         latest = tesla_history.latest()
         out.update(sample=latest["sample"], state=latest["state"], checked_at=latest["checked_at"],
-                   awake=latest["state"] == VehicleState.ONLINE)
+                   awake=latest["state"] == VehicleState.ONLINE, location=_location())
     return out
 
 
 @router.get("/api/tesla")
 async def get_tesla() -> Dict[str, Any]:
-    """Whether the car is set up, its latest stored sample and the last state seen."""
+    """Whether the car is set up, its latest sample, last state and last known position."""
     return await run_in(HOT_POLL, _status)
 
 

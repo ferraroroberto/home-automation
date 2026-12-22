@@ -1,11 +1,18 @@
 /* ------------------------------------------- Devices tab: the car card
-   Battery, charging and last-seen rows on the shared action-row; the
-   battery bar is the shared `.meter` (energy.css) under the range line, a
-   level rather than usage against a budget, so it stays accent. */
+   Battery, charging, location and last-seen rows on the shared action-row.
+   The battery bar is the shared `.meter` (energy.css), a level rather than
+   usage against a budget, so it stays accent. It takes its own grid line under
+   the text and the value, from the text column to the row's right inset. */
+.tesla-card .tesla-battery-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+}
 .tesla-meter {
-  width: 100%;
-  max-width: 220px;
-  margin-top: var(--space-xs);
+  grid-column: 1 / -1;
+  /* left: main's padding, the avatar and its gap; right: the trail's inset */
+  margin: 0 10px var(--space-sm) calc(10px + 36px + var(--gap));
 }
 .tesla-card .group-note { padding: 0; }
 .tesla-card .group-note > .empty-state { padding: var(--space-md) 14px; }

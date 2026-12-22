@@ -12,8 +12,11 @@ Lives in the fleet runtime-data folder (``tesla_history.sqlite3``;
 * ``status`` — one row: the last connectivity state seen and when, so any
   process (not just the sampler's) can show "asleep" and "last seen".
 
-**No location.** A sample carries only an ``at_home`` flag; coordinates are
-dropped in :mod:`src.devices.tesla_client` before anything reaches here.
+* ``position`` — one row: the last known position, overwritten by each read
+  that has one.
+
+**No location history.** A sample carries only an ``at_home`` flag; the
+coordinates live in the single ``position`` row and nowhere else.
 
 Drive energy is estimated from the battery-% drop times the usable capacity
 (a setting, default 60 for a Model Y RWD) — an estimate, not a
@@ -40,7 +43,7 @@ from dotenv import load_dotenv
 from src._env import _env_int
 from src._sqlite import connect as _sqlite_connect
 from src.devices.tesla_budget import DEFAULT_DB_PATH
-from src.devices.tesla_client import TeslaSample
+from src.devices.tesla_client import TeslaPosition, TeslaSample
 from src.devices.tesla_settings import load_tesla_settings
 from src.local_time import HOME_TZ
 
@@ -134,6 +137,13 @@ def init_db(path: Optional[Path] = None) -> None:
                 checked_at INTEGER NOT NULL,
                 error TEXT
             );
+            CREATE TABLE IF NOT EXISTS position (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                ts INTEGER NOT NULL,
+                lat REAL NOT NULL,
+                lon REAL NOT NULL,
+                at_home INTEGER
+            );
             """
         )
         _ensure_charging_table(conn)
@@ -204,6 +214,17 @@ def record_status(state: str, error: Optional[str] = None, *, ts: Optional[int] 
         conn.execute(
             "INSERT OR REPLACE INTO status (id, state, checked_at, error) VALUES (1, ?, ?, ?)",
             (state, int(ts if ts is not None else time.time()), error),
+        )
+        conn.commit()
+
+
+def record_position(position: TeslaPosition, path: Optional[Path] = None) -> None:
+    """Replace the last known position."""
+    with connect_store(path) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO position (id, ts, lat, lon, at_home) VALUES (1, ?, ?, ?, ?)",
+            (position.ts, position.lat, position.lon,
+             None if position.at_home is None else int(position.at_home)),
         )
         conn.commit()
 
@@ -382,6 +403,17 @@ def latest(path: Optional[Path] = None) -> Dict[str, Any]:
         "checked_at": status["checked_at"] if status else None,
         "error": status["error"] if status else None,
     }
+
+
+def last_position(path: Optional[Path] = None) -> Optional[TeslaPosition]:
+    """The last known position, or ``None`` before the first read that had one."""
+    with connect_store(path) as conn:
+        row = conn.execute("SELECT ts, lat, lon, at_home FROM position WHERE id = 1").fetchone()
+    if row is None:
+        return None
+    at_home = row["at_home"]
+    return TeslaPosition(ts=row["ts"], lat=row["lat"], lon=row["lon"],
+                         at_home=None if at_home is None else bool(at_home))
 
 
 def _same_charge(charger: Dict[str, Any], car: Dict[str, Any]) -> bool:

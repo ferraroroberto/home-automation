@@ -9,7 +9,7 @@
  *              failed), so an install without a car never flashes a card;
  *  - empty   → set up but no stored reading yet (sampler off or no read so
  *              far), said in the empty-state block;
- *  - ready   → battery, range, charging and last seen;
+ *  - ready   → battery, range, charging, location and last seen;
  *  - stale   → a refresh failed after a good read: the figures stay and the
  *              head says when they were last updated.
  */
@@ -62,6 +62,27 @@ function seenText(body) {
   return { state: STATE_WORDS[body.state] || '', ago: ago ? 'data from ' + ago : '' };
 }
 
+// The link for the device's own maps app: Apple Maps on Apple devices, the
+// geo: chooser on Android, Google Maps elsewhere.
+function mapsUrl(lat, lon) {
+  const at = encodeURIComponent(lat) + ',' + encodeURIComponent(lon);
+  const agent = navigator.userAgent;
+  if (/iPhone|iPad|iPod|Macintosh/.test(agent)) return 'https://maps.apple.com/?ll=' + at + '&q=Car';
+  if (/Android/.test(agent)) return 'geo:' + at + '?q=' + at + '(Car)';
+  return 'https://www.google.com/maps/search/?api=1&query=' + at;
+}
+
+// Setting the href fetches nothing: the position leaves only on a tap.
+function renderLocation(location) {
+  const link = $('teslaLocation');
+  const ago = location ? fmtAgo(location.ts) : null;
+  if (location) link.href = mapsUrl(location.lat, location.lon);
+  else link.removeAttribute('href');
+  $('teslaPlace').textContent = location ? location.place || 'Last position' : 'Not known yet';
+  $('teslaPlaceAgo').textContent = ago || '';
+  $('teslaPlaceAgo').hidden = !ago;
+}
+
 function showEmpty(message) {
   $('teslaEmpty').replaceChildren(emptyStateEl('car', message));
   $('teslaEmpty').hidden = false;
@@ -82,6 +103,8 @@ function renderFigures(body) {
   const charging = chargingText(s);
   $('teslaCharging').textContent = charging.title;
   $('teslaChargingMeta').textContent = charging.meta;
+
+  renderLocation(body.location);
 
   // The avatar badge means alive: the car answered awake at the last check.
   const seen = seenText(body);

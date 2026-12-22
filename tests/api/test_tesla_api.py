@@ -15,7 +15,8 @@ from fastapi.testclient import TestClient
 
 from app.webapp.routers.car.charger import CHARGER_SNAPSHOT
 from src.devices import charger_client, tesla_budget, tesla_client, tesla_history
-from src.devices.tesla_client import TeslaSample
+from src.devices.tesla_client import TeslaPosition, TeslaSample
+from src.presence.presence_places import PresencePlace
 from tests.devices._fake_charger import CHARGER_BODY
 
 
@@ -92,6 +93,27 @@ def test_latest_sample_and_state_come_from_the_store(client: TestClient, store: 
     assert body["checked_at"] == 1_700_000_600
     assert "error" not in body
 
+
+
+@pytest.mark.parametrize(("lat", "at_home", "place"), [
+    (40.0, True, "At home"),
+    (10.5, False, "Example gym"),
+    (12.0, False, "Away"),
+    (12.0, None, None),
+])
+def test_the_card_gets_the_last_position_labelled_locally(
+    client: TestClient, store: Path, monkeypatch: pytest.MonkeyPatch,
+    lat: float, at_home: bool, place: str,
+) -> None:
+    monkeypatch.setattr("app.webapp.routers.tesla.load_presence_places",
+                        lambda: [PresencePlace("gym", "Example gym", 10.5, 20.5)])
+    tesla_history.init_db()
+    assert client.get("/api/tesla").json()["location"] is None
+
+    tesla_history.record_position(TeslaPosition(1_700_000_000, lat, 20.5, at_home))
+
+    location = client.get("/api/tesla").json()["location"]
+    assert location == {"ts": 1_700_000_000, "lat": lat, "lon": 20.5, "place": place}
 
 
 # Parked at home, a 25 km drive using 10 % (6 kWh), then a 9.1 kWh charge at

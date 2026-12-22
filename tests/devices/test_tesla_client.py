@@ -99,6 +99,21 @@ def test_online_car_yields_a_metric_sample_without_coordinates(fake_api) -> None
     assert sample.odometer_km == pytest.approx(16_093.44)
     assert sample.at_home is True
     assert not {"latitude", "longitude"} & set(sample.to_dict())
+    position = reading.position
+    assert position is not None
+    assert (position.lat, position.lon, position.ts, position.at_home) == (40.0001, -3.0001, sample.ts, True)
+    assert "40.0001" not in repr(reading) and "-3.0001" not in repr(reading)
+
+
+def test_a_read_without_a_position_carries_none(fake_api) -> None:
+    _, routes = fake_api
+    body = {"response": {**ONLINE_DATA["response"], "drive_state": {}}}
+    routes["/api/1/vehicles/42/vehicle_data"] = _FakeResponse(200, body)
+    routes["/api/1/vehicles/"] = _FakeResponse(200, {"response": {"state": "online"}})
+
+    reading = asyncio.run(tc.read_vehicle())
+
+    assert reading.sample is not None and reading.position is None
 
 
 def test_state_only_read_skips_vehicle_data(fake_api) -> None:

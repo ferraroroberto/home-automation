@@ -16,7 +16,7 @@ import pytest
 from app.webapp import tesla_sampler as ts
 from src.devices import tesla_budget as tb
 from src.devices import tesla_history as th
-from src.devices.tesla_client import TeslaReading, TeslaSample
+from src.devices.tesla_client import TeslaPosition, TeslaReading, TeslaSample
 from src.devices.tesla_settings import save_tesla_settings
 from src.local_time import HOME_TZ
 
@@ -133,11 +133,15 @@ def test_online_tick_stores_a_sample(tmp_path, monkeypatch) -> None:
     th.init_db()
 
     async def fake_read(*, with_data: bool = True, known_awake: bool = False) -> TeslaReading:
-        return TeslaReading("online", _sample(ts=int(time.time())))
+        now = int(time.time())
+        return TeslaReading("online", _sample(ts=now), position=TeslaPosition(now, 10.5, 20.5, False))
 
     monkeypatch.setattr(ts.tesla_client, "read_vehicle", fake_read)
     save_tesla_settings({"enabled": True})
     asyncio.run(ts._tick(ts.CadenceState()))
+
+    position = th.last_position()
+    assert position is not None and (position.lat, position.lon) == (10.5, 20.5)
 
     sample = th.latest()["sample"]
     assert sample["battery_pct"] == 60.0 and sample["range_km"] == 300.0

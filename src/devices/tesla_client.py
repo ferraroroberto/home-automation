@@ -14,9 +14,9 @@ that. A sleeping car is a state, not an error.
 
 Never raises: every failure becomes a :class:`TeslaReading` with
 ``state="error"`` and a backoff window, so a broken login or a Tesla outage
-cannot kill the sampler or flood the API. Coordinates are reduced to an
-``at_home`` flag here and dropped; they never leave this module and are never
-logged. Every request is counted before it is sent (``tesla_budget``); one that
+cannot kill the sampler or flood the API. A sample carries only an ``at_home``
+flag. The position travels beside it as a :class:`TeslaPosition`, of which the
+store keeps the latest only; it is never logged. Every request is counted before it is sent (``tesla_budget``); one that
 cannot be counted is not sent.
 
 UI-free; used by ``app/webapp/tesla_sampler.py`` and ``src/list_tesla.py``.
@@ -106,6 +106,19 @@ class TeslaSample:
 
 
 @dataclass(frozen=True)
+class TeslaPosition:
+    """Where the car was at one read. Personal data: kept out of logs and history."""
+
+    ts: int
+    lat: float
+    lon: float
+    at_home: Optional[bool]
+
+    def __repr__(self) -> str:  # a logged or traced reading must not carry coordinates
+        return f"TeslaPosition(ts={self.ts}, at_home={self.at_home})"
+
+
+@dataclass(frozen=True)
 class TeslaReading:
     """The outcome of one :func:`read_vehicle` call.
 
@@ -116,6 +129,7 @@ class TeslaReading:
     state: str
     sample: Optional[TeslaSample] = None
     error: Optional[str] = None
+    position: Optional[TeslaPosition] = None
 
     @property
     def awake(self) -> bool:
@@ -139,6 +153,15 @@ def _at_home(lat: Any, lon: Any) -> Optional[bool]:
     if lat_f is None or lon_f is None or home is None:
         return None
     return distance_m(lat_f, lon_f, home.lat, home.lon) <= load_tesla_settings().home_radius_m
+
+
+def _position(payload: Dict[str, Any], sample: TeslaSample) -> Optional[TeslaPosition]:
+    """The position in a ``vehicle_data`` body, or ``None`` when it carries none."""
+    drive = (payload.get("response") or {}).get("drive_state") or {}
+    lat, lon = optional_float(drive.get("latitude")), optional_float(drive.get("longitude"))
+    if lat is None or lon is None:
+        return None
+    return TeslaPosition(ts=sample.ts, lat=lat, lon=lon, at_home=sample.at_home)
 
 
 def parse_vehicle_data(payload: Dict[str, Any], ts: Optional[int] = None) -> TeslaSample:
@@ -217,7 +240,9 @@ async def _read(config: TeslaAppConfig, with_data: bool, known_awake: bool) -> T
             if resp.status != 200:
                 raise RuntimeError(f"vehicle data returned HTTP {resp.status}")
             payload = await resp.json(content_type=None)
-    return TeslaReading(state=VehicleState.ONLINE.value, sample=parse_vehicle_data(payload))
+    sample = parse_vehicle_data(payload)
+    return TeslaReading(state=VehicleState.ONLINE.value, sample=sample,
+                        position=_position(payload, sample))
 
 
 async def read_vehicle(*, with_data: bool = True, known_awake: bool = False) -> TeslaReading:
