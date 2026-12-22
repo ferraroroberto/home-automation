@@ -1,6 +1,6 @@
 # House model: rooms, walls and openings from the floor plan and a phone scan
 
-`src/energy/house_model/` turns the house's floor plan and one phone scan into a room geometry file. For each room the file gives the floor polygon, the ceiling height, every wall with its direction and what lies behind it, the windows and doors, and the AC units and radiators. A room-by-room thermal model reads that file. A second file, one HTML page with a 3D view, is there to check the result by eye.
+`src/energy/house_model/` turns the house's floor plan and one phone scan into a room geometry file. For each room the file gives the floor polygon, the ceiling height, every wall with its direction and what lies behind it, the windows and doors, and the AC units and radiators. The [thermal model](house-thermal-model.md) reads that file. A second file, one HTML page with a 3D view, is there to check the result by eye.
 
 The floor plan sets every horizontal dimension. The scan supplies what a plan lacks: ceiling heights, window heights, and where the AC units and radiators are. It also gives a second reading of each room's area.
 

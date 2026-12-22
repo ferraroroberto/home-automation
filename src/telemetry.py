@@ -510,6 +510,25 @@ def read_hourly_averages(
     ]
 
 
+def read_hourly_states(
+    *,
+    domain: str,
+    metric: str,
+    since: int,
+    until: int,
+    path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Each series' last text value per hour and how often it changed, oldest first."""
+    with _connect(path) as conn:
+        rows = conn.execute(
+            "SELECT hour_start, entity_id, txt_last, txt_changes FROM rollup_hourly"
+            " WHERE hour_start >= ? AND hour_start < ? AND domain = ? AND metric = ?"
+            " ORDER BY hour_start",
+            (int(since), int(until), domain, metric),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 # --------------------------------------------------------------- rollups
 def _aggregate_series_hour(
     rows: List[sqlite3.Row], hour_start: int, max_gap: int
