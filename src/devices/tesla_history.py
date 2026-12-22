@@ -16,7 +16,7 @@ Lives in the fleet runtime-data folder (``tesla_history.sqlite3``;
 dropped in :mod:`src.devices.tesla_client` before anything reaches here.
 
 Drive energy is estimated from the battery-% drop times the usable capacity
-(``TESLA_USABLE_KWH``, default 60 for a Model Y RWD) — an estimate, not a
+(a setting, default 60 for a Model Y RWD) — an estimate, not a
 meter. Charging energy is the car's own ``charge_energy_added``.
 
 UI-free: shared by the sampler and the API.
@@ -33,15 +33,12 @@ from typing import Any, ContextManager, Dict, Iterable, List, Optional, Tuple
 
 from dotenv import load_dotenv
 
-from src._env import _env_float, _env_int
+from src._env import _env_int
 from src._sqlite import connect as _sqlite_connect
+from src.devices.tesla_budget import DEFAULT_DB_PATH
 from src.devices.tesla_client import TeslaSample
+from src.devices.tesla_settings import load_tesla_settings
 from src.local_time import HOME_TZ
-from src.runtime_data import runtime_db_path
-
-DEFAULT_DB_PATH = runtime_db_path(
-    "home-automation", "tesla_history.sqlite3", env_var="TESLA_HISTORY_DB_PATH"
-)
 
 # A silence longer than this closes a charging run at its last charging read.
 # Generous on purpose: while charging the car is read every 2 min, but a Tesla
@@ -58,7 +55,7 @@ _SESSION_TABLES = ("drives", "charging_sessions")
 
 @dataclass(frozen=True)
 class TeslaHistoryConfig:
-    """Store knobs, from ``.env`` (all optional)."""
+    """Store knobs: the capacity from Settings, the retention from ``.env``."""
 
     usable_kwh: float = 60.0
     raw_retention_days: int = 90
@@ -67,7 +64,7 @@ class TeslaHistoryConfig:
 def load_history_config() -> TeslaHistoryConfig:
     load_dotenv(override=True)
     return TeslaHistoryConfig(
-        usable_kwh=max(1.0, _env_float("TESLA_USABLE_KWH", 60.0)),
+        usable_kwh=load_tesla_settings().usable_kwh,
         raw_retention_days=max(1, _env_int("TESLA_RAW_RETENTION_DAYS", 90)),
     )
 

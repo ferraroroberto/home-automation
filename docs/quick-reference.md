@@ -46,7 +46,7 @@ To opt a development instance in on purpose, set the variable in that one shell 
 | Home Assistant trace collector | Recent voice interactions | 15 s |
 | SearXNG watchdog | Brings the search container back | 120 s |
 | Nightly speed test | Opt-in, off by default | Once a night |
-| Tesla sampler | Off unless `TESLA_SAMPLER_ENABLED=1` | [tesla.md](tesla.md#cost) |
+| Tesla sampler | Off until switched on in Settings › Tesla and charger; slowed or paused by its budget guard | [tesla.md](tesla.md#cost) |
 
 All of these are engines (previous section). Every instance also keeps in-memory snapshots of slow reads, fetched only while someone is reading them, and logs a process-health line every 5 minutes. What the page polls, per tab, is in the [README polling table](../README.md#background-polling-what-fetches-when).
 

@@ -1340,6 +1340,7 @@ surfaces:
       - Notifications, Alarm and UPS power
       - Home & people, Home location, Places, Presence automation
       - Energy, PV system, Export compensation, Solar boost, Sun-position check
+      - Tesla and charger, Car data collection, Request budget, Home charger
       - Voice, Search engine, What can I say?
       - Google, Google Calendar
       - Security, a Password row reading Set or Not set
@@ -1373,6 +1374,12 @@ surfaces:
         via: Solar boost
       - to: energy.sun-overlay-sheet
         via: Sun-position check
+      - to: settings.tesla-collection-sheet
+        via: Car data collection
+      - to: settings.tesla-budget-sheet
+        via: Request budget
+      - to: settings.tesla-charger
+        via: the Home charger row
       - to: settings.searxng-sheet
         via: Search engine
       - to: settings.voice-sheet
@@ -1547,6 +1554,51 @@ surfaces:
     states:
       - a day with no measured hours says so
     why: a dip at the same direction every day is shading; one that moves with the clock is weather
+  - id: settings.tesla-collection-sheet
+    area: settings
+    title: Car data collection sheet
+    root: data-surface
+    reach:
+      - Car data collection in Settings › Tesla and charger
+    holds:
+      - a Collect car data switch
+      - the read interval while driving or charging and while parked, usable battery kWh, home radius
+      - whether the client id, client secret and owner login are set, never their value
+    does:
+      - each value applies as it is changed, on the sampler's next tick, with no restart
+    states:
+      - the row reads Car not set up when collection is on but there is no app or login
+    why: every read is a billed request, so the owner switches collection from the app instead of a file
+  - id: settings.tesla-budget-sheet
+    area: settings
+    title: Request budget sheet
+    root: data-surface
+    reach:
+      - Request budget in Settings › Tesla and charger
+    holds:
+      - the monthly budget as a share of Tesla's free allowance
+      - requests and estimated cost today, this month, and for the month at the recent rate
+      - what the budget guard is doing
+    does:
+      - the budget applies as it is changed; the figures are read each time the sheet opens
+    states:
+      - Slowed, with the intervals now in use, when the month is heading over the budget
+      - Paused when the budget is used up, until next month
+      - Unknown when the request count could not be read
+    why: the car must never cost money because nobody was looking
+  - id: settings.tesla-charger
+    area: settings
+    title: Home charger row
+    root: data-surface
+    reach:
+      - Settings › Tesla and charger
+    holds:
+      - the home charger's make and model from config
+    does:
+      - only shows; opens nothing
+    states:
+      - Identified, not yet read
+      - Not identified when config names no charger
   - id: settings.searxng-sheet
     area: settings
     title: Search engine sheet

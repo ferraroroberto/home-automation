@@ -31,7 +31,8 @@ from src.devices.tesla_auth import (
     load_app_config,
     partner_token,
 )
-from src.devices.tesla_client import REQUESTS, read_vehicle
+from src.devices.tesla_budget import load_usage
+from src.devices.tesla_client import read_vehicle
 
 logger = logging.getLogger("list_tesla")
 
@@ -63,7 +64,7 @@ async def _probe() -> None:
         logger.info("error: %s", reading.error)
     if reading.sample is not None:
         logger.info("%s", json.dumps(reading.sample.to_dict(), indent=2))
-    logger.info("requests made: %d", REQUESTS.count)
+    logger.info("requests counted today: %d", load_usage().today)
 
 
 def _stored() -> None:

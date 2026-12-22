@@ -1,27 +1,34 @@
 """Background Tesla sampler — owned by the webapp lifecycle, read-only.
 
 One asyncio task started in the FastAPI lifespan, only where the automation
-engines are on and this process holds the ownership lock, and only when
-``TESLA_SAMPLER_ENABLED=1`` (default off: every read is a billed Fleet API
-request, and the car must never be polled from a dev, worktree or test boot).
+engines are on and this process holds the ownership lock, so the car is never
+polled from a dev, worktree or test boot. It reads the owner's settings
+(``src.devices.tesla_settings``) on every tick, so switching collection on or
+off or changing an interval applies on the next tick, with no restart. While
+collection is off (the default: every read is a billed Fleet API request) a
+tick does nothing.
 
 The cadence is built around not keeping the car awake. Every read first asks
 for the car's connectivity state, which does not wake it; ``vehicle_data`` is
 fetched only while it is online. Then:
 
-* driving or charging — read every ``TESLA_ACTIVE_INTERVAL_S`` (240 s),
+* driving or charging — read every ``active_interval_s`` (240 s),
   straight to ``vehicle_data`` with no separate state check;
-* online but idle — every ``TESLA_IDLE_INTERVAL_S`` (1800 s), long enough for
+* online but idle — every ``idle_interval_s`` (1800 s), long enough for
   the car to fall asleep between reads (data reads reset its sleep timer;
   state checks do not). Where that interval is set shorter, the quiet window
   does the same job: after ``TESLA_IDLE_BEFORE_QUIET_S`` (900 s) of idling,
   no data reads for ``TESLA_QUIET_S`` (1200 s);
-* asleep or offline — a state check every ``TESLA_IDLE_INTERVAL_S``.
+* asleep or offline — a state check every ``idle_interval_s``.
 
 Every Fleet API request is billed (Data: 500 requests per $1, with a $10
 monthly account discount), so the defaults are sized to stay inside the
-discount — the budget is worked through in ``docs/tesla.md`` — and every read
-logs its state and today's request count at info level. The blocking SQLite work runs on the ``src.pools`` background pool.
+discount (worked through in ``docs/tesla.md``), and every read logs its state
+and today's request count at info level. Before each read
+``src.devices.tesla_budget`` checks the month against the owner's budget: it
+stretches the intervals when the projection reaches it and stops reading when
+it is used up. Settings or a request count that cannot be read mean no read.
+The blocking file and SQLite work runs on the ``src.pools`` background pool.
 """
 
 from __future__ import annotations
@@ -29,14 +36,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional
 
 from dotenv import load_dotenv
 
 from app.webapp._task_loop import run_loop
-from src._env import _env_bool, _env_int
-from src.devices import tesla_client, tesla_history
+from src._env import _env_int
+from src.devices import tesla_budget, tesla_client, tesla_history
+from src.devices.tesla_settings import load_tesla_settings
 from src.pools import BACKGROUND, run_in
 
 logger = logging.getLogger(__name__)
@@ -57,11 +65,13 @@ class TeslaSamplerConfig:
 
 
 def load_sampler_config() -> TeslaSamplerConfig:
+    """The owner's settings plus the quiet window, which only ``.env`` sets."""
     load_dotenv(override=True)
+    settings = load_tesla_settings()
     return TeslaSamplerConfig(
-        enabled=_env_bool("TESLA_SAMPLER_ENABLED", False),
-        active_interval_s=max(60, _env_int("TESLA_ACTIVE_INTERVAL_S", 240)),
-        idle_interval_s=max(60, _env_int("TESLA_IDLE_INTERVAL_S", 1800)),
+        enabled=settings.enabled,
+        active_interval_s=settings.active_interval_s,
+        idle_interval_s=settings.idle_interval_s,
         idle_before_quiet_s=max(60, _env_int("TESLA_IDLE_BEFORE_QUIET_S", 900)),
         quiet_s=max(60, _env_int("TESLA_QUIET_S", 1200)),
     )
@@ -77,6 +87,7 @@ class CadenceState:
     idle_since: Optional[float] = None
     quiet_until: float = 0.0
     last_prune: float = 0.0
+    guard: tesla_budget.GuardState = tesla_budget.GuardState.CLEAR
 
 
 def read_due(state: CadenceState, config: TeslaSamplerConfig, now: float) -> bool:
@@ -115,15 +126,45 @@ def note_reading(state: CadenceState, config: TeslaSamplerConfig, reading: tesla
                     config.idle_before_quiet_s, config.quiet_s)
 
 
-async def _tick(config: TeslaSamplerConfig, history: tesla_history.TeslaHistoryConfig,
-                state: CadenceState) -> None:
+def _budget_status() -> tesla_budget.BudgetStatus:
+    return tesla_budget.evaluate(load_tesla_settings(), tesla_budget.load_usage())
+
+
+def _note_guard(state: CadenceState, status: tesla_budget.BudgetStatus) -> None:
+    """Log the guard when it changes, so the log says why the cadence did."""
+    if status.guard == state.guard:
+        return
+    state.guard = status.guard
+    logger.info(
+        "🚗 Tesla budget guard: %s (projected %d of %d requests; active %ds, idle %ds)",
+        status.guard.value, status.projected_requests, status.budget_requests,
+        status.active_interval_s, status.idle_interval_s,
+    )
+
+
+async def _within_budget(state: CadenceState, config: TeslaSamplerConfig, now: float) -> bool:
+    """Whether a read due by the configured cadence is still due under the budget."""
+    status = await run_in(BACKGROUND, _budget_status)
+    _note_guard(state, status)
+    if status.guard is tesla_budget.GuardState.PAUSED:
+        return False
+    paced = replace(config, active_interval_s=status.active_interval_s, idle_interval_s=status.idle_interval_s)
+    return read_due(state, paced, now)
+
+
+async def _tick(state: CadenceState) -> None:
+    config = await run_in(BACKGROUND, load_sampler_config)
+    if not config.enabled:
+        # Forget what the car was doing: after a gap, ask for its state before its data.
+        state.active, state.idle_since = False, None
+        return
+    history = await run_in(BACKGROUND, tesla_history.load_history_config)
     now = time.monotonic()
-    if read_due(state, config, now):
+    if read_due(state, config, now) and await _within_budget(state, config, now):
         reading = await tesla_client.read_vehicle(
             with_data=data_allowed(state, now), known_awake=state.active
         )
         note_reading(state, config, reading, now)
-        logger.info("🚗 Tesla %s (requests today: %d)", reading.state, tesla_client.REQUESTS.count)
         try:
             await run_in(BACKGROUND, tesla_history.record_status, reading.state, reading.error)
             if reading.sample is not None:
@@ -131,6 +172,8 @@ async def _tick(config: TeslaSamplerConfig, history: tesla_history.TeslaHistoryC
                 await run_in(BACKGROUND, tesla_history.refresh_sessions, history)
         except Exception as exc:  # noqa: BLE001 — a store failure never kills the loop
             logger.warning("⚠️ Tesla history write failed: %s", exc)
+        usage = await run_in(BACKGROUND, tesla_budget.load_usage)
+        logger.info("🚗 Tesla %s (requests today: %d, this month: %d)", reading.state, usage.today, usage.month)
     if now - state.last_prune >= _PRUNE_INTERVAL_S:
         state.last_prune = now
         try:
@@ -139,30 +182,22 @@ async def _tick(config: TeslaSamplerConfig, history: tesla_history.TeslaHistoryC
             logger.warning("⚠️ Tesla history prune failed: %s", exc)
 
 
-async def _run(config: TeslaSamplerConfig) -> None:
-    history = tesla_history.load_history_config()
-    await run_in(BACKGROUND, tesla_history.init_db)
+async def _run() -> None:
+    try:
+        await run_in(BACKGROUND, tesla_history.init_db)
+    except Exception as exc:  # noqa: BLE001 — the settings are still read; each write logs its own failure
+        logger.warning("⚠️ Could not init Tesla history DB: %s", exc)
     state = CadenceState()
     await run_loop(
-        lambda: _tick(config, history, state),
+        lambda: _tick(state),
         _LOOP_TICK_S,
         logger=logger,
         name="Tesla sampler",
-        start_msg=(
-            "🚗 Tesla sampler started (active %ds, idle %ds, quiet %ds after %ds idle)"
-            % (config.active_interval_s, config.idle_interval_s, config.quiet_s, config.idle_before_quiet_s)
-        ),
+        start_msg="🚗 Tesla sampler started (reads its settings every %ds)" % _LOOP_TICK_S,
+        tick_fail_msg="⚠️ Tesla sampler tick failed: %s",
     )
 
 
-def start_tesla_sampler() -> asyncio.Task | None:
-    """Start the sampler task if enabled; return it (or ``None`` when disabled)."""
-    config = load_sampler_config()
-    try:
-        tesla_history.init_db()
-    except Exception as exc:  # noqa: BLE001 — the API still answers without history
-        logger.warning("⚠️ Could not init Tesla history DB: %s", exc)
-    if not config.enabled:
-        logger.info("ℹ️ Tesla sampler disabled (TESLA_SAMPLER_ENABLED) — not reading the car")
-        return None
-    return asyncio.create_task(_run(config), name="tesla-sampler")
+def start_tesla_sampler() -> asyncio.Task:
+    """Start the sampler task. It reads the car only while collection is on."""
+    return asyncio.create_task(_run(), name="tesla-sampler")

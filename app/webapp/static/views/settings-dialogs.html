@@ -124,6 +124,103 @@
     </div>
   </dialog>
 
+  <!-- Tesla and charger: collection on/off, the read intervals, the battery
+       and home figures, and which secrets are set (never a value). Numbers
+       save on blur, the switch on tap (devices/tesla-settings.js). -->
+  <dialog data-track-view="tesla-collection-sheet" data-surface="settings.tesla-collection-sheet" id="teslaCollectionSheet" class="detail-dialog settings-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus>Car data collection</h2>
+        <button data-track="settings.tesla-collection-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="settings-sheet-body">
+        <div class="tesla-settings-body">
+          <p class="muted small settings-sheet-note">Reads the car, never wakes or controls it. A change applies within half a minute.</p>
+          <div class="notify-toggles">
+            <div class="notify-toggle">
+              <span>Collect car data</span>
+              <button data-track="settings.tesla-enabled" id="teslaEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Collect car data">
+                <span class="knob"></span><span class="toggle-label">OFF</span>
+              </button>
+            </div>
+          </div>
+          <label class="row">
+            <span>While driving or charging (min)</span>
+            <input id="teslaActiveMin" type="number" step="1" inputmode="decimal" class="input-native" placeholder="—">
+          </label>
+          <label class="row">
+            <span>While parked or asleep (min)</span>
+            <input id="teslaIdleMin" type="number" step="5" inputmode="decimal" class="input-native" placeholder="—">
+          </label>
+          <label class="row">
+            <span>Usable battery (kWh)</span>
+            <input id="teslaUsableKwh" type="number" step="0.5" inputmode="decimal" class="input-native" placeholder="—">
+          </label>
+          <label class="row">
+            <span>Home radius (m)</span>
+            <input id="teslaHomeRadius" type="number" step="10" inputmode="numeric" class="input-native" placeholder="—">
+          </label>
+          <h3 class="net-group-head">Kept in .env</h3>
+          <div class="row">
+            <span>Client id</span>
+            <output id="teslaClientId">—</output>
+          </div>
+          <div class="row">
+            <span>Client secret</span>
+            <output id="teslaClientSecret">—</output>
+          </div>
+          <div class="row">
+            <span>Owner login</span>
+            <output id="teslaLogin">—</output>
+          </div>
+        </div>
+      </div>
+      <div class="detail-actions">
+        <button data-track="settings.tesla-collection-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- The month's Fleet API requests against the budget, and what the budget
+       guard is doing. Costs are estimates from Tesla's published price. -->
+  <dialog data-track-view="tesla-budget-sheet" data-surface="settings.tesla-budget-sheet" id="teslaBudgetSheet" class="detail-dialog settings-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus>Request budget</h2>
+        <button data-track="settings.tesla-budget-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="settings-sheet-body">
+        <div class="tesla-settings-body">
+          <p id="teslaGuardNote" class="muted small settings-sheet-note" aria-live="polite"></p>
+          <label class="row">
+            <span>Monthly budget (% of the free allowance)</span>
+            <input id="teslaBudgetPct" type="number" step="5" inputmode="numeric" class="input-native" placeholder="—">
+          </label>
+          <div class="row">
+            <span>Budget</span>
+            <output id="teslaBudgetLimit">—</output>
+          </div>
+          <div class="row">
+            <span>Today</span>
+            <output id="teslaToday">—</output>
+          </div>
+          <div class="row">
+            <span>This month</span>
+            <output id="teslaMonth">—</output>
+          </div>
+          <div class="row">
+            <span>Month at the recent rate</span>
+            <output id="teslaProjected">—</output>
+          </div>
+          <p id="teslaCountedNote" class="muted small settings-sheet-note" hidden></p>
+        </div>
+      </div>
+      <div class="detail-actions">
+        <button data-track="settings.tesla-budget-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Search engine for the voice assistant's web-search answers (issue
        #321): SearXNG in a Docker container on the hub PC (GET /api/searxng),
        with Start while it is down. Read on entering Settings, then slowly. -->

@@ -18,7 +18,7 @@ with the router set, as an exhaustive per-endpoint table would.
     tuya               → /api/tuya*                      (Smart Life / Tuya plugs, blinds)
     blind_schedules    → /api/blinds/schedules, /api/blinds/alarm-pairing
     ups                → /api/ups*                        (USB UPS + notify prefs)
-    tesla              → /api/tesla*                      (read-only car card, history, sessions)
+    tesla              → /api/tesla*                      (read-only car card, history, sessions; its settings at /api/settings/tesla)
     lights             → /api/lights*                     (Elgato lights)
     cameras            → /api/cameras*                    (RTSP/ONVIF, snapshot, stream, PTZ, presets)
     security           → /api/security, /api/security/events, /api/security/{action}, zones
@@ -469,6 +469,7 @@ def create_app() -> FastAPI:
         actions, scenes, data_structure,
     ):
         app.include_router(module.router)
+    app.include_router(tesla.settings_router)
     _include_vendored_routers(app)
 
     logger.info(
