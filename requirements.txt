@@ -54,6 +54,11 @@ speedtest-cli>=2.1.3
 # (Reolink E1 Outdoor Pro) over the generic vendor-neutral path — ONVIF for
 # discovery/profiles/PTZ, RTSP for snapshot/stream/record (grabbed via ffmpeg,
 # which must be on PATH). Behind the Security-tab Cameras tile.
+# Waived advisory CVE-2026-150361 on its zeep dependency (.ratchets/security.json):
+# onvif-zeep-async 4.3.0 pins zeep<5; the flaw is in signed-response
+# verification, which neither the app nor the library uses (username sign-in
+# only); owner accepted 2026-12-22; remove when onvif-zeep-async allows zeep 5
+# (#1491).
 onvif-zeep-async>=4.2.0
 wsdiscovery>=2.1.0
 
