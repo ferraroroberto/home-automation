@@ -77,7 +77,7 @@ def _problem(geometry: dict[str, Any], count: int) -> fitting.Problem:
     weather = _weather(count)
     clock = np.arange(count) % 24
     running = np.column_stack([(clock >= 9) & (clock < 20), (clock >= 14) & (clock < 22)]).astype(float)
-    recordings = Recordings(weather.hours, np.full((count, 2), 18.0), running, running * [700.0, 500.0], np.zeros(2))
+    recordings = Recordings(weather.hours, np.full((count, 2), 18.0), running, running * [250.0, 180.0], np.zeros(2))
     return fitting.Problem(build_network(geometry, assumed), ["west", "east"], recordings, weather,
                            boundary_temperatures(weather, assumed["neighbour_c"]), ac_efficiency(weather.outdoor, assumed))
 
@@ -165,7 +165,7 @@ def test_report_ranks_by_loss_and_its_paths_add_up(fitted: tuple[fitting.Fit, np
         assert room["pace"]["warm_up_h"] is None or room["pace"]["warm_up_h"] > 0
     units = {unit["room"]: unit for unit in report["what_if"]["units"]}
     assert sum(units["west"]["on"]) == 11 and sum(units["east"]["on"]) == 8
-    assert units["west"]["metered_kwh_day"] == pytest.approx(7.7)
+    assert units["west"]["metered_kwh_day"] == pytest.approx(2.75)
 
 
 _NODE_RUN = """
