@@ -4,7 +4,7 @@ The app reads and controls the home charger over the charger's own HTTP API on t
 
 ## Setup
 
-Set the charger's MAC address as `V2C_CHARGER_MAC` in `.env`. Nothing else is needed: without it the cards stay hidden and nothing is read. The MAC, the address and the unit's ids never go in the repository.
+Set the charger's own MAC address as `V2C_CHARGER_MAC` in `.env`. Take it from the router's list of DHCP leases, where the unit names itself. Do not take it from a PC's ARP table: behind a Wi-Fi repeater, ARP shows the repeater's MAC for every device there, so the lookup finds the wrong device and the charger reads Unknown. Nothing else is needed: without a MAC the cards stay hidden and nothing is read. The MAC, the address and the unit's ids never go in the repository.
 
 The address is not configured. `src/devices/charger_client.py` finds it from the MAC through the network inventory (access point, then router leases), keeps it in memory, and looks it up again when a read fails, at most every five minutes. An answer that is not a Trydan's is refused, so a device that took over an old address is never shown as the charger.
 

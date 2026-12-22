@@ -32,8 +32,12 @@ class FakeCharger:
         self.lookups = 0
         self.ignore_writes = False
         self.lose_answers = False
+        self.drop_next = 0
 
     async def get_text(self, host: str, path: str) -> str:
+        if self.drop_next:
+            self.drop_next -= 1
+            raise ChargerCommandError("the charger could not be reached")
         if host != self.host:
             raise ChargerCommandError("the charger did not answer in time")
         if path == "/RealTimeData":
