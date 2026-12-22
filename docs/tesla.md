@@ -65,12 +65,26 @@ The **Car history** sheet (`static/devices/tesla-history.js`, markup in `views/d
 
 The repo is public. The client secret is in `.env`; the OAuth tokens are in the gitignored `config/tesla_tokens.json`; neither is ever logged. The VIN is never stored or logged (`TESLA_VIN` is only needed for an account with more than one car). Coordinates are compared against the home location in `config/location.json` in memory and dropped; only the `at_home` flag is stored. The home radius is `TESLA_HOME_RADIUS_M` (150).
 
+## Public key
+
+The key pair is EC prime256v1. The private key is `tesla/private-key.pem` in the fleet runtime-data folder (on Windows `C:\sqlite\home-automation\tesla\private-key.pem`): outside the repo, never committed, logged or printed. No app code reads it, because the app sends no signed command.
+
+The public key is hosted on a Cloudflare Pages project made by direct upload (no Git repository), with the app's domain attached as its custom domain. The deployment holds one file, `.well-known/appspecific/com.tesla.3p.public-key.pem`.
+
+To rotate the key, in Git Bash:
+
+1. Move the old private key aside, then generate the new pair: `openssl ecparam -name prime256v1 -genkey -noout -out <private-key.pem>`.
+2. In an empty folder outside the repo, create `.well-known/appspecific/` and write the public key into it: `openssl ec -in <private-key.pem> -pubout -out .well-known/appspecific/com.tesla.3p.public-key.pem`.
+3. Zip the `.well-known` folder and upload the zip with **Create deployment** on the Pages project.
+4. Check that `curl -s https://<domain>/.well-known/appspecific/com.tesla.3p.public-key.pem` returns the new public key.
+5. Register the domain again (`python -m src.list_tesla register`) so Tesla reads the new key.
+
 ## Owner steps
 
 The code ships and is tested without any of these; live data waits on them.
 
 1. **Developer account and app.** Sign in at `developer.tesla.com` with the Tesla account that owns the car and create an application. Choose the read-only scopes (vehicle information, vehicle location), set an allowed redirect URI, and copy the client id and secret into `.env` (`TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, `TESLA_REDIRECT_URI`). Record here whether Tesla approved the app at once or asked for review: individual-developer approval is unconfirmed until this step runs.
-2. **Public-key domain.** Generate an EC key pair (prime256v1), keep the private key outside the repo, and publish the public key at `https://<domain>/.well-known/appspecific/com.tesla.3p.public-key.pem`. Any static host works, for example a GitHub Pages site with a `.nojekyll` file so the dot-folder is served. Put the domain in `TESLA_DOMAIN`, then register it for the EU region once: `python -m src.list_tesla register`. Read-only access needs no virtual key on the car.
+2. **Public-key domain.** The public key is served at `https://<domain>/.well-known/appspecific/com.tesla.3p.public-key.pem`, on the app's domain (`TESLA_DOMAIN` in `.env`); see [Public key](#public-key). Register the domain for the EU region once: `python -m src.list_tesla register`. Read-only access needs no virtual key on the car.
 3. **Login.** `python -m src.list_tesla auth-url`, open the printed URL, log in and approve; copy the `code` parameter from the redirect and run `python -m src.list_tesla auth-code <code>`. The tokens land in `config/tesla_tokens.json` and refresh themselves.
 4. **Probe, then enable.** `python -m src.list_tesla probe` prints the state and, if the car is awake, the sample it would store. Then set `TESLA_SAMPLER_ENABLED=1` in `.env` and restart the tray (`tray.bat --restart`).
 5. **Identify the home charger.** The make and model are unknown: the owner reported it by voice as something like "mod boost". It is not on the LAN under a recognisable name, and no Athom clamp measures its circuit. Until it is identified, home-charging kWh comes from the car's own `charge_energy_added`. Once known, check whether it has a local or cloud API with delivered kWh per session; if it does, it becomes the home-charging source (`source = 'charger'`) in a follow-up issue.
