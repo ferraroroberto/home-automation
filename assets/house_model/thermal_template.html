@@ -22,6 +22,7 @@ th { font-size: 14px; color: var(--fg-muted); font-weight: 600; }
 td:first-child { min-width: 140px; }
 .n { text-align: right; white-space: nowrap; }
 th.n { white-space: normal; }
+#schedule td { vertical-align: middle; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; font-size: 14px; color: var(--fg-muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; }
@@ -150,7 +151,7 @@ function showLosses() {
   }));
   table("paths", ["Watts lost", ...PATHS.map(([, label]) => `#${label}`), "#Total"],
     REPORT.rooms.map((room) => [room.name, ...PATHS.map(([key]) => String(room.paths_w[key])), String(room.loss_w)]));
-  table("rooms", ["Room", "#Lost per m²", "#In from next door", "#In from the earth", "#Time to gain 3 °C", "#Drop in 8 h, AC off"],
+  table("rooms", ["Room", "#Lost per m²", "#In from next door", "#In from the earth", "#Time to gain 3\u00a0°C", "#Drop in 8\u00a0h, AC off"],
     REPORT.rooms.map((room) => [
       room.name, `${Math.round(room.loss_w / room.area_m2)} W`, `${room.from_neighbour_w} W`, `${room.from_earth_w} W`,
       !room.pace ? "no AC" : room.pace.warm_up_h ? `${room.pace.warm_up_h} h` : `over ${room.pace.warm_up_limit_h} h`,
