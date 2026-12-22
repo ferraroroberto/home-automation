@@ -28,7 +28,6 @@ home-automation/
 │   ├── voice/                 # voice satellite, Home Assistant client, web search
 │   ├── hub/                   # calling the local LLM hub: the caller id and the served-model check (shared by every domain)
 │   ├── data_structure/        # the databases Settings > Data structure shows, over the vendored schema reader
-│   ├── notify/                # vendored notification package (byte-for-byte from project-scaffolding)
 │   └── pools/                 # the named thread pools blocking work runs on (shared by every domain)
 ├── tests/                     # backend suite (cross-cutting tests at the top, the rest in domain subpackages) and the browser suite
 │   ├── api/                   # API smoke tests through FastAPI's TestClient; hvac/, network/, presence/ and security/ hold those domains' routes

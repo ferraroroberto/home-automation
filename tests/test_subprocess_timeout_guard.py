@@ -48,6 +48,8 @@ _BASELINE: FrozenSet[Tuple[str, str]] = frozenset(
         # the vendored RespawnGuard.respawn() lets the timeout propagate to its
         # caller, and nothing in this tray calls it.
         ("app/tray/watchdog.py", "stop_process_tree"),
+        # The fleet-helpers shim installing its own pin: a start that cannot get it must fail loudly.
+        ("src/__init__.py", "<module>"),
     }
 )
 
