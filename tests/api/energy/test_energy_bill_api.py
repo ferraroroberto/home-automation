@@ -7,7 +7,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.energy.test_bill import SYNTHETIC_INVOICE, _synthetic_hours
+from tests.unit.energy.test_bill import SYNTHETIC_INVOICE, _synthetic_hours
 
 
 @pytest.fixture(autouse=True)
