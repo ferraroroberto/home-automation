@@ -51,6 +51,11 @@ os.environ["APP_PASSWORD_FILE"] = str(Path(tempfile.mkdtemp(prefix="home-automat
 # directory; a run must never read or write the real one.
 os.environ["HOME_AUTOMATION_DATA_DIR"] = tempfile.mkdtemp(prefix="home-automation-data-")
 
+# `create_app()` attaches the app's log files at import; without this a run
+# writes fixture lines into the live logs and rotates real history out. Servers
+# the suite spawns inherit it.
+os.environ["HOME_AUTOMATION_LOG_DIR"] = tempfile.mkdtemp(prefix="home-automation-logs-")
+
 # Every device write (blinds, plugs, alarm, HVAC, lights, cameras, router) raises
 # under this flag (src/devices/actuation_guard.py), so a test that forgets to fake a
 # device fails loudly instead of moving the real one. Assigned at import, before

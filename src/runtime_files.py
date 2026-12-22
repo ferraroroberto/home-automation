@@ -35,6 +35,11 @@ CONFIG_DIR = Path(_CONFIG_OVERRIDE) if _CONFIG_OVERRIDE else REPO_ROOT / "config
 # The TinyTuya capture sits at the checkout root, not under config/.
 DEVICES_PATH = (CONFIG_DIR if _CONFIG_OVERRIDE else REPO_ROOT) / "devices.json"
 
+#: The webapp's log files. ``HOME_AUTOMATION_LOG_DIR`` moves them, so a test run
+#: (and every server it spawns) stays out of the checkout's live logs.
+LOG_DIR_ENV = "HOME_AUTOMATION_LOG_DIR"
+LOG_DIR = Path(os.environ.get(LOG_DIR_ENV, "").strip() or REPO_ROOT / "webapp")
+
 #: The ``code_folders`` of ``.fleet.toml`` ``[runtime_write_ratchet]``; a test keeps the two equal.
 CODE_FOLDERS = ("src", "app", "scripts", "assets")
 
