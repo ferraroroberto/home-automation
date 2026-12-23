@@ -18,12 +18,12 @@ A second `tray.bat` does nothing while a tray is running. `tray.bat --restart` s
 
 | Port | Serves | Notes |
 |---|---|---|
-| 8447 | The webapp | On every interface over HTTPS (HTTP/2) once an app password is set and `remote_access` is not false in `config/webapp_config.json`; until then loopback over HTTP, and Settings says so ([webapp-access.md](webapp-access.md#remote-access)). The tray reads port, server and `remote_access` from that file (default 8447); `scripts\webapp.bat` always serves 8447 |
+| 8447 | The webapp | On every interface over HTTPS (HTTP/2) once an app password is set and `remote_access` is not false in `config/webapp_config.json`; until then loopback over HTTP, and Settings says so ([webapp-access.md](platform/webapp-access.md#remote-access)). The tray reads port, server and `remote_access` from that file (default 8447); `scripts\webapp.bat` always serves 8447 |
 | 8501 | Streamlit spike | Only while launched by hand |
 | :8000 | Local model hub (separate repo) | Camera scene verdict and voice web-search summaries |
 | :8443 | Voice transcriber (separate repo) | Push-to-talk transcription |
 
-Loopback callers bypass the auth gate; remote callers need the bearer token ([webapp-access.md](webapp-access.md#auth-token--password)).
+Loopback callers bypass the auth gate; remote callers need the bearer token ([webapp-access.md](platform/webapp-access.md#auth-token--password)).
 
 ## Automation engines
 
@@ -46,7 +46,7 @@ To opt a development instance in on purpose, set the variable in that one shell 
 | Home Assistant trace collector | Recent voice interactions | 15 s |
 | SearXNG watchdog | Brings the search container back | 120 s |
 | Nightly speed test | Opt-in, off by default | Once a night |
-| Tesla sampler | Off until switched on in Settings › Tesla and charger; slowed or paused by its budget guard | [tesla.md](tesla.md#cost) |
+| Tesla sampler | Off until switched on in Settings › Tesla and charger; slowed or paused by its budget guard | [tesla.md](energy/tesla.md#cost) |
 | Charger sampler | Reads the home charger and records its charging session; idle until `V2C_CHARGER_MAC` is set | 60 s |
 
 All of these are engines (previous section). Every instance also keeps in-memory snapshots of slow reads, fetched only while someone is reading them, and logs a process-health line every 5 minutes. What the page polls, per tab, is in the [README polling table](../README.md#background-polling-what-fetches-when).
@@ -55,18 +55,18 @@ All of these are engines (previous section). Every instance also keeps in-memory
 
 | Integration | Reached over | Details |
 |---|---|---|
-| MELCloud Home (AC units; not classic MELCloud) | Cloud | [hvac.md](hvac.md) |
-| Huawei inverter and meter | Local Modbus first, FusionSolar cloud as fallback | [huawei-energy.md](huawei-energy.md) |
-| Athom circuit meters, Elgato lights | Local network | [circuits.md](circuits.md), [elgato-lights.md](elgato-lights.md) |
-| Tuya plugs and blinds | Local network with keys from `devices.json` | [tuya.md](tuya.md) |
-| RISCO alarm | Cloud | [security-alarm.md](security-alarm.md) |
-| iCloud Find My and iPhone Shortcuts | Cloud and inbound webhooks | [presence.md](presence.md) |
-| Cameras, router, access point | Local network | [cameras.md](cameras.md), [network.md](network.md) |
-| Tesla | Fleet API, read-only | [tesla.md](tesla.md) |
-| V2C Trydan home charger | Local network, found by MAC; read and control | [charger.md](charger.md) |
-| Weather and solar forecast | Open-Meteo, no key | [weather-solar-forecast.md](weather-solar-forecast.md), [pv-forecast.md](pv-forecast.md) |
-| Home Assistant and voice satellites | HA calls this app's API; this app calls HA | [home-assistant-integration/](home-assistant-integration/README.md), [voice-control.md](voice-control.md) |
-| Google Calendar, Web Push, Telegram | Cloud | [timers-reminders-calendar.md](timers-reminders-calendar.md), [presence.md](presence.md#web-push-setup) |
+| MELCloud Home (AC units; not classic MELCloud) | Cloud | [hvac.md](climate/hvac.md) |
+| Huawei inverter and meter | Local Modbus first, FusionSolar cloud as fallback | [huawei-energy.md](energy/huawei-energy.md) |
+| Athom circuit meters, Elgato lights | Local network | [circuits.md](energy/circuits.md), [elgato-lights.md](devices/elgato-lights.md) |
+| Tuya plugs and blinds | Local network with keys from `devices.json` | [tuya.md](devices/tuya.md) |
+| RISCO alarm | Cloud | [security-alarm.md](devices/security-alarm.md) |
+| iCloud Find My and iPhone Shortcuts | Cloud and inbound webhooks | [presence.md](devices/presence.md) |
+| Cameras, router, access point | Local network | [cameras.md](devices/cameras.md), [network.md](devices/network.md) |
+| Tesla | Fleet API, read-only | [tesla.md](energy/tesla.md) |
+| V2C Trydan home charger | Local network, found by MAC; read and control | [charger.md](energy/charger.md) |
+| Weather and solar forecast | Open-Meteo, no key | [weather-solar-forecast.md](energy/weather-solar-forecast.md), [pv-forecast.md](energy/pv-forecast.md) |
+| Home Assistant and voice satellites | HA calls this app's API; this app calls HA | [home-assistant-integration/](home-assistant-integration/README.md), [voice-control.md](voice/voice-control.md) |
+| Google Calendar, Web Push, Telegram | Cloud | [timers-reminders-calendar.md](voice/timers-reminders-calendar.md), [presence.md](devices/presence.md#web-push-setup) |
 
 Each is optional apart from MELCloud Home: a feature without its keys degrades on its own.
 
@@ -82,10 +82,10 @@ All of it is git-ignored, so a pull never overwrites it.
 | History databases: energy, telemetry, usage, Tesla, network history and Wi-Fi survey | This app's own folder under the runtime data root, outside the repository (location and overrides: `src/runtime_data.py`). Back it up separately from the checkout |
 | Restart record and page bundle cache | The same runtime data folder |
 | Certificates, iCloud sessions, camera captures | `webapp/` |
-| Activity and event logs | `logs/` ([activity-usage-logs.md](activity-usage-logs.md)) |
+| Activity and event logs | `logs/` ([activity-usage-logs.md](platform/activity-usage-logs.md)) |
 | Process logs | `webapp/webapp.log` (webapp), `webapp/watchdog.log` (tray boot), `webapp/auth.log` (failed sign-ins), `webapp/slow-requests.log` |
 
-What each database holds is shown in the app under Settings ([data-structure.md](data-structure.md)).
+What each database holds is shown in the app under Settings ([data-structure.md](platform/data-structure.md)).
 
 ## Restart matrix
 
@@ -109,11 +109,11 @@ It succeeds only when a new process serves the checkout's commit. Without the sh
 | `app/streamlit_spike.py` | Relaunch `scripts\launch_app.bat` |
 | Docs, tests, other scripts | Nothing |
 
-The build the running process serves is `GET /api/version` (`git_sha`, `built_at`), also shown in the page foot. Compare it with `git rev-parse --short HEAD` before calling a change live: a healthy `/healthz` alone does not prove it. The page foot also restarts the app ([webapp-access.md](webapp-access.md#restart-from-the-build-readout)).
+The build the running process serves is `GET /api/version` (`git_sha`, `built_at`), also shown in the page foot. Compare it with `git rev-parse --short HEAD` before calling a change live: a healthy `/healthz` alone does not prove it. The page foot also restarts the app ([webapp-access.md](platform/webapp-access.md#restart-from-the-build-readout)).
 
 ## Go deeper
 
 - [architecture.md](architecture.md): every module, one line each. [layout.md](layout.md): where new code goes.
-- [webapp-access.md](webapp-access.md): HTTPS, phone install, auth and in-app restart.
-- [testing.md](testing.md): the gate and the test suites.
-- [state-machines.md](state-machines.md): the declared state machines.
+- [webapp-access.md](platform/webapp-access.md): HTTPS, phone install, auth and in-app restart.
+- [testing.md](platform/testing.md): the gate and the test suites.
+- [state-machines.md](platform/state-machines.md): the declared state machines.

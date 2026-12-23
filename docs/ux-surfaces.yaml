@@ -1553,7 +1553,7 @@ surfaces:
       - the warning point as a percentage of the trip time
     does:
       - each value applies as it is changed, each switch as it is flipped
-    why: the meter trips on a time-current curve, so the warning is a share of the time left, not a fixed kW margin (docs/contracted-power.md)
+    why: the meter trips on a time-current curve, so the warning is a share of the time left, not a fixed kW margin (docs/energy/contracted-power.md)
   - id: energy.boost-coord-sheet
     area: settings
     title: Solar boost sheet

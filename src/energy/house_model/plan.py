@@ -1,6 +1,6 @@
 """Load and check the house plan file: the rooms, openings and heat sources to model.
 
-The file is private data typed in from the floor plan; ``docs/house-model.md`` gives
+The file is private data typed in from the floor plan; ``docs/climate/house-model.md`` gives
 its fields. Every problem is reported by the id of the entry that has it.
 """
 

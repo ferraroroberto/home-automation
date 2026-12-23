@@ -228,7 +228,7 @@ def init_db(path: Optional[Path] = None) -> None:
             -- entity-first lookups adds it here as one more `CREATE INDEX IF
             -- NOT EXISTS`; this function is idempotent and runs on every boot,
             -- so it builds itself on the next restart. Measured size of a
-            -- three-year store: docs/activity-usage-logs.md.
+            -- three-year store: docs/platform/activity-usage-logs.md.
             CREATE TABLE IF NOT EXISTS rollup_hourly (
                 hour_start  INTEGER NOT NULL,
                 domain      TEXT    NOT NULL,

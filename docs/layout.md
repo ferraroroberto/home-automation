@@ -31,8 +31,7 @@ home-automation/
 │   └── pools/                 # the named thread pools blocking work runs on (shared by every domain)
 ├── tests/                     # backend suite (cross-cutting tests at the top, the rest in domain subpackages) and the browser suite
 │   ├── api/                   # API smoke tests through FastAPI's TestClient; car/, hvac/, network/, presence/ and security/ hold those domains' routes
-│   ├── security/              # alarm, RISCO, scene capture, overrides and schedules
-│   ├── unit/                 # unit tests by domain: core, energy, gate, harness, network, presence, repo, schedules, voice, webapp
+│   ├── unit/                 # unit tests by domain: core, energy, gate, harness, network, presence, repo, schedules, security, voice, webapp
 │   ├── devices/               # HVAC, Tuya plugs, cameras, Elgato, Hyper-V, PC fleet, blinds
 │   ├── hub/                   # the hub caller id and served-model check
 │   ├── ratchets/              # tests of every ratchet gate wrapper and of the gate's verdict line

@@ -8,7 +8,7 @@ solstice (= 100%), and sets measured days against it, so a winter day reads as
 
 Weather never enters: the value is deterministic per date and configuration,
 which is why it is cached. The method, its inputs and what it ignores are in
-``docs/solar-ceiling.md``.
+``docs/energy/solar-ceiling.md``.
 
 Stdlib-only, like :mod:`src.energy.sun_position`. UI-free.
 """
@@ -57,7 +57,7 @@ _WINTER_AIR_C = 8.0
 _SUMMER_AIR_C = 30.0
 _COLDEST_DAY_OF_YEAR_NORTH = 20
 
-# Outlier rules for measured days, documented in docs/solar-ceiling.md.
+# Outlier rules for measured days, documented in docs/energy/solar-ceiling.md.
 # A day whose PV feed reported for less than this share of its daylight is
 # incomplete: its total is under-measured, not low.
 MIN_DAYLIGHT_COVERAGE = 0.8

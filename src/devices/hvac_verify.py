@@ -4,7 +4,7 @@ MELCloud's ``Power`` readback echoes the cloud-side request: a unit that never
 received a power-on still reads ``Power=True``. ``ActualFanSpeed`` is reported
 by the unit itself (it differs from ``SetFanSpeed`` on a running unit and reads
 ``Off`` on a stopped one), so it is the readback that can tell "requested"
-from "running" — see ``docs/hvac.md`` § "Schedule verification".
+from "running" — see ``docs/climate/hvac.md`` § "Schedule verification".
 
 The fan legitimately stops for a few minutes after a heat start (coil
 warm-up), during defrost, and once the room has reached the setpoint, so a

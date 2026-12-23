@@ -13,7 +13,7 @@ in ``configuration.snippet.yaml``, and the HA built-ins aren't in this repo at
 all. Curating is a fraction of the code and covers all three sources.
 
 **The cost is a second place to update when wiring a new command** — paid down
-by the checklist step in ``docs/voice-commands-howto.md``'s recipe, the same
+by the checklist step in ``docs/voice/voice-commands-howto.md``'s recipe, the same
 anti-staleness contract as ``.fleet.toml`` / ``architecture.mmd``.
 
 UI-free by convention (``src/`` never imports the webapp). This module holds
@@ -27,7 +27,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Tuple
 
 # Wake word is the language switch — a pipeline-level property in HA (STT
-# hint, TTS voice, sentence matching). See docs/voice-commands-howto.md
+# hint, TTS voice, sentence matching). See docs/voice/voice-commands-howto.md
 # "Mixing English and Spanish".
 WAKE_WORD_EN = "Okay Nabu"
 WAKE_WORD_ES = "Hey Mycroft"

@@ -8,7 +8,7 @@ The product is a **FastAPI + static PWA**: one row per unit (its mode glyph, the
 
 - **Tailscale** (anywhere on the tailnet, including this PC): `https://<pc>.<tailnet>.ts.net:8447` — trusted cert, no per-device setup
 - **By this PC's address** (a phone on the same network): `https://<pc-address>:8447` — with no tailnet certificate the app serves a self-signed one, so the browser warns once; tap Proceed, then sign in. Until a password is set the app stays on this PC and Settings says so; `remote_access: false` in `config/webapp_config.json` turns it off
-- **Loopback** (plain desktop access on the PC): `http://localhost:8447` — plain HTTP; `https://localhost` would warn (the cert is for the `.ts.net` name — see [Webapp access](docs/webapp-access.md))
+- **Loopback** (plain desktop access on the PC): `http://localhost:8447` — plain HTTP; `https://localhost` would warn (the cert is for the `.ts.net` name — see [Webapp access](docs/platform/webapp-access.md))
 
 > The **Streamlit app is a POC spike** (`app/streamlit_spike.py`) — a
 > throwaway data/debug view, independent from the product. See
@@ -22,7 +22,7 @@ The top-level directory map — what each directory *is*. The exhaustive module-
 - **`app/webapp/`** — **the product**: FastAPI (`server.py` + `middleware.py` + `routers/`) over the same core, serving the static PWA under `static/`, plus the lifecycle `manager.py` and the background tasks (energy sampler, HVAC/security/presence/wake-alarm automation, power monitor, contracted-power trip warning, SearXNG watchdog) owned by the app lifespan.
 - **`app/tray/`** — the Windows tray that owns the webapp lifecycle (`tray.bat` → `python -m app.tray`); `single_instance.py` vendored verbatim from the scaffold. `tray_lifecycle.ps1` is never vendored per-app — `tray.bat` shells out to the one shared, machine-local copy fleet-config installs at `%USERPROFILE%\.claude\tray\tray_lifecycle.ps1`.
 - **`assets/home_assistant/home_automation_app/`** — Home Assistant custom integration: a thin adapter over the `/api/*` endpoints exposing native `climate` / `switch` / `alarm_control_panel` / `binary_sensor` / `sensor` entities. See [`docs/home-assistant-integration/`](docs/home-assistant-integration/README.md).
-- **`scripts/`** — ops helpers: `gen_tailscale_cert.py` (HTTPS cert), `gen_token.py` (auth; the login password is set in Settings › Security, or with `python -m src.password set`), `gen_web_push_keys.py`, `gen_icons.py`, `ha_config_sync.py` (voice-PE HA config deploy over SSH; see [Voice control](docs/voice-control.md)).
+- **`scripts/`** — ops helpers: `gen_tailscale_cert.py` (HTTPS cert), `gen_token.py` (auth; the login password is set in Settings › Security, or with `python -m src.password set`), `gen_web_push_keys.py`, `gen_icons.py`, `ha_config_sync.py` (voice-PE HA config deploy over SSH; see [Voice control](docs/voice/voice-control.md)).
 - **`app/streamlit_spike.py`** — the independent Streamlit POC spike.
 - **`config/`** — committed `*.sample.json` templates; the real per-feature JSON stores are gitignored.
 - **`webapp/`** — runtime state (`certificates/`, `auth.log`, `webapp.log` — the rotating process log that survives the tray's DEVNULL launch, `slow-requests.log` — one line per over-budget request, the SQLite stores); gitignored.
@@ -62,7 +62,7 @@ One command runs byte-compile, then `fleet_ratchets.run_ratchets` (every ratchet
 & .\scripts\verify-before-ship.ps1
 ```
 
-Install the test dependencies first: `& .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`. Suites, routing, runtime budgets and the live-adoption guard: [`docs/testing.md`](docs/testing.md).
+Install the test dependencies first: `& .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`. Suites, routing, runtime budgets and the live-adoption guard: [`docs/platform/testing.md`](docs/platform/testing.md).
 
 ## Feature reference
 
@@ -70,34 +70,34 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 
 | Feature | Reference |
 | --- | --- |
-| HVAC automation (temperature rules, schedules, presets) and custom unit names | [`docs/hvac.md`](docs/hvac.md) |
-| RISCO alarm, Security tab, alarm scene capture + AI verdict, auto-bypass override | [`docs/security-alarm.md`](docs/security-alarm.md) |
-| Presence (iCloud Find My, webhooks, home location), alarm automation, family locator, Web Push | [`docs/presence.md`](docs/presence.md) |
-| Home network: devices, MAC pinning, Wi-Fi walk test, DHCP reservation plan | [`docs/network.md`](docs/network.md) · [`docs/network-spike.md`](docs/network-spike.md) |
-| Huawei solar / energy flow (Modbus first, FusionSolar cloud fallback) | [`docs/huawei-energy.md`](docs/huawei-energy.md) |
-| Contracted power and the warning before the meter trips (Telegram + voice) | [`docs/contracted-power.md`](docs/contracted-power.md) |
-| Per-circuit monitoring (Athom CT clamps) | [`docs/circuits.md`](docs/circuits.md) |
-| Energy history, daily rollups and the electricity tariff | [`docs/energy-history.md`](docs/energy-history.md) · [`docs/tariff-model.md`](docs/tariff-model.md) |
-| Weather and solar forecast | [`docs/weather-solar-forecast.md`](docs/weather-solar-forecast.md) · [`docs/pv-forecast.md`](docs/pv-forecast.md) |
-| Seasonal solar ceiling | [`docs/solar-ceiling.md`](docs/solar-ceiling.md) |
-| House model: measured rooms, walls and windows from the floor plan and a phone scan | [`docs/house-model.md`](docs/house-model.md) |
-| House heat model: which rooms lose heat and where, and what better windows or another AC schedule would change | [`docs/house-thermal-model.md`](docs/house-thermal-model.md) |
-| Tuya / Smart Life plugs, covers and the Devices tab | [`docs/tuya.md`](docs/tuya.md) |
-| Elgato lights | [`docs/elgato-lights.md`](docs/elgato-lights.md) |
-| Tesla (read-only Fleet API ingestion, drives and charging sessions, the Devices car card and its history sheet, its settings and request budget) | [`docs/tesla.md`](docs/tesla.md) |
-| Home charger (V2C Trydan: live reading, start/pause, current, dynamic mode, charging sessions) | [`docs/charger.md`](docs/charger.md) |
-| Declared state machines (tab view state, SearXNG, Hyper-V VM, Tesla, home charger, daily fire latch) | [`docs/state-machines.md`](docs/state-machines.md) |
-| Cameras | [`docs/cameras.md`](docs/cameras.md) · [`docs/camera-spike.md`](docs/camera-spike.md) |
-| Wake alarms and timers, reminders, calendar | [`docs/timers-reminders-calendar.md`](docs/timers-reminders-calendar.md) |
-| Voice control (hands-free, fully local), Voice PE satellites | [`docs/voice-control.md`](docs/voice-control.md) · [`docs/voice-commands-howto.md`](docs/voice-commands-howto.md) · [`docs/voice-pe-config/`](docs/voice-pe-config/README.md) · [`docs/voice-model-benchmark.md`](docs/voice-model-benchmark.md) |
-| Home Assistant VM and the custom integration | [`docs/home-assistant-vm.md`](docs/home-assistant-vm.md) · [`docs/home-assistant-integration/`](docs/home-assistant-integration/README.md) |
-| Search engine (SearXNG) — voice web-search backend | [`docs/search-engine.md`](docs/search-engine.md) |
-| Activity log and usage log | [`docs/activity-usage-logs.md`](docs/activity-usage-logs.md) |
-| Data structure: Settings shows each database's tables, links diagram and Copy Mermaid, structure only | [`docs/data-structure.md`](docs/data-structure.md) |
-| Remote access, HTTPS (tailnet or self-signed cert), PWA install, token + password auth, restart from the build readout | [`docs/webapp-access.md`](docs/webapp-access.md) |
-| Home scenes: one-tap Leave / Arrive / Night (blinds, AC, alarm) | [`docs/home-scenes.md`](docs/home-scenes.md) |
-| Generalized action alias (Stream Deck and similar callers) | [`docs/action-alias.md`](docs/action-alias.md) |
-| Tests: backend suite, browser e2e, runtime budgets | [`docs/testing.md`](docs/testing.md) · [`docs/playwright-ui-testing.md`](docs/playwright-ui-testing.md) |
+| HVAC automation (temperature rules, schedules, presets) and custom unit names | [`docs/climate/hvac.md`](docs/climate/hvac.md) |
+| RISCO alarm, Security tab, alarm scene capture + AI verdict, auto-bypass override | [`docs/devices/security-alarm.md`](docs/devices/security-alarm.md) |
+| Presence (iCloud Find My, webhooks, home location), alarm automation, family locator, Web Push | [`docs/devices/presence.md`](docs/devices/presence.md) |
+| Home network: devices, MAC pinning, Wi-Fi walk test, DHCP reservation plan | [`docs/devices/network.md`](docs/devices/network.md) · [`docs/devices/network-spike.md`](docs/devices/network-spike.md) |
+| Huawei solar / energy flow (Modbus first, FusionSolar cloud fallback) | [`docs/energy/huawei-energy.md`](docs/energy/huawei-energy.md) |
+| Contracted power and the warning before the meter trips (Telegram + voice) | [`docs/energy/contracted-power.md`](docs/energy/contracted-power.md) |
+| Per-circuit monitoring (Athom CT clamps) | [`docs/energy/circuits.md`](docs/energy/circuits.md) |
+| Energy history, daily rollups and the electricity tariff | [`docs/energy/energy-history.md`](docs/energy/energy-history.md) · [`docs/energy/tariff-model.md`](docs/energy/tariff-model.md) |
+| Weather and solar forecast | [`docs/energy/weather-solar-forecast.md`](docs/energy/weather-solar-forecast.md) · [`docs/energy/pv-forecast.md`](docs/energy/pv-forecast.md) |
+| Seasonal solar ceiling | [`docs/energy/solar-ceiling.md`](docs/energy/solar-ceiling.md) |
+| House model: measured rooms, walls and windows from the floor plan and a phone scan | [`docs/climate/house-model.md`](docs/climate/house-model.md) |
+| House heat model: which rooms lose heat and where, and what better windows or another AC schedule would change | [`docs/climate/house-thermal-model.md`](docs/climate/house-thermal-model.md) |
+| Tuya / Smart Life plugs, covers and the Devices tab | [`docs/devices/tuya.md`](docs/devices/tuya.md) |
+| Elgato lights | [`docs/devices/elgato-lights.md`](docs/devices/elgato-lights.md) |
+| Tesla (read-only Fleet API ingestion, drives and charging sessions, the Devices car card and its history sheet, its settings and request budget) | [`docs/energy/tesla.md`](docs/energy/tesla.md) |
+| Home charger (V2C Trydan: live reading, start/pause, current, dynamic mode, charging sessions) | [`docs/energy/charger.md`](docs/energy/charger.md) |
+| Declared state machines (tab view state, SearXNG, Hyper-V VM, Tesla, home charger, daily fire latch) | [`docs/platform/state-machines.md`](docs/platform/state-machines.md) |
+| Cameras | [`docs/devices/cameras.md`](docs/devices/cameras.md) · [`docs/devices/camera-spike.md`](docs/devices/camera-spike.md) |
+| Wake alarms and timers, reminders, calendar | [`docs/voice/timers-reminders-calendar.md`](docs/voice/timers-reminders-calendar.md) |
+| Voice control (hands-free, fully local), Voice PE satellites | [`docs/voice/voice-control.md`](docs/voice/voice-control.md) · [`docs/voice/voice-commands-howto.md`](docs/voice/voice-commands-howto.md) · [`docs/voice-pe-config/`](docs/voice-pe-config/README.md) · [`docs/voice/voice-model-benchmark.md`](docs/voice/voice-model-benchmark.md) |
+| Home Assistant VM and the custom integration | [`docs/platform/home-assistant-vm.md`](docs/platform/home-assistant-vm.md) · [`docs/home-assistant-integration/`](docs/home-assistant-integration/README.md) |
+| Search engine (SearXNG) — voice web-search backend | [`docs/voice/search-engine.md`](docs/voice/search-engine.md) |
+| Activity log and usage log | [`docs/platform/activity-usage-logs.md`](docs/platform/activity-usage-logs.md) |
+| Data structure: Settings shows each database's tables, links diagram and Copy Mermaid, structure only | [`docs/platform/data-structure.md`](docs/platform/data-structure.md) |
+| Remote access, HTTPS (tailnet or self-signed cert), PWA install, token + password auth, restart from the build readout | [`docs/platform/webapp-access.md`](docs/platform/webapp-access.md) |
+| Home scenes: one-tap Leave / Arrive / Night (blinds, AC, alarm) | [`docs/platform/home-scenes.md`](docs/platform/home-scenes.md) |
+| Generalized action alias (Stream Deck and similar callers) | [`docs/voice/action-alias.md`](docs/voice/action-alias.md) |
+| Tests: backend suite, browser e2e, runtime budgets | [`docs/platform/testing.md`](docs/platform/testing.md) · [`docs/platform/playwright-ui-testing.md`](docs/platform/playwright-ui-testing.md) |
 | Every screen, sheet, dialog and state, with its `data-surface` id; `python -m fleet_ratchets.ux_surface_map` writes it as a page with a diagram per area (`docs/ux-surface-map.md`, not committed) | [`docs/ux-surfaces.yaml`](docs/ux-surfaces.yaml) |
 | Module-by-module inventory and the structure diagram | [`docs/architecture.md`](docs/architecture.md) · [`docs/architecture.mmd`](docs/architecture.mmd) |
 
@@ -123,7 +123,7 @@ Print live per-circuit power from every discovered CT-clamp meter:
 ./.venv/bin/python -m src.list_circuits                           # POSIX
 ```
 
-Record an electricity invoice in the local ledger, then compare each recorded invoice with its estimate from monitored energy ([`docs/tariff-model.md`](docs/tariff-model.md)):
+Record an electricity invoice in the local ledger, then compare each recorded invoice with its estimate from monitored energy ([`docs/energy/tariff-model.md`](docs/energy/tariff-model.md)):
 
 ```powershell
 & .\.venv\Scripts\python.exe -m src.energy.invoice_ledger add invoice.json   # Windows

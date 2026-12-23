@@ -8,7 +8,7 @@
 
 ``probe`` prints the connectivity state and, when the car is awake, the sample
 the sampler would store: metric units, no VIN, no coordinates. Setup order and
-what each step needs: ``docs/tesla.md``. Tokens and secrets are never printed.
+what each step needs: ``docs/energy/tesla.md``. Tokens and secrets are never printed.
 """
 
 from __future__ import annotations

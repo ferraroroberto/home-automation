@@ -2,7 +2,7 @@
 
 Today's clear-sky ceiling against the summer solstice, the year's curve, and
 each measured day's share of its own ceiling. Read-only and weather-free; the
-model is :mod:`src.energy.solar_ceiling`, documented in ``docs/solar-ceiling.md``.
+model is :mod:`src.energy.solar_ceiling`, documented in ``docs/energy/solar-ceiling.md``.
 """
 
 from __future__ import annotations

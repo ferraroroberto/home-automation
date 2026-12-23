@@ -26,7 +26,7 @@ itself, with the discount and its cap, is :mod:`src.energy.billing`'s.
 
 This is a household-monitoring *estimate*, not a billing-grade meter read: PVPC
 energy is genuinely hourly-indexed, so the per-period price is an average (see
-``docs/tariff-model.md``).
+``docs/energy/tariff-model.md``).
 """
 
 from __future__ import annotations

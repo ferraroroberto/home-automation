@@ -6,7 +6,7 @@ that caused a real false alarm: RISCO's WebUI call rejected a presence-
 triggered "arm", but the panel confirmed armed shortly after, and this path
 had zero retry/backoff before alerting (issue #388 only covered the schedule
 engine). The retry/backoff mechanics themselves are covered in
-``tests/security/test_alarm_notify.py``; these tests only confirm tick() routes
+``tests/unit/security/test_alarm_notify.py``; these tests only confirm tick() routes
 through the shared helper instead of calling ``control_system`` directly.
 """
 
