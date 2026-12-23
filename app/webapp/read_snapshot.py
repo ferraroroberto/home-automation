@@ -35,7 +35,10 @@ arriving after the demand window lapsed finds data the loop just fetched
 instead of logging in again inside the request. A loop that only needs data
 no older than the snapshot's ``max_age_s`` (the presence loop's alarm read,
 the UPS monitors) reads through :func:`read_fresh` instead, so it fetches only
-when nobody else has within that bound.
+when nobody else has within that bound. Loops that must not act on anything
+older than their own clock tick (the alarm event-log scans) use
+:meth:`ReadSnapshot.read_since`: they share a fetch only when it began after
+each of them came due.
 
 **Writes.** A write in this process either applies its read-back as a patch
 (:meth:`ReadSnapshot.update`) or marks the snapshot dirty
@@ -109,11 +112,12 @@ async def read_fresh(name: str, fetch: Callable[[], Awaitable[T]]) -> T:
     return await snap.read_fresh(fetch)
 
 
-def invalidate(name: str) -> None:
-    """Mark the named snapshot dirty; a no-op if its router isn't loaded."""
-    snap = _REGISTRY.get(name)
-    if snap is not None:
-        snap.invalidate()
+def invalidate(*names: str) -> None:
+    """Mark each named snapshot dirty; a no-op for one whose router isn't loaded."""
+    for name in names:
+        snap = _REGISTRY.get(name)
+        if snap is not None:
+            snap.invalidate()
 
 
 class ReadSnapshot(Generic[T]):
@@ -218,6 +222,21 @@ class ReadSnapshot(Generic[T]):
             async with self._lock:
                 if self._needs_fetch():
                     await self._refresh("shared", fetch)
+        assert self._value is not None
+        return self._value
+
+    async def read_since(
+        self, since: float, fetch: Optional[Callable[[], Awaitable[T]]] = None
+    ) -> T:
+        """The value of a fetch that *started* at or after ``since`` (monotonic).
+
+        For loops that may share one fetch but must never act on data older
+        than the moment they asked: ``max_age_s`` plays no part. Not a demand.
+        A fetch error propagates.
+        """
+        async with self._lock:
+            if self._value is None or self._dirty_seq > 0 or self._built < since:
+                await self._refresh("shared", fetch)
         assert self._value is not None
         return self._value
 

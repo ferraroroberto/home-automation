@@ -126,7 +126,7 @@ def _make_alarm_handler(action: str) -> Handler:
         finally:
             # /api/security refetches on its next read either way — the
             # panel may have taken the command even on a failed confirmation.
-            read_snapshot.invalidate("security")
+            read_snapshot.invalidate("security", "security_events")
         return {"action": action, "mode": state.mode, "label": state.label}
 
     return _handler

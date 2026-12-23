@@ -214,6 +214,16 @@ each individual alarm gets its own capture regardless of how many fired in the
 same still-armed session, and a webapp restart mid-session resumes from the
 persisted cursor instead of silently dropping an in-flight alarm.
 
+**One event-log login for every reader.** Each read of the event log is a full
+RISCO Cloud login, so this scan, the auto-bypass scan below and the page's
+Recent events share one fetch. A scan accepts only a fetch that began at or
+after the moment the scan came due, so sharing never gives it an older log than
+its own login would. When an alarm starts between two auto-bypass scans, that
+scan runs early alongside this one, which keeps the two in step on one login
+per interval. The page is answered from memory while the shared read is at most
+30 s old; an arm, disarm or bypass sent from the app makes the next read fetch
+again. A fetch that hangs is given up after 30 s.
+
 The LLM call is routed through the **local hub** (`http://127.0.0.1:8000`,
 Anthropic-shape `/v1/messages`) per the fleet rule — never an inline `claude -p`
 wrapper. A hub or parse failure degrades to an "AI analysis unavailable — verify

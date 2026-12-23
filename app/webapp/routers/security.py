@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from app.webapp._event_log_scan import EVENTS_COUNT, EVENTS_SNAPSHOT
 from app.webapp.alarm_notify import perform_manual_alarm_action
 from app.webapp.read_snapshot import ReadSnapshot
 from app.webapp.routers._helpers import (
@@ -70,6 +71,12 @@ SECURITY_SNAPSHOT: ReadSnapshot[Any] = ReadSnapshot(
     max_age_s=20.0,
     tick_s=10.0,
 )
+
+
+def _mark_panel_written() -> None:
+    """The panel may have taken a command: refetch its state and its event log."""
+    SECURITY_SNAPSHOT.invalidate()
+    EVENTS_SNAPSHOT.invalidate()
 
 
 def _event_ts(raw: Any) -> Optional[int]:
@@ -164,11 +171,15 @@ async def get_security() -> Dict[str, Any]:
 async def get_security_events(count: int = 50) -> Dict[str, Any]:
     safe_count = max(1, min(int(count or 50), 100))
     try:
-        events = await fetch_events(count=safe_count)
-        await run_in(HOT_POLL, _persist_risco_events, events)
-        return _events_payload(events)
+        if safe_count > EVENTS_COUNT:  # deeper than the shared log goes
+            events = await fetch_events(count=safe_count)
+            await run_in(HOT_POLL, _persist_risco_events, events)
+            return _events_payload(events)
+        events, snapshot = await EVENTS_SNAPSHOT.read()
     except Exception as exc:  # noqa: BLE001
         raise _http_error(exc)
+    await run_in(HOT_POLL, _persist_risco_events, events)
+    return {**_events_payload(events[:safe_count]), "snapshot": snapshot}
 
 
 # Callers that identify themselves via the X-Automation-Source header:
@@ -193,10 +204,10 @@ async def post_security_action(action: str, request: Request) -> Dict[str, Any]:
     try:
         state = await perform_manual_alarm_action(action, actor)
     except Exception as exc:  # noqa: BLE001
-        # The panel may have taken the command before the error: refetch.
-        SECURITY_SNAPSHOT.invalidate()
+        _mark_panel_written()
         raise _http_error(exc)
     SECURITY_SNAPSHOT.update(lambda _old: state)
+    EVENTS_SNAPSHOT.invalidate()
     return _state_payload(state)
 
 
@@ -207,9 +218,10 @@ async def post_zone_bypass(zone_id: int, request: Request) -> Dict[str, Any]:
         try:
             state = await set_zone_bypass(zone_id, bypass)
         except Exception:
-            SECURITY_SNAPSHOT.invalidate()
+            _mark_panel_written()
             raise
         SECURITY_SNAPSHOT.update(lambda _old: state)
+        EVENTS_SNAPSHOT.invalidate()
         return _state_payload(state)
     except Exception as exc:  # noqa: BLE001
         raise _http_error(exc)

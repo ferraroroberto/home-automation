@@ -556,11 +556,11 @@ async def _alert_on_panel_events(security: SecurityState) -> None:
     # Same single read drives the alarm-triggered camera scene capture + AI
     # verdict: cheap edge detection here, heavy capture/vision work
     # dispatched as a detached task so it never blocks this poll.
-    consider_security_read(security)
+    scene_scans = consider_security_read(security)
     # ...and the configurable per-detector auto-bypass-after-N-repeats override
     # — runs every tick (not just while an alarm is active) so it
     # also catches the arm event that restores a previously bypassed zone.
-    consider_security_override()
+    consider_security_override(join_scan=bool(scene_scans))
 
 
 def _append_decision_trigger_log(decision, outcome: str) -> None:

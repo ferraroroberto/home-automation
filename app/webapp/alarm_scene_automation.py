@@ -390,8 +390,11 @@ def _baseline_due(config: AlarmSceneConfig, *, now: Optional[float] = None) -> b
     return True
 
 
-def consider_security_read(security: object) -> None:
+def consider_security_read(security: object) -> bool:
     """Entry point called from the presence loop with its one RISCO read.
+
+    True when an event-log scan starts this tick, so the override engine can
+    scan the same fetch.
 
     Cheap and synchronous: while an alarm is active, throttles how often the
     event log is diffed for new onsets; while calm, decides whether a baseline
@@ -401,7 +404,7 @@ def consider_security_read(security: object) -> None:
 
     config = load_alarm_scene_config()
     if not config.enabled:
-        return
+        return False
     ongoing = getattr(security, "ongoing_alarm", None)
     memory = getattr(security, "memory_alarm", None)
     if ongoing is None and memory is None:
@@ -409,10 +412,12 @@ def consider_security_read(security: object) -> None:
         # that as "no alarm" would manufacture a false→true edge the moment the
         # next successful poll re-observes a still-latched, days-old
         # memory_alarm. Skip entirely rather than guess.
-        return
+        return False
     intrusion = bool(ongoing or memory)
     if intrusion:
         if _scanner.due(config.event_scan_interval_s):
             spawn_background_task(_run_event_scan(security, config), name="alarm-scene-event-scan")
+            return True
     elif _baseline_due(config):
         spawn_background_task(_run_baseline_refresh(config), name="alarm-scene-baseline")
+    return False

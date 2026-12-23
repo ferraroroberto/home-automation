@@ -175,7 +175,7 @@ def house(monkeypatch, state):
     monkeypatch.setattr(PA, "fetch_security_state", fetch_security_state)
     monkeypatch.setattr(PA, "check_security_transitions", noop)
     monkeypatch.setattr(PA, "consider_security_read", lambda s: None)
-    monkeypatch.setattr(PA, "consider_security_override", lambda: None)
+    monkeypatch.setattr(PA, "consider_security_override", lambda **_k: None)
     monkeypatch.setattr(PA, "_read_guardian", lambda cache, cfg, at: PA.GuardianRead())
     monkeypatch.setattr(PA, "remember_known_people", lambda ids: tuple(ids))
     monkeypatch.setattr(PA, "_sync_arm_block_diagnostic", lambda *a, **k: None)
