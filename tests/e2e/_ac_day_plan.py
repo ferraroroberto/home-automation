@@ -10,7 +10,7 @@ import json
 import re
 from typing import Callable, Dict, List
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, Route, expect
 
 from tests.e2e._app import boot_ac
 from tests.e2e._geometry import assert_no_horizontal_overflow
@@ -82,6 +82,33 @@ def _touch_drag(page: Page, x: float, y: float, dx: float, dy: float) -> None:
     cdp.detach()
 
 
+def _nudge_then_type_while_replanning(page: Page, off: Locator) -> None:
+    """The arrow keys move a focused point; its late re-plan leaves a field taken since alone."""
+    draft = "**/api/hvac/day-plan/draft"
+    focused = page.locator("#acDayPlanRows .dp-handle:focus")
+    off.focus()
+    with page.expect_response(draft) as replanned:
+        page.keyboard.press("ArrowLeft")
+    replanned.value.finished()
+    expect(focused).to_have_attribute("data-entry-id", "u2-off")
+
+    held: List[Route] = []
+    hold = lambda route: held.append(route)  # noqa: E731 - unroute needs the same object
+    page.route(draft, hold)
+    with page.expect_request(draft):
+        page.keyboard.press("ArrowLeft")
+    name = page.locator("#acDayPlanSaveName")
+    name.click()
+    name.select_text()
+    with page.expect_response(draft) as late:
+        held[0].fallback()
+    late.value.finished()
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    page.keyboard.type("Typed early")
+    expect(name).to_have_value("Typed early")
+    page.unroute(draft, hold)
+
+
 def day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset(
     page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable, mock_day_plan: Callable,
     browser_name: str,
@@ -132,10 +159,7 @@ def day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset(
     expect(page.locator("#acDayPlanEditNote")).to_have_text("Draft of Winter v2: 2 changes, not saved.")
     assert calls.saved == [] and calls.writes == []
 
-    # The arrow keys move a focused point too.
-    off.focus()
-    page.keyboard.press("ArrowLeft")
-    expect(page.locator("#acDayPlanRows .dp-handle:focus")).to_have_attribute("data-entry-id", "u2-off")
+    _nudge_then_type_while_replanning(page, off)
 
     # Save as preset posts the draft as a new preset; the original is untouched.
     page.locator("#acDayPlanSaveName").fill("Winter v3")
