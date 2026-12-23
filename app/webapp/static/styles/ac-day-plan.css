@@ -27,6 +27,9 @@ dialog.ac-day-plan { --settings-measure: 1600px; }
   .dp-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .dp-field-pick { grid-column: auto; }
 }
+/* The same 4px band the select and input boxes carry, so the Day control's
+   visible edges line up with the fields beside it. */
+.dp-field .segmented { margin: var(--control-inset) 0; }
 .dp-field-label { font-size: var(--font-body-sm); font-weight: 600; color: var(--muted); }
 .dp-field .select-native,
 .dp-field .input-native { width: 100%; min-width: 0; box-sizing: border-box; }
