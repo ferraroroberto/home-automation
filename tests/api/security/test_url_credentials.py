@@ -33,7 +33,7 @@ def test_bearer_header_is_still_accepted(remote: TestClient) -> None:
 def test_presence_webhook_secret_in_query_string_is_refused(
     remote: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.webapp.routers.presence._webhook_secret", lambda: "s3cret")
+    monkeypatch.setattr("app.webapp.routers.presence.presence._webhook_secret", lambda: "s3cret")
     body = {"person_id": "p", "state": "home"}
     assert remote.post("/api/presence/webhook", params={"secret": "s3cret"}, json=body).status_code == 401
 
@@ -41,8 +41,8 @@ def test_presence_webhook_secret_in_query_string_is_refused(
 def test_presence_webhook_secret_in_header_is_accepted(
     remote: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.webapp.routers.presence._webhook_secret", lambda: "s3cret")
-    monkeypatch.setattr("app.webapp.routers.presence.set_person_state", _fake_person)
+    monkeypatch.setattr("app.webapp.routers.presence.presence._webhook_secret", lambda: "s3cret")
+    monkeypatch.setattr("app.webapp.routers.presence.presence.set_person_state", _fake_person)
     body = {"person_id": "p", "state": "home"}
     resp = remote.post("/api/presence/webhook", headers={"X-Presence-Secret": "s3cret"}, json=body)
     assert resp.status_code == 200
@@ -58,9 +58,9 @@ def _fake_person(person_id: str, state: str):
 def test_camera_scoped_token_in_query_string_is_refused(
     remote: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from src.devices.camera_token import issue
+    from src.devices.cameras.camera_token import issue
 
-    monkeypatch.setattr("app.webapp.routers.cameras.read_last_snapshot", lambda _: None)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.read_last_snapshot", lambda _: None)
     scoped = issue(_BEARER)["token"]
     resp = remote.get("/api/cameras/garden/last_snapshot", params={"camera_token": scoped})
     assert resp.status_code == 401

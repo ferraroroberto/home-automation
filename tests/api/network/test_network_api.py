@@ -37,7 +37,7 @@ def test_network_visibility_and_wifi_rename_persist_and_merge(
     monkeypatch.setattr(nh, "WIFI_DEFAULT_PATH", tmp_path / "network_wifi_hidden.json")
     monkeypatch.setattr(wdn, "DEFAULT_PATH", tmp_path / "network_wifi_display_names.json")
     monkeypatch.setattr(
-        "app.webapp.routers.network.record_and_snapshot",
+        "app.webapp.routers.network.network.record_and_snapshot",
         lambda _seen, _now: ([], {}),
     )
 
@@ -83,7 +83,7 @@ def test_network_visibility_and_wifi_rename_persist_and_merge(
         return network_state
 
     monkeypatch.setattr(
-        "app.webapp.routers.network.fetch_network_state", fake_fetch_network_state
+        "app.webapp.routers.network.network.fetch_network_state", fake_fetch_network_state
     )
 
     resp = client.put("/api/network/devices/AA:00:00:00:00:01/hidden", json={"hidden": True})
@@ -200,11 +200,11 @@ def test_network_route_flattens_state_with_monkeypatched_core(
         return state
 
     monkeypatch.setattr(
-        "app.webapp.routers.network.fetch_network_state", fake_fetch_network_state
+        "app.webapp.routers.network.network.fetch_network_state", fake_fetch_network_state
     )
     # A custom label for the wired host, keyed by the normalised MAC.
     monkeypatch.setattr(
-        "app.webapp.routers.network.load_network_display_names",
+        "app.webapp.routers.network.network.load_network_display_names",
         lambda: {"B8:27:EB:11:22:33": "Office Pi"},
     )
 
@@ -282,7 +282,7 @@ def test_network_route_surfaces_wifi_unavailable(
         return state
 
     monkeypatch.setattr(
-        "app.webapp.routers.network.fetch_network_state", fake_fetch_network_state
+        "app.webapp.routers.network.network.fetch_network_state", fake_fetch_network_state
     )
 
     resp = client.get("/api/network")
@@ -306,7 +306,7 @@ def test_network_reboot_access_point_invokes_core(
         calls["n"] += 1
 
     monkeypatch.setattr(
-        "app.webapp.routers.network.reboot_access_point", fake_reboot
+        "app.webapp.routers.network.network.reboot_access_point", fake_reboot
     )
 
     resp = client.post("/api/network/access-point/reboot")
@@ -324,7 +324,7 @@ def test_network_reboot_router_invokes_core(
     def fake_reboot() -> None:
         calls["n"] += 1
 
-    monkeypatch.setattr("app.webapp.routers.network.reboot_router", fake_reboot)
+    monkeypatch.setattr("app.webapp.routers.network.network.reboot_router", fake_reboot)
     resp = client.post("/api/network/router/reboot")
     assert resp.status_code == 200
     assert resp.json() == {"ok": True}
@@ -499,7 +499,7 @@ def test_network_route_tracks_offline_and_important(
         return holder["state"]
 
     monkeypatch.setattr(
-        "app.webapp.routers.network.fetch_network_state", fake_fetch_network_state
+        "app.webapp.routers.network.network.fetch_network_state", fake_fetch_network_state
     )
 
     # First read seeds the registry: both online, and a seed is never badged new.
@@ -520,7 +520,7 @@ def test_network_route_tracks_offline_and_important(
     # Next read: the important device drops off → a synthesised offline row.
     # Invalidated so it is the next real AP read, not the first one answered
     # again from memory (#926).
-    from app.webapp.routers.network import NETWORK_SNAPSHOT
+    from app.webapp.routers.network.network import NETWORK_SNAPSHOT
 
     holder["state"] = NetworkState(devices=(dev_a,), **base)
     NETWORK_SNAPSHOT.invalidate()
@@ -556,7 +556,7 @@ def test_network_read_feeds_internet_history_for_the_sparklines(
         )
 
     monkeypatch.setattr(
-        "app.webapp.routers.network.fetch_network_state", fake_fetch_network_state
+        "app.webapp.routers.network.network.fetch_network_state", fake_fetch_network_state
     )
 
     empty = client.get("/api/network/internet-history").json()
@@ -564,7 +564,7 @@ def test_network_read_feeds_internet_history_for_the_sparklines(
 
     clock = {"t": time.time() - 600}  # recent, so inside the 24 h window
     monkeypatch.setattr(
-        "app.webapp.routers.network.time", type("T", (), {"time": staticmethod(lambda: clock["t"])})
+        "app.webapp.routers.network.network.time", type("T", (), {"time": staticmethod(lambda: clock["t"])})
     )
     assert client.get("/api/network").status_code == 200
     clock["t"] += 15

@@ -38,7 +38,10 @@ import httpx
 
 from src.activity_log import append_activity
 from src.devices.pc_fleet_prefs import PcFleetPrefs, load_pc_fleet_prefs
-from src.energy.power_notify_prefs import PowerNotifyPrefs, load_power_notify_prefs
+from src.energy.meters.power_notify_prefs import (
+    PowerNotifyPrefs,
+    load_power_notify_prefs,
+)
 from src.host_shutdown import (
     LOW_BATTERY_GRACE_S,
     cancel_shutdown,

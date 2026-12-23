@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from src.devices import tuya_client as T
-from src.devices import tuya_rediscovery as R
+from src.devices.tuya import tuya_client as T
+from src.devices.tuya import tuya_rediscovery as R
 
 
 class _Clock:

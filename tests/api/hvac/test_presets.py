@@ -13,11 +13,11 @@ from fastapi.testclient import TestClient
 
 from app.webapp import automation, hvac_preset_load
 from src import telemetry
-from src.devices import hvac_automation as hvac
-from src.devices import hvac_presets as presets
-from src.devices.hvac_automation import ScheduleEntry, TempRule
-from src.devices.hvac_verify import Request, VerifyConfig
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac import hvac_automation as hvac
+from src.devices.hvac import hvac_presets as presets
+from src.devices.hvac.hvac_automation import ScheduleEntry, TempRule
+from src.devices.hvac.hvac_verify import Request, VerifyConfig
+from src.devices.hvac.melcloud_client import DeviceInfo
 from src.local_time import HOME_TZ
 
 _URL = "/api/hvac/presets"

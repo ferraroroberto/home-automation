@@ -103,7 +103,7 @@ def test_pc_fleet_prefs_put_excluded_round_trips(
 
 
 def test_pc_fleet_machines_proxies_hub_200(client: TestClient, monkeypatch) -> None:
-    import app.webapp.routers.pc_fleet as pc_fleet_mod
+    import app.webapp.routers.home.pc_fleet as pc_fleet_mod
 
     fake_payload = {"machines": [{"host_id": "fake-tower", "status": "online"}]}
 
@@ -118,7 +118,7 @@ def test_pc_fleet_machines_proxies_hub_200(client: TestClient, monkeypatch) -> N
 
 
 def test_pc_fleet_hub_requests_name_the_caller(client: TestClient, monkeypatch) -> None:
-    import app.webapp.routers.pc_fleet as pc_fleet_mod
+    import app.webapp.routers.home.pc_fleet as pc_fleet_mod
 
     seen = []
 
@@ -142,7 +142,7 @@ def test_pc_fleet_hub_requests_name_the_caller(client: TestClient, monkeypatch) 
 def test_pc_fleet_machines_hub_connect_error_is_clean_502(
     client: TestClient, monkeypatch
 ) -> None:
-    import app.webapp.routers.pc_fleet as pc_fleet_mod
+    import app.webapp.routers.home.pc_fleet as pc_fleet_mod
 
     async def fake_get(url: str):
         raise httpx.ConnectError("connection refused", request=None)
@@ -155,7 +155,7 @@ def test_pc_fleet_machines_hub_connect_error_is_clean_502(
 
 
 def test_pc_fleet_wake_proxies_hub_200(client: TestClient, monkeypatch) -> None:
-    import app.webapp.routers.pc_fleet as pc_fleet_mod
+    import app.webapp.routers.home.pc_fleet as pc_fleet_mod
 
     fake_payload = {"ok": True, "sent": True}
 
@@ -170,7 +170,7 @@ def test_pc_fleet_wake_proxies_hub_200(client: TestClient, monkeypatch) -> None:
 
 
 def test_pc_fleet_wake_passes_through_hub_400(client: TestClient, monkeypatch) -> None:
-    import app.webapp.routers.pc_fleet as pc_fleet_mod
+    import app.webapp.routers.home.pc_fleet as pc_fleet_mod
 
     async def fake_post(url: str):
         return _FakeResponse(400, {"detail": "no MAC on file"})
@@ -183,7 +183,7 @@ def test_pc_fleet_wake_passes_through_hub_400(client: TestClient, monkeypatch) -
 
 
 def test_pc_fleet_wake_hub_timeout_is_clean_502(client: TestClient, monkeypatch) -> None:
-    import app.webapp.routers.pc_fleet as pc_fleet_mod
+    import app.webapp.routers.home.pc_fleet as pc_fleet_mod
 
     async def fake_post(url: str):
         raise httpx.TimeoutException("timed out", request=None)

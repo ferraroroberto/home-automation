@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from src.devices import tesla_budget as tb
-from src.devices import tesla_client as tc
-from src.devices.tesla_auth import TeslaAppConfig
-from src.devices.tesla_settings import (
+from src.devices.car import tesla_budget as tb
+from src.devices.car import tesla_client as tc
+from src.devices.car.tesla_auth import TeslaAppConfig
+from src.devices.car.tesla_settings import (
     TeslaSettings,
     load_tesla_settings,
     save_tesla_settings,

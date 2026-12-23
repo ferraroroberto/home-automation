@@ -11,10 +11,10 @@ from typing import Any, Dict, List
 import pytest
 
 from app.webapp import charger_sampler
-from src.devices import tesla_history
-from src.devices.charger_client import ChargerReading, parse_reading
-from src.devices.charger_sessions import SessionTracker, record_reading
-from src.devices.tesla_client import TeslaSample
+from src.devices.car import tesla_history
+from src.devices.car.charger_client import ChargerReading, parse_reading
+from src.devices.car.charger_sessions import SessionTracker, record_reading
+from src.devices.car.tesla_client import TeslaSample
 from tests.devices import _fake_charger
 from tests.devices._fake_charger import IDLE
 

@@ -16,7 +16,7 @@ import types
 import pytest
 
 from src.devices import elgato_client
-from src.energy import athom_client
+from src.energy.meters import athom_client
 
 _BROWSER_THREAD = "fake-service-browser"
 

@@ -2,9 +2,9 @@
 
 Maps a stable webhook person id or Find My entity id to a household role
 (e.g. "dad", "mom") so "where's dad" and "where's Roberto" resolve to the same
-person. Reuses :mod:`src.devices.display_names`'s atomic id->string store verbatim —
+person. Reuses :mod:`src.devices.hvac.display_names`'s atomic id->string store verbatim —
 the same pattern already followed by :mod:`src.presence.presence_display_names`,
-:mod:`src.devices.tuya_display_names`, and :mod:`src.security.security_display_names`.
+:mod:`src.devices.tuya.tuya_display_names`, and :mod:`src.security.security_display_names`.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import unicodedata
 from pathlib import Path
 from typing import Dict, Iterable, Optional
 
-from src.devices.display_names import load_display_names, set_display_name
+from src.devices.hvac.display_names import load_display_names, set_display_name
 from src.runtime_files import CONFIG_DIR
 
 DEFAULT_PATH = CONFIG_DIR / "presence_roles.json"

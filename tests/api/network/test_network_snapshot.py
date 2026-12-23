@@ -18,7 +18,7 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-from src.energy.athom_client import CircuitReading, CircuitsState, MeterState
+from src.energy.meters.athom_client import CircuitReading, CircuitsState, MeterState
 from src.network.network_client import (
     AccessPointHealth,
     InternetHealth,
@@ -73,14 +73,14 @@ def slow_network(monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
             await asyncio.wait_for(ctl["release"].wait(), 10)
         return _network_state(f"read {ctl['calls']}")
 
-    monkeypatch.setattr("app.webapp.routers.network.fetch_network_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.network.network.fetch_network_state", fake_fetch)
     return ctl
 
 
 def test_a_warm_network_read_answers_at_once_while_the_ap_read_runs(
     slow_network: Dict[str, Any],
 ) -> None:
-    from app.webapp.routers import network
+    from app.webapp.routers.network import network
 
     async def run() -> None:
         first = await network.get_network(speedtest=False)
@@ -104,7 +104,7 @@ def test_a_warm_network_read_answers_at_once_while_the_ap_read_runs(
 
 def test_concurrent_network_readers_share_one_ap_read(slow_network: Dict[str, Any]) -> None:
     """Six screens opening the Devices tab at once cost the AP one read, not six."""
-    from app.webapp.routers import network
+    from app.webapp.routers.network import network
 
     async def run() -> None:
         bodies = await asyncio.gather(*(network.get_network(speedtest=False) for _ in range(6)))
@@ -118,7 +118,7 @@ def test_network_snapshot_never_polls_the_ap_on_its_own(
     slow_network: Dict[str, Any],
 ) -> None:
     """No tick: with nobody reading, the AP and router are left alone."""
-    from app.webapp.routers import network
+    from app.webapp.routers.network import network
 
     async def run() -> None:
         await network.get_network(speedtest=False)
@@ -143,7 +143,7 @@ def test_device_history_is_recorded_once_per_real_read(
         recorded.append(1)
         return real(seen, now)
 
-    monkeypatch.setattr("app.webapp.routers.network.record_and_snapshot", counting)
+    monkeypatch.setattr("app.webapp.routers.network.network.record_and_snapshot", counting)
     for _ in range(3):
         body = client.get("/api/network").json()
     assert slow_network["calls"] == 1
@@ -198,14 +198,14 @@ def slow_circuits(monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
             await asyncio.wait_for(ctl["release"].wait(), 10)
         return _circuits(float(ctl["calls"]))
 
-    monkeypatch.setattr("app.webapp.routers.circuits.fetch_circuits_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.energy.circuits.fetch_circuits_state", fake_fetch)
     return ctl
 
 
 def test_a_warm_circuits_read_answers_at_once_while_the_meters_are_read(
     slow_circuits: Dict[str, Any],
 ) -> None:
-    from app.webapp.routers import circuits
+    from app.webapp.routers.energy import circuits
 
     async def run() -> None:
         await circuits.get_circuits()
@@ -226,7 +226,7 @@ def test_circuit_sign_flip_refetches_on_the_next_read(
     client: TestClient, slow_circuits: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A flipped clamp changes how readings are interpreted, so it can't be served from memory."""
-    monkeypatch.setattr("app.webapp.routers.circuits.set_circuit_inverted", lambda _k, _v: None)
+    monkeypatch.setattr("app.webapp.routers.energy.circuits.set_circuit_inverted", lambda _k, _v: None)
     client.get("/api/circuits")
     resp = client.put("/api/circuits/AA:BB:CC:00:00:01:1/invert", json={"invert": True})
     assert resp.status_code == 200

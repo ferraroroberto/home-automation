@@ -64,7 +64,7 @@ def test_non_ascii_bearer_header_is_401(remote: TestClient) -> None:
 def test_non_ascii_webhook_secret_is_401(
     remote: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.webapp.routers.presence._webhook_secret", lambda: "s3cret")
+    monkeypatch.setattr("app.webapp.routers.presence.presence._webhook_secret", lambda: "s3cret")
     resp = remote.post(
         "/api/presence/webhook",
         headers={"X-Presence-Secret": "sécret".encode("latin-1")},
@@ -74,6 +74,6 @@ def test_non_ascii_webhook_secret_is_401(
 
 
 def test_non_ascii_camera_token_is_rejected() -> None:
-    from src.devices.camera_token import verify
+    from src.devices.cameras.camera_token import verify
 
     assert verify(f"{int(time.time()) + 60}.sigñ", "test-bearer-xyz") is False

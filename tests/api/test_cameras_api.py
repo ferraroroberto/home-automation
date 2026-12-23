@@ -12,7 +12,7 @@ from typing import List
 import pytest
 from fastapi.testclient import TestClient
 
-from src.devices.camera_client import CameraInfo
+from src.devices.cameras.camera_client import CameraInfo
 
 
 def test_cameras_route_runs_with_monkeypatched_onvif(
@@ -32,12 +32,12 @@ def test_cameras_route_runs_with_monkeypatched_onvif(
     async def fake_fetch_cameras() -> List[CameraInfo]:
         return [cam]
 
-    monkeypatch.setattr("app.webapp.routers.cameras.fetch_cameras", fake_fetch_cameras)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.fetch_cameras", fake_fetch_cameras)
     monkeypatch.setattr(
-        "app.webapp.routers.cameras.load_camera_display_names",
+        "app.webapp.routers.security.cameras.load_camera_display_names",
         lambda: {"garden": "Garden"},
     )
-    monkeypatch.setattr("app.webapp.routers.cameras.is_recording", lambda _id: False)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.is_recording", lambda _id: False)
 
     resp = client.get("/api/cameras")
     assert resp.status_code == 200
@@ -59,8 +59,8 @@ def test_camera_ptz_route(client: TestClient, monkeypatch: pytest.MonkeyPatch) -
     async def fake_stop(camera_id: str, **_kw) -> None:
         calls.append("stop:" + camera_id)
 
-    monkeypatch.setattr("app.webapp.routers.cameras.ptz_start", fake_start)
-    monkeypatch.setattr("app.webapp.routers.cameras.ptz_stop", fake_stop)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.ptz_start", fake_start)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.ptz_stop", fake_stop)
 
     started = client.post("/api/cameras/garden/ptz", json={"action": "start", "direction": "left"})
     stopped = client.post("/api/cameras/garden/ptz", json={"action": "stop"})
@@ -74,7 +74,7 @@ def test_camera_display_name_route(
     """``PUT /api/cameras/{id}/display_name`` persists via the rename store."""
     saved: dict = {}
     monkeypatch.setattr(
-        "app.webapp.routers.cameras.set_camera_display_name",
+        "app.webapp.routers.security.cameras.set_camera_display_name",
         lambda cid, name: saved.update({cid: name}),
     )
     resp = client.put("/api/cameras/garden/display_name", json={"display_name": "Patio"})
@@ -101,7 +101,7 @@ def test_camera_stream_token_endpoint_issues_verifiable_token(
 ) -> None:
     """With auth configured the endpoint returns a token that verifies correctly."""
     from app.webapp.server import app as _app
-    from src.devices.camera_token import verify as verify_camera_token
+    from src.devices.cameras.camera_token import verify as verify_camera_token
 
     monkeypatch.setattr(_app.state.webapp_config, "auth_token", "test-bearer-xyz")
 
@@ -123,11 +123,11 @@ def test_camera_stream_token_accepted_by_middleware(
     from fastapi.testclient import TestClient as TC
 
     from app.webapp.server import app as _app
-    from src.devices.camera_token import issue as issue_camera_token
+    from src.devices.cameras.camera_token import issue as issue_camera_token
 
     monkeypatch.setattr(_app.state.webapp_config, "auth_token", "test-bearer-xyz")
     monkeypatch.setattr(
-        "app.webapp.routers.cameras.read_last_snapshot",
+        "app.webapp.routers.security.cameras.read_last_snapshot",
         lambda _: None,
     )
 
@@ -164,7 +164,7 @@ def test_camera_last_snapshot_route(
 ) -> None:
     """``GET …/last_snapshot`` serves the persisted frame, 404 when there's none."""
     monkeypatch.setattr(
-        "app.webapp.routers.cameras.read_last_snapshot",
+        "app.webapp.routers.security.cameras.read_last_snapshot",
         lambda cid: b"\xff\xd8jpeg" if cid == "garden" else None,
     )
     hit = client.get("/api/cameras/garden/last_snapshot")
@@ -184,7 +184,7 @@ def test_camera_ptz_step_route(
     async def fake_step(camera_id: str, **kw) -> None:
         calls.append({"id": camera_id, **kw})
 
-    monkeypatch.setattr("app.webapp.routers.cameras.ptz_step", fake_step)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.ptz_step", fake_step)
     resp = client.post("/api/cameras/garden/ptz", json={"action": "step", "direction": "up"})
     assert resp.status_code == 200
     assert calls and calls[0]["id"] == "garden"
@@ -205,8 +205,8 @@ def test_camera_ptz_status_and_absolute_routes(
     async def fake_absolute(camera_id: str, **kw) -> None:
         moves.append({"id": camera_id, **kw})
 
-    monkeypatch.setattr("app.webapp.routers.cameras.get_ptz_status", fake_status)
-    monkeypatch.setattr("app.webapp.routers.cameras.ptz_absolute", fake_absolute)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.get_ptz_status", fake_status)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.ptz_absolute", fake_absolute)
 
     status = client.get("/api/cameras/garden/ptz/status")
     assert status.status_code == 200 and status.json()["pan"] == 0.1
@@ -225,7 +225,7 @@ def test_camera_preset_routes(
     # at an empty file so the assertion never depends on config/ (a clone seeded
     # from the committed sample would otherwise rename "garden::1").
     monkeypatch.setattr(
-        "src.devices.camera_preset_names.DEFAULT_PATH", tmp_path / "camera_preset_names.json"
+        "src.devices.cameras.camera_preset_names.DEFAULT_PATH", tmp_path / "camera_preset_names.json"
     )
     store: List[dict] = [{"token": "1", "name": "Position 1"}]
     events: List[str] = []
@@ -243,10 +243,10 @@ def test_camera_preset_routes(
     async def fake_remove(camera_id: str, token: str) -> None:
         events.append("remove:" + token)
 
-    monkeypatch.setattr("app.webapp.routers.cameras.list_presets", fake_list)
-    monkeypatch.setattr("app.webapp.routers.cameras.set_preset", fake_set)
-    monkeypatch.setattr("app.webapp.routers.cameras.goto_preset", fake_goto)
-    monkeypatch.setattr("app.webapp.routers.cameras.remove_preset", fake_remove)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.list_presets", fake_list)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.set_preset", fake_set)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.goto_preset", fake_goto)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.remove_preset", fake_remove)
 
     listed = client.get("/api/cameras/garden/presets")
     assert listed.status_code == 200 and listed.json()["presets"] == store
@@ -262,7 +262,7 @@ def test_camera_last_snapshot_only_serves_its_own_frame(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
     """``GET …/last_snapshot`` answers only from a camera's own persisted frame."""
-    from src.devices import camera_ffmpeg
+    from src.devices.cameras import camera_ffmpeg
 
     snaps = tmp_path / "last"
     snaps.mkdir()
@@ -286,13 +286,13 @@ def test_camera_stream_maps_a_failing_camera_to_503(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A camera that cannot resolve its stream fails before the 200 goes out."""
-    from src.devices.camera_client import CameraConfigError
+    from src.devices.cameras.camera_client import CameraConfigError
 
     async def _frames(camera_id: str):
         raise CameraConfigError("no stream for " + camera_id)
         yield b""  # pragma: no cover - makes this an async generator
 
-    monkeypatch.setattr("app.webapp.routers.cameras.mjpeg_frames", _frames)
+    monkeypatch.setattr("app.webapp.routers.security.cameras.mjpeg_frames", _frames)
 
     resp = client.get("/api/cameras/ghost/stream")
     assert resp.status_code == 503

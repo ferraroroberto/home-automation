@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 
 from src import telemetry
 from src._sqlite import connect
-from src.devices import tesla_history
-from src.energy import energy_history
+from src.devices.car import tesla_history
+from src.energy.meters import energy_history
 from src.network import network_history, network_survey
 
 _IDS = ["energy", "telemetry", "network", "survey", "tesla", "usage"]

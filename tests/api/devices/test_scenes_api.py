@@ -7,8 +7,8 @@ from typing import Any, Dict, List, Optional
 import pytest
 from fastapi.testclient import TestClient
 
-from src.devices.blind_automation import BlindOutcome
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac.melcloud_client import DeviceInfo
+from src.devices.tuya.blind_automation import BlindOutcome
 from src.security.risco_client import RiscoCommandError, SecurityState
 
 
@@ -31,7 +31,7 @@ def _unit(unit_id: str, power: bool) -> DeviceInfo:
 @pytest.fixture
 def calls(tmp_path, monkeypatch: pytest.MonkeyPatch) -> _Calls:
     """Fake blinds, AC units and alarm panel, with the default scenes."""
-    import app.webapp.routers.scenes as scenes
+    import app.webapp.routers.home.scenes as scenes
     import src.devices.home_scenes as store
 
     monkeypatch.setattr(store, "HOME_SCENES_PATH", tmp_path / "home_scenes.json")
@@ -61,7 +61,7 @@ def calls(tmp_path, monkeypatch: pytest.MonkeyPatch) -> _Calls:
 
     monkeypatch.setattr(scenes, "move_blinds", fake_move_blinds)
     monkeypatch.setattr(scenes, "settle_manual_move", fake_settle)
-    monkeypatch.setattr("app.webapp.routers.units.fetch_devices", fake_fetch_devices)
+    monkeypatch.setattr("app.webapp.routers.home.units.fetch_devices", fake_fetch_devices)
     monkeypatch.setattr(scenes, "set_device_state", fake_set_device_state)
     monkeypatch.setattr(scenes, "perform_manual_alarm_action", fake_alarm)
     return rec
@@ -102,7 +102,7 @@ def test_arrive_leaves_the_ac_alone(client: TestClient, calls: _Calls) -> None:
 def test_a_failed_step_does_not_stop_the_others(
     client: TestClient, calls: _Calls, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import app.webapp.routers.scenes as scenes
+    import app.webapp.routers.home.scenes as scenes
 
     async def boom(action, actor=None):
         raise RiscoCommandError("panel unreachable")
@@ -120,7 +120,7 @@ def test_a_failed_step_does_not_stop_the_others(
 def test_partial_blind_failure_is_ok_with_an_error(
     client: TestClient, calls: _Calls, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import app.webapp.routers.scenes as scenes
+    import app.webapp.routers.home.scenes as scenes
 
     async def half(action, device_ids=None):
         return [BlindOutcome("b1", True), BlindOutcome("b2", False, error="timeout")]
@@ -135,7 +135,7 @@ def test_partial_blind_failure_is_ok_with_an_error(
 def test_every_step_failing_is_a_502(
     client: TestClient, calls: _Calls, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import app.webapp.routers.scenes as scenes
+    import app.webapp.routers.home.scenes as scenes
 
     async def no_blinds(action, device_ids=None):
         return [BlindOutcome("b1", False, error="offline")]

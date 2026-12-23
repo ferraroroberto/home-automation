@@ -23,16 +23,16 @@ import sys
 
 import aiohttp
 
-from src.devices import tesla_history
-from src.devices.tesla_auth import (
+from src.devices.car import tesla_history
+from src.devices.car.tesla_auth import (
     TeslaAuthError,
     authorize_url,
     exchange_code,
     load_app_config,
     partner_token,
 )
-from src.devices.tesla_budget import load_usage
-from src.devices.tesla_client import read_vehicle
+from src.devices.car.tesla_budget import load_usage
+from src.devices.car.tesla_client import read_vehicle
 
 logger = logging.getLogger("list_tesla")
 

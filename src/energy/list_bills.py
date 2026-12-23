@@ -21,10 +21,10 @@ import argparse
 import sys
 from typing import List, Optional
 
-from src.energy.billing import billing_periods
-from src.energy.energy_history import hourly_between
+from src.energy.billing.billing import billing_periods
+from src.energy.billing.tariff import load_tariff
 from src.energy.invoice_ledger import load_invoices
-from src.energy.tariff import load_tariff
+from src.energy.meters.energy_history import hourly_between
 
 
 def main(argv: Optional[List[str]] = None) -> int:

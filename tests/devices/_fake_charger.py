@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List, Optional
 
-from src.devices import charger_client
-from src.devices.charger_client import ChargerCommandError
+from src.devices.car import charger_client
+from src.devices.car.charger_client import ChargerCommandError
 
 #: A made-up address and hardware id; the documentation ranges reach nothing.
 MAC = "02:00:00:00:00:01"

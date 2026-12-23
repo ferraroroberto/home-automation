@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, Optional
 
-from src.devices.display_names import load_display_names, set_display_name
+from src.devices.hvac.display_names import load_display_names, set_display_name
 from src.runtime_files import CONFIG_DIR
 
 DEFAULT_PATH = CONFIG_DIR / "elgato_display_names.json"

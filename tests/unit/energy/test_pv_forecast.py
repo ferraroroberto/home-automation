@@ -21,10 +21,10 @@ from typing import Dict, List, Optional, Tuple
 import aiohttp
 import pytest
 
-import src.energy.pv_forecast as pf
+import src.energy.solar.pv_forecast as pf
 from src import _backoff as _backoff_module
-from src.energy.pv_system_config import PvArray, PvHorizonPoint, PvSystemConfig
-from src.energy.sun_position import SunPosition
+from src.energy.solar.pv_system_config import PvArray, PvHorizonPoint, PvSystemConfig
+from src.energy.solar.sun_position import SunPosition
 from src.location_config import LocationConfig
 
 _LOCATION = LocationConfig(lat=41.4, lon=2.1)

@@ -23,7 +23,8 @@ from app.webapp import (
 )
 from src import wake_alarms
 from src._schedule_store import DailyFireLatch, FireLatchPolicy, run_due_entries
-from src.devices import blind_automation, hvac_automation
+from src.devices.hvac import hvac_automation
+from src.devices.tuya import blind_automation
 from src.local_time import HOME_TZ
 from src.security import security_schedules
 

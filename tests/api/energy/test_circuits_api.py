@@ -1,6 +1,6 @@
 """API smoke for the per-circuit endpoints (issue #25).
 
-The route handlers really run; only :func:`src.energy.athom_client.fetch_circuits_state`
+The route handlers really run; only :func:`src.energy.meters.athom_client.fetch_circuits_state`
 is monkeypatched, so no mDNS browse and no meter I/O ever happen here.
 """
 
@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from src.energy.athom_client import CircuitReading, CircuitsState, MeterState
+from src.energy.meters.athom_client import CircuitReading, CircuitsState, MeterState
 
 METER_ID = "AA:BB:CC:DD:EE:01"
 
@@ -61,7 +61,7 @@ def _state(reachable: bool = True) -> CircuitsState:
 @pytest.fixture
 def _prefs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Point the prefs store at a temp file so tests never touch the real one."""
-    import src.energy.circuit_prefs as prefs
+    import src.energy.meters.circuit_prefs as prefs
 
     path = tmp_path / "circuit_prefs.json"
     monkeypatch.setattr(prefs, "DEFAULT_PATH", path)
@@ -69,7 +69,7 @@ def _prefs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _patch_state(monkeypatch: pytest.MonkeyPatch, state: CircuitsState) -> None:
-    import app.webapp.routers.circuits as router
+    import app.webapp.routers.energy.circuits as router
 
     async def fake(force: bool = False) -> CircuitsState:
         return state
@@ -166,7 +166,7 @@ def test_a_meter_is_renamed_through_the_same_endpoint(
 def test_invert_is_persisted(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, _prefs: Path
 ) -> None:
-    from src.energy.circuit_prefs import load_inverted_channels
+    from src.energy.meters.circuit_prefs import load_inverted_channels
 
     _patch_state(monkeypatch, _state())
     key = f"{METER_ID}:3"
@@ -179,7 +179,7 @@ def test_invert_is_persisted(
 def test_hidden_is_persisted_and_rides_along_on_the_wire(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, _prefs: Path
 ) -> None:
-    from src.energy.circuit_prefs import load_hidden_channels
+    from src.energy.meters.circuit_prefs import load_hidden_channels
 
     _patch_state(monkeypatch, _state())
     key = f"{METER_ID}:5"
@@ -199,7 +199,7 @@ def test_hiding_a_channel_does_not_drop_any_cache(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, _prefs: Path
 ) -> None:
     """Unlike the invert flip, hiding changes no reading — nothing to re-read."""
-    import app.webapp.routers.circuits as router
+    import app.webapp.routers.energy.circuits as router
 
     _patch_state(monkeypatch, _state())
     cleared: list[str] = []
@@ -234,7 +234,7 @@ def test_invert_does_not_re_run_discovery(
     there is no previous list to fall back on — so the flip must only drop the
     per-meter read cache.
     """
-    import app.webapp.routers.circuits as router
+    import app.webapp.routers.energy.circuits as router
 
     _patch_state(monkeypatch, _state())
     cleared: list[str] = []
@@ -255,7 +255,7 @@ def test_refresh_forces_a_sweep_without_discarding_the_safety_net(
     Refresh still has to bypass the TTL, so it goes through
     ``fetch_circuits_state(force=True)`` rather than clearing anything discovery-side.
     """
-    import app.webapp.routers.circuits as router
+    import app.webapp.routers.energy.circuits as router
 
     calls: list = []
     monkeypatch.setattr(router, "clear_read_cache", lambda: calls.append("read"))

@@ -6,7 +6,7 @@ from typing import Dict, List
 
 import pytest
 
-from src.devices.ac_targets import (
+from src.devices.hvac.ac_targets import (
     AcTargetError,
     parse_power,
     plan_ac_changes,
@@ -14,7 +14,7 @@ from src.devices.ac_targets import (
     unit_names,
     valid_ac_targets,
 )
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac.melcloud_client import DeviceInfo
 
 
 def _unit(unit_id: str, name: str, **fields) -> DeviceInfo:

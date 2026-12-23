@@ -13,7 +13,7 @@ live state once and, per unit:
 * **Rule** — if the unit is **on** and its current mode is steerable, nudge the
   unit's setpoint one step toward the rule's desired *room* target, but no more
   often than ``adjust_interval_s`` (the room responds slowly; over-nudging would
-  overshoot). The rule never touches power — see :mod:`src.devices.hvac_automation`.
+  overshoot). The rule never touches power — see :mod:`src.devices.hvac.hvac_automation`.
 * **Solar-boost coordinator** — one fleet-wide decision per tick between
   the two per-unit passes above: at most one unit is admitted to (or shed from)
   boost per settle interval, measuring real surplus in between, and the
@@ -23,13 +23,13 @@ live state once and, per unit:
 * **Schedule verification** — after each schedule fire, a background task
   watches the unit's own fan readback, power-cycles a unit that did not
   follow, and tells the owner when a cycle starts and how the check ended
-  (:mod:`src.devices.hvac_verify`).
+  (:mod:`src.devices.hvac.hvac_verify`).
 * **Idle detection** — outside those checks, a unit that reads on but whose
   own fan stays off while the room does not close in on the setpoint is
   flagged and power-cycled once, with the owner told both ends; the rule stops
-  steering it while flagged (:mod:`src.devices.hvac_idle`).
+  steering it while flagged (:mod:`src.devices.hvac.hvac_idle`).
 
-The pure decision lives in :mod:`src.devices.hvac_automation`; this module only owns the
+The pure decision lives in :mod:`src.devices.hvac.hvac_automation`; this module only owns the
 loop, the timing/edge state, and the MELCloud reads/writes. Gated by
 ``HVAC_AUTOMATION_ENABLED`` (``.env``) so the e2e suite and dev runs never drive
 real units. Never lets a per-unit error kill the loop (sampler pattern).
@@ -58,8 +58,8 @@ from src._schedule_store import (
     due_occurrence,
     run_due_entries,
 )
-from src.devices.display_names import load_display_names
-from src.devices.hvac_automation import (
+from src.devices.hvac.display_names import load_display_names
+from src.devices.hvac.hvac_automation import (
     ScheduleEntry,
     boosted_target,
     load_boost_config,
@@ -72,21 +72,21 @@ from src.devices.hvac_automation import (
     target_for_mode,
     transition_setpoint,
 )
-from src.devices.hvac_idle import (
+from src.devices.hvac.hvac_idle import (
     IdleConfig,
     IdleTracker,
     load_idle_config,
     recover_idle_unit,
 )
-from src.devices.hvac_verify import (
+from src.devices.hvac.hvac_verify import (
     PendingVerifications,
     Request,
     VerifyConfig,
     load_verify_config,
     verify_schedule_fire,
 )
-from src.devices.melcloud_client import DeviceInfo, fetch_devices, set_device_state
-from src.energy.huawei_client import fetch_energy_state
+from src.devices.hvac.melcloud_client import DeviceInfo, fetch_devices, set_device_state
+from src.energy.solar.huawei_client import fetch_energy_state
 from src.local_time import HOME_TZ
 from src.notify_config import build_alarm_notifier, notify_best_effort
 
@@ -126,7 +126,7 @@ class AutomationConfig:
     adjust_interval_s: int = 900  # 15 min between setpoint nudges per unit
     buffer_c: float = 0.5
     # Solar-surplus boost — hysteresis band + debounce, see
-    # src.devices.hvac_automation.next_boost_state.
+    # src.devices.hvac.hvac_automation.next_boost_state.
     boost_surplus_on_w: float = 1500.0
     boost_surplus_off_w: float = 500.0
     boost_min_duration_s: int = 1800  # 30 min
@@ -355,7 +355,7 @@ async def _write_transition_setpoint(
 
     Bypasses the ``adjust_interval_s`` throttle for this one write and computes
     the setpoint straight from the (un)boosted target instead of one step from
-    the current one — see :func:`src.devices.hvac_automation.transition_setpoint` for
+    the current one — see :func:`src.devices.hvac.hvac_automation.transition_setpoint` for
     why the sequencer is unsound without it. Still clamped by ``_mode_range``,
     and still a **setpoint write only**: the coordinator never adds a power
     path, so the compressor is never cycled.

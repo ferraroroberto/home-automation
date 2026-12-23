@@ -14,9 +14,9 @@ import logging
 
 from app.webapp import read_snapshot
 from app.webapp._task_loop import run_loop
-from src.devices import tesla_history
-from src.devices.charger_client import fetch_status
-from src.devices.charger_sessions import SessionTracker, record_reading
+from src.devices.car import tesla_history
+from src.devices.car.charger_client import fetch_status
+from src.devices.car.charger_sessions import SessionTracker, record_reading
 from src.pools import BACKGROUND, run_in
 
 logger = logging.getLogger(__name__)

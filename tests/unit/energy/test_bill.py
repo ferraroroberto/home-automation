@@ -14,11 +14,11 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.energy import billing as B
 from src.energy import invoice_ledger as L
-from src.energy import tariff as T
-from src.energy.bill import Usage, cents, price_usage
-from src.energy.rate_history import parse_rate_history, rates_on
+from src.energy.billing import billing as B
+from src.energy.billing import tariff as T
+from src.energy.billing.bill import Usage, cents, price_usage
+from src.energy.billing.rate_history import parse_rate_history, rates_on
 
 # Synthetic invoice read on 2026-03-01 and 2026-03-03, so it bills Mon 2 and
 # Tue 3 March (2 days). Hand computation, in invoice order:

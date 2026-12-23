@@ -12,7 +12,7 @@ never writes to the router**: the confirm-gated write-back is performed by
 (gitignored; a committed ``config/dhcp_plan.sample.json`` documents the shape). A
 missing or invalid file is not an error — :func:`load_dhcp_plan_config` returns an
 empty config and :func:`build_plan` then reports every device as *unassigned* with
-a single warning, the same "graceful default" pattern as :mod:`src.energy.tariff`.
+a single warning, the same "graceful default" pattern as :mod:`src.energy.billing.tariff`.
 
 **Assignment is deterministic and stable.** Devices are processed in MAC order, and
 a device whose current IP already falls inside its own category range keeps it

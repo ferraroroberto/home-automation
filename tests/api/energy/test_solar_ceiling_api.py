@@ -12,8 +12,8 @@ from typing import Any, Dict, List
 
 from fastapi.testclient import TestClient
 
-from app.webapp.routers import solar_ceiling as C
-from src.energy.pv_system_config import PvArray, PvSystemConfig
+from app.webapp.routers.energy import solar_ceiling as C
+from src.energy.solar.pv_system_config import PvArray, PvSystemConfig
 from src.local_time import HOME_TZ
 from src.location_config import LocationConfig
 

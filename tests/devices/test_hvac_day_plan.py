@@ -6,8 +6,8 @@ from datetime import date, datetime
 from typing import Any, List
 
 from src import telemetry
-from src.devices import hvac_day_plan as day_plan
-from src.devices.hvac_automation import ScheduleEntry, TempRule
+from src.devices.hvac import hvac_day_plan as day_plan
+from src.devices.hvac.hvac_automation import ScheduleEntry, TempRule
 from src.local_time import HOME_TZ
 
 TUESDAY = date(2026, 1, 6)

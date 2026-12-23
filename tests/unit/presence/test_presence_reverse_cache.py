@@ -12,7 +12,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from app.webapp.routers import presence
+from app.webapp.routers.presence import presence
 
 
 class _FakeResponse:

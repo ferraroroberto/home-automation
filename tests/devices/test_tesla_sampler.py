@@ -14,10 +14,10 @@ from types import SimpleNamespace
 import pytest
 
 from app.webapp import tesla_sampler as ts
-from src.devices import tesla_budget as tb
-from src.devices import tesla_history as th
-from src.devices.tesla_client import TeslaPosition, TeslaReading, TeslaSample
-from src.devices.tesla_settings import save_tesla_settings
+from src.devices.car import tesla_budget as tb
+from src.devices.car import tesla_history as th
+from src.devices.car.tesla_client import TeslaPosition, TeslaReading, TeslaSample
+from src.devices.car.tesla_settings import save_tesla_settings
 from src.local_time import HOME_TZ
 
 CONFIG = ts.TeslaSamplerConfig(enabled=True, active_interval_s=120, idle_interval_s=600,

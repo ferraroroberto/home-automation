@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`src.energy.tariff` — the tiered electricity cost/savings math.
+"""Unit tests for :mod:`src.energy.billing.tariff` — the tiered electricity cost/savings math.
 
 Pure logic: no network, no clock dependence. The 2.0TD calendar is tested via
 explicit naive datetimes (timezone-independent); the cost arithmetic is tested
@@ -12,8 +12,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from src.energy import tariff as T
-from src.energy.rate_history import parse_rate_history
+from src.energy.billing import tariff as T
+from src.energy.billing.rate_history import parse_rate_history
 
 
 # --------------------------------------------------------------- load_tariff

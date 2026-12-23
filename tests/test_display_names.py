@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`src.devices.display_names` — atomic display-name persistence.
+"""Unit tests for :mod:`src.devices.hvac.display_names` — atomic display-name persistence.
 
 Round-trips against a ``tmp_path`` file: set, load, clear, and the
 atomic-overwrite path. No network, no shared state.
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from src._schedule_store import StoreUnreadableError
-from src.devices import display_names as D
+from src.devices.hvac import display_names as D
 
 
 def test_load_missing_file_is_empty(tmp_path: Path) -> None:

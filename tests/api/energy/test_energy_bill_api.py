@@ -12,9 +12,9 @@ from tests.unit.energy.test_bill import SYNTHETIC_INVOICE, _synthetic_hours
 
 @pytest.fixture(autouse=True)
 def _isolate_stores(monkeypatch, tmp_path):
-    import app.webapp.routers.energy as energy_router
+    import app.webapp.routers.energy.energy as energy_router
+    import src.energy.billing.tariff as tariff
     import src.energy.invoice_ledger as ledger
-    import src.energy.tariff as tariff
 
     tariff_path = tmp_path / "tariff.json"
     tariff_path.write_text(json.dumps({

@@ -39,8 +39,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src._schedule_store import read_json, save_json
-from src.energy import tariff as tariff_store
-from src.energy.rate_history import upsert_entry
+from src.energy.billing import tariff as tariff_store
+from src.energy.billing.rate_history import upsert_entry
 from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)

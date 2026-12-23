@@ -9,7 +9,7 @@ defaults). The file is read on every call, so an edit applies without a
 restart. A field with an invalid value keeps its default and is logged —
 a typo must never make a scene do something other than what it says.
 
-UI-free: running the steps is the router's job (``app.webapp.routers.scenes``).
+UI-free: running the steps is the router's job (``app.webapp.routers.home.scenes``).
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 HOME_SCENES_PATH = CONFIG_DIR / "home_scenes.json"
 
 SCENE_IDS = ("leave", "arrive", "night")
-# The blind and alarm vocabularies of src.devices.blind_automation and
+# The blind and alarm vocabularies of src.devices.tuya.blind_automation and
 # src.security.risco_client, restated so this store stays import-light.
 BLIND_ACTIONS = ("open", "close")
 ALARM_ACTIONS = ("disarm", "arm", "partial", "perimeter")

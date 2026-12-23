@@ -15,12 +15,12 @@ from typing import Any, Dict, List
 import pytest
 
 import app.webapp.automation as hvac
-from app.webapp.routers.units import _next_schedule_time
+from app.webapp.routers.home.units import _next_schedule_time
 from src._schedule_store import DAYS
-from src.devices import hvac_automation
-from src.devices.hvac_automation import ScheduleEntry, load_schedules
-from src.devices.hvac_verify import VerifyConfig
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac import hvac_automation
+from src.devices.hvac.hvac_automation import ScheduleEntry, load_schedules
+from src.devices.hvac.hvac_verify import VerifyConfig
+from src.devices.hvac.melcloud_client import DeviceInfo
 
 UID = "u1"
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"]

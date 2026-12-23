@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-from src.devices import charger_client
-from src.devices.charger_client import (
+from src.devices.car import charger_client
+from src.devices.car.charger_client import (
     ChargerCommandError,
     ChargerConfigError,
     ChargerValueError,

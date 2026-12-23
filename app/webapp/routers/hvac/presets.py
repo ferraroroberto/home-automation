@@ -15,8 +15,8 @@ from pydantic import BaseModel
 
 from app.webapp import hvac_preset_load
 from src._schedule_store import StoreUnreadableError
-from src.devices import hvac_presets as presets
-from src.devices.display_names import load_display_names
+from src.devices.hvac import hvac_presets as presets
+from src.devices.hvac.display_names import load_display_names
 
 logger = logging.getLogger(__name__)
 

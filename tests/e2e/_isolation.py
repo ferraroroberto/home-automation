@@ -213,7 +213,7 @@ def pin_ups_reading() -> None:
     bound ``fetch_ups_state`` by name is rebound, so the order of imports does
     not matter.
     """
-    from src.energy import ups_client
+    from src.energy.meters import ups_client
 
     original = ups_client.fetch_ups_state
 

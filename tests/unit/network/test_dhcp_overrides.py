@@ -1,6 +1,6 @@
 """DHCP per-MAC category-override store (issue #176 step 3).
 
-Reuses ``src.devices.display_names``'s atomic load/save/set, so this only verifies the
+Reuses ``src.devices.hvac.display_names``'s atomic load/save/set, so this only verifies the
 MAC-normalising wrapper + the gitignored-file graceful default, not the atomic
 write itself (covered by the display-names tests).
 """

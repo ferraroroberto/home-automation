@@ -6,7 +6,7 @@ The app reads and controls the home charger over the charger's own HTTP API on t
 
 Set the charger's own MAC address as `V2C_CHARGER_MAC` in `.env`. Take it from the router's list of DHCP leases, where the unit names itself. Do not take it from a PC's ARP table: behind a Wi-Fi repeater, ARP shows the repeater's MAC for every device there, so the lookup finds the wrong device and the charger reads Unknown. Nothing else is needed: without a MAC the cards stay hidden and nothing is read. The MAC, the address and the unit's ids never go in the repository.
 
-The address is not configured. `src/devices/charger_client.py` finds it from the MAC through the network inventory (access point, then router leases), keeps it in memory, and looks it up again when a read fails, at most every five minutes. An answer that is not a Trydan's is refused, so a device that took over an old address is never shown as the charger.
+The address is not configured. `src/devices/car/charger_client.py` finds it from the MAC through the network inventory (access point, then router leases), keeps it in memory, and looks it up again when a read fails, at most every five minutes. An answer that is not a Trydan's is refused, so a device that took over an old address is never shown as the charger.
 
 ## Reading
 
@@ -33,7 +33,7 @@ The charger accepts commands from anyone on the local network. The app does not 
 
 ## Charging sessions
 
-`src/devices/charger_sessions.py` writes one row per plug-in to `charging_sessions` in the [Tesla store](tesla.md#store), with `source = 'charger'` and location home. A pause keeps the session open; unplugging the car, or the unit's session counter restarting, ends it.
+`src/devices/car/charger_sessions.py` writes one row per plug-in to `charging_sessions` in the [Tesla store](tesla.md#store), with `source = 'charger'` and location home. A pause keeps the session open; unplugging the car, or the unit's session counter restarting, ends it.
 
 When the car recorded the same charge at home, the history shows the charger's figure and drops the car's, so no charge counts twice. The car's figure is the fallback for a charge the charger has no row for. The two differ slightly: the charger measures what it delivers, the car what reached the battery.
 

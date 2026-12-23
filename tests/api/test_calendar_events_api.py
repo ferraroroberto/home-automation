@@ -13,7 +13,7 @@ from src.presence.calendar_write import CalendarWriteError
 
 
 def test_voice_add_creates_event_and_speaks(client: TestClient, monkeypatch) -> None:
-    import app.webapp.routers.calendar_events as calendar_events
+    import app.webapp.routers.home.calendar_events as calendar_events
 
     calls = []
 
@@ -43,7 +43,7 @@ def test_voice_add_creates_event_and_speaks(client: TestClient, monkeypatch) -> 
 def test_voice_add_rejects_phrase_with_no_date_and_never_calls_insert(
     client: TestClient, monkeypatch
 ) -> None:
-    import app.webapp.routers.calendar_events as calendar_events
+    import app.webapp.routers.home.calendar_events as calendar_events
 
     calls = []
     monkeypatch.setattr(
@@ -61,7 +61,7 @@ def test_voice_add_rejects_phrase_with_no_date_and_never_calls_insert(
 def test_voice_add_handles_calendar_write_failure_gracefully(
     client: TestClient, monkeypatch
 ) -> None:
-    import app.webapp.routers.calendar_events as calendar_events
+    import app.webapp.routers.home.calendar_events as calendar_events
 
     def _raise(*args, **kwargs):
         raise CalendarWriteError("no token")
@@ -79,7 +79,7 @@ def test_voice_add_handles_calendar_write_failure_gracefully(
 
 
 def test_voice_add_all_day_event(client: TestClient, monkeypatch) -> None:
-    import app.webapp.routers.calendar_events as calendar_events
+    import app.webapp.routers.home.calendar_events as calendar_events
 
     calls = []
 

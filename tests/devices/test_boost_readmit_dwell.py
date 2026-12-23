@@ -17,8 +17,8 @@ import pytest
 
 import app.webapp.automation as hvac
 from app.webapp.boost_transitions import Steerable
-from src.devices.hvac_automation import BoostCoordinatorConfig, TempRule
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac.hvac_automation import BoostCoordinatorConfig, TempRule
+from src.devices.hvac.melcloud_client import DeviceInfo
 
 UID = "unit-upper"
 DWELL_S = hvac.AutomationConfig().boost_readmit_dwell_s

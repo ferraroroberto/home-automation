@@ -1,4 +1,4 @@
-"""Unit tests for the seasonal clear-sky ceiling (``src.energy.solar_ceiling``).
+"""Unit tests for the seasonal clear-sky ceiling (``src.energy.solar.solar_ceiling``).
 
 Coordinates are invented: a northern site, its southern mirror, and the
 time zones they are read in. Nothing here reads the real config.
@@ -13,8 +13,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from src.energy.pv_system_config import PvArray, PvHorizonPoint, PvSystemConfig
-from src.energy.solar_ceiling import (
+from src.energy.solar.pv_system_config import PvArray, PvHorizonPoint, PvSystemConfig
+from src.energy.solar.solar_ceiling import (
     EXCLUDED_IMPLAUSIBLE,
     EXCLUDED_IN_PROGRESS,
     EXCLUDED_INCOMPLETE,

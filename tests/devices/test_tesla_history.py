@@ -8,8 +8,8 @@ from dataclasses import replace
 
 import pytest
 
-from src.devices import tesla_history as th
-from src.devices.tesla_client import TeslaPosition, TeslaSample
+from src.devices.car import tesla_history as th
+from src.devices.car.tesla_client import TeslaPosition, TeslaSample
 
 T0 = 1_760_000_000  # a fixed instant; buckets below are checked relative to it
 

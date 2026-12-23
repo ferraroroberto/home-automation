@@ -18,10 +18,10 @@ import pytest
 from app.webapp import searxng_watchdog as wd
 from app.webapp import tesla_sampler as sampler
 from src._schedule_store import DailyFireLatch, FireLatchPolicy, derive_fire_day_state
-from src.devices import charger_client as C
 from src.devices import hyperv_client as H
-from src.devices import tesla_client as T
-from src.devices.charger_sessions import SessionTracker, record_reading
+from src.devices.car import charger_client as C
+from src.devices.car import tesla_client as T
+from src.devices.car.charger_sessions import SessionTracker, record_reading
 from src.voice import searxng_client as S
 
 

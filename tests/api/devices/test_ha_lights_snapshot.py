@@ -61,15 +61,15 @@ def slow_lights(monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
             await asyncio.wait_for(ctl["release"].wait(), 10)
         return [_light(ctl["calls"])]
 
-    monkeypatch.setattr("app.webapp.routers.lights.fetch_lights", fake_fetch_lights)
-    monkeypatch.setattr("app.webapp.routers.lights.load_elgato_display_names", lambda: {})
+    monkeypatch.setattr("app.webapp.routers.home.lights.fetch_lights", fake_fetch_lights)
+    monkeypatch.setattr("app.webapp.routers.home.lights.load_elgato_display_names", lambda: {})
     return ctl
 
 
 def test_a_warm_lights_read_answers_at_once_while_the_sweep_runs(
     slow_lights: Dict[str, Any],
 ) -> None:
-    from app.webapp.routers import lights
+    from app.webapp.routers.home import lights
 
     async def run() -> None:
         first = await lights.list_lights()
@@ -93,7 +93,7 @@ def test_a_warm_lights_read_answers_at_once_while_the_sweep_runs(
 
 def test_concurrent_lights_readers_share_one_sweep(slow_lights: Dict[str, Any]) -> None:
     """Six screens opening the Devices tab at once cost one discovery, not six."""
-    from app.webapp.routers import lights
+    from app.webapp.routers.home import lights
 
     async def run() -> None:
         bodies = await asyncio.gather(*(lights.list_lights() for _ in range(6)))
@@ -105,7 +105,7 @@ def test_concurrent_lights_readers_share_one_sweep(slow_lights: Dict[str, Any]) 
 
 def test_lights_snapshot_never_sweeps_on_its_own(slow_lights: Dict[str, Any]) -> None:
     """No tick: with nobody reading, the lights are left alone."""
-    from app.webapp.routers import lights
+    from app.webapp.routers.home import lights
 
     async def run() -> None:
         await lights.list_lights()
@@ -133,7 +133,7 @@ def test_a_light_write_shows_on_the_next_cached_read(
     async def fake_set(light_id: str, **kwargs: Any) -> ElgatoLight:
         return dataclasses.replace(_light(77, light_id=light_id), on=bool(kwargs.get("on")))
 
-    monkeypatch.setattr("app.webapp.routers.lights.set_light_state", fake_set)
+    monkeypatch.setattr("app.webapp.routers.home.lights.set_light_state", fake_set)
     assert client.get("/api/lights").json()["lights"][0]["brightness"] == 1
     resp = client.post("/api/lights/192.0.2.10:9123", json={"on": False, "brightness": 77})
     assert resp.status_code == 200
@@ -148,7 +148,7 @@ def test_display_name_shows_on_the_next_cached_read(
 ) -> None:
     """Names are read per request, so a rename needs no sweep."""
     names: Dict[str, str] = {}
-    monkeypatch.setattr("app.webapp.routers.lights.load_elgato_display_names", lambda: names)
+    monkeypatch.setattr("app.webapp.routers.home.lights.load_elgato_display_names", lambda: names)
     client.get("/api/lights")
     names["mac:AA:BB:CC:DD:EE:FF"] = "Desk left"
     body = client.get("/api/lights").json()
@@ -183,7 +183,7 @@ def _satellite(name: str) -> Dict[str, Any]:
 @pytest.fixture
 def slow_ha(monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
     """A fake Home Assistant that can be parked mid-read, like the real 8 s one."""
-    import app.webapp.routers.ha as router
+    import app.webapp.routers.home.ha as router
 
     ctl: Dict[str, Any] = {"calls": 0, "slow": False, "release": None, "events": 0}
 
@@ -217,7 +217,7 @@ class _Req:
 def test_a_warm_ha_read_answers_at_once_while_home_assistant_is_read(
     slow_ha: Dict[str, Any],
 ) -> None:
-    from app.webapp.routers import ha
+    from app.webapp.routers.home import ha
 
     async def run() -> None:
         first = await ha.get_home_assistant(_Req())  # type: ignore[arg-type]
@@ -240,7 +240,7 @@ def test_a_warm_ha_read_answers_at_once_while_home_assistant_is_read(
 
 
 def test_concurrent_ha_readers_share_one_home_assistant_read(slow_ha: Dict[str, Any]) -> None:
-    from app.webapp.routers import ha
+    from app.webapp.routers.home import ha
 
     async def run() -> None:
         bodies = await asyncio.gather(*(ha.get_home_assistant(_Req()) for _ in range(6)))  # type: ignore[arg-type]
@@ -251,7 +251,7 @@ def test_concurrent_ha_readers_share_one_home_assistant_read(slow_ha: Dict[str, 
 
 
 def test_ha_snapshot_never_polls_home_assistant_on_its_own(slow_ha: Dict[str, Any]) -> None:
-    from app.webapp.routers import ha
+    from app.webapp.routers.home import ha
 
     async def run() -> None:
         await ha.get_home_assistant(_Req())  # type: ignore[arg-type]

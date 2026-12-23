@@ -11,10 +11,10 @@ from fastapi.testclient import TestClient
 
 from app.webapp.routers.hvac import day_plan as route
 from src import telemetry
-from src.devices import hvac_automation as hvac
-from src.devices import hvac_presets as presets
-from src.devices.hvac_automation import ScheduleEntry, TempRule
-from src.energy.outdoor_temperature import OutdoorTemperatures
+from src.devices.hvac import hvac_automation as hvac
+from src.devices.hvac import hvac_presets as presets
+from src.devices.hvac.hvac_automation import ScheduleEntry, TempRule
+from src.energy.solar.outdoor_temperature import OutdoorTemperatures
 from src.local_time import HOME_TZ
 
 _URL = "/api/hvac/day-plan"

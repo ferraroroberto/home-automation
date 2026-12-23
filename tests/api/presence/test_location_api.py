@@ -16,7 +16,7 @@ def test_location_endpoint_persists(
 ) -> None:
     store = tmp_path / "location.json"
     monkeypatch.setattr(
-        "app.webapp.routers.presence.load_location_config",
+        "app.webapp.routers.presence.presence.load_location_config",
         lambda: LocationConfig(1.0, 2.0, "Old") if store.exists() else None,
     )
     saved = {}
@@ -25,7 +25,7 @@ def test_location_endpoint_persists(
         saved["location"] = location
         store.write_text("{}", encoding="utf-8")
 
-    monkeypatch.setattr("app.webapp.routers.presence.save_location_config", fake_save)
+    monkeypatch.setattr("app.webapp.routers.presence.presence.save_location_config", fake_save)
     resp = client.put("/api/location", json={"lat": 41.1, "lon": 2.1, "label": "Home"})
     assert resp.status_code == 200
     assert saved["location"] == LocationConfig(41.1, 2.1, "Home")

@@ -26,7 +26,7 @@ def test_hyperv_route_runs_with_monkeypatched_core(
         ip_address="192.168.0.4",
         mac_address="00:15:5D:01:2A:0B",
     )
-    monkeypatch.setattr("app.webapp.routers.hyperv.fetch_hyperv_state", lambda: state)
+    monkeypatch.setattr("app.webapp.routers.home.hyperv.fetch_hyperv_state", lambda: state)
 
     resp = client.get("/api/hyperv")
     assert resp.status_code == 200
@@ -46,7 +46,7 @@ def test_hyperv_missing_config_is_503(
     def boom() -> None:
         raise HyperVConfigError("HA_VM_NAME is not set — add the Hyper-V VM name to .env.")
 
-    monkeypatch.setattr("app.webapp.routers.hyperv.fetch_hyperv_state", boom)
+    monkeypatch.setattr("app.webapp.routers.home.hyperv.fetch_hyperv_state", boom)
     assert client.get("/api/hyperv").status_code == 503
 
 
@@ -54,7 +54,7 @@ def test_hyperv_start_stop_invoke_core(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``POST /api/hyperv/{start|stop}`` calls the core and returns read-back state."""
-    import app.webapp.routers.hyperv as hv
+    import app.webapp.routers.home.hyperv as hv
     from src.devices.hyperv_client import HyperVState
 
     calls: List[str] = []
@@ -82,7 +82,7 @@ def test_hyperv_action_error_mapping(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Each distinct cause maps to its own status: 409/404/403, and 400 for a bad action."""
-    import app.webapp.routers.hyperv as hv
+    import app.webapp.routers.home.hyperv as hv
     from src.devices.hyperv_client import (
         HyperVNotFoundError,
         HyperVPermissionError,

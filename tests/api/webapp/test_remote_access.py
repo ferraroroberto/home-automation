@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.webapp import bind as webapp_bind
 from app.webapp.middleware import BearerTokenMiddleware, is_pc_itself
-from app.webapp.routers import auth
+from app.webapp.routers.system import auth
 from src import remote_bind
 from src.local_caller import PROXY_HEADERS
 from src.webapp_config import WebappConfig

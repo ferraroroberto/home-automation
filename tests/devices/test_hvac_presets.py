@@ -12,10 +12,14 @@ import pytest
 
 from src import telemetry
 from src._schedule_store import StoreUnreadableError, last_fire
-from src.devices import hvac_automation as hvac
-from src.devices import hvac_presets as presets
-from src.devices.hvac_automation import BoostCoordinatorConfig, ScheduleEntry, TempRule
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac import hvac_automation as hvac
+from src.devices.hvac import hvac_presets as presets
+from src.devices.hvac.hvac_automation import (
+    BoostCoordinatorConfig,
+    ScheduleEntry,
+    TempRule,
+)
+from src.devices.hvac.melcloud_client import DeviceInfo
 from src.local_time import HOME_TZ
 
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"]

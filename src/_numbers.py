@@ -3,7 +3,7 @@
 Cloud and device payloads report a missing reading as ``None``, an empty field
 or a string, and a reading that is absent must stay ``None`` — never ``0`` — so
 downstream code can tell "not measured" from "measured zero".
-``src.energy.athom_client`` keeps its own variant on purpose: ESPHome also
+``src.energy.meters.athom_client`` keeps its own variant on purpose: ESPHome also
 reports a not-yet-measured sensor as ``"nan"``, which it maps to ``None``.
 """
 

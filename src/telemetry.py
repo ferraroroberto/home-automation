@@ -19,11 +19,11 @@ runtime-data root (``<root>/home-automation/telemetry.sqlite3`` — see
 
 **Asleep is not zero.** A metric with no real numeric reading stores
 ``value_num = NULL`` (never 0), mirroring the convention in
-:mod:`src.energy.energy_history` — a gap is a gap, not a misleading 0. Rollups hold
+:mod:`src.energy.meters.energy_history` — a gap is a gap, not a misleading 0. Rollups hold
 the same line: an hour whose series had no numeric reading at all stores
 ``avg_num``/``min_num``/``max_num`` as ``NULL``, never 0.
 
-**Missing is not low** (as in :mod:`src.energy.energy_history`).
+**Missing is not low** (as in :mod:`src.energy.meters.energy_history`).
 An hour that was only *partly* sampled is neither present nor missing: its
 average is honest about the minutes that arrived and silent about the ones that
 did not. Rollups therefore record ``covered_s`` — how much of the hour the
@@ -31,11 +31,11 @@ aggregate actually rests on — for a future reader to turn into a coverage
 ratio, so a dead sampler is distinguishable from a genuinely idle device.
 
 Coverage is measured in *seconds*, not in sample counts, for the same reason as in
-:mod:`src.energy.energy_history`: a count needs a denominator ("how many samples should this
+:mod:`src.energy.meters.energy_history`: a count needs a denominator ("how many samples should this
 hour have had?"), which is only knowable from the sampler cadence — so a
 cadence change would silently re-label every hour of stored history. Seconds
 are self-describing. The accrual rule differs from
-:mod:`src.energy.energy_history`'s by design, and the difference is not an oversight:
+:mod:`src.energy.meters.energy_history`'s by design, and the difference is not an oversight:
 that module *integrates* (the rectangular rule gives each sample the interval
 to its right, so an hour's last sample contributes nothing and a healthy hour
 lands at 0.917), whereas this one *averages* — here each reading stands for the
@@ -75,7 +75,7 @@ from dotenv import load_dotenv
 
 from src._env import _env_int
 from src._sqlite import connect as _sqlite_connect
-from src.energy import measurement_archive
+from src.energy.meters import measurement_archive
 from src.runtime_data import runtime_db_path
 
 logger = logging.getLogger("telemetry")
@@ -615,7 +615,7 @@ def compact_and_prune(
     aggregated **before** any raw row is deleted, so the short raw window stops
     being the limit of what the house remembers. The AC and circuit readings
     are also saved in full, one file per day
-    (:mod:`src.energy.measurement_archive`), and a row of theirs is pruned only once
+    (:mod:`src.energy.meters.measurement_archive`), and a row of theirs is pruned only once
     its day is on disk. Raw ``readings`` are then pruned on their short window,
     ``events`` on their long one, and the rollups on their own (the same three
     years as ``events``).
@@ -625,7 +625,7 @@ def compact_and_prune(
     indistinguishable from a real outage. Work resumes from the newest hour
     already rolled up (or the oldest surviving raw row on first run, which is
     what backfills existing history), mirroring
-    :func:`src.energy.energy_history.compact_and_prune`.
+    :func:`src.energy.meters.energy_history.compact_and_prune`.
     """
     cfg = config or load_telemetry_config()
     current = int(now if now is not None else time.time())

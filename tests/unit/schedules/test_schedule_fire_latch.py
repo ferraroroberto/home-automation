@@ -32,9 +32,9 @@ import app.webapp.automation as hvac
 import app.webapp.blind_schedules as blinds
 import app.webapp.security_automation as alarm
 import app.webapp.wake_alarm_automation as wake
-from src.devices import blind_automation as B
-from src.devices.hvac_automation import ScheduleEntry
-from src.devices.hvac_verify import VerifyConfig
+from src.devices.hvac.hvac_automation import ScheduleEntry
+from src.devices.hvac.hvac_verify import VerifyConfig
+from src.devices.tuya import blind_automation as B
 from src.security.security_schedules import SecurityScheduleEntry
 from src.wake_alarms import WakeAlarmEntry
 

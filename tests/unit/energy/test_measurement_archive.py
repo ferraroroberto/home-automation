@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 from src import telemetry as T
-from src.energy import energy_history as H
-from src.energy import measurement_archive as A
-from src.energy.huawei_client import EnergyState
+from src.energy.meters import energy_history as H
+from src.energy.meters import measurement_archive as A
+from src.energy.solar.huawei_client import EnergyState
 from src.telemetry import Reading, TelemetryConfig
 
 _DAY = A.DAY_S

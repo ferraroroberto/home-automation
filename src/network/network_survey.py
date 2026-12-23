@@ -27,7 +27,7 @@ Kept separate from :mod:`src.network.network_history` — that is a per-MAC regi
 updated on every ``GET /api/network`` poll, this is an append-only log of
 deliberate, user-initiated measurements with its own retention. UI-free: shared
 by the network API, never imports the UI. Mirrors the connection/retention shape
-of :mod:`src.network.network_history` and :mod:`src.energy.energy_history`.
+of :mod:`src.network.network_history` and :mod:`src.energy.meters.energy_history`.
 """
 
 from __future__ import annotations

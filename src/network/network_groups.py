@@ -1,7 +1,7 @@
 """User-defined display groups for attached network devices.
 
 Maps normalised ``mac`` → group name — the fifth store built on the atomic
-``{key: value}`` JSON helper shared from :mod:`src.devices.display_names`, alongside the
+``{key: value}`` JSON helper shared from :mod:`src.devices.hvac.display_names`, alongside the
 network rename (:mod:`src.network.network_display_names`) and hidden-flag
 (:mod:`src.network.network_hidden`) stores. Only the on-disk path differs, so the group
 store can never drift from how the other per-MAC overrides load, normalise, and
@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from src._mac import normalize_mac
-from src.devices.display_names import (
+from src.devices.hvac.display_names import (
     load_display_names,
     save_display_names,
     set_display_name,

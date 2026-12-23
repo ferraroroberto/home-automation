@@ -14,7 +14,7 @@ Those are the built-in defaults in `src/devices/home_scenes.py`. To change them,
 
 ## How a run works
 
-`app/webapp/routers/scenes.py` calls the same functions the per-device controls call, so a scene has their side effects too:
+`app/webapp/routers/home/scenes.py` calls the same functions the per-device controls call, so a scene has their side effects too:
 
 - **Blinds:** `move_blinds()` on every blind, then `settle_manual_move()`. Blinds that fail are retried in the background, exactly like the Devices tab's *All up / All down*.
 - **AC:** `set_device_state(power=False)` on each unit the units snapshot reports as on. Units already off get no command.

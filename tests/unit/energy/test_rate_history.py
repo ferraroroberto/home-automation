@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.energy.rate_history import parse_rate_history, upsert_entry
+from src.energy.billing.rate_history import parse_rate_history, upsert_entry
 
 _YEAR = 365.0
 _TERMS = ("power_term_p1", "power_term_p3", "marketing_margin")

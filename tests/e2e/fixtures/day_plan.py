@@ -16,9 +16,9 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from playwright.sync_api import Page, Route
 
-from src.devices import hvac_day_plan as day_plan
-from src.devices import hvac_presets as presets
-from src.devices.hvac_automation import BoostCoordinatorConfig
+from src.devices.hvac import hvac_day_plan as day_plan
+from src.devices.hvac import hvac_presets as presets
+from src.devices.hvac.hvac_automation import BoostCoordinatorConfig
 
 PRESETS = [{"id": "p1", "name": "Winter v1"}, {"id": "p2", "name": "Winter v2"}]
 UNIT_IDS = ("unit-1", "unit-2", "unit-3")

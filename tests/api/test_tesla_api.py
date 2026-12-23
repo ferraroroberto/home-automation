@@ -14,8 +14,8 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from app.webapp.routers.car.charger import CHARGER_SNAPSHOT
-from src.devices import charger_client, tesla_budget, tesla_client, tesla_history
-from src.devices.tesla_client import TeslaPosition, TeslaSample
+from src.devices.car import charger_client, tesla_budget, tesla_client, tesla_history
+from src.devices.car.tesla_client import TeslaPosition, TeslaSample
 from src.presence.presence_places import PresencePlace
 from tests.devices._fake_charger import CHARGER_BODY
 
@@ -33,7 +33,7 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A temp store, the car reported as configured, and Tesla unreachable."""
     db = tmp_path / "tesla_history.sqlite3"
     monkeypatch.setattr(tesla_history, "DEFAULT_DB_PATH", db)
-    monkeypatch.setattr("src.devices.tesla_auth.is_configured", lambda _cfg: True)
+    monkeypatch.setattr("src.devices.car.tesla_auth.is_configured", lambda _cfg: True)
 
     async def _no_cloud(**_kw):
         raise AssertionError("a read route called the Fleet API")
@@ -43,7 +43,7 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_every_tesla_route_is_get_only() -> None:
-    from app.webapp.routers.tesla import router
+    from app.webapp.routers.energy.tesla import router
 
     routes = [r for r in router.routes if isinstance(r, APIRoute)]
     assert len(routes) == len(router.routes)
@@ -62,7 +62,7 @@ def test_unconfigured_reports_hidden_and_opens_no_store(
 ) -> None:
     db = tmp_path / "tesla_history.sqlite3"
     monkeypatch.setattr(tesla_history, "DEFAULT_DB_PATH", db)
-    monkeypatch.setattr("src.devices.tesla_auth.is_configured", lambda _cfg: False)
+    monkeypatch.setattr("src.devices.car.tesla_auth.is_configured", lambda _cfg: False)
 
     body = client.get("/api/tesla").json()
     assert body["configured"] is False
@@ -105,7 +105,7 @@ def test_the_card_gets_the_last_position_labelled_locally(
     client: TestClient, store: Path, monkeypatch: pytest.MonkeyPatch,
     lat: float, at_home: bool, place: str,
 ) -> None:
-    monkeypatch.setattr("app.webapp.routers.tesla.load_presence_places",
+    monkeypatch.setattr("app.webapp.routers.energy.tesla.load_presence_places",
                         lambda: [PresencePlace("gym", "Example gym", 10.5, 20.5)])
     tesla_history.init_db()
     assert client.get("/api/tesla").json()["location"] is None
@@ -182,7 +182,7 @@ _SECRETS = {
 @pytest.fixture
 def secrets_in_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list:
     """An app identity in the environment and a login on disk; returns every secret value."""
-    monkeypatch.setattr("src.devices.tesla_auth.load_dotenv", lambda **_kw: None)
+    monkeypatch.setattr("src.devices.car.tesla_auth.load_dotenv", lambda **_kw: None)
     for name, value in _SECRETS.items():
         monkeypatch.setenv(name, value)
     tokens = tmp_path / "tokens.json"

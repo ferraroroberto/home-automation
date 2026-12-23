@@ -30,7 +30,7 @@ _ROUTE_RE = re.compile(
 
 # Route declarations: never counted as their own callers.
 _ROUTER_FILES = {
-    *(REPO_ROOT / "app" / "webapp" / "routers").glob("*.py"),
+    *(REPO_ROOT / "app" / "webapp" / "routers").rglob("*.py"),
     REPO_ROOT / "app" / "webapp" / "server.py",
 }
 

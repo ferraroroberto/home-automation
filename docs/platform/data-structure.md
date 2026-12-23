@@ -8,11 +8,11 @@
 
 | Row | File | Written by |
 | --- | --- | --- |
-| Energy history | `energy_history.sqlite3` | `src/energy/energy_history.py` |
+| Energy history | `energy_history.sqlite3` | `src/energy/meters/energy_history.py` |
 | Activity and readings | `telemetry.sqlite3` | `src/telemetry.py` |
 | Network history | `network_history.sqlite3` | `src/network/network_history.py` |
 | Wi-Fi survey | `network_survey.sqlite3` | `src/network/network_survey.py` |
-| Tesla history | `tesla_history.sqlite3` | `src/devices/tesla_history.py` |
+| Tesla history | `tesla_history.sqlite3` | `src/devices/car/tesla_history.py` |
 | Usage log | `usage.sqlite3` | `src/usage_log.py` |
 
 A new database gets a row here and in `databases()` in the same change.

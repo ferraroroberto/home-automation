@@ -20,7 +20,7 @@ from src.presence.presence_client import (
     TrustRenewalState,
 )
 
-ROUTER = "app.webapp.routers.presence_trust"
+ROUTER = "app.webapp.routers.presence.presence_trust"
 
 
 def _configs() -> List[PresenceConfig]:

@@ -10,7 +10,7 @@ from typing import Any, Dict, List
 import pytest
 
 from src._backoff import BackoffTracker
-from src.devices import tesla_client as tc
+from src.devices.car import tesla_client as tc
 from src.location_config import LocationConfig
 
 ONLINE_DATA = {

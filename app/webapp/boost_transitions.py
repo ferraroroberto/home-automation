@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
 from src import telemetry
-from src.devices.hvac_automation import TempRule
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac.hvac_automation import TempRule
+from src.devices.hvac.melcloud_client import DeviceInfo
 
 logger = logging.getLogger(__name__)
 

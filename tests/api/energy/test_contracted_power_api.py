@@ -12,9 +12,9 @@ from fastapi.testclient import TestClient
 
 
 def _redirect(monkeypatch, tmp_path, *, tariff: bool = True) -> None:
-    import app.webapp.routers.contracted_power as route_mod
-    import src.energy.contracted_power as cp_mod
-    import src.energy.tariff as tariff_mod
+    import app.webapp.routers.energy.contracted_power as route_mod
+    import src.energy.billing.tariff as tariff_mod
+    import src.energy.meters.contracted_power as cp_mod
 
     tariff_path = tmp_path / "tariff.json"
     if tariff:

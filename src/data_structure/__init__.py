@@ -14,8 +14,8 @@ from typing import List
 
 from src import telemetry
 from src.data_structure.schema_routes import SchemaDatabase
-from src.devices import tesla_history
-from src.energy import energy_history
+from src.devices.car import tesla_history
+from src.energy.meters import energy_history
 from src.network import network_history, network_survey
 from src.runtime_data import runtime_db_path
 

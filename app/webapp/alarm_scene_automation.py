@@ -367,7 +367,7 @@ async def _run_baseline_refresh(config: AlarmSceneConfig) -> None:
     """Refresh calm baselines for every configured camera. Never raises."""
 
     try:
-        from src.devices.camera_client import load_cameras
+        from src.devices.cameras.camera_client import load_cameras
 
         camera_ids = [cam.id for cam in load_cameras()]
         if not camera_ids:

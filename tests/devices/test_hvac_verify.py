@@ -17,8 +17,8 @@ from typing import Any, Dict, List, Optional, Union
 import pytest
 
 import app.webapp.automation as hvac
-from src.devices.hvac_automation import ScheduleEntry
-from src.devices.hvac_verify import (
+from src.devices.hvac.hvac_automation import ScheduleEntry
+from src.devices.hvac.hvac_verify import (
     Request,
     Verdict,
     VerifyConfig,
@@ -26,7 +26,7 @@ from src.devices.hvac_verify import (
     load_verify_config,
     verify_schedule_fire,
 )
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac.melcloud_client import DeviceInfo
 
 UID = "u1"
 ON_REQ = Request(

@@ -60,7 +60,7 @@ def test_ping_reachable_field_rides_through_the_snapshot(
     async def fake_fetch(include_speedtest: bool = False) -> NetworkState:
         return _state(*devices)
 
-    monkeypatch.setattr("app.webapp.routers.network.fetch_network_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.network.network.fetch_network_state", fake_fetch)
 
     by_mac = _devices_by_mac(client)
     assert by_mac["A4:CF:12:00:01:01"]["ping_reachable"] is True
