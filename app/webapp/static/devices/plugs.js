@@ -20,7 +20,7 @@ import {
 } from '../state.js';
 import { persistedFlag } from '../persisted-pref.js';
 import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { fmtW, friendlyError } from '../format.js';
+import { fmtW, friendlyError, staleReadingNote } from '../format.js';
 import { createTabLoader, createTabPollGate, createViewState, ViewState, markTabFailure, renderFeedback, isReading } from '../view-state.js';
 import { toggleMarkup, setToggleState } from '../toggle.js';
 import { confirmAction } from '../confirm.js';
@@ -489,7 +489,8 @@ export function renderPlugs() {
     publishTuyaLights([]);
     return;
   }
-  els.plugsNote.hidden = true;
+  els.plugsNote.hidden = !state.plugsStaleNote;
+  els.plugsNote.textContent = state.plugsStaleNote;
 
   const sorted = state.plugs.slice().sort(function (a, b) {
     return (a.name || '').localeCompare(b.name || '');
@@ -561,6 +562,7 @@ export function wirePlugsToggle() {
 // `plugsLoader.applySuccess`, the Add action below.
 function applyPlugsBody(body) {
   state.plugs = (body && body.devices) || [];
+  state.plugsStaleNote = staleReadingNote(body && body.snapshot);
   return state.plugs.length > 0;
 }
 

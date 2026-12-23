@@ -18,6 +18,7 @@
 
 import { els, state, toast, readToken } from '../state.js';
 import { api, jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
+import { staleReadingNote } from '../format.js';
 import { confirmAction } from '../confirm.js';
 import { emptyStateEl } from '../empty-state.js';
 import { icon } from '../_vendored/icons/icons.js';
@@ -160,7 +161,8 @@ function renderCameras() {
     els.camerasNote.hidden = false;
     els.camerasNote.textContent = camerasView.lastUpdatedLabel() + ' · live data unavailable';
   } else {
-    els.camerasNote.hidden = true;
+    els.camerasNote.hidden = !state.camerasStaleNote;
+    els.camerasNote.textContent = state.camerasStaleNote;
   }
   const list = document.createElement('ul');
   list.className = 'action-rows';
@@ -201,6 +203,22 @@ function cameraRow(cam) {
   return row;
 }
 
+// The list is read on tab open, not polled: a stale answer started a server-side
+// refresh, so read once more to pick it up. Once only, so a camera source that
+// stays stale isn't polled.
+const STALE_REREAD_MS = 6000;
+let staleReread = false;
+
+function noteStaleness(snapshot) {
+  state.camerasStaleNote = staleReadingNote(snapshot);
+  if (!state.camerasStaleNote) {
+    staleReread = false;
+  } else if (!staleReread) {
+    staleReread = true;
+    setTimeout(function () { loadCameras(); }, STALE_REREAD_MS);
+  }
+}
+
 // Live-only, unlike the other polled tabs: cameras never saves or restores
 // a snapshot (`persistSnapshot: false`) — a stale camera list has nothing
 // useful to show offline.
@@ -212,6 +230,7 @@ const camerasLoader = createTabLoader({
   hasData: function () { return (state.cameras || []).length > 0; },
   apply: function (body) {
     state.cameras = (body && body.cameras) || [];
+    noteStaleness(body && body.snapshot);
     return state.cameras.length > 0;
   },
   render: renderCameras,

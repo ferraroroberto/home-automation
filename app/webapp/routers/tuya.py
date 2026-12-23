@@ -173,10 +173,11 @@ async def _read_all() -> List[Dict[str, Any]]:
     return list(await asyncio.gather(*(_bounded(info) for info in infos)))
 
 
-# The LAN reads, refreshed off the request path: an offline plug's read
-# timeout used to land inside the request. The PWA polls every 15 s.
+# The LAN reads, kept off the request path, where an offline plug's read timeout
+# would otherwise land. The PWA polls every 15 s. Serve-stale: after an idle spell
+# the held reading is answered at once with its age, and one refresh runs behind.
 TUYA_SNAPSHOT: ReadSnapshot[List[Dict[str, Any]]] = ReadSnapshot(
-    "tuya", _read_all, max_age_s=20.0, tick_s=10.0
+    "tuya", _read_all, max_age_s=20.0, tick_s=10.0, stale_after_s=60.0
 )
 
 

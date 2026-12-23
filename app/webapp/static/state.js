@@ -56,6 +56,8 @@ export const state = {
   // "Last reading HH:MM; refreshing..." when the server's answer is past its
   // staleness bound, else ''. Same for the Home Assistant satellites.
   lightsStaleNote: '',
+  plugsStaleNote: '',
+  camerasStaleNote: '',
   haStaleNote: '',
   // device_id whose rename modal is open (or null).
   selectedPlugId: null,
