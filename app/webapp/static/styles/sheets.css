@@ -66,7 +66,12 @@
   border-top: 1px solid var(--line);
 }
 .unit-sheet-label { font-weight: 600; }
-.unit-sheet-field .select-native { width: 100%; }
+/* The select's 44px box carries a transparent band, so the margins take it off
+   to keep the segmented control's spacing around the visible control. */
+.unit-sheet-field .select-native {
+  width: 100%;
+  margin: calc(-1 * var(--control-inset)) 0 calc(12px - var(--control-inset));
+}
 .unit-mode-segmented .segmented-item .icon { width: 18px; height: 18px; }
 .unit-sheet-links { border-top: 1px solid var(--line); }
 /* The Remote access line is the whole answer to "why can't my phone open this", so it
