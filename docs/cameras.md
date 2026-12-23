@@ -42,6 +42,7 @@ with AI analysis.
   unreachable — recovery is best-effort and never fatal.
 - **Prerequisite:** **enable RTSP + ONVIF on the camera first** — Reolink ships
   them off (app: Settings → Network → Advanced → Server Settings).
+- **The list answers from memory:** the ONVIF reachability reads are filled at boot and served with their age (`snapshot`), refreshing behind the reply; past 60 s the card says when the reading was taken. A camera never read is an error, not an empty list.
 - **Endpoints:** `GET /api/cameras` (list; each carries `ptz_presets` /
   `ptz_absolute` / `ptz_relative` capability flags), `GET /api/cameras/{id}/snapshot`
   (fresh JPEG, also persisted as the last frame), `GET /api/cameras/{id}/last_snapshot`

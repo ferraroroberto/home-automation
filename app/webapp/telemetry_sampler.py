@@ -105,7 +105,8 @@ async def _collect_ups() -> list:
 async def _collect_lights() -> list:
     from src.devices.elgato_client import fetch_lights
 
-    return adapters.light_readings(await fetch_lights())
+    # Through the /api/lights snapshot, as ups: the sample also serves the next reader.
+    return adapters.light_readings(await read_snapshot.read_fresh("lights", fetch_lights))
 
 
 async def _collect_circuits() -> list:
@@ -114,7 +115,8 @@ async def _collect_circuits() -> list:
     # ``fetch_circuits_state`` never raises by contract: no meters, a meter
     # off Wi-Fi, and mDNS being unable to run all come back as a normal state
     # whose channels carry ``None``, which the adapter stores as NULL.
-    return adapters.circuit_readings((await fetch_circuits_state()).meters)
+    state = await read_snapshot.read_fresh("circuits", fetch_circuits_state)
+    return adapters.circuit_readings(state.meters)
 
 
 _COLLECTORS = {

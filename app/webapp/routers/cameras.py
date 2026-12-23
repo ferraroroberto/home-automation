@@ -18,10 +18,12 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
 from app.webapp.middleware import CAMERA_COOKIE
+from app.webapp.read_snapshot import ReadSnapshot
 from app.webapp.routers._helpers import make_http_error_mapper
 from src.devices.camera_client import (
     CameraCommandError,
     CameraConfigError,
+    CameraInfo,
     fetch_cameras,
     get_ptz_status,
     goto_preset,
@@ -89,17 +91,32 @@ async def camera_stream_token(request: Request, response: Response) -> Dict[str,
     return issued
 
 
+# The ONVIF reachability reads take seconds on a cold connection, so they are
+# answered from memory: serve-stale, no tick (a refresh only follows a read, so
+# the cameras see no more sessions than the reads made). Names and the recording
+# flag are read per request.
+CAMERAS_SNAPSHOT: ReadSnapshot[List[CameraInfo]] = ReadSnapshot(
+    "cameras",
+    lambda: fetch_cameras(),  # looked up per call, so tests can patch it
+    max_age_s=30.0,
+    tick_s=15.0,
+    demand_window_s=0,
+    stale_after_s=60.0,
+)
+
+
 @router.get("/api/cameras")
 async def list_cameras() -> Dict[str, Any]:
     try:
         display_names = load_camera_display_names()
         cameras = []
-        for cam in await fetch_cameras():
+        held, snapshot_meta = await CAMERAS_SNAPSHOT.read()
+        for cam in held:
             data = asdict(cam)
             data["display_name"] = display_names.get(cam.id)
             data["recording"] = is_recording(cam.id)
             cameras.append(data)
-        return {"cameras": cameras}
+        return {"cameras": cameras, "snapshot": snapshot_meta}
     except Exception as exc:  # noqa: BLE001
         raise _http_error(exc)
 

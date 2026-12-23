@@ -297,6 +297,17 @@ def _start_engines() -> List["asyncio.Task"]:
     return [task for task in started if task is not None]
 
 
+def _hardware_snapshots() -> list:
+    """The LAN reads the owner fills at boot, so no first page open waits on them."""
+    return [
+        energy.ENERGY_SNAPSHOT,
+        circuits.CIRCUITS_SNAPSHOT,
+        lights.LIGHTS_SNAPSHOT,
+        tuya.TUYA_SNAPSHOT,
+        cameras.CAMERAS_SNAPSHOT,
+    ]
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Own background tasks for the process life."""
@@ -365,10 +376,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     process_stats = start_process_stats()
     if process_stats is not None:
         tasks.append(process_stats)
-    # The owner only: it holds the single-client Modbus session, so a read-only
-    # second instance must not open one at boot.
+    # The owner only: the Modbus dongle and the plugs take few clients at a
+    # time, and a throwaway instance must not sweep the LAN just by booting.
     if app.state.automation_owned:
-        tasks.append(asyncio.create_task(energy.ENERGY_SNAPSHOT.warm()))
+        tasks.extend(asyncio.create_task(s.warm()) for s in _hardware_snapshots())
     # Any instance: a plain HTTPS read, so the first tile load after a restart
     # doesn't pay for a cold TLS handshake inside the request.
     tasks.append(asyncio.create_task(weather.WEATHER_SNAPSHOT.warm()))
