@@ -4,7 +4,9 @@
 its latest stored sample, the last state seen and the last known position,
 labelled from the owner's saved places without any outside lookup. ``GET /api/tesla/history``
 and ``GET /api/tesla/sessions`` back the card's history sheet: per-week or
-per-month figures and the latest drives and charging sessions.
+per-month figures, one day's figures with its drives and charging, and the
+latest drives and charging sessions. A drive names its two ends; no
+coordinates leave through either route.
 
 No route here calls Tesla: the sampler (``app/webapp/tesla_sampler.py``) is
 the only reader of the car, and these routes read what it stored. ``router``
@@ -29,6 +31,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 from dataclasses import asdict
+from datetime import date, datetime
 from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query
@@ -45,10 +48,14 @@ from src.devices.car.tesla_settings import (
     load_tesla_settings,
     save_tesla_settings,
 )
+from src.local_time import HOME_TZ
 from src.pools import HOT_POLL, ON_DEMAND, run_in
 from src.presence.presence_places import load_presence_places, resolve_place
 
 logger = logging.getLogger(__name__)
+
+# Outside these a day's midnight cannot be turned into a timestamp on Windows.
+_FIRST_DAY, _LAST_DAY = date(2000, 1, 1), date(2100, 1, 1)
 
 router = APIRouter()
 settings_router = APIRouter()
@@ -107,14 +114,22 @@ async def get_tesla() -> Dict[str, Any]:
 
 
 
-def _history(period: str) -> Dict[str, Any]:
+def _history(period: str, day: Optional[date]) -> Dict[str, Any]:
     configured = _configured()
-    return {
+    out: Dict[str, Any] = {
         "configured": configured,
         "sampler_enabled": load_tesla_settings().enabled,
         "period": period,
-        "buckets": tesla_history.history(period) if configured else [],
+        "buckets": [],
     }
+    if period == "day":
+        day = day or datetime.now(HOME_TZ).date()
+        out.update(date=day.isoformat(), drives=[], charging=[])
+        if configured:
+            out.update(tesla_history.day_history(day))
+    elif configured:
+        out["buckets"] = tesla_history.history(period)
+    return out
 
 
 def _sessions(limit: int) -> Dict[str, Any]:
@@ -124,9 +139,16 @@ def _sessions(limit: int) -> Dict[str, Any]:
 
 
 @router.get("/api/tesla/history")
-async def get_tesla_history(period: Literal["week", "month"] = "week") -> Dict[str, Any]:
-    """Km, drive energy and charged energy (home and total) per week or month, oldest first."""
-    return await run_in(HOT_POLL, _history, period)
+async def get_tesla_history(
+    period: Literal["day", "week", "month"] = "week",
+    day: Optional[date] = Query(None, alias="date", ge=_FIRST_DAY, le=_LAST_DAY),
+) -> Dict[str, Any]:
+    """Km, drive energy and charged energy (home and total) per week or month, oldest first.
+
+    ``period=day`` answers one local day instead (``date``, today when absent):
+    its figures plus its own ``drives`` and ``charging``, oldest first.
+    """
+    return await run_in(HOT_POLL, _history, period, day)
 
 
 @router.get("/api/tesla/sessions")

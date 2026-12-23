@@ -137,9 +137,12 @@ def test_online_tick_stores_a_sample(tmp_path, monkeypatch) -> None:
         return TeslaReading("online", _sample(ts=now), position=TeslaPosition(now, 10.5, 20.5, False))
 
     monkeypatch.setattr(ts.tesla_client, "read_vehicle", fake_read)
+    monkeypatch.setattr(ts.trip_places, "place_label", lambda _position: "Exampleton")
     save_tesla_settings({"enabled": True})
     asyncio.run(ts._tick(ts.CadenceState()))
 
+    with th.connect_store() as conn:
+        assert conn.execute("SELECT place FROM samples").fetchone()[0] == "Exampleton"
     position = th.last_position()
     assert position is not None and (position.lat, position.lon) == (10.5, 20.5)
 
