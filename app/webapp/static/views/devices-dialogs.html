@@ -205,8 +205,8 @@
 
   <!-- Car › History: km and charged kWh per week or month, efficiency, and
        the latest charging sessions and drives, all from the local store
-       (GET /api/tesla/history and /sessions). Read-only: the period toggle is
-       the sheet's only control. -->
+       (GET /api/tesla/history and /sessions). Read-only: the period toggle
+       and the day picker are the sheet's only controls. -->
   <dialog data-track-view="tesla-history-sheet" data-surface="iot.tesla-history-sheet" id="teslaHistorySheet" class="detail-dialog tesla-history-sheet" data-testid="tesla-history-sheet">
     <div class="detail-card">
       <div class="detail-header">
@@ -214,8 +214,14 @@
         <button data-track="devices.tesla-history-close" id="teslaHistoryClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
       <div class="segmented" id="teslaHistoryPeriod" role="group" aria-label="History period" data-track="tesla.history-period">
+        <button type="button" class="segmented-item" aria-pressed="false" data-period="day">Day</button>
         <button type="button" class="segmented-item" aria-pressed="true" data-period="week">Week</button>
         <button type="button" class="segmented-item" aria-pressed="false" data-period="month">Month</button>
+      </div>
+      <div id="teslaDayPicker" class="tesla-day-picker" role="group" aria-label="Day shown" hidden>
+        <button data-track="devices.tesla-day-prev" id="teslaDayPrev" type="button" class="icon-button" aria-label="Previous day"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
+        <span id="teslaDayLabel" class="tesla-day-label" aria-live="polite"></span>
+        <button data-track="devices.tesla-day-next" id="teslaDayNext" type="button" class="icon-button" aria-label="Next day"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
       </div>
       <div id="teslaHistoryBody" class="tesla-history-body" data-state="loading" aria-live="polite">
         <div id="teslaHistoryNote" class="tesla-history-note" role="status"></div>
@@ -226,17 +232,19 @@
             <div class="tesla-stat"><dt>Efficiency</dt><dd id="teslaStatEff">—</dd></div>
           </dl>
           <p id="teslaStatsCaption" class="muted small tesla-history-caption"></p>
+          <div id="teslaHistoryCharts">
           <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-car"></use></svg>Distance</h3>
           <div class="chart-wrap tesla-chart-wrap"><canvas id="teslaKmChart" aria-label="Kilometres driven per period" role="img"></canvas></div>
           <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-battery-charging"></use></svg>Charged energy</h3>
           <div class="chart-wrap tesla-chart-wrap"><canvas id="teslaChargeChart" aria-label="Energy charged per period, home and away" role="img"></canvas></div>
-          <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-plug-zap"></use></svg>Recent charging</h3>
+          </div>
+          <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-plug-zap"></use></svg><span id="teslaChargeHead">Recent charging</span></h3>
           <ul id="teslaChargeList" class="action-rows tesla-session-list" data-testid="tesla-charge-list"></ul>
-          <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-map-pin"></use></svg>Recent drives</h3>
+          <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-map-pin"></use></svg><span id="teslaDriveHead">Recent drives</span></h3>
           <ul id="teslaDriveList" class="action-rows tesla-session-list" data-testid="tesla-drive-list"></ul>
         </div>
       </div>
-      <p class="muted small detail-hint">Home-charging energy comes from the home charger, or from the car when the charger has no record. Drive energy is estimated from the battery drop.</p>
+      <p class="muted small detail-hint">Home-charging energy comes from the home charger, or from the car when the charger has no record. Drive energy is estimated from the battery drop. A place marked “about” was read some time before or after the drive.</p>
       <div class="detail-actions">
         <button data-track="devices.tesla-history-done" id="teslaHistoryDone" type="button" class="button-primary detail-save-btn">Done</button>
       </div>

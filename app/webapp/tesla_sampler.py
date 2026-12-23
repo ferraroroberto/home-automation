@@ -43,7 +43,7 @@ from dotenv import load_dotenv
 
 from app.webapp._task_loop import run_loop
 from src._env import _env_int
-from src.devices.car import tesla_budget, tesla_client, tesla_history
+from src.devices.car import tesla_budget, tesla_client, tesla_history, trip_places
 from src.devices.car.tesla_settings import load_tesla_settings
 from src.pools import BACKGROUND, run_in
 
@@ -167,10 +167,13 @@ async def _tick(state: CadenceState) -> None:
         note_reading(state, config, reading, now)
         try:
             await run_in(BACKGROUND, tesla_history.record_status, reading.state, reading.error)
+            place = None
             if reading.position is not None:
                 await run_in(BACKGROUND, tesla_history.record_position, reading.position)
+                if reading.sample is not None and not reading.sample.driving:
+                    place = await run_in(BACKGROUND, trip_places.place_label, reading.position)
             if reading.sample is not None:
-                await run_in(BACKGROUND, tesla_history.record_sample, reading.sample)
+                await run_in(BACKGROUND, tesla_history.record_sample, reading.sample, place=place)
                 await run_in(BACKGROUND, tesla_history.refresh_sessions, history)
         except Exception as exc:  # noqa: BLE001 — a store failure never kills the loop
             logger.warning("⚠️ Tesla history write failed: %s", exc)

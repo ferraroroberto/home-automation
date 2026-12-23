@@ -20,6 +20,17 @@
 /* ------------------------------------------- Car › History sheet
    Three figures for the current period on one row, then the two bar
    charts and the recent-session lists on the shared action rows. */
+.tesla-day-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.tesla-day-picker[hidden] { display: none; }
+.tesla-day-label { font-weight: 600; text-align: center; }
+/* The place names and the figures under them are read whole: both lines wrap. */
+.tesla-session-row .action-row-title { white-space: normal; overflow-wrap: anywhere; }
+.tesla-session-row .action-row-meta { white-space: normal; }
 .tesla-history-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

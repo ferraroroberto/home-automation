@@ -7,6 +7,7 @@ under the prefix accepts anything but GET.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from fastapi.testclient import TestClient
 from app.webapp.routers.car.charger import CHARGER_SNAPSHOT
 from src.devices.car import charger_client, tesla_budget, tesla_client, tesla_history
 from src.devices.car.tesla_client import TeslaPosition, TeslaSample
+from src.local_time import HOME_TZ
 from src.presence.presence_places import PresencePlace
 from tests.devices._fake_charger import CHARGER_BODY
 
@@ -148,6 +150,30 @@ def test_history_buckets_come_from_the_store(client: TestClient, store: Path, pe
     assert bucket["charged_kwh"] == pytest.approx(9.1)
     assert bucket["charged_home_kwh"] == pytest.approx(9.1)
     assert bucket["kwh_per_100km"] == pytest.approx(24.0)
+
+
+def test_a_day_carries_its_own_figures_drives_and_charging(client: TestClient, store: Path) -> None:
+    _seed_drive_and_charge()
+    day = datetime.fromtimestamp(_T0 + 120, HOME_TZ).date()
+
+    body = client.get(f"/api/tesla/history?period=day&date={day}").json()
+    assert (body["period"], body["date"]) == ("day", day.isoformat())
+    assert body["buckets"][0]["km"] == pytest.approx(25.0)
+    [drive] = body["drives"]
+    assert (drive["start_place"], drive["end_place"]) == ("Home", "Home")
+    assert len(body["charging"]) == 1
+
+    empty = client.get(f"/api/tesla/history?period=day&date={day - timedelta(days=3)}").json()
+    assert empty["configured"] is True
+    assert empty["buckets"] == empty["drives"] == empty["charging"] == []
+
+    today = client.get("/api/tesla/history?period=day").json()
+    assert today["date"] == datetime.now(HOME_TZ).date().isoformat()
+
+
+@pytest.mark.parametrize("day", ["yesterday", "2026-02-30", "9999-12-31"])
+def test_history_rejects_a_bad_date(client: TestClient, store: Path, day: str) -> None:
+    assert client.get(f"/api/tesla/history?period=day&date={day}").status_code == 422
 
 
 def test_history_rejects_an_unknown_period(client: TestClient, store: Path) -> None:

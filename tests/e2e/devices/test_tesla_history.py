@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import json
+from datetime import date, timedelta
 from typing import Callable, Dict, List
 
 import pytest
@@ -79,7 +80,20 @@ def _history_sheet_shows_figures_charts_and_sessions(
 
     charges = page.get_by_test_id("tesla-charge-list").locator(".action-row-title")
     expect(charges).to_have_text(["9.1 kWh · Home", "29.3 kWh · Away"])
-    expect(page.get_by_test_id("tesla-drive-list").locator(".action-row-title")).to_have_text(["25.0 km"])
+    expect(page.get_by_test_id("tesla-drive-list").locator(".action-row-title")).to_have_text(
+        ["About Home to near Exampleton"])
+    expect(page.get_by_test_id("tesla-drive-list").locator(".action-row-meta")).to_contain_text(
+        "25.0 km · ~6.0 kWh · 80 to 70 %")
+    assert_no_horizontal_overflow(page)
+
+    page.locator("#teslaHistoryPeriod [data-period=day]").click()
+    expect(page.locator("#teslaStatKm")).to_have_text("31 km")
+    expect(page.locator("#teslaDayLabel")).to_have_text("Today")
+    expect(page.locator("#teslaHistoryCharts")).to_be_hidden()
+    routes = page.get_by_test_id("tesla-drive-list").locator(".action-row-title")
+    expect(routes).to_have_text(["Home to the office", "About Sampleford-upon-Example to unknown"])
+    # Both names are read whole: the row wraps instead of cutting the destination.
+    assert routes.last.evaluate("(el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1")
     assert_no_horizontal_overflow(page)
 
 
@@ -99,6 +113,35 @@ def _month_toggle_reads_the_monthly_figures(
     page.wait_for_function(
         "() => window.Chart && Chart.getChart(document.getElementById('teslaKmChart'))?.data.labels.length === 12"
     )
+
+
+@pytest.mark.chromium_only
+def _day_picker_steps_back_and_an_empty_day_says_so(
+    page: Page, base_url: str, mock_tesla_history: Callable,
+    sample_tesla_history: Callable, sample_tesla_sessions: Dict,
+) -> None:
+    mock_tesla_history(sample_tesla_history, sample_tesla_sessions)
+    _open_history(page, base_url)
+    expect(page.locator("#teslaDayPicker")).to_be_hidden()
+    page.locator("#teslaHistoryPeriod [data-period=day]").click()
+    expect(page.locator("#teslaStatsCaption")).to_have_text(
+        "Today so far · 2 drives · 1 charging session · 9.1 kWh at home")
+    expect(page.locator("#teslaDayNext")).to_be_disabled()
+
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    with page.expect_request(f"**/api/tesla/history?period=day&date={yesterday}"):
+        page.locator("#teslaDayPrev").click()
+    body = page.locator("#teslaHistoryBody")
+    expect(body).to_have_attribute("data-state", "empty")
+    expect(body.locator(".empty-state-message")).to_have_text("No drives or charging this day")
+
+    page.locator("#teslaDayNext").click()
+    expect(body).to_have_attribute("data-state", "ready")
+    expect(page.locator("#teslaDayLabel")).to_have_text("Today")
+
+    page.locator("#teslaHistoryPeriod [data-period=week]").click()
+    expect(page.locator("#teslaDayPicker")).to_be_hidden()
+    expect(page.locator("#teslaHistoryCharts")).to_be_visible()
 
 
 @pytest.mark.chromium_only
@@ -132,7 +175,7 @@ def test_tesla_history(
     mock_api: Callable, sample_units: List[Dict], mock_energy: Callable,
     mock_tesla: Callable, sample_tesla: Dict,
 ) -> None:
-    """Car history sheet: figures, charts and sessions at phone and desktop widths in both themes, month toggle, empty state, error retry."""
+    """Car history sheet: figures, charts and sessions at phone and desktop widths in both themes, month toggle, day picker, empty state, error retry."""
     run_flow(
         request, page, base_url,
         (_history_sheet_shows_figures_charts_and_sessions, {'leg': (390, 'light')}),
@@ -140,6 +183,7 @@ def test_tesla_history(
         (_history_sheet_shows_figures_charts_and_sessions, {'leg': (1280, 'light')}),
         (_history_sheet_shows_figures_charts_and_sessions, {'leg': (1280, 'dark')}),
         _month_toggle_reads_the_monthly_figures,
+        _day_picker_steps_back_and_an_empty_day_says_so,
         _history_empty_state_while_collection_is_off,
         _history_error_offers_retry,
         per_step=lambda: _set_up_car(

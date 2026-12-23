@@ -1,17 +1,21 @@
 /* The car's history sheet (#teslaHistorySheet), opened from the Car card.
  *
  * Reads GET /api/tesla/history (per-week or per-month figures) and
- * GET /api/tesla/sessions (the latest drives and charging sessions). Both
- * serve the local store and never call Tesla, so opening the sheet costs no
- * Fleet API request. Read once per open and per period change, never polled:
- * the store gains a session at most every few minutes.
+ * GET /api/tesla/sessions (the latest drives and charging sessions); Day reads
+ * the first alone, with period=day and a date, which carries that day's own
+ * drives and charging. All serve the local store and never call Tesla, so
+ * opening the sheet costs no Fleet API request. Read once per open and per
+ * period or day change, never polled: the store gains a session at most every
+ * few minutes.
  *
  * The charts show a fixed window of the last WINDOW periods ending at the
  * current one, a period with no activity as an empty bar, so a gap in use
- * reads as a gap instead of the neighbouring bars closing up.
+ * reads as a gap instead of the neighbouring bars closing up. Day has no
+ * chart: its breakdown is the list of drives and charges.
  *
  * Lifecycle (data-state on #teslaHistoryBody): loading, ready, empty (no
- * drive or charging session stored yet, or collection off), stale (a re-read
+ * drive or charging session stored yet or on the day shown, or collection
+ * off), stale (a re-read
  * failed after a good one: the figures stay, labelled), error (no good read).
  */
 
@@ -37,9 +41,10 @@ const SESSION_LIMIT = 5;
 const $ = (id) => document.getElementById(id);
 
 let period = 'week';
+let day = startOfToday();  // the day the Day view shows, local midnight
 let kmChart = null;
 let chargeChart = null;
-let lastGood = null;  // {history, sessions, at}
+let lastGood = null;  // {history, sessions, view, at}
 let loadSeq = 0;
 
 const historySheet = sheet($('teslaHistorySheet'), {
@@ -47,6 +52,16 @@ const historySheet = sheet($('teslaHistorySheet'), {
   closeButton: $('teslaHistoryClose'),
   doneButton: $('teslaHistoryDone'),
 });
+
+function startOfToday() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function isToday() { return localIsoDate(day) === localIsoDate(new Date()); }
+
+// What is on screen: a reading is shown, or kept as stale, only for the view it was read for.
+function viewKey() { return period === 'day' ? 'day ' + localIsoDate(day) : period; }
 
 function setState(state) {
   $('teslaHistoryBody').dataset.state = state;
@@ -111,12 +126,17 @@ function setStat(el, value, unit) {
   el.replaceChildren(value + ' ', unitEl);
 }
 
+function periodCaption() {
+  if (period === 'day') return isToday() ? 'Today so far' : 'All day';
+  return (period === 'week' ? 'This week' : 'This month') + ' so far';
+}
+
 function renderStats(current) {
   setStat($('teslaStatKm'), String(Math.round(current.km)), 'km');
   setStat($('teslaStatCharged'), current.charged_kwh.toFixed(1), 'kWh');
   setStat($('teslaStatEff'), current.kwh_per_100km == null ? null : current.kwh_per_100km.toFixed(1), 'kWh/100 km');
   const parts = [
-    (period === 'week' ? 'This week' : 'This month') + ' so far',
+    periodCaption(),
     plural(current.drives, 'drive'),
     plural(current.charging_sessions, 'charging session'),
   ];
@@ -124,10 +144,28 @@ function renderStats(current) {
   $('teslaStatsCaption').textContent = parts.join(' · ');
 }
 
+function fmtClock(tsSeconds) {
+  return new Date(tsSeconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtDay(d) {
+  return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+// The Day view already names the day, so its rows give the time alone.
 function fmtWhen(tsSeconds) {
-  const d = new Date(tsSeconds * 1000);
-  return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' +
-    d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return (period === 'day' ? '' : fmtDay(new Date(tsSeconds * 1000)) + ', ') + fmtClock(tsSeconds);
+}
+
+function placeWords(place, about) {
+  if (!place) return 'unknown';
+  // "about near X" says the same thing twice.
+  return about ? 'about ' + place.replace(/^near /, '') : place;
+}
+
+function driveRoute(d) {
+  const route = placeWords(d.start_place, d.start_about) + ' to ' + placeWords(d.end_place, d.end_about);
+  return route.charAt(0).toUpperCase() + route.slice(1);
 }
 
 function pctSpan(a, b) {
@@ -136,20 +174,31 @@ function pctSpan(a, b) {
 
 const PLACE_WORDS = { home: 'Home', away: 'Away', unknown: 'Place unknown' };
 
-function sessionRow(title, metaParts, avatar) {
+// Both lines wrap (tesla.css), at a separator: a figure keeps its unit.
+function sessionRow(title, when, figures, avatar) {
   const li = document.createElement('li');
-  li.className = 'action-row';
+  li.className = 'action-row tesla-session-row';
   li.innerHTML =
     '<div class="action-row-main has-avatar">' +
     '  <span class="row-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-' + avatar + '"></use></svg></span>' +
     '  <span class="action-row-text">' +
     '    <span class="action-row-title"></span>' +
-    '    <span class="action-row-meta"><span class="action-row-meta-text"></span><span class="action-row-meta-tail"></span></span>' +
+    '    <span class="action-row-meta"></span>' +
     '  </span>' +
     '</div>';
   li.querySelector('.action-row-title').textContent = title;
-  li.querySelector('.action-row-meta-tail').textContent = metaParts.filter(Boolean).join(' · ');
+  li.querySelector('.action-row-meta').textContent = [
+    when, ...figures.filter(Boolean).map(function (f) { return f.replaceAll(' ', '\u00a0'); }),
+  ].join(' · ');
   return li;
+}
+
+function driveRow(d) {
+  return sessionRow(driveRoute(d), fmtWhen(d.start_ts) + ' to ' + fmtClock(d.end_ts), [
+    Number(d.km).toFixed(1) + ' km',
+    d.energy_kwh == null ? null : '~' + fmtTeslaKwh(d.energy_kwh),
+    pctSpan(d.start_pct, d.end_pct),
+  ], 'car');
 }
 
 function noneRow(text) {
@@ -162,26 +211,22 @@ function noneRow(text) {
 function renderSessions(sessions) {
   const charges = sessions.charging.map(function (c) {
     const kwh = c.kwh_added == null ? 'Energy unknown' : fmtTeslaKwh(c.kwh_added);
-    return sessionRow(kwh + ' · ' + (PLACE_WORDS[c.location] || PLACE_WORDS.unknown), [
-      fmtWhen(c.start_ts),
+    return sessionRow(kwh + ' · ' + (PLACE_WORDS[c.location] || PLACE_WORDS.unknown), fmtWhen(c.start_ts), [
       pctSpan(c.start_pct, c.end_pct),
       c.peak_kw ? 'peak ' + Number(c.peak_kw).toFixed(1) + ' kW' : null,
     ], 'battery-charging');
   });
-  $('teslaChargeList').replaceChildren(...(charges.length ? charges : [noneRow('No charging sessions yet')]));
-
-  const drives = sessions.drives.map(function (d) {
-    return sessionRow(Number(d.km).toFixed(1) + ' km', [
-      fmtWhen(d.start_ts),
-      d.energy_kwh == null ? null : '~' + fmtTeslaKwh(d.energy_kwh),
-      pctSpan(d.start_pct, d.end_pct),
-    ], 'car');
-  });
-  $('teslaDriveList').replaceChildren(...(drives.length ? drives : [noneRow('No drives yet')]));
+  const when = period === 'day' ? 'this day' : 'yet';
+  $('teslaChargeHead').textContent = period === 'day' ? 'Charging' : 'Recent charging';
+  $('teslaDriveHead').textContent = period === 'day' ? 'Drives' : 'Recent drives';
+  $('teslaChargeList').replaceChildren(...(charges.length ? charges : [noneRow('No charging sessions ' + when)]));
+  const drives = sessions.drives.map(driveRow);
+  $('teslaDriveList').replaceChildren(...(drives.length ? drives : [noneRow('No drives ' + when)]));
 }
 
 async function renderData(data, stale) {
-  const buckets = windowBuckets(data.history.buckets);
+  const buckets = period === 'day' ? data.history.buckets : windowBuckets(data.history.buckets);
+  $('teslaHistoryCharts').hidden = period === 'day';
   renderStats(buckets[buckets.length - 1]);
   renderSessions(data.sessions);
   $('teslaHistoryData').hidden = false;
@@ -194,6 +239,7 @@ async function renderData(data, stale) {
     $('teslaHistoryNote').hidden = true;
   }
   setState(stale ? 'stale' : 'ready');
+  if (period === 'day') return;
   // The charts are built once the sheet is open: Chart.js sizes to a visible box.
   await loadChartJs();
   if (!kmChart) kmChart = createTeslaKmChart($('teslaKmChart'));
@@ -201,23 +247,38 @@ async function renderData(data, stale) {
   setTeslaHistoryData(kmChart, chargeChart, buckets);
 }
 
+// The figures and the sessions of the view on screen.
+async function readView() {
+  if (period === 'day') {
+    const history = await jsonApi('/api/tesla/history?period=day&date=' + localIsoDate(day));
+    return [history, history];
+  }
+  return Promise.all([
+    jsonApi('/api/tesla/history?period=' + period),
+    jsonApi('/api/tesla/sessions?limit=' + SESSION_LIMIT),
+  ]);
+}
+
+function emptyMessage(history) {
+  if (!history.configured) return 'The car is not set up';
+  if (!history.sampler_enabled && (period !== 'day' || isToday())) return 'Car data collection is off';
+  return period === 'day' ? 'No drives or charging this day' : 'No drives or charging sessions yet';
+}
+
 async function loadHistory() {
   const seq = ++loadSeq;
-  const forPeriod = period;
-  if (!lastGood || lastGood.period !== forPeriod) {
+  const view = viewKey();
+  if (!lastGood || lastGood.view !== view) {
     setState('loading');
     showNote(emptyStateEl('chart-line', 'Reading car history…'));
   }
   let history;
   let sessions;
   try {
-    [history, sessions] = await Promise.all([
-      jsonApi('/api/tesla/history?period=' + forPeriod),
-      jsonApi('/api/tesla/sessions?limit=' + SESSION_LIMIT),
-    ]);
+    [history, sessions] = await readView();
   } catch (exc) {
     if (seq !== loadSeq || isAuthRequired(exc)) return;
-    if (lastGood && lastGood.period === forPeriod) {
+    if (lastGood && lastGood.view === view) {
       await renderData(lastGood, true);
     } else {
       setState('error');
@@ -227,24 +288,35 @@ async function loadHistory() {
     }
     return;
   }
-  if (seq !== loadSeq) return;  // the period changed while this read was out
+  if (seq !== loadSeq) return;  // the view changed while this read was out
   const nothing = !history.buckets.length && !sessions.drives.length && !sessions.charging.length;
   if (!history.configured || nothing) {
     lastGood = null;
     setState('empty');
-    const message = !history.configured
-      ? 'The car is not set up'
-      : history.sampler_enabled ? 'No drives or charging sessions yet' : 'Car data collection is off';
-    showNote(emptyStateEl('car', message));
+    showNote(emptyStateEl('car', emptyMessage(history)));
     return;
   }
-  lastGood = { history, sessions, period: forPeriod, at: new Date() };
+  lastGood = { history, sessions, view, at: new Date() };
   await renderData(lastGood, false);
+}
+
+function renderDayNav() {
+  $('teslaDayPicker').hidden = period !== 'day';
+  $('teslaDayLabel').textContent = isToday() ? 'Today' : fmtDay(day);
+  $('teslaDayNext').disabled = isToday();
+}
+
+function stepDay(days) {
+  day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + days);
+  if (day > startOfToday()) day = startOfToday();
+  renderDayNav();
+  loadHistory();
 }
 
 function setPeriod(next) {
   if (next === period) return;
   period = next;
+  renderDayNav();
   $('teslaHistoryPeriod').querySelectorAll('.segmented-item').forEach(function (btn) {
     btn.setAttribute('aria-pressed', String(btn.dataset.period === period));
   });
@@ -259,6 +331,8 @@ export function wireTeslaHistory() {
   const opener = $('teslaHistoryOpen');
   if (!opener) return;
   opener.addEventListener('click', function () {
+    day = startOfToday();
+    renderDayNav();
     historySheet.open(opener);
     loadHistory();
   });
@@ -266,4 +340,6 @@ export function wireTeslaHistory() {
     const btn = ev.target.closest('.segmented-item');
     if (btn) setPeriod(btn.dataset.period);
   });
+  $('teslaDayPrev').addEventListener('click', function () { stepDay(-1); });
+  $('teslaDayNext').addEventListener('click', function () { stepDay(1); });
 }

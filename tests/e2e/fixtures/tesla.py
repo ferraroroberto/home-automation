@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from datetime import time as clock
 from typing import Callable, Dict
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from playwright.sync_api import Page
@@ -126,9 +128,33 @@ def sample_tesla_sessions() -> Dict:
         ],
         "drives": [
             {"start_ts": now - 10800, "end_ts": now - 9000, "km": 25.0, "start_pct": 80.0,
-             "end_pct": 70.0, "energy_kwh": 6.0},
+             "end_pct": 70.0, "energy_kwh": 6.0, "start_place": "Home", "end_place": "near Exampleton",
+             "start_about": True, "end_about": False},
         ],
     }
+
+
+def tesla_day_body(day: str) -> Dict:
+    """One day: today with two drives and a charge, any other day with nothing."""
+    body = {"configured": True, "sampler_enabled": True, "period": "day", "date": day,
+            "buckets": [], "drives": [], "charging": []}
+    if day != date.today().isoformat():
+        return body
+    morning = int(datetime.combine(date.today(), clock(8, 10)).timestamp())
+    body["buckets"] = [_bucket(day, 31.0, 6.6, 9.1, 9.1, 2, 1)]
+    body["drives"] = [
+        {"start_ts": morning, "end_ts": morning + 1440, "km": 25.0, "start_pct": 80.0, "end_pct": 71.0,
+         "energy_kwh": 5.4, "start_place": "Home", "end_place": "the office",
+         "start_about": False, "end_about": False},
+        {"start_ts": morning + 30000, "end_ts": morning + 31800, "km": 6.0, "start_pct": 71.0, "end_pct": 69.0,
+         "energy_kwh": 1.2, "start_place": "near Sampleford-upon-Example", "end_place": None,
+         "start_about": True, "end_about": False},
+    ]
+    body["charging"] = [
+        {"start_ts": morning + 40000, "end_ts": morning + 45000, "kwh_added": 9.1, "peak_kw": 7.4,
+         "start_pct": 69.0, "end_pct": 84.0, "location": "home", "source": "car"},
+    ]
+    return body
 
 
 @pytest.fixture
@@ -136,7 +162,12 @@ def mock_tesla_history(page: Page) -> Callable[..., None]:
     """Stub ``GET /api/tesla/history`` (per period) and ``/sessions`` on ``page``."""
     def _install(history: Callable[[str], Dict], sessions: Dict) -> None:
         def _history(route) -> None:
-            period = "month" if "period=month" in route.request.url else "week"
+            query = parse_qs(urlsplit(route.request.url).query)
+            period = query["period"][0]
+            if period == "day":
+                route.fulfill(status=200, content_type="application/json",
+                              body=json_body(tesla_day_body(query["date"][0])))
+                return
             route.fulfill(status=200, content_type="application/json", body=json_body(history(period)))
 
         page.route("**/api/tesla/history*", _history)
