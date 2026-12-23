@@ -19,9 +19,8 @@ import logging
 import sys
 import zipfile
 
-import requests
-
 from src.devices.car.trip_places import LOCALITIES_PATH
+from src.pooled_http import pooled_request
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +42,7 @@ def build(export: str) -> bytes:
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    response = requests.get(SOURCE_URL, timeout=120)
+    response = pooled_request("GET", SOURCE_URL, timeout=120)
     response.raise_for_status()
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         data = build(archive.read("cities500.txt").decode("utf-8"))

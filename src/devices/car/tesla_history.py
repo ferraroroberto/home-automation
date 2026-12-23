@@ -175,6 +175,7 @@ _PLACE_COLUMNS = {
 
 def _ensure_place_columns(conn: sqlite3.Connection) -> None:
     for table, columns in _PLACE_COLUMNS.items():
+        # security-exempt: the table names come from the _PLACE_COLUMNS literal; identifiers cannot be bound
         have = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
         for column, decl in columns.items():
             if column in have:
