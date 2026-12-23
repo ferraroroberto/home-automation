@@ -54,7 +54,7 @@ os.environ["HOME_AUTOMATION_DATA_DIR"] = tempfile.mkdtemp(prefix="home-automatio
 # `create_app()` attaches the app's log files at import; without this a run
 # writes fixture lines into the live logs and rotates real history out. Servers
 # the suite spawns inherit it.
-os.environ["HOME_AUTOMATION_LOG_DIR"] = tempfile.mkdtemp(prefix="home-automation-logs-")
+os.environ["HOME_AUTOMATION_LOG_DIR"] = tempfile.mkdtemp(prefix="ha_logs_")
 
 # Every device write (blinds, plugs, alarm, HVAC, lights, cameras, router) raises
 # under this flag (src/devices/actuation_guard.py), so a test that forgets to fake a

@@ -109,7 +109,7 @@ No test writes the live logs. The app attaches `webapp.log`, `auth.log` and
 `HOME_AUTOMATION_LOG_DIR` (read by `src/runtime_files.py`) at a temp folder,
 which spawned servers inherit; `tests/unit/webapp/test_live_log_isolation.py`
 fails if a handler reaches the checkout's `webapp/`. A new log file takes its
-folder from `src.runtime_files.LOG_DIR`.
+path from `src.runtime_files.log_path`.
 
 Together that is ~1,170 tests across 93 modules. Treat the number
 as indicative and re-count rather than trusting it — add `--collect-only -q` to

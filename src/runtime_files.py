@@ -63,6 +63,11 @@ def ensure_runtime_path(path: PathLike) -> Path:
     return resolved
 
 
+def log_path(name: str) -> Path:
+    """The log file ``name`` in :data:`LOG_DIR`, guarded like every runtime write."""
+    return ensure_runtime_path(LOG_DIR / name)
+
+
 def make_dirs(path: PathLike) -> Path:
     """Create ``path`` and its parents after the guard; return the resolved path."""
     resolved = ensure_runtime_path(path)

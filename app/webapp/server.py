@@ -157,7 +157,7 @@ from src.presence import calendar_write
 from src.push_notifications import validate_push_config
 from src.request_timing import RequestTimingMiddleware, default_executor
 from src.runtime_data import runtime_data_dir
-from src.runtime_files import LOG_DIR
+from src.runtime_files import log_path
 from src.security_routes import security_router
 from src.self_restart import RestartTarget, restart_router
 from src.usage_log import usage_router
@@ -234,7 +234,7 @@ RESTART_COMMAND = ("cmd.exe", "/c", ".\\tray.bat", "--restart")
 # Attached to the ROOT logger so it captures every module regardless of how
 # the webapp was launched (tray, webapp.bat, bare uvicorn). Rotating so it can
 # never grow unbounded; webapp/*.log is gitignored.
-_WEBAPP_LOG_PATH = LOG_DIR / "webapp.log"
+_WEBAPP_LOG_PATH = log_path("webapp.log")
 
 
 def ensure_webapp_log_handler() -> None:
