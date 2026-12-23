@@ -225,6 +225,8 @@ enabled  = true
 baseline = ".ratchets/runtime-write.json"
 # assets/ holds the Home Assistant integration's Python, so the runtime-write guard covers it.
 code_folders = ["src", "app", "scripts", "assets"]
+# src.runtime_files.log_path raises when its result lands under a code folder.
+safe_calls = ["log_path"]
 
 # [usage_track_ratchet] -- fleet_ratchets.usage_track_ratchet (with its reader
 # fleet_ratchets.usage_track_scan) fails when the web app's HTML or JS gains a control with no

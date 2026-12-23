@@ -15,6 +15,7 @@ from src.login_alert import build_login_alert
 from src.login_lockout import LockoutAlert, LoginLockout, retry_after_header
 from src.notify import Notifier
 from src.notify_config import build_attention_notifier
+from src.runtime_files import log_path
 from src.webapp_config import WebappConfig, load_webapp_config, save_webapp_config
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ def store_access_token(app: FastAPI, token: str) -> None:
 # Dedicated logger for password attempts — written to webapp/auth.log so
 # failed attempts are easy to find without scrolling the full server log.
 auth_logger = logging.getLogger("home_automation.auth")
-_AUTH_LOG_PATH = Path(__file__).resolve().parents[3] / "webapp" / "auth.log"
+_AUTH_LOG_PATH = log_path("auth.log")
 
 
 def ensure_auth_log_handler() -> None:

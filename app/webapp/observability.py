@@ -24,10 +24,12 @@ from pathlib import Path
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from src.runtime_files import log_path
+
 logger = logging.getLogger(__name__)
 slow_logger = logging.getLogger("home_automation.slowreq")
 
-_SLOW_LOG_PATH = Path(__file__).resolve().parents[2] / "webapp" / "slow-requests.log"
+_SLOW_LOG_PATH = log_path("slow-requests.log")
 
 SLOW_REQUEST_S = 3.0
 _API_BUDGET_S = 0.25
