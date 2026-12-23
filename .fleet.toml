@@ -531,7 +531,7 @@ derive = "derive_fire_day_state"
 
 [[state_machines]]
 name   = "view-state"
-module = "app/webapp/static/view-state.js"
+module = "app/webapp/static/shared/view-state.js"
 type   = "ViewState"
 derive = "deriveViewState"
 

@@ -20,8 +20,8 @@
 'use strict';
 
 import { isToggleOn, setToggleState, toggleMarkup, wireToggle } from './toggle.js';
-import { localIsoDate } from './format.js';
-import { ALL_DAYS, daysSummary, renderDayPicker } from './days.js';
+import { localIsoDate } from '../shared/format.js';
+import { ALL_DAYS, daysSummary, renderDayPicker } from '../shared/days.js';
 
 // The shared fields of a stored entry, safe to render and to PUT back.
 export function scheduleEntry(entry, fallbackId, defaultTime) {

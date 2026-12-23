@@ -26,12 +26,12 @@
 
 'use strict';
 
-import { jsonApi, isAuthRequired } from '../api.js';
-import { emptyStateEl } from '../empty-state.js';
-import { friendlyError, localIsoDate } from '../format.js';
-import { sheet } from '../sheet.js';
-import { state } from '../state.js';
-import { ViewState } from '../view-state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
+import { friendlyError, localIsoDate } from '../shared/format.js';
+import { sheet } from '../widgets/sheet.js';
+import { state } from '../shared/state.js';
+import { ViewState } from '../shared/view-state.js';
 import { modeLabel } from './unit-format.js';
 import { askPresetLoad, loadAcPresets } from './ac-presets.js';
 import {

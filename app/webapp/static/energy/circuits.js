@@ -25,16 +25,16 @@ import {
   els,
   reportFetchOk,
   CIRCUITS_SHOW_HIDDEN_KEY,
-} from '../state.js';
-import { persistedFlag } from '../persisted-pref.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { fmtW, friendlyError, staleReadingNote } from '../format.js';
-import { createTabPollGate } from '../view-state.js';
-import { setToggleState } from '../toggle.js';
-import { detailModal } from '../detail-modal.js';
-import { rowEl } from '../row.js';
-import { chipEl } from '../chip.js';
-import { emptyStateEl } from '../empty-state.js';
+} from '../shared/state.js';
+import { persistedFlag } from '../shared/persisted-pref.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { fmtW, friendlyError, staleReadingNote } from '../shared/format.js';
+import { createTabPollGate } from '../shared/view-state.js';
+import { setToggleState } from '../widgets/toggle.js';
+import { detailModal } from '../widgets/detail-modal.js';
+import { rowEl } from '../widgets/row.js';
+import { chipEl } from '../widgets/chip.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
 
 const POLL_MS = 15_000;
 

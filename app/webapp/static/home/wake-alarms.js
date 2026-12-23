@@ -20,18 +20,18 @@
 
 'use strict';
 
-import { state, els, toast } from './state.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from './api.js';
-import { buildToggle } from './toggle.js';
-import { icon } from './_vendored/icons/icons.js';
-import { createPoller } from './poll.js';
-import { friendlyError } from './format.js';
-import { denseListEditor } from './dense-editor.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { buildToggle } from '../widgets/toggle.js';
+import { icon } from '../_vendored/icons/icons.js';
+import { createPoller } from '../shared/poll.js';
+import { friendlyError } from '../shared/format.js';
+import { denseListEditor } from '../widgets/dense-editor.js';
 import {
   lateOneOffNotice, rowSummary, rowTail, scheduleEntry, scheduleFields,
-} from './schedule-editor.js';
-import { rowEl } from './row.js';
-import { sheet } from './sheet.js';
+} from '../widgets/schedule-editor.js';
+import { rowEl } from '../widgets/row.js';
+import { sheet } from '../widgets/sheet.js';
 import { renderNextUpNote } from './home.js';
 
 function alarmDefaults() {

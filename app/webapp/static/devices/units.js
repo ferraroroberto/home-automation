@@ -25,17 +25,17 @@ import {
   toast,
   modeIcon,
   HOME_PINNED_UNITS_KEY,
-} from '../state.js';
+} from '../shared/state.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { chipEl } from '../chip.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { toggleMarkup, setToggleState, isToggleOn, wireToggle } from '../toggle.js';
-import { createTabLoader, createViewState, ViewState, renderFeedback, staleText } from '../view-state.js';
-import { createPoller } from '../poll.js';
-import { rowEl } from '../row.js';
-import { sheet } from '../sheet.js';
-import { setHeadPart } from '../head-status.js';
-import { persistedPref } from '../persisted-pref.js';
+import { chipEl } from '../widgets/chip.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { toggleMarkup, setToggleState, isToggleOn, wireToggle } from '../widgets/toggle.js';
+import { createTabLoader, createViewState, ViewState, renderFeedback, staleText } from '../shared/view-state.js';
+import { createPoller } from '../shared/poll.js';
+import { rowEl } from '../widgets/row.js';
+import { sheet } from '../widgets/sheet.js';
+import { setHeadPart } from '../shared/head-status.js';
+import { persistedPref } from '../shared/persisted-pref.js';
 import {
   tempRange,
   fmtTemp,

@@ -9,10 +9,10 @@
 
 'use strict';
 
-import { els } from '../state.js';
-import { jsonApi } from '../api.js';
-import { rowEl } from '../row.js';
-import { chipEl } from '../chip.js';
+import { els } from '../shared/state.js';
+import { jsonApi } from '../shared/api.js';
+import { rowEl } from '../widgets/row.js';
+import { chipEl } from '../widgets/chip.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

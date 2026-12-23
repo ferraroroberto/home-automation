@@ -13,7 +13,7 @@
 
 'use strict';
 
-import { singleFlight, startPoll } from './_vendored/poll/poll.js';
+import { singleFlight, startPoll } from '../_vendored/poll/poll.js';
 
 export function createPoller(fn) {
   const read = singleFlight(fn);

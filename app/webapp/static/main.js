@@ -16,7 +16,7 @@ import {
   tokenFromUrl,
   writeToken,
   THEME_KEY,
-} from './state.js';
+} from './shared/state.js';
 import { icon } from './_vendored/icons/icons.js';
 import { bindTextSize } from './_vendored/text-size/text-size.js';
 import { buildReadoutText } from './_vendored/page-foot/page-foot.js';
@@ -24,11 +24,11 @@ import { initRestartSheet } from './_vendored/page-foot/restart-sheet.js';
 import { initStartupUpdate } from './_vendored/page-foot/startup-update.js';
 import { initUsageLog } from './_vendored/usage-log/usage-log.js';
 import { initBuildWatch } from './_vendored/build-watch/build-watch.js';
-import { jsonApi, postJsonResult, setSignInHandler } from './api.js';
+import { jsonApi, postJsonResult, setSignInHandler } from './shared/api.js';
 import { wireTabs } from './tabs.js';
-import { onSettingsTab, wireSettings } from './settings.js';
-import { installNavDebug, isNavDebugEnabled, setNavDebugEnabled } from './nav-debug.js';
-import { setToggleState, wireToggle } from './toggle.js';
+import { onSettingsTab, wireSettings } from './settings/settings.js';
+import { installNavDebug, isNavDebugEnabled, setNavDebugEnabled } from './settings/nav-debug.js';
+import { setToggleState, wireToggle } from './widgets/toggle.js';
 import {
   loadUnits,
   restoreUnitsSnapshot,
@@ -52,21 +52,21 @@ import { onChargerTab, wireCharger } from './devices/charger.js';
 import { onTeslaTab } from './devices/tesla.js';
 import { restyleTeslaHistoryCharts, wireTeslaHistory } from './devices/tesla-history.js';
 import { onTeslaSettingsTab, wireTeslaSettings } from './devices/tesla-settings.js';
-import { onSearxngTab, wireSearxng } from './searxng.js';
-import { onHaTab, wireHa } from './ha.js';
+import { onSearxngTab, wireSearxng } from './settings/searxng.js';
+import { onHaTab, wireHa } from './devices/ha.js';
 import { onLightsTab, wireLightControls, restoreLightsSnapshot } from './devices/lights.js';
 import { onBlindSchedulesTab, wireBlindSchedules } from './devices/blind-schedules.js';
 import { onSecurityTab, wireSecuritySheets, wireZoneDetail, wireSecurityHiddenToggle, wireSecuritySchedules, wireScenePairings, wireSecurityOverrides, wirePresenceControls, wirePresencePlaces, wireSecurityNotify } from './security/security.js';
-import { onWakeAlarmsTab, wireWakeAlarms } from './wake-alarms.js';
-import { onRemindersTab, wireReminders } from './reminders.js';
-import { wireVoiceCommands } from './voice-commands.js';
+import { onWakeAlarmsTab, wireWakeAlarms } from './home/wake-alarms.js';
+import { onRemindersTab, wireReminders } from './home/reminders.js';
+import { wireVoiceCommands } from './settings/voice-commands.js';
 import { onCamerasTab, wireCameras } from './devices/cameras.js';
 import { onNetworkTab, wireNetworkControls, restyleNetworkCharts, restoreNetworkSnapshot } from './network/network.js';
 import { startWeatherPolling } from './energy/weather.js';
-import { wireActivity } from './activity.js';
-import { installDialogScrollLock } from './scroll-lock.js';
-import { wireConfirmDialog } from './confirm.js';
-import { wireHomeScenes } from './home-scenes.js';
+import { wireActivity } from './home/activity.js';
+import { installDialogScrollLock } from './widgets/scroll-lock.js';
+import { wireConfirmDialog } from './widgets/confirm.js';
+import { wireHomeScenes } from './home/home-scenes.js';
 
 // --------------------------------------------------- build identity
 

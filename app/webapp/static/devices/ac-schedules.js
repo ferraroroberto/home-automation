@@ -7,15 +7,15 @@
 'use strict';
 
 import { loadAcPresets } from './ac-presets.js';
-import { state, els } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { buildToggle } from '../toggle.js';
-import { rowEl } from '../row.js';
-import { denseListEditor } from '../dense-editor.js';
-import { ALL_DAYS } from '../days.js';
+import { state, els } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { buildToggle } from '../widgets/toggle.js';
+import { rowEl } from '../widgets/row.js';
+import { denseListEditor } from '../widgets/dense-editor.js';
+import { ALL_DAYS } from '../shared/days.js';
 import {
   lateOneOffNotice, rowSummary, rowTail, scheduleEntry, scheduleFields,
-} from '../schedule-editor.js';
+} from '../widgets/schedule-editor.js';
 import { fmtTempShort, optionLabel, modeLabel, scheduleCount } from './unit-format.js';
 import { unitById, fillSelect, numOrNull } from './unit-fields.js';
 

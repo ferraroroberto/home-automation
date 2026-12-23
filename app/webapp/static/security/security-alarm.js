@@ -12,21 +12,21 @@
 
 'use strict';
 
-import { state, els, toast, SECURITY_SHOW_HIDDEN_KEY } from '../state.js';
-import { persistedFlag } from '../persisted-pref.js';
-import { jsonApi, reportActionFailure } from '../api.js';
+import { state, els, toast, SECURITY_SHOW_HIDDEN_KEY } from '../shared/state.js';
+import { persistedFlag } from '../shared/persisted-pref.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
 import { renderSecurity } from './security.js';
-import { openActivity } from '../activity.js';
-import { rowEl } from '../row.js';
-import { sheet } from '../sheet.js';
-import { renderFilterTrigger } from '../filter-trigger.js';
-import { toggleMarkup, setToggleState } from '../toggle.js';
+import { openActivity } from '../home/activity.js';
+import { rowEl } from '../widgets/row.js';
+import { sheet } from '../widgets/sheet.js';
+import { renderFilterTrigger } from '../widgets/filter-trigger.js';
+import { toggleMarkup, setToggleState } from '../widgets/toggle.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { detailModal } from '../detail-modal.js';
-import { chipEl } from '../chip.js';
-import { setHeadPart } from '../head-status.js';
+import { detailModal } from '../widgets/detail-modal.js';
+import { chipEl } from '../widgets/chip.js';
+import { setHeadPart } from '../shared/head-status.js';
 import { setTabBadge, showTab } from '../tabs.js';
-import { setHousePart } from '../home.js';
+import { setHousePart } from '../home/home.js';
 
 // The "show hidden detectors" filter, on the shared localStorage wrapper.
 const showHiddenPref = persistedFlag(SECURITY_SHOW_HIDDEN_KEY, false);

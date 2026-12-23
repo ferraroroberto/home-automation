@@ -24,12 +24,12 @@
 
 'use strict';
 
-import { state, els, toast } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { denseListEditor } from '../dense-editor.js';
-import { emptyStateEl } from '../empty-state.js';
-import { trimNum } from '../format.js';
-import { rowEl } from '../row.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { denseListEditor } from '../widgets/dense-editor.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
+import { trimNum } from '../shared/format.js';
+import { rowEl } from '../widgets/row.js';
 import { putLocation } from '../presence/presence-location.js';
 
 const DEFAULT_PERFORMANCE_RATIO = 0.8;

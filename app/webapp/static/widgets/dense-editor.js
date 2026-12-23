@@ -42,11 +42,11 @@
 
 'use strict';
 
-import { toast } from './state.js';
-import { jsonApi, isAuthRequired } from './api.js';
+import { toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { confirmAction } from './confirm.js';
 import { sheet } from './sheet.js';
-import { showToast } from './_vendored/toast/toast.js';
+import { showToast } from '../_vendored/toast/toast.js';
 
 // A reason takes longer to read than "Saved".
 const NOTICE_MS = 6000;

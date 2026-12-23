@@ -12,13 +12,13 @@
 
 'use strict';
 
-import { state, els, toast } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { denseListEditor } from '../dense-editor.js';
-import { rowEl } from '../row.js';
-import { sheet } from '../sheet.js';
-import { loadScript, loadStyle } from '../lazy-script.js';
-import { friendlyError } from '../format.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { denseListEditor } from '../widgets/dense-editor.js';
+import { rowEl } from '../widgets/row.js';
+import { sheet } from '../widgets/sheet.js';
+import { loadScript, loadStyle } from '../shared/lazy-script.js';
+import { friendlyError } from '../shared/format.js';
 
 const DEFAULT_RADIUS_M = 150;
 

@@ -4,7 +4,7 @@ Each lifecycle in this repo has one declared state type and one derive function 
 
 | Machine | Owner | States | Derived from | Readers |
 |---|---|---|---|---|
-| `view-state` | `app/webapp/static/view-state.js` (`ViewState`, `deriveViewState`) | `idle`, `loading`, `ready`, `empty`, `error`, `stale`, `hidden` | the outcome of a fetch (`fetched`, `restored`, `failed`) plus whether the body held data and whether last-good data is on screen | every tab controller, `renderFeedback`, `createTabLoader` |
+| `view-state` | `app/webapp/static/shared/view-state.js` (`ViewState`, `deriveViewState`) | `idle`, `loading`, `ready`, `empty`, `error`, `stale`, `hidden` | the outcome of a fetch (`fetched`, `restored`, `failed`) plus whether the body held data and whether last-good data is on screen | every tab controller, `renderFeedback`, `createTabLoader` |
 | `searxng-phase` | `src/voice/searxng_client.py` (`SearxngPhase`, `derive_searxng_phase`) | `serving`, `unreachable`, `down`, `not_found` | Docker's container status word and the `/healthz` probe | the watchdog's recovery plan, `GET /api/searxng` (`phase`), the Settings row |
 | `vm-phase` | `src/devices/hyperv_client.py` (`VmPhase`, `derive_vm_phase`) | `running`, `off`, `transitioning`, `not_found`, `unknown` | Hyper-V's lower-cased `State` word | the power toggle guard, `GET /api/hyperv` (`phase`), the Home Assistant card |
 | `vehicle-state` | `src/devices/car/tesla_client.py` (`VehicleState`, `TeslaReading.awake`) | `online`, `asleep`, `offline`, `unconfigured`, `error` | Tesla's connectivity word, or the read's own failure | the sampler's cadence, `GET /api/tesla` (`awake`), the Tesla card |

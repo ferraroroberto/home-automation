@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { esc } from './format.js';
+import { esc } from '../shared/format.js';
 
 export function chipEl(text, tone, cls) {
   const el = document.createElement('span');

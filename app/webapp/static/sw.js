@@ -10,8 +10,8 @@ self.addEventListener('push', function (event) {
   const title = payload.title || 'Home Automation';
   const options = {
     body: payload.body || '',
-    icon: '/static/icon-180.png',
-    badge: '/static/icon-180.png',
+    icon: '/static/icons/icon-180.png',
+    badge: '/static/icons/icon-180.png',
     data: { url: payload.url || '/' },
   };
   event.waitUntil(self.registration.showNotification(title, options));

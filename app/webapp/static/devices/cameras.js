@@ -16,17 +16,17 @@
 
 'use strict';
 
-import { els, state, toast, readToken } from '../state.js';
-import { api, jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { staleReadingNote } from '../format.js';
-import { confirmAction } from '../confirm.js';
-import { emptyStateEl } from '../empty-state.js';
+import { els, state, toast, readToken } from '../shared/state.js';
+import { api, jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { staleReadingNote } from '../shared/format.js';
+import { confirmAction } from '../widgets/confirm.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { chipEl } from '../chip.js';
-import { createTabLoader, createViewState, ViewState } from '../view-state.js';
-import { sheet } from '../sheet.js';
-import { detailModal } from '../detail-modal.js';
-import { rowEl } from '../row.js';
+import { chipEl } from '../widgets/chip.js';
+import { createTabLoader, createViewState, ViewState } from '../shared/view-state.js';
+import { sheet } from '../widgets/sheet.js';
+import { detailModal } from '../widgets/detail-modal.js';
+import { rowEl } from '../widgets/row.js';
 
 let snapshotUrl = null;   // objectURL for the detail-modal snapshot (revoked on replace)
 let liveRecording = false;

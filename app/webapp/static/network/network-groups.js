@@ -12,11 +12,11 @@
 
 'use strict';
 
-import { state, els, toast } from '../state.js';
-import { jsonApi, reportActionFailure } from '../api.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
 import { renderNetwork } from './network.js';
-import { confirmAction } from '../confirm.js';
-import { sheet } from '../sheet.js';
+import { confirmAction } from '../widgets/confirm.js';
+import { sheet } from '../widgets/sheet.js';
 import { membersOf } from './network-devices.js';
 
 let selectedGroup = null;

@@ -48,7 +48,7 @@
 
 'use strict';
 
-import { icon } from './_vendored/icons/icons.js';
+import { icon } from '../_vendored/icons/icons.js';
 
 export function avatarEl(glyph, badge) {
   const av = document.createElement('span');

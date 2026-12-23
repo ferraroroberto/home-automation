@@ -12,9 +12,9 @@
 
 'use strict';
 
-import { toast } from './state.js';
-import { jsonApi, reportActionFailure } from './api.js';
-import { confirmAction } from './confirm.js';
+import { toast } from '../shared/state.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
+import { confirmAction } from '../widgets/confirm.js';
 
 const STEP_NAMES = { blinds: 'blinds', ac: 'AC', alarm: 'alarm' };
 

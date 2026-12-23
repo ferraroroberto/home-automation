@@ -41,7 +41,7 @@ def test_shell_preloads_the_whole_source_graph_before_the_bundle_lands(client: T
     links = _PRELOAD.findall(html)
 
     assert f"/static/main.js?v={_FLEET}" in links
-    assert f"/static/state.js?v={_FLEET}" in links
+    assert f"/static/shared/state.js?v={_FLEET}" in links
     assert len(links) > 50
     assert _ENTRY_SCRIPT.findall(html) == [f"/static/main.js?v={_FLEET}"]
     assert "@modulepreload" not in html

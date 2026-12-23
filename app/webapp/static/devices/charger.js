@@ -17,12 +17,12 @@
 
 'use strict';
 
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { fmtW, trimNum } from '../format.js';
-import { sheet } from '../sheet.js';
-import { toast } from '../state.js';
-import { setToggleState, wireToggle } from '../toggle.js';
-import { createTabPollGate, createViewState, ViewState } from '../view-state.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { fmtW, trimNum } from '../shared/format.js';
+import { sheet } from '../widgets/sheet.js';
+import { toast } from '../shared/state.js';
+import { setToggleState, wireToggle } from '../widgets/toggle.js';
+import { createTabPollGate, createViewState, ViewState } from '../shared/view-state.js';
 
 const POLL_MS = 60_000;
 // The stepper waits this long after the last tap, so dialling from 6 to 16 A is one command.

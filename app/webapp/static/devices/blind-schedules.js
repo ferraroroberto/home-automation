@@ -18,17 +18,17 @@
 
 'use strict';
 
-import { state, els, toast } from '../state.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { buildToggle, setToggleState, wireToggle } from '../toggle.js';
-import { denseListEditor } from '../dense-editor.js';
-import { rowEl } from '../row.js';
-import { friendlyError } from '../format.js';
-import { sheet } from '../sheet.js';
-import { ALL_DAYS } from '../days.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { buildToggle, setToggleState, wireToggle } from '../widgets/toggle.js';
+import { denseListEditor } from '../widgets/dense-editor.js';
+import { rowEl } from '../widgets/row.js';
+import { friendlyError } from '../shared/format.js';
+import { sheet } from '../widgets/sheet.js';
+import { ALL_DAYS } from '../shared/days.js';
 import {
   lateOneOffNotice, rowSummary, rowTail, scheduleEntry, scheduleFields,
-} from '../schedule-editor.js';
+} from '../widgets/schedule-editor.js';
 
 const ACTION_LABELS = { open: 'Up', close: 'Down' };
 const PRESENCE_LABELS = { any: '', home: 'Someone home', away: 'Nobody home' };

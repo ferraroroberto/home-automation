@@ -39,16 +39,16 @@ import {
   NETWORK_DEVICE_SORT_KEY,
   NETWORK_DEVICE_GROUPING_KEY,
   NETWORK_SHOW_HIDDEN_DEVICES_KEY,
-} from '../state.js';
-import { persistedFlag, persistedPref } from '../persisted-pref.js';
-import { jsonApi, reportActionFailure } from '../api.js';
-import { fmtAgo, renderSignalBar } from '../format.js';
-import { chipEl } from '../chip.js';
-import { isSnapshotRestored, snapshotLabel } from '../snapshots.js';
+} from '../shared/state.js';
+import { persistedFlag, persistedPref } from '../shared/persisted-pref.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
+import { fmtAgo, renderSignalBar } from '../shared/format.js';
+import { chipEl } from '../widgets/chip.js';
+import { isSnapshotRestored, snapshotLabel } from '../shared/snapshots.js';
 import { renderNetwork } from './network.js';
-import { setToggleState } from '../toggle.js';
+import { setToggleState } from '../widgets/toggle.js';
 import { openGroupDialog } from './network-groups.js';
-import { detailModal } from '../detail-modal.js';
+import { detailModal } from '../widgets/detail-modal.js';
 
 // Mirrors src.network.network_client._WEAK_SIGNAL_PCT — a wireless client below this is
 // counted in the "Weak" chip and dimmed in the list.

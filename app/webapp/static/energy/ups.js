@@ -10,18 +10,18 @@
 
 'use strict';
 
-import { state, els, toast } from '../state.js';
-import { emptyStateEl } from '../empty-state.js';
-import { fmtPct } from '../format.js';
-import { chipEl } from '../chip.js';
-import { setHeadPart } from '../head-status.js';
-import { isSnapshotRestored } from '../snapshots.js';
+import { state, els, toast } from '../shared/state.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
+import { fmtPct } from '../shared/format.js';
+import { chipEl } from '../widgets/chip.js';
+import { setHeadPart } from '../shared/head-status.js';
+import { isSnapshotRestored } from '../shared/snapshots.js';
 import { loadPowerNotifyPrefs } from './ups-notify.js';
-import { createPoller } from '../poll.js';
-import { createTabLoader, createViewState, ViewState, staleNoteEl, staleText } from '../view-state.js';
-import { rowEl } from '../row.js';
-import { sheet } from '../sheet.js';
-import { setHousePart } from '../home.js';
+import { createPoller } from '../shared/poll.js';
+import { createTabLoader, createViewState, ViewState, staleNoteEl, staleText } from '../shared/view-state.js';
+import { rowEl } from '../widgets/row.js';
+import { sheet } from '../widgets/sheet.js';
+import { setHousePart } from '../home/home.js';
 import { showTab } from '../tabs.js';
 
 const POLL_MS = 15_000;

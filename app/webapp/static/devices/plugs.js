@@ -17,17 +17,17 @@ import {
   toast,
   PLUGS_SHOW_OFFLINE_KEY,
   PLUGS_SHOW_HIDDEN_KEY,
-} from '../state.js';
-import { persistedFlag } from '../persisted-pref.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { fmtW, friendlyError, staleReadingNote } from '../format.js';
-import { createTabLoader, createTabPollGate, createViewState, ViewState, markTabFailure, renderFeedback, isReading } from '../view-state.js';
-import { toggleMarkup, setToggleState } from '../toggle.js';
-import { confirmAction } from '../confirm.js';
-import { detailModal } from '../detail-modal.js';
-import { setHeadPart } from '../head-status.js';
-import { rowEl } from '../row.js';
-import { chipEl } from '../chip.js';
+} from '../shared/state.js';
+import { persistedFlag } from '../shared/persisted-pref.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { fmtW, friendlyError, staleReadingNote } from '../shared/format.js';
+import { createTabLoader, createTabPollGate, createViewState, ViewState, markTabFailure, renderFeedback, isReading } from '../shared/view-state.js';
+import { toggleMarkup, setToggleState } from '../widgets/toggle.js';
+import { confirmAction } from '../widgets/confirm.js';
+import { detailModal } from '../widgets/detail-modal.js';
+import { setHeadPart } from '../shared/head-status.js';
+import { rowEl } from '../widgets/row.js';
+import { chipEl } from '../widgets/chip.js';
 import { icon } from '../_vendored/icons/icons.js';
 
 // The two list filters, on the shared localStorage wrapper: the Offline

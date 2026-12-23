@@ -15,7 +15,7 @@
 
 'use strict';
 
-import { api } from './api.js';
+import { api } from '../shared/api.js';
 
 export const NAV_DEBUG_KEY = 'home-automation.nav-debug';
 

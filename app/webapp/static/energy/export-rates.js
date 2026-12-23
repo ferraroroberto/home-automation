@@ -12,11 +12,11 @@
 
 'use strict';
 
-import { state, els, toast } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { localIsoDate } from '../format.js';
-import { confirmAction } from '../confirm.js';
-import { rowEl } from '../row.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { localIsoDate } from '../shared/format.js';
+import { confirmAction } from '../widgets/confirm.js';
+import { rowEl } from '../widgets/row.js';
 
 // Called after a successful add or delete so the Money view, if it is on
 // screen, re-reads the cost it priced with the old rates. Registered through

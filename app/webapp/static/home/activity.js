@@ -10,10 +10,10 @@
 
 'use strict';
 
-import { jsonApi } from './api.js';
-import { toast } from './state.js';
-import { sheet } from './sheet.js';
-import { friendlyError } from './format.js';
+import { jsonApi } from '../shared/api.js';
+import { toast } from '../shared/state.js';
+import { sheet } from '../widgets/sheet.js';
+import { friendlyError } from '../shared/format.js';
 
 const PAGE_LIMIT = 100;
 let mode = 'events'; // 'events' | 'readings'

@@ -25,4 +25,4 @@ The reader (`src/data_structure/schema_routes.py`, vendored from `project-scaffo
 
 ## Copy over plain HTTP
 
-Without HTTPS the browser has no clipboard API, so `app/webapp/static/data-structure.js` copies from a selected textarea placed inside the open sheet. The page behind a modal dialog is inert, so a textarea outside the sheet copies nothing.
+Without HTTPS the browser has no clipboard API, so `app/webapp/static/settings/data-structure.js` copies from a selected textarea placed inside the open sheet. The page behind a modal dialog is inert, so a textarea outside the sheet copies nothing.

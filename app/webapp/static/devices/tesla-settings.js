@@ -12,11 +12,11 @@
 
 'use strict';
 
-import { toast } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { trimNum } from '../format.js';
-import { onSettingsSheetOpen } from '../settings.js';
-import { setToggleState, wireToggle } from '../toggle.js';
+import { toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { trimNum } from '../shared/format.js';
+import { onSettingsSheetOpen } from '../settings/settings.js';
+import { setToggleState, wireToggle } from '../widgets/toggle.js';
 
 const ENDPOINT = '/api/settings/tesla';
 const FIELDS = [

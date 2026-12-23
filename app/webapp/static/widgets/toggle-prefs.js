@@ -10,8 +10,8 @@
 
 'use strict';
 
-import { els, toast } from './state.js';
-import { jsonApi, reportActionFailure } from './api.js';
+import { els, toast } from '../shared/state.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
 import { setToggleState, isToggleOn, wireToggle } from './toggle.js';
 
 const NOT_CONFIGURED_NOTE =

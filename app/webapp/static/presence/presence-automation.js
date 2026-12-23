@@ -10,9 +10,9 @@
 
 'use strict';
 
-import { state, els, toast } from '../state.js';
-import { jsonApi, reportActionFailure } from '../api.js';
-import { setToggleState, isToggleOn, wireToggle } from '../toggle.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
+import { setToggleState, isToggleOn, wireToggle } from '../widgets/toggle.js';
 import { loadPresence, presenceById, presenceEntityLabel } from './presence.js';
 
 // Kids home is a switch on the Security glance card,

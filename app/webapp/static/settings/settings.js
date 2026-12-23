@@ -13,14 +13,14 @@
 
 'use strict';
 
-import { sheet } from './sheet.js';
+import { sheet } from '../widgets/sheet.js';
 import { onGoogleTab, wireGoogle } from './google.js';
 import { onDataStructureTab, wireDataStructure } from './data-structure.js';
 import { onMeasurementsTab } from './measurements.js';
-import { jsonApi, postJsonResult } from './api.js';
-import { bindAutoUpdate } from './_vendored/auto-update/auto-update.js';
-import { bindSecuritySettings } from './_vendored/security-settings/security-settings.js';
-import { openRestartSheet } from './_vendored/page-foot/restart-sheet.js';
+import { jsonApi, postJsonResult } from '../shared/api.js';
+import { bindAutoUpdate } from '../_vendored/auto-update/auto-update.js';
+import { bindSecuritySettings } from '../_vendored/security-settings/security-settings.js';
+import { openRestartSheet } from '../_vendored/page-foot/restart-sheet.js';
 
 const sheets = {};
 const openHooks = {};

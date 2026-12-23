@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { createTogglePrefs } from '../toggle-prefs.js';
+import { createTogglePrefs } from '../widgets/toggle-prefs.js';
 
 const prefs = createTogglePrefs({
   fields: [
