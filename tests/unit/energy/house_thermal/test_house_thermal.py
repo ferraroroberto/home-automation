@@ -286,7 +286,7 @@ def test_an_assumption_can_be_replaced() -> None:
 
 
 def test_results_are_never_written_where_git_sees_them(tmp_path: Path) -> None:
-    repo = Path(cli.__file__).resolve().parents[4]
+    repo = Path(cli.__file__).resolve().parents[3]
     assert cli.main(["--folder", str(repo / "docs")]) == 2
     assert cli.main(["--folder", str(tmp_path)]) == 2  # no geometry there
 
