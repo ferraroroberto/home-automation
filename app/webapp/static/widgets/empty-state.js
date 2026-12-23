@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { icon } from './_vendored/icons/icons.js';
+import { icon } from '../_vendored/icons/icons.js';
 
 // A muted glyph, a one-line reason, and an optional action button — the one
 // pattern every list/grid that can be legitimately empty (Lights with no

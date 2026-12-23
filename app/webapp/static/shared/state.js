@@ -13,7 +13,7 @@
 'use strict';
 
 import { friendlyError } from './format.js';
-import { showToast } from './_vendored/toast/toast.js';
+import { showToast } from '../_vendored/toast/toast.js';
 
 export const TOKEN_KEY = 'home-automation.token';
 

@@ -7,7 +7,7 @@
 
 'use strict';
 
-import { state } from '../state.js';
+import { state } from '../shared/state.js';
 
 export function detectorOptions() {
   const zones = (state.security && state.security.zones) || [];

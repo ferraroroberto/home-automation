@@ -8,11 +8,11 @@
 
 'use strict';
 
-import { state, els } from '../state.js';
-import { jsonApi } from '../api.js';
-import { localIsoDate, plural } from '../format.js';
+import { state, els } from '../shared/state.js';
+import { jsonApi } from '../shared/api.js';
+import { localIsoDate, plural } from '../shared/format.js';
 import { createSunOverlayChart, setSunOverlayData, loadChartJs } from './charts.js';
-import { onSettingsSheetOpen } from '../settings.js';
+import { onSettingsSheetOpen } from '../settings/settings.js';
 
 // Read-only companion to the forecast card: the day's measured performance
 // ratio against where the sun actually was. Folded away by default, and only

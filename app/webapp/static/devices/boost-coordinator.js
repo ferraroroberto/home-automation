@@ -19,9 +19,9 @@
 
 'use strict';
 
-import { state, els, toast } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { trimNum } from '../format.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { trimNum } from '../shared/format.js';
 
 const ENDPOINT = '/api/hvac/boost-coordinator';
 const SECONDS_PER_MIN = 60;

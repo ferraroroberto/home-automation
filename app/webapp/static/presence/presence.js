@@ -22,21 +22,21 @@ import {
   reportFetchFailure,
   reportFetchOk,
   PRESENCE_SHOW_HIDDEN_KEY,
-} from '../state.js';
-import { persistedFlag } from '../persisted-pref.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { emptyStateEl } from '../empty-state.js';
-import { setToggleState } from '../toggle.js';
-import { createViewState, ViewState } from '../view-state.js';
+} from '../shared/state.js';
+import { persistedFlag } from '../shared/persisted-pref.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
+import { setToggleState } from '../widgets/toggle.js';
+import { createViewState, ViewState } from '../shared/view-state.js';
 import { hydrateThisDeviceLocation, refreshThisDeviceLocation, wirePresenceLocationControls } from './presence-location.js';
 import { renderGlanceOverrides, renderPresenceAutomationNote, wirePresenceAutomationControls } from './presence-automation.js';
 import { wirePresencePushControls } from './presence-push.js';
-import { sheet } from '../sheet.js';
-import { detailModal } from '../detail-modal.js';
-import { confirmAction } from '../confirm.js';
-import { friendlyError } from '../format.js';
-import { rowEl } from '../row.js';
-import { chipEl } from '../chip.js';
+import { sheet } from '../widgets/sheet.js';
+import { detailModal } from '../widgets/detail-modal.js';
+import { confirmAction } from '../widgets/confirm.js';
+import { friendlyError } from '../shared/format.js';
+import { rowEl } from '../widgets/row.js';
+import { chipEl } from '../widgets/chip.js';
 import { showTab } from '../tabs.js';
 
 // Re-export so callers (security.js, main.js) keep a single import surface —

@@ -4,7 +4,7 @@
 
 'use strict';
 
-import { state } from '../state.js';
+import { state } from '../shared/state.js';
 import { optionLabel } from './unit-format.js';
 
 export function unitById(id) {

@@ -36,8 +36,8 @@
 
 'use strict';
 
-import { toast } from './state.js';
-import { reportActionFailure } from './api.js';
+import { toast } from '../shared/state.js';
+import { reportActionFailure } from '../shared/api.js';
 import { sheet } from './sheet.js';
 
 export function detailModal(config) {

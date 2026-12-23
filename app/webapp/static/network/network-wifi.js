@@ -14,19 +14,19 @@ import {
   els,
   toast,
   NETWORK_SHOW_HIDDEN_WIFI_KEY,
-} from '../state.js';
-import { persistedFlag } from '../persisted-pref.js';
-import { jsonApi, reportActionFailure } from '../api.js';
+} from '../shared/state.js';
+import { persistedFlag } from '../shared/persisted-pref.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
 import {
   createWifiChannelChart,
   loadChartJs,
   setWifiChannelData,
 } from '../energy/charts.js';
-import { bandLabel, renderSignalBar, friendlyError } from '../format.js';
-import { chipEl } from '../chip.js';
+import { bandLabel, renderSignalBar, friendlyError } from '../shared/format.js';
+import { chipEl } from '../widgets/chip.js';
 import { renderNetwork } from './network.js';
-import { setToggleState } from '../toggle.js';
-import { sheet } from '../sheet.js';
+import { setToggleState } from '../widgets/toggle.js';
+import { sheet } from '../widgets/sheet.js';
 
 function wifiLabel(b) {
   return b.display_name || b.ssid || '(hidden)';

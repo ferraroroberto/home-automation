@@ -16,18 +16,18 @@
 
 'use strict';
 
-import { state, els, toast, reportFetchOk } from '../state.js';
-import { createTabLoader, createTabPollGate, createViewState, ViewState, markTabFailure } from '../view-state.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { isSnapshotRestored, saveSnapshot, snapshotLabel } from '../snapshots.js';
-import { emptyStateEl } from '../empty-state.js';
-import { toggleMarkup, setToggleState } from '../toggle.js';
-import { detailModal } from '../detail-modal.js';
+import { state, els, toast, reportFetchOk } from '../shared/state.js';
+import { createTabLoader, createTabPollGate, createViewState, ViewState, markTabFailure } from '../shared/view-state.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { isSnapshotRestored, saveSnapshot, snapshotLabel } from '../shared/snapshots.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
+import { toggleMarkup, setToggleState } from '../widgets/toggle.js';
+import { detailModal } from '../widgets/detail-modal.js';
 import { openPlugDetail, setTuyaBrightness, toggleSwitch, tuyaSwitch } from './plugs.js';
-import { friendlyError, staleReadingNote } from '../format.js';
-import { rowEl } from '../row.js';
-import { chipEl } from '../chip.js';
-import { sheet } from '../sheet.js';
+import { friendlyError, staleReadingNote } from '../shared/format.js';
+import { rowEl } from '../widgets/row.js';
+import { chipEl } from '../widgets/chip.js';
+import { sheet } from '../widgets/sheet.js';
 
 const POLL_MS = 15_000;
 const LIGHTS_UNAVAILABLE_COPY =

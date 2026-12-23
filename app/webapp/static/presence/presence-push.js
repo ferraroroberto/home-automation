@@ -7,8 +7,8 @@
 
 'use strict';
 
-import { els, toast } from '../state.js';
-import { jsonApi, reportActionFailure } from '../api.js';
+import { els, toast } from '../shared/state.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
 
 function base64UrlToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);

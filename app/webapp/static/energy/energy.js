@@ -18,11 +18,11 @@
 
 'use strict';
 
-import { state, els, reportFetchOk, toast } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { esc, group, fmtW, fmtPct } from '../format.js';
+import { state, els, reportFetchOk, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { esc, group, fmtW, fmtPct } from '../shared/format.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { isSnapshotRestored, restoreSnapshot, saveSnapshot, snapshotLabel } from '../snapshots.js';
+import { isSnapshotRestored, restoreSnapshot, saveSnapshot, snapshotLabel } from '../shared/snapshots.js';
 import {
   createLiveChart, setLiveData, pushLivePoint,
   createAggChart, setAggData, restyle,
@@ -30,15 +30,15 @@ import {
   createForecastChart, setForecastData, restyleForecast,
   restyleSunOverlay, loadChartJs,
 } from './charts.js';
-import { createPoller } from '../poll.js';
-import { createViewState, ViewState, markTabFailure, renderFeedback } from '../view-state.js';
-import { setHeadPart } from '../head-status.js';
-import { rowEl } from '../row.js';
+import { createPoller } from '../shared/poll.js';
+import { createViewState, ViewState, markTabFailure, renderFeedback } from '../shared/view-state.js';
+import { setHeadPart } from '../shared/head-status.js';
+import { rowEl } from '../widgets/row.js';
 import { loadBillPeriods } from './bill-periods.js';
-import { sheet } from '../sheet.js';
-import { renderFilterTrigger } from '../filter-trigger.js';
+import { sheet } from '../widgets/sheet.js';
+import { renderFilterTrigger } from '../widgets/filter-trigger.js';
 import { showSettings } from '../tabs.js';
-import { openSettingsSheet } from '../settings.js';
+import { openSettingsSheet } from '../settings/settings.js';
 import { loadExportRates, wireExportRates } from './export-rates.js';
 import { ensureSunOverlay, wireSunOverlay } from './sun-overlay.js';
 import { ensureCeilingChart, loadCeiling, restyleCeilingChart } from './ceiling.js';

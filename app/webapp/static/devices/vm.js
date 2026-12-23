@@ -17,12 +17,12 @@
 
 'use strict';
 
-import { state, els, toast, reportFetchFailure, reportFetchOk } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { restoreSnapshot, saveSnapshot, snapshotLabel } from '../snapshots.js';
-import { confirmAction } from '../confirm.js';
-import { createTabPollGate, createViewState, ViewState } from '../view-state.js';
-import { setToggleState } from '../toggle.js';
+import { state, els, toast, reportFetchFailure, reportFetchOk } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { restoreSnapshot, saveSnapshot, snapshotLabel } from '../shared/snapshots.js';
+import { confirmAction } from '../widgets/confirm.js';
+import { createTabPollGate, createViewState, ViewState } from '../shared/view-state.js';
+import { setToggleState } from '../widgets/toggle.js';
 
 const POLL_MS = 30_000;
 

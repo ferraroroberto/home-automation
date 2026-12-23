@@ -16,9 +16,9 @@
 
 'use strict';
 
-import { state, els, reportFetchOk } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { createViewState, ViewState, markTabFailure, renderFeedback } from '../view-state.js';
+import { state, els, reportFetchOk } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { createViewState, ViewState, markTabFailure, renderFeedback } from '../shared/view-state.js';
 import { renderState, renderActions, renderEvents, renderZones } from './security-alarm.js';
 import { renderSchedules, loadSecuritySchedules } from './security-schedules.js';
 import { renderScenePairings, loadScenePairings } from './security-scene.js';
@@ -26,8 +26,8 @@ import { renderSecurityOverrides, loadSecurityOverrides } from './security-overr
 import { renderPresence, loadPresence, loadLocation, loadPresenceAutomation } from '../presence/presence.js';
 import { renderPresencePlaces, loadPresencePlaces } from '../presence/presence-places.js';
 import { loadNotifyPrefs } from './security-notify.js';
-import { createPoller } from '../poll.js';
-import { sheet } from '../sheet.js';
+import { createPoller } from '../shared/poll.js';
+import { sheet } from '../widgets/sheet.js';
 
 // Re-export the wiring entry points from their new homes so main.js's single
 // import from './security.js' continues to resolve all the names.

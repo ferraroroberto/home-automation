@@ -16,10 +16,10 @@
 
 'use strict';
 
-import { jsonApi, isAuthRequired } from '../api.js';
-import { emptyStateEl } from '../empty-state.js';
-import { fmtAgo } from '../format.js';
-import { createTabPollGate, createViewState, ViewState } from '../view-state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
+import { fmtAgo } from '../shared/format.js';
+import { createTabPollGate, createViewState, ViewState } from '../shared/view-state.js';
 
 // The store changes at most every 2 min (the sampler's active cadence), so a
 // minute keeps "last seen" fresh without busy polling.

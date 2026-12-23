@@ -169,8 +169,8 @@ def test_real_rules_route_representative_paths() -> None:
     assert tier("tests/e2e/conftest.py") == "full"
 
     # Inert static assets -> static.
-    assert tier("app/webapp/static/favicon.ico") == "static"
-    assert tier("app/webapp/static/icon-192.png") == "static"
+    assert tier("app/webapp/static/icons/favicon.ico") == "static"
+    assert tier("app/webapp/static/icons/icon-192.png") == "static"
     assert tier("app/webapp/static/_vendored/icons/icons-sprite.html") == "static"
 
     # Backend / tooling / docs / meta -> skip (no browser impact of their own).

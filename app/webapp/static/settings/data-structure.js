@@ -6,8 +6,8 @@
 
 'use strict';
 
-import { jsonApi } from './api.js';
-import { initDataStructure } from './_vendored/data-structure/data-structure.js';
+import { jsonApi } from '../shared/api.js';
+import { initDataStructure } from '../_vendored/data-structure/data-structure.js';
 
 let structure = null;
 

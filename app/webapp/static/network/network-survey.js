@@ -22,16 +22,16 @@
 
 'use strict';
 
-import { state, els, toast, NETWORK_SURVEY_MAC_KEY } from '../state.js';
-import { persistedPref } from '../persisted-pref.js';
-import { api, jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { emptyStateEl } from '../empty-state.js';
-import { bandLabel, fmtAgo, renderSignalBar } from '../format.js';
+import { state, els, toast, NETWORK_SURVEY_MAC_KEY } from '../shared/state.js';
+import { persistedPref } from '../shared/persisted-pref.js';
+import { api, jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
+import { bandLabel, fmtAgo, renderSignalBar } from '../shared/format.js';
 import { icon } from '../_vendored/icons/icons.js';
 // Same identity precedence the device list uses (custom label → vendor →
 // hostname → MAC), imported rather than restated so a rename shows up here too.
 import { deviceByMac, deviceLabel } from './network-devices.js';
-import { sheet } from '../sheet.js';
+import { sheet } from '../widgets/sheet.js';
 
 // One warm-up round-trip (discarded — it pays for connection setup) plus this
 // many timed ones. Ten keeps a sample under ~2 s on a healthy link while still

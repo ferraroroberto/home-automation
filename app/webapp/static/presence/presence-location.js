@@ -17,10 +17,10 @@ import {
   toast,
   THIS_DEVICE_PRESENCE_KEY,
   THIS_DEVICE_LOCATION_KEY,
-} from '../state.js';
-import { jsonApi, reportActionFailure } from '../api.js';
+} from '../shared/state.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
 import { renderPresence, loadPresence } from './presence.js';
-import { friendlyError } from '../format.js';
+import { friendlyError } from '../shared/format.js';
 
 function distanceMeters(lat1, lon1, lat2, lon2) {
   const radius = 6371000;

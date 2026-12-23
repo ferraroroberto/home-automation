@@ -9,9 +9,9 @@
  * Strokes use tokens via CSS classes, so a theme flip needs no redraw.
  */
 
-import { els } from '../state.js';
-import { jsonApi } from '../api.js';
-import { fmtMbps, fmtMs } from '../format.js';
+import { els } from '../shared/state.js';
+import { jsonApi } from '../shared/api.js';
+import { fmtMbps, fmtMs } from '../shared/format.js';
 import { icon } from '../_vendored/icons/icons.js';
 
 const W = 300;          // viewBox width — the SVG stretches to its cell

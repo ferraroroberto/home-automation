@@ -21,10 +21,10 @@
 
 'use strict';
 
-import { jsonApi, isAuthRequired } from '../api.js';
-import { emptyStateEl } from '../empty-state.js';
-import { localIsoDate, plural } from '../format.js';
-import { sheet } from '../sheet.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
+import { localIsoDate, plural } from '../shared/format.js';
+import { sheet } from '../widgets/sheet.js';
 import {
   createTeslaChargeChart,
   createTeslaKmChart,

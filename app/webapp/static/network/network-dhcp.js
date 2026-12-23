@@ -11,12 +11,12 @@
 
 'use strict';
 
-import { els, toast } from '../state.js';
-import { jsonApi, reportActionFailure } from '../api.js';
-import { confirmAction } from '../confirm.js';
-import { buildToggle } from '../toggle.js';
-import { esc, friendlyError } from '../format.js';
-import { chipEl } from '../chip.js';
+import { els, toast } from '../shared/state.js';
+import { jsonApi, reportActionFailure } from '../shared/api.js';
+import { confirmAction } from '../widgets/confirm.js';
+import { buildToggle } from '../widgets/toggle.js';
+import { esc, friendlyError } from '../shared/format.js';
+import { chipEl } from '../widgets/chip.js';
 import { icon } from '../_vendored/icons/icons.js';
 
 let dhcpPlanLoading = false;

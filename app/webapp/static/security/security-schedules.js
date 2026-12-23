@@ -10,17 +10,17 @@
 
 'use strict';
 
-import { state, els } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
+import { state, els } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { ACTIONS, ACTION_LABELS } from './security-alarm.js';
-import { buildToggle } from '../toggle.js';
-import { denseListEditor } from '../dense-editor.js';
-import { rowEl } from '../row.js';
-import { friendlyError } from '../format.js';
-import { DAYS } from '../days.js';
+import { buildToggle } from '../widgets/toggle.js';
+import { denseListEditor } from '../widgets/dense-editor.js';
+import { rowEl } from '../widgets/row.js';
+import { friendlyError } from '../shared/format.js';
+import { DAYS } from '../shared/days.js';
 import {
   dateWords, lateOneOffNotice, nextRun, rowSummary, rowTail, scheduleEntry, scheduleFields,
-} from '../schedule-editor.js';
+} from '../widgets/schedule-editor.js';
 
 function scheduleDefaults() {
   return {

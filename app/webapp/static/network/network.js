@@ -28,19 +28,19 @@ import {
   els,
   toast,
   reportFetchOk,
-} from '../state.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { esc, fmtMbps, fmtMs, fmtPct, friendlyError } from '../format.js';
+} from '../shared/state.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { esc, fmtMbps, fmtMs, fmtPct, friendlyError } from '../shared/format.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { runBusy } from '../_vendored/button/busy.js';
 import { showToast } from '../_vendored/toast/toast.js';
 import {
   restoreSnapshot,
   saveSnapshot,
-} from '../snapshots.js';
+} from '../shared/snapshots.js';
 import { restyleWifiChannelChart } from '../energy/charts.js';
-import { createPoller } from '../poll.js';
-import { createViewState, ViewState, markTabFailure, renderFeedback } from '../view-state.js';
+import { createPoller } from '../shared/poll.js';
+import { createViewState, ViewState, markTabFailure, renderFeedback } from '../shared/view-state.js';
 import {
   renderStats,
   renderDevices,
@@ -71,8 +71,8 @@ import {
   initSurveyMacPref,
 } from './network-survey.js';
 import { wireDhcpPlan } from './network-dhcp.js';
-import { confirmAction } from '../confirm.js';
-import { sheet } from '../sheet.js';
+import { confirmAction } from '../widgets/confirm.js';
+import { sheet } from '../widgets/sheet.js';
 
 const POLL_MS = 15_000;
 

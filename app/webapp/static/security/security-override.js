@@ -14,13 +14,13 @@
 
 'use strict';
 
-import { state, els, toast } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { detectorName, detectorOptions, setSelectOptions } from './security-shared.js';
-import { buildToggle, isToggleOn, setToggleState, wireToggle } from '../toggle.js';
-import { denseListEditor } from '../dense-editor.js';
-import { rowEl } from '../row.js';
-import { friendlyError } from '../format.js';
+import { buildToggle, isToggleOn, setToggleState, wireToggle } from '../widgets/toggle.js';
+import { denseListEditor } from '../widgets/dense-editor.js';
+import { rowEl } from '../widgets/row.js';
+import { friendlyError } from '../shared/format.js';
 
 const RETRY_OPTIONS = [1, 2, 3];
 

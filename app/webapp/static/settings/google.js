@@ -6,8 +6,8 @@
 
 'use strict';
 
-import { jsonApi } from './api.js';
-import { initGoogleConnection } from './_vendored/google-connection/google-connection.js';
+import { jsonApi } from '../shared/api.js';
+import { initGoogleConnection } from '../_vendored/google-connection/google-connection.js';
 
 let connection = null;
 

@@ -11,13 +11,13 @@
 
 'use strict';
 
-import { state, els, toast } from './state.js';
-import { jsonApi, isAuthRequired } from './api.js';
-import { buildToggle, isToggleOn, setToggleState, wireToggle } from './toggle.js';
-import { denseListEditor } from './dense-editor.js';
-import { createPoller } from './poll.js';
-import { friendlyError, localIsoDate } from './format.js';
-import { rowEl } from './row.js';
+import { state, els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { buildToggle, isToggleOn, setToggleState, wireToggle } from '../widgets/toggle.js';
+import { denseListEditor } from '../widgets/dense-editor.js';
+import { createPoller } from '../shared/poll.js';
+import { friendlyError, localIsoDate } from '../shared/format.js';
+import { rowEl } from '../widgets/row.js';
 import { renderNextUpNote } from './home.js';
 
 function reminderDefaults() {

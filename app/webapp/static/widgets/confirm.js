@@ -12,7 +12,7 @@
 
 'use strict';
 
-import { els } from './state.js';
+import { els } from '../shared/state.js';
 import { closeDialog, openDialog } from './dialog.js';
 
 let confirmResolver = null;

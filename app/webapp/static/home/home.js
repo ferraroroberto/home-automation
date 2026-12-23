@@ -17,7 +17,7 @@
 
 'use strict';
 
-import { state, els } from './state.js';
+import { state, els } from '../shared/state.js';
 
 const TONE_ORDER = { danger: 0, attention: 1, accent: 2 };
 

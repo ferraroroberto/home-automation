@@ -23,7 +23,7 @@
 
 'use strict';
 
-import { loadScript } from '../lazy-script.js';
+import { loadScript } from '../shared/lazy-script.js';
 
 export function loadChartJs() {
   return loadScript('/static/vendor/chart.umd.min.js');

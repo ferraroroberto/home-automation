@@ -14,7 +14,7 @@
 'use strict';
 
 import { reportFetchFailure, reportFetchOk, state } from './state.js';
-import { emptyStateEl } from './empty-state.js';
+import { emptyStateEl } from '../widgets/empty-state.js';
 import { saveSnapshot, restoreSnapshot, snapshotLabel } from './snapshots.js';
 import { isAuthRequired, jsonApi } from './api.js';
 import { createPoller } from './poll.js';

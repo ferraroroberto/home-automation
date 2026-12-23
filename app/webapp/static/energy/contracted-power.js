@@ -14,10 +14,10 @@
 
 'use strict';
 
-import { toast } from '../state.js';
-import { jsonApi, isAuthRequired } from '../api.js';
-import { trimNum } from '../format.js';
-import { setToggleState, wireToggle } from '../toggle.js';
+import { toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { trimNum } from '../shared/format.js';
+import { setToggleState, wireToggle } from '../widgets/toggle.js';
 
 const ENDPOINT = '/api/energy/contracted-power';
 const NOT_CONFIGURED_NOTE =

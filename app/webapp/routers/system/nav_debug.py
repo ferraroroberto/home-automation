@@ -1,6 +1,6 @@
 """Client-side nav-pin diagnostic sink.
 
-The nav-debug toggle in the PWA (``static/nav-debug.js``) posts each event
+The nav-debug toggle in the PWA (``static/settings/nav-debug.js``) posts each event
 here instead of rendering it on-screen — an always-visible overlay grew tall
 enough during testing to cover the whole viewport and block interaction.
 Appending newline-delimited JSON to a gitignored local file means a

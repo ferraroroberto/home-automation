@@ -19,7 +19,7 @@ CALL = re.compile(r"(\w+)\s*=\s*denseListEditor\(\{(.*?)\n\}\);", re.S)
 def _editors():
     for path in sorted(STATIC.rglob("*.js")):
         rel = path.relative_to(STATIC).as_posix()
-        if rel == "dense-editor.js":
+        if rel == "widgets/dense-editor.js":
             continue
         text = path.read_text(encoding="utf-8")
         for name, body in CALL.findall(text):

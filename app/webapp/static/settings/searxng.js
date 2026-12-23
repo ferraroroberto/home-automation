@@ -8,10 +8,10 @@
 
 'use strict';
 
-import { state, els, toast, reportFetchFailure, reportFetchOk } from './state.js';
-import { jsonApi, isAuthRequired } from './api.js';
-import { createTabPollGate, createViewState, ViewState } from './view-state.js';
-import { friendlyError } from './format.js';
+import { state, els, toast, reportFetchFailure, reportFetchOk } from '../shared/state.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { createTabPollGate, createViewState, ViewState } from '../shared/view-state.js';
+import { friendlyError } from '../shared/format.js';
 
 const POLL_MS = 30_000;
 

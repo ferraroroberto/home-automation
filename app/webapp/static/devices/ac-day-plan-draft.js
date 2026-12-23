@@ -14,7 +14,7 @@
 
 'use strict';
 
-import { jsonApi } from '../api.js';
+import { jsonApi } from '../shared/api.js';
 
 const PRESETS = '/api/hvac/presets';
 const DRAFT_PLAN = '/api/hvac/day-plan/draft';

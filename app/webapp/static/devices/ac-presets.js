@@ -11,13 +11,13 @@
 
 'use strict';
 
-import { jsonApi, isAuthRequired } from '../api.js';
-import { friendlyError } from '../format.js';
+import { jsonApi, isAuthRequired } from '../shared/api.js';
+import { friendlyError } from '../shared/format.js';
 import { showToast } from '../_vendored/toast/toast.js';
-import { confirmAction } from '../confirm.js';
-import { chipEl } from '../chip.js';
-import { rowEl } from '../row.js';
-import { sheet } from '../sheet.js';
+import { confirmAction } from '../widgets/confirm.js';
+import { chipEl } from '../widgets/chip.js';
+import { rowEl } from '../widgets/row.js';
+import { sheet } from '../widgets/sheet.js';
 import { modeLabel } from './unit-format.js';
 
 const ENDPOINT = '/api/hvac/presets';

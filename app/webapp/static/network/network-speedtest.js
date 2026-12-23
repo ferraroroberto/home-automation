@@ -7,9 +7,9 @@
  * so what it shows is always what the server holds.
  */
 
-import { els, toast } from '../state.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { setToggleState, wireToggle } from '../toggle.js';
+import { els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { setToggleState, wireToggle } from '../widgets/toggle.js';
 
 const PREFS_URL = '/api/network/speedtest-prefs';
 

@@ -14,13 +14,13 @@
 
 'use strict';
 
-import { els, toast } from '../state.js';
-import { jsonApi, isAuthRequired, reportActionFailure } from '../api.js';
-import { setToggleState, isToggleOn, wireToggle, buildToggle } from '../toggle.js';
-import { esc } from '../format.js';
-import { chipEl } from '../chip.js';
+import { els, toast } from '../shared/state.js';
+import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
+import { setToggleState, isToggleOn, wireToggle, buildToggle } from '../widgets/toggle.js';
+import { esc } from '../shared/format.js';
+import { chipEl } from '../widgets/chip.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { createPoller } from '../poll.js';
+import { createPoller } from '../shared/poll.js';
 
 const POLL_MS = 15_000;
 const THRESHOLD_MIN = 1;

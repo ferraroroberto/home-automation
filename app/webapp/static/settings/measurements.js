@@ -7,8 +7,8 @@
 
 'use strict';
 
-import { jsonApi } from './api.js';
-import { fmtAgo } from './format.js';
+import { jsonApi } from '../shared/api.js';
+import { fmtAgo } from '../shared/format.js';
 
 const LABELS = { hvac: 'AC', circuit: 'circuits', energy: 'energy' };
 

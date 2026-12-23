@@ -10,8 +10,8 @@
 
 'use strict';
 
-import { jsonApi } from '../api.js';
-import { plural } from '../format.js';
+import { jsonApi } from '../shared/api.js';
+import { plural } from '../shared/format.js';
 import { createCeilingChart, restyleCeiling, setCeilingData } from './ceiling-chart.js';
 
 function byId(id) { return document.getElementById(id); }

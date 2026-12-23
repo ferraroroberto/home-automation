@@ -11,9 +11,9 @@
 
 'use strict';
 
-import { jsonApi } from '../api.js';
-import { setHeadPart } from '../head-status.js';
-import { createPoller } from '../poll.js';
+import { jsonApi } from '../shared/api.js';
+import { setHeadPart } from '../shared/head-status.js';
+import { createPoller } from '../shared/poll.js';
 
 const WEATHER_MS = 600_000;  // 10 min — weather barely moves
 

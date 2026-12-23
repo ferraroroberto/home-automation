@@ -17,7 +17,7 @@ import pytest
 
 from src.no_window import NO_WINDOW
 
-_VIEW_STATE_JS = Path(__file__).resolve().parents[3] / "app" / "webapp" / "static" / "view-state.js"
+_VIEW_STATE_JS = Path(__file__).resolve().parents[3] / "app" / "webapp" / "static" / "shared" / "view-state.js"
 
 # view-state.js imports modules that read `document` at load; a permissive stub
 # lets the real file import without a browser.
