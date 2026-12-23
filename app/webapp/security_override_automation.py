@@ -99,14 +99,14 @@ def _save_cursor(event_time: str) -> None:
 
 
 async def _set_bypass(zone_id: int, bypass: bool) -> SecurityState:
-    """``set_zone_bypass``, then mark the ``/api/security`` snapshot dirty.
+    """``set_zone_bypass``, then mark the alarm state and event snapshots dirty.
 
     Marked even when it raises: the panel may have taken the command.
     """
     try:
         return await set_zone_bypass(zone_id, bypass)
     finally:
-        read_snapshot.invalidate("security")
+        read_snapshot.invalidate("security", "security_events")
 
 
 async def _auto_bypass(zone_id: int, max_retries: int, trigger_count: int) -> None:
@@ -226,16 +226,18 @@ async def _scan_once() -> None:
         logger.warning("⚠️ Security override event scan failed: %s", exc)
 
 
-def consider_security_read() -> None:
+def consider_security_read(*, join_scan: bool = False) -> None:
     """Entry point called from the presence loop on each tick that reads RISCO.
 
     Takes no read: the event log carries everything the scan needs. Unlike ``alarm_scene_automation.consider_security_read``, this runs every
     tick regardless of whether an alarm is currently active — it also needs to
     observe arm events to restore a previously auto-bypassed zone.
+
+    ``join_scan``: the scene engine scans the log this tick, so scan with it.
     """
 
     config = load_override_automation_config()
     if not config.enabled:
         return
-    if _scanner.due(config.event_scan_interval_s):
+    if _scanner.due(config.event_scan_interval_s, join=join_scan):
         spawn_background_task(_run_event_scan(), name="security-override-event-scan")

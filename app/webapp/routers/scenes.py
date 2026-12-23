@@ -97,7 +97,7 @@ async def _run_alarm(action: str, scene_id: str) -> Dict[str, Any]:
         return {**step, "ok": False, "error": str(exc)}
     finally:
         # The panel may have taken the command even when the read-back failed.
-        read_snapshot.invalidate("security")
+        read_snapshot.invalidate("security", "security_events")
     return {**step, "ok": True, "mode": state.mode}
 
 

@@ -168,14 +168,14 @@ def alarm_action_already_satisfied(action: str, state: SecurityState) -> bool:
 
 
 async def _send(action: str) -> SecurityState:
-    """``control_system``, then mark the ``/api/security`` snapshot dirty.
+    """``control_system``, then mark the alarm state and event snapshots dirty.
 
     Marked even when it raises: the panel may have taken the command.
     """
     try:
         return await control_system(action)
     finally:
-        read_snapshot.invalidate("security")
+        read_snapshot.invalidate("security", "security_events")
 
 
 async def confirm_alarm_action(action: str) -> SecurityState:
