@@ -50,10 +50,10 @@ _CALLER_SOURCES = (
 EXTERNAL_CALLERS = {
     "POST /api/energy/invoices": (
         "the bill-filing step outside this repo records each new invoice "
-        "(docs/tariff-model.md); the CLI writes the same ledger directly"
+        "(docs/energy/tariff-model.md); the CLI writes the same ledger directly"
     ),
     "POST /api/presence/webhooks/{person_id}/{state}": (
-        "phone home/away automations configured on the handset (docs/presence.md)"
+        "phone home/away automations configured on the handset (docs/devices/presence.md)"
     ),
 }
 

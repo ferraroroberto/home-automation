@@ -37,7 +37,7 @@ DEFAULT_DB_PATH = runtime_db_path(
     "home-automation", "tesla_history.sqlite3", env_var="TESLA_HISTORY_DB_PATH"
 )
 
-#: Tesla's published price of a Data request and monthly discount (docs/tesla.md, "Cost").
+#: Tesla's published price of a Data request and monthly discount (docs/energy/tesla.md, "Cost").
 USD_PER_REQUEST = 0.002
 ALLOWANCE_USD = 10.0
 ALLOWANCE_REQUESTS = round(ALLOWANCE_USD / USD_PER_REQUEST)

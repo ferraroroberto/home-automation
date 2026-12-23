@@ -4,7 +4,7 @@
 #
 # The "Asistente (es)" pipeline (wake word "Hey Mycroft") runs the built-in
 # deterministic conversation agent — no LLM fallback, by design (see
-# docs/voice-control.md). Search-shaped questions matched here fire the
+# docs/voice/voice-control.md). Search-shaped questions matched here fire the
 # WebSearch intent_script in configuration.snippet.yaml, which calls the app's
 # POST /api/voice/search (SearXNG in Spanish + a local-hub summary) and speaks
 # the returned sentence. The English "Okay Nabu" pipeline has its own

@@ -96,7 +96,7 @@ numpy>=1.26
 streamlit>=1.30.0
 
 # Google Calendar for voice-created events, through the vendored src/google_oauth/
-# (docs/timers-reminders-calendar.md). It imports these only to build a real client.
+# (docs/voice/timers-reminders-calendar.md). It imports these only to build a real client.
 google-api-python-client>=2.100.0
 google-auth-oauthlib>=1.2.0
 google-auth-httplib2>=0.2.0

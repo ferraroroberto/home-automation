@@ -1,7 +1,7 @@
 """Tesla Fleet API app config and OAuth token store.
 
 The app reads the car through the Tesla Fleet API as a registered third-party
-app (see ``docs/tesla.md``). This module owns everything secret about that:
+app (see ``docs/energy/tesla.md``). This module owns everything secret about that:
 
 * the app's client id/secret and redirect URI, from ``.env``
   (``TESLA_CLIENT_ID``, ``TESLA_CLIENT_SECRET``, ``TESLA_REDIRECT_URI``);

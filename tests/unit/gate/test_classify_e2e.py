@@ -179,7 +179,7 @@ def test_real_rules_route_representative_paths() -> None:
     assert tier("assets/home_assistant/home_automation_app/climate.py") == "skip"
     assert tier("scripts/gen_icons.py") == "skip"
     assert tier("config/tariff.sample.json") == "skip"
-    assert tier("docs/pv-forecast.md") == "skip"
+    assert tier("docs/energy/pv-forecast.md") == "skip"
     assert tier("tests/unit/energy/test_pv_forecast.py") == "skip"
     assert tier("app/streamlit_spike.py") == "skip"  # #701 trap
     assert tier("assets/tray/home-automation.ico") == "skip"  # #701 trap
@@ -208,8 +208,8 @@ def test_real_rules_route_representative_paths() -> None:
     # Mixed real diff (backend-only) -> skip; add a router/webapp file -> full.
     # (This is PR#596's actual shape: src + config + docs + tests, plus one
     # router line -- the router touch is what correctly forces full.)
-    assert tier("src/energy/pv_forecast.py", "config/pv_system.sample.json", "docs/pv-forecast.md") == "skip"
+    assert tier("src/energy/pv_forecast.py", "config/pv_system.sample.json", "docs/energy/pv-forecast.md") == "skip"
     assert tier(
         "src/energy/pv_forecast.py", "config/pv_system.sample.json",
-        "docs/pv-forecast.md", "app/webapp/routers/energy.py",
+        "docs/energy/pv-forecast.md", "app/webapp/routers/energy.py",
     ) == "full"

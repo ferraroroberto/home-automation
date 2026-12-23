@@ -13,7 +13,7 @@ tracker's warning sends two independent alerts:
 A failure on one channel never blocks the other, and every outcome is written
 to the ``power`` activity log next to the episode's start and end, so the app
 log shows the whole episode. The trip curve and its sources are in
-``docs/contracted-power.md``.
+``docs/energy/contracted-power.md``.
 
 An automation engine: started only in the process that owns the write-side
 loops (``server.py``), and gated by ``CONTRACTED_POWER_MONITOR_ENABLED``

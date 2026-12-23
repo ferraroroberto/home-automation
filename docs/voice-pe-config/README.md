@@ -1,8 +1,8 @@
 # Voice PE config — deterministic alarm action bridge
 
-Sanitized Home Assistant config that turns spoken phrases into **deterministic** RISCO alarm commands against this app's webapp (`/api/security/*`). No LLM is on the command path: Home Assistant's local sentence engine matches these phrases directly (Tier 1 of the routing in [`../voice-control.md`](../voice-control.md)), so a hallucinated model reply can never arm or disarm the alarm. These files are the durable, secret-free record of what is installed on the HA VM — the live copies live under the VM's `/config`.
+Sanitized Home Assistant config that turns spoken phrases into **deterministic** RISCO alarm commands against this app's webapp (`/api/security/*`). No LLM is on the command path: Home Assistant's local sentence engine matches these phrases directly (Tier 1 of the routing in [`../voice-control.md`](../voice/voice-control.md)), so a hallucinated model reply can never arm or disarm the alarm. These files are the durable, secret-free record of what is installed on the HA VM — the live copies live under the VM's `/config`.
 
-> **Wiring more commands?** This directory is the worked example; the reusable recipe (sentence syntax, the `stop`/`action_response` gotcha, reload-vs-restart, code-gating, testing without a voice) is in [`../voice-commands-howto.md`](../voice-commands-howto.md).
+> **Wiring more commands?** This directory is the worked example; the reusable recipe (sentence syntax, the `stop`/`action_response` gotcha, reload-vs-restart, code-gating, testing without a voice) is in [`../voice-commands-howto.md`](../voice/voice-commands-howto.md).
 
 ## What it does
 
@@ -68,7 +68,7 @@ A **separate** feature from Reminders above — every phrase says "calendar" so 
 
 The sentence list is in `custom_sentences/en/calendar.yaml`. Reuses the existing `!secret app_api_authorization` — **no new HA secret** (this hits the app's own API, never Google directly from HA). **English only for now**.
 
-**One-time setup (outside `ha_config_sync.py` — this isn't HA config):** run the app's Google consent once, against the fleet's shared OAuth client; it opens a browser and persists this app's own token. See [timers-reminders-calendar.md](../timers-reminders-calendar.md) for the full Google Cloud Console setup.
+**One-time setup (outside `ha_config_sync.py` — this isn't HA config):** run the app's Google consent once, against the fleet's shared OAuth client; it opens a browser and persists this app's own token. See [timers-reminders-calendar.md](../voice/timers-reminders-calendar.md) for the full Google Cloud Console setup.
 
 ### Family locator — "where's mom/dad" + same-turn ETA
 
@@ -84,11 +84,11 @@ Also on the Spanish pipeline (after "Hey Mycroft, …"): "¿dónde está papá?"
 
 Unlike the rest of this managed block, the locator is **not** an `intent_script` relay: it is the `presence_locator` conversation-trigger automation (one automation, two triggers keyed `en`/`es`). An `intent_script` has no handle on the satellite that asked, so it can't target `assist_satellite.announce` at the right puck; a conversation trigger has `trigger.device_id`. Because that automation now owns the "where's X" match, `custom_sentences/{en,es}/locate.yaml` are intentionally emptied (`intents: {}`) — kept, not deleted, because `ha_config_sync.py` deploys by overwrite and does not prune. Both pipelines reach it via "Prefer handling commands locally" (built-in sentence matching runs before any LLM agent), the same path the old custom-sentence intent used.
 
-**Spanish announces must name their TTS engine.** `assist_satellite.announce`'s plain `message:` field lets HA pick the TTS engine automatically, and that pick doesn't follow the wake-word-triggered pipeline — announce is a standalone action, not scoped to the in-flight conversation, so a Spanish announce would speak in the English voice. The automation pre-renders the announcement via a `media-source://tts/<engine>?message=...` URI naming the exact TTS entity for `lang` (`tts.piper` for `es`, `tts.openai_tts_orpheus` for `en` — see [`../voice-control.md`](../voice-control.md#pipelines) "Pipelines") and passes that as `media_id` instead of `message`, so the engine is explicit rather than inferred.
+**Spanish announces must name their TTS engine.** `assist_satellite.announce`'s plain `message:` field lets HA pick the TTS engine automatically, and that pick doesn't follow the wake-word-triggered pipeline — announce is a standalone action, not scoped to the in-flight conversation, so a Spanish announce would speak in the English voice. The automation pre-renders the announcement via a `media-source://tts/<engine>?message=...` URI naming the exact TTS entity for `lang` (`tts.piper` for `es`, `tts.openai_tts_orpheus` for `en` — see [`../voice-control.md`](../voice/voice-control.md#pipelines) "Pipelines") and passes that as `media_id` instead of `message`, so the engine is explicit rather than inferred.
 
 Named places and household-role aliases are configured in the webapp (named places under Settings › Home & people › Places, and each person's "Role" field in the Security › People person sheet) — nothing in `custom_sentences/` needs editing to add a new person or place. The HA side reuses the existing `!secret app_api_authorization` — **no new HA secret**; the ETA needs a **`GOOGLE_MAPS_API_KEY`** in the *app's* own `.env` (repo is public — env-only, never committed). Without it the locate answer still works and the ETA speaks "Travel-time lookup isn't set up."
 
-**Whisper mishearing "dad" as "that":** this is a transcription problem, not a sentence-matching one — `{who}` already correctly wildcards anything, but a wrong transcript never reaches it. The fix lives outside this repo entirely (STT vocabulary bias in `local-llm-hub`, a prerequisite port-sharing fix in `voice-transcriber`) — see [`../voice-control.md`](../voice-control.md#stt-vocabulary-bias--household-names) for the full account, including what's verified vs. still needs a physical voice check.
+**Whisper mishearing "dad" as "that":** this is a transcription problem, not a sentence-matching one — `{who}` already correctly wildcards anything, but a wrong transcript never reaches it. The fix lives outside this repo entirely (STT vocabulary bias in `local-llm-hub`, a prerequisite port-sharing fix in `voice-transcriber`) — see [`../voice-control.md`](../voice/voice-control.md#stt-vocabulary-bias--household-names) for the full account, including what's verified vs. still needs a physical voice check.
 
 ### Grocery list — Spanish, on its own pipeline
 
@@ -116,7 +116,7 @@ non-native accents) with no sensitivity headroom left to compensate.
 
 Secret: `grocery_api_authorization` (the `Bearer` header for `:8502`). The grocery app currently ships with bearer auth **disabled**, so the live value is a placeholder (`Bearer grocery-auth-disabled`) that its middleware ignores — if that app's auth is ever enabled (`scripts/gen_token.py` there), update this secret to the real token and nothing else changes.
 
-Why a separate pipeline: language is a pipeline-level property in HA (STT hint, TTS voice, sentence matching), so the wake word is the language switch — see [`../voice-commands-howto.md`](../voice-commands-howto.md) "Mixing English and Spanish" for the mechanics and the failed-first-iteration reasoning.
+Why a separate pipeline: language is a pipeline-level property in HA (STT hint, TTS voice, sentence matching), so the wake word is the language switch — see [`../voice-commands-howto.md`](../voice/voice-commands-howto.md) "Mixing English and Spanish" for the mechanics and the failed-first-iteration reasoning.
 
 ### Timers — already work, nothing to deploy
 

@@ -18,7 +18,7 @@ Azimuth follows Open-Meteo's convention: 0 = South, -90 = East, 90 = West,
 180 = North — panels are always expressed at non-negative tilt, with the
 opposite-facing orientation captured by azimuth alone (e.g. a panel mounted the
 opposite way from a 15°-tilt south array is ``tilt_deg: 15, azimuth_deg: 180``,
-never a negative tilt). See ``docs/pv-forecast.md``.
+never a negative tilt). See ``docs/energy/pv-forecast.md``.
 
 The optional ``thermal_model_enabled`` switch selects which of two
 meanings ``performance_ratio`` carries, so the two can never be mixed up:

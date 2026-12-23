@@ -23,7 +23,7 @@ fetched only while it is online. Then:
 
 Every Fleet API request is billed (Data: 500 requests per $1, with a $10
 monthly account discount), so the defaults are sized to stay inside the
-discount (worked through in ``docs/tesla.md``), and every read logs its state
+discount (worked through in ``docs/energy/tesla.md``), and every read logs its state
 and today's request count at info level. Before each read
 ``src.devices.tesla_budget`` checks the month against the owner's budget: it
 stretches the intervals when the projection reaches it and stops reading when

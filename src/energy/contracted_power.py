@@ -4,7 +4,7 @@ The smart meter cuts the supply when grid import stays above the contracted
 power for too long. How long is a time-current curve, not a fixed tolerance:
 the further over, the sooner it trips. :data:`TRIP_CURVE` holds a conservative
 reading of that curve; the sources and the reasoning behind every number are in
-``docs/contracted-power.md``.
+``docs/energy/contracted-power.md``.
 
 :class:`OverloadTracker` is the pure detector. It is fed one live import reading
 at a time and adds up how much of the trip allowance has been used, as
@@ -38,7 +38,7 @@ DEFAULT_PATH = CONFIG_DIR / "contracted_power_alert.json"
 
 # (upper bound of import ÷ contracted power, seconds the meter may allow there).
 # Each band takes the shortest time its sources support, so the warning comes
-# early rather than late; docs/contracted-power.md § "The curve this app uses"
+# early rather than late; docs/energy/contracted-power.md § "The curve this app uses"
 # cites each row.
 #   ≤ 1.13 ×: UNE 20317 / RU 6101B conventional non-trip current; the standard
 #             gives at least an hour here.

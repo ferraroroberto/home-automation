@@ -4,7 +4,7 @@
 curve the warning is computed from, the alert settings and whether Telegram is
 set up. ``PUT`` takes any subset of ``contracted_power_kw``, ``enabled``,
 ``warn_fraction``, ``telegram`` and ``voice``; omitted fields keep their saved
-value. The curve and its sources: ``docs/contracted-power.md``.
+value. The curve and its sources: ``docs/energy/contracted-power.md``.
 """
 
 from __future__ import annotations

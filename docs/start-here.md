@@ -87,7 +87,7 @@ Do this before any other device can reach the app. The token command prints a se
 Then choose **Restart webapp** in the tray menu.
 
 - **Check:** `& .\.venv\Scripts\python.exe -m src.password status` exits 0, and `Select-String -Path webapp\webapp.log -Pattern 'auth gate' | Select-Object -Last 1` shows `auth gate ON`.
-- **If it fails:** run the two commands again; `gen_token.py` leaves an existing token alone unless given `--force`. Details: [webapp-access.md](webapp-access.md#auth-token--password).
+- **If it fails:** run the two commands again; `gen_token.py` leaves an existing token alone unless given `--force`. Details: [webapp-access.md](platform/webapp-access.md#auth-token--password).
 
 ## 8. Turn on HTTPS (human)
 
@@ -100,7 +100,7 @@ You need Tailscale running and signed in on this PC, and HTTPS certificates enab
 Then choose **Restart webapp** in the tray menu.
 
 - **Check:** the command prints `[OK] cert.pem`, and `curl.exe -k https://127.0.0.1:8447/healthz` answers as in step 6.
-- **If it fails:** `tailscale cert failed` means HTTPS certificates are not enabled in the admin console; `tailscale status failed` means Tailscale is not running. Details: [webapp-access.md](webapp-access.md#https-tailscale-cert).
+- **If it fails:** `tailscale cert failed` means HTTPS certificates are not enabled in the admin console; `tailscale status failed` means Tailscale is not running. Details: [webapp-access.md](platform/webapp-access.md#https-tailscale-cert).
 
 ## 9. Install the app on your phone (human)
 
@@ -138,7 +138,7 @@ Set the `FUSIONSOLAR_*` keys (cloud). For local reads, enable Modbus TCP on the 
 ```
 
 - **Check:** it prints `Live energy flow:` with grid, PV and house figures.
-- **If it fails:** `No FusionSolar data available` points at the `FUSIONSOLAR_*` values. The dongle serves one client at a time, so nothing else may read it. Details: [huawei-energy.md](huawei-energy.md).
+- **If it fails:** `No FusionSolar data available` points at the `FUSIONSOLAR_*` values. The dongle serves one client at a time, so nothing else may read it. Details: [huawei-energy.md](energy/huawei-energy.md).
 
 ## 12. RISCO alarm (human, optional)
 
@@ -149,11 +149,11 @@ Set `RISCO_USERNAME`, `RISCO_PASSWORD` and `RISCO_PIN`, preferably for a dedicat
 ```
 
 - **Check:** it prints `System state:` and the list of zones.
-- **If it fails:** `Config error` means a key is missing; `RISCO Cloud error` means the login was refused or the service is unavailable. Details: [security-alarm.md](security-alarm.md).
+- **If it fails:** `Config error` means a key is missing; `RISCO Cloud error` means the login was refused or the service is unavailable. Details: [security-alarm.md](devices/security-alarm.md).
 
 ## 13. Tuya / Smart Life plugs and blinds (human, optional)
 
-Create a Tuya cloud project and set the `TUYA_*` keys as [tuya.md](tuya.md) describes, then capture the device keys:
+Create a Tuya cloud project and set the `TUYA_*` keys as [tuya.md](devices/tuya.md) describes, then capture the device keys:
 
 ```powershell
 & .\.venv\Scripts\python.exe -m tinytuya wizard
@@ -164,7 +164,7 @@ Create a Tuya cloud project and set the `TUYA_*` keys as [tuya.md](tuya.md) desc
 
 ## 14. Per-circuit meters (human, optional)
 
-Join each Athom meter to your Wi-Fi ([circuits.md](circuits.md)); it needs no key.
+Join each Athom meter to your Wi-Fi ([circuits.md](energy/circuits.md)); it needs no key.
 
 ```powershell
 & .\.venv\Scripts\python.exe -m src.list_circuits
@@ -180,11 +180,11 @@ Join each Athom meter to your Wi-Fi ([circuits.md](circuits.md)); it needs no ke
 ```
 
 - **Check:** it prints one block per light.
-- **If it fails:** `No Elgato lights found` means discovery saw none: set `ELGATO_LIGHT_HOSTS`. Details: [elgato-lights.md](elgato-lights.md).
+- **If it fails:** `No Elgato lights found` means discovery saw none: set `ELGATO_LIGHT_HOSTS`. Details: [elgato-lights.md](devices/elgato-lights.md).
 
 ## 16. Router and access point (human, optional)
 
-Set the `NETWORK_*` keys. The supported hardware is listed in [network.md](network.md).
+Set the `NETWORK_*` keys. The supported hardware is listed in [network.md](devices/network.md).
 
 ```powershell
 & .\.venv\Scripts\python.exe -m src.list_network
@@ -204,7 +204,7 @@ notepad config\cameras.json
 ```
 
 - **Check:** each camera prints its model and firmware.
-- **If it fails:** `Unavailable:` names the cause (address, credentials or a disabled protocol). Details: [cameras.md](cameras.md).
+- **If it fails:** `Unavailable:` names the cause (address, credentials or a disabled protocol). Details: [cameras.md](devices/cameras.md).
 
 ## 18. Presence and family locator (human, optional)
 
@@ -215,7 +215,7 @@ Set the `ICLOUD_*` keys, and `PRESENCE_WEBHOOK_SECRET` for the iPhone Shortcuts 
 ```
 
 - **Check:** it prints `Found N Find My entit(y/ies)`.
-- **If it fails:** if it asks for two-factor authentication, approve on a trusted Apple device and follow [presence.md](presence.md#icloud-find-my-presence-source). The Shortcuts are set up on each phone as the same page describes.
+- **If it fails:** if it asks for two-factor authentication, approve on a trusted Apple device and follow [presence.md](devices/presence.md#icloud-find-my-presence-source). The Shortcuts are set up on each phone as the same page describes.
 
 ## 19. Home location (optional)
 
@@ -227,7 +227,7 @@ notepad config\location.json
 ```
 
 - **Check:** `(Get-Content config\location.json -Raw | ConvertFrom-Json).label` prints your label, and the app shows your local weather.
-- **If it fails:** the command's error names the JSON mistake. Details: [weather-solar-forecast.md](weather-solar-forecast.md).
+- **If it fails:** the command's error names the JSON mistake. Details: [weather-solar-forecast.md](energy/weather-solar-forecast.md).
 
 ## 20. Telegram alerts (human, optional)
 
@@ -252,11 +252,11 @@ Needs steps 8 and 9. Run this once: running it again replaces the keys and every
 Restart the webapp, then in the installed phone app open **Settings › Presence automation** and tap **Enable notifications**.
 
 - **Check:** `Test-Path config\push_config.json` prints `True`, and the phone accepts the notification permission.
-- **If it fails:** iOS offers push only to the app installed on the home screen. Details: [presence.md](presence.md#web-push-setup).
+- **If it fails:** iOS offers push only to the app installed on the home screen. Details: [presence.md](devices/presence.md#web-push-setup).
 
 ## 22. Google Calendar voice events (human, optional)
 
-Put the Google OAuth client file where [the calendar setup](timers-reminders-calendar.md#calendar) says, then give consent in the browser that opens:
+Put the Google OAuth client file where [the calendar setup](voice/timers-reminders-calendar.md#calendar) says, then give consent in the browser that opens:
 
 ```powershell
 & .\.venv\Scripts\python.exe -m src.google_oauth --token config\google_calendar_token.json --scope calendar.events
@@ -278,7 +278,7 @@ Do the one-time SSH bootstrap, create the long-lived access token and set the `H
 
 ## 24. Start and stop the Home Assistant VM from the app (human, optional)
 
-For a Home Assistant VM in Hyper-V on this PC: set `HA_VM_NAME`, and add the account that runs the tray to the local **Hyper-V Administrators** group from an elevated terminal ([home-assistant-vm.md](home-assistant-vm.md#hyper-v-vm-status--control)). Sign out and in again.
+For a Home Assistant VM in Hyper-V on this PC: set `HA_VM_NAME`, and add the account that runs the tray to the local **Hyper-V Administrators** group from an elevated terminal ([home-assistant-vm.md](platform/home-assistant-vm.md#hyper-v-vm-status--control)). Sign out and in again.
 
 ```powershell
 Get-VM
@@ -289,7 +289,7 @@ Get-VM
 
 ## 25. Tesla, read-only (human, optional)
 
-Register the developer app, publish the public key and log in once, following [tesla.md](tesla.md#owner-steps).
+Register the developer app, publish the public key and log in once, following [tesla.md](energy/tesla.md#owner-steps).
 
 ```powershell
 & .\.venv\Scripts\python.exe -m src.list_tesla probe
@@ -301,8 +301,8 @@ Register the developer app, publish the public key and log in once, following [t
 ## Next
 
 - How the app works behind the screens: [quick-reference.md](quick-reference.md).
-- Access, certificates and auth in depth: [webapp-access.md](webapp-access.md). What each file does: [architecture.md](architecture.md).
-- Other features: [voice control](voice-control.md), [search engine](search-engine.md), [tariff](tariff-model.md), [home scenes](home-scenes.md), [action alias](action-alias.md).
+- Access, certificates and auth in depth: [webapp-access.md](platform/webapp-access.md). What each file does: [architecture.md](architecture.md).
+- Other features: [voice control](voice/voice-control.md), [search engine](voice/search-engine.md), [tariff](energy/tariff-model.md), [home scenes](platform/home-scenes.md), [action alias](voice/action-alias.md).
 
 ## For an agent
 

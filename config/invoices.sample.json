@@ -1,5 +1,5 @@
 {
-  "_doc": "Local ledger of electricity invoices (copy to config/invoices.json, gitignored; real invoice figures never belong in the repo). Record one with: python -m src.energy.invoice_ledger add <invoice.json>, which also writes its rates into config/tariff.json's rate_history. period_start/period_end are the two meter-reading dates the invoice prints. See docs/tariff-model.md. The entry below is synthetic.",
+  "_doc": "Local ledger of electricity invoices (copy to config/invoices.json, gitignored; real invoice figures never belong in the repo). Record one with: python -m src.energy.invoice_ledger add <invoice.json>, which also writes its rates into config/tariff.json's rate_history. period_start/period_end are the two meter-reading dates the invoice prints. See docs/energy/tariff-model.md. The entry below is synthetic.",
   "invoices": [
     {
       "id": "2026-03-01_2026-03-03",

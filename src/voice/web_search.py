@@ -38,7 +38,7 @@ HUB_CLIENT_ID = client_id("voice-search")
 TEMPERATURE = 0.2
 MAX_TOKENS = 200
 
-# Same trim as the English ``web_search`` function (docs/voice-control.md):
+# Same trim as the English ``web_search`` function (docs/voice/voice-control.md):
 # top 8 hits, 200-char snippet each.
 MAX_RESULTS = 8
 SNIPPET_CHARS = 200
