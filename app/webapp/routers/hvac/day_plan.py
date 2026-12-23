@@ -20,10 +20,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from src._schedule_store import StoreUnreadableError
-from src.devices import hvac_day_plan as day_plan
-from src.devices import hvac_presets as presets
-from src.devices.display_names import load_display_names
-from src.energy.outdoor_temperature import (
+from src.devices.hvac import hvac_day_plan as day_plan
+from src.devices.hvac import hvac_presets as presets
+from src.devices.hvac.display_names import load_display_names
+from src.energy.solar.outdoor_temperature import (
     FORECAST_DAYS,
     OutdoorTemperatures,
     fetch_outdoor_temperatures,

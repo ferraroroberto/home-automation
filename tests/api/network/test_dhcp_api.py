@@ -70,16 +70,16 @@ def test_dhcp_plan_route_classifies_and_assigns(
         return [{"name": "nas", "mac": "B8:27:EB:11:22:33", "ip": "192.168.0.2", "inst_id": "X1"}]
 
     monkeypatch.setattr(
-        "app.webapp.routers.dhcp_plan.fetch_network_state", fake_fetch_network_state
+        "app.webapp.routers.network.dhcp_plan.fetch_network_state", fake_fetch_network_state
     )
     monkeypatch.setattr(
-        "app.webapp.routers.dhcp_plan.load_network_display_names", lambda: {}
+        "app.webapp.routers.network.dhcp_plan.load_network_display_names", lambda: {}
     )
     monkeypatch.setattr(
-        "app.webapp.routers.dhcp_plan.load_dhcp_plan_config", lambda: config
+        "app.webapp.routers.network.dhcp_plan.load_dhcp_plan_config", lambda: config
     )
     monkeypatch.setattr(
-        "app.webapp.routers.dhcp_plan.fetch_dhcp_bindings", fake_fetch_bindings
+        "app.webapp.routers.network.dhcp_plan.fetch_dhcp_bindings", fake_fetch_bindings
     )
 
     resp = client.get("/api/network/dhcp-plan")
@@ -149,8 +149,8 @@ def test_dhcp_override_route_persists_and_validates(
     def fake_set(mac: str, category: str) -> None:
         saved[mac] = category
 
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.load_dhcp_plan_config", lambda: config)
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.set_dhcp_override", fake_set)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.load_dhcp_plan_config", lambda: config)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.set_dhcp_override", fake_set)
 
     resp = client.put(
         "/api/network/dhcp-overrides/5C:CF:7F:AA:BB:01", json={"category": "Cameras"}
@@ -197,11 +197,11 @@ def test_dhcp_reservations_apply_removes_then_adds(
         out += [{"op": "add", "mac": a["mac"], "ip": a["ip"], "ok": True, "error": None} for a in adds]
         return out
 
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.fetch_network_state", fake_state)
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.load_network_display_names", lambda: {})
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.load_dhcp_plan_config", lambda: config)
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.fetch_dhcp_bindings", fake_bindings)
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.apply_dhcp_changes", fake_changes)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.fetch_network_state", fake_state)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.load_network_display_names", lambda: {})
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.load_dhcp_plan_config", lambda: config)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.fetch_dhcp_bindings", fake_bindings)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.apply_dhcp_changes", fake_changes)
 
     resp = client.post(
         "/api/network/dhcp-reservations/apply",
@@ -254,11 +254,11 @@ def test_dhcp_reservations_apply_rejects_malformed_input_before_any_router_call(
         calls.append((removes, adds))
         return []
 
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.fetch_network_state", fake_state)
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.load_network_display_names", lambda: {})
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.load_dhcp_plan_config", lambda: config)
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.fetch_dhcp_bindings", fake_bindings)
-    monkeypatch.setattr("app.webapp.routers.dhcp_plan.apply_dhcp_changes", fake_changes)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.fetch_network_state", fake_state)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.load_network_display_names", lambda: {})
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.load_dhcp_plan_config", lambda: config)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.fetch_dhcp_bindings", fake_bindings)
+    monkeypatch.setattr("app.webapp.routers.network.dhcp_plan.apply_dhcp_changes", fake_changes)
 
     url = "/api/network/dhcp-reservations/apply"
     bad_id = client.post(url, json={"remove": ["bad id; rm -rf"]})

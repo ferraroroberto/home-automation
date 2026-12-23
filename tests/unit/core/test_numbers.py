@@ -4,7 +4,7 @@ The same "float or ``None``" parser used to be re-typed in four clients under
 three names (``_num``, ``_as_float``, ``_to_float``), and jscpd never saw it:
 each copy is a handful of tokens, under its duplicate threshold. This walks the
 AST of every ``src`` module instead and fails when a new function has that body
-outside :mod:`src._numbers`. ``src.energy.athom_client`` is the one allowed
+outside :mod:`src._numbers`. ``src.energy.meters.athom_client`` is the one allowed
 variant, because it also maps ESPHome's ``"nan"`` to ``None``.
 """
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Set
 
-from src.devices.display_names import load_display_names, save_display_names
+from src.devices.hvac.display_names import load_display_names, save_display_names
 
 # The value stored under each member id; any truthy string keeps the entry.
 _MEMBER_VALUE = "1"

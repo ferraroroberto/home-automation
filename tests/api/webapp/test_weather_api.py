@@ -51,9 +51,9 @@ class _Upstream:
 @pytest.fixture
 def upstream(monkeypatch: pytest.MonkeyPatch) -> _Upstream:
     fake = _Upstream()
-    monkeypatch.setattr("app.webapp.routers.weather.aiohttp.ClientSession", fake.session)
+    monkeypatch.setattr("app.webapp.routers.energy.weather.aiohttp.ClientSession", fake.session)
     monkeypatch.setattr(
-        "app.webapp.routers.weather.load_location_config",
+        "app.webapp.routers.energy.weather.load_location_config",
         lambda: LocationConfig(41.0, 2.0, "Home"),
     )
     return fake
@@ -80,7 +80,7 @@ def test_a_failed_first_read_is_not_cached(client: TestClient, upstream: _Upstre
 def test_the_last_reading_survives_an_upstream_outage(
     client: TestClient, upstream: _Upstream
 ) -> None:
-    from app.webapp.routers import weather
+    from app.webapp.routers.energy import weather
 
     client.get("/api/weather")
     upstream.fail = True
@@ -92,7 +92,7 @@ def test_the_last_reading_survives_an_upstream_outage(
 def test_a_missing_location_is_unavailable_not_an_error(
     client: TestClient, upstream: _Upstream, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.webapp.routers.weather.load_location_config", lambda: None)
+    monkeypatch.setattr("app.webapp.routers.energy.weather.load_location_config", lambda: None)
     assert client.get("/api/weather").json() == {"available": False, "reason": "not_configured"}
     assert upstream.calls == []
 
@@ -101,7 +101,7 @@ def test_moving_the_home_refetches_on_the_next_read(
     client: TestClient, upstream: _Upstream, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client.get("/api/weather")
-    monkeypatch.setattr("app.webapp.routers.presence.save_location_config", lambda _loc: None)
+    monkeypatch.setattr("app.webapp.routers.presence.presence.save_location_config", lambda _loc: None)
     assert client.put("/api/location", json={"lat": 48.8, "lon": 2.3, "label": "Paris"}).status_code == 200
     client.get("/api/weather")
     assert len(upstream.calls) == 2

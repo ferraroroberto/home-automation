@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from src.energy.ups_client import UpsState
+from src.energy.meters.ups_client import UpsState
 
 
 def test_ups_route_runs_with_monkeypatched_local_read(
@@ -31,7 +31,7 @@ def test_ups_route_runs_with_monkeypatched_local_read(
         alarms=(),
     )
 
-    monkeypatch.setattr("app.webapp.routers.ups.fetch_ups_state", lambda: state)
+    monkeypatch.setattr("app.webapp.routers.energy.ups.fetch_ups_state", lambda: state)
 
     resp = client.get("/api/ups")
     assert resp.status_code == 200

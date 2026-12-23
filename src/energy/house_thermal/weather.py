@@ -18,7 +18,7 @@ import aiohttp
 import numpy as np
 
 from src._atomic_json import write_json_atomic
-from src.energy.sun_position import sun_position
+from src.energy.solar.sun_position import sun_position
 from src.location_config import LocationConfig
 
 logger = logging.getLogger(__name__)

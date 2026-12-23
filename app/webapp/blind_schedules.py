@@ -1,7 +1,7 @@
 """Background blind schedule evaluator and the alarm pairing.
 
 Fires each enabled entry of ``config/blind_schedules.json`` once on its day or
-its one-off date, at its home-zone time, through :func:`src.devices.blind_automation.move_blinds`, the same parallel
+its one-off date, at its home-zone time, through :func:`src.devices.tuya.blind_automation.move_blinds`, the same parallel
 group move as the Blinds card's All up / All down.
 
 The timing follows the HVAC schedule engine (``app.webapp.automation``): a
@@ -19,7 +19,7 @@ disarm, and it lowers every blind on a full arm or raises them on a daytime
 disarm when the Blinds card's "Follow the automatic alarm" switch is on.
 
 Both automatic paths retry a blind that failed — offline when the move fired —
-in the background through :func:`src.devices.blind_automation.retry_failed_blinds`,
+in the background through :func:`src.devices.tuya.blind_automation.retry_failed_blinds`,
 so a retry never delays the schedule tick or the alarm path. The event
 record is written once the move has settled, with its attempt count; a blind
 still failing after the last retry sends one Telegram message per move.
@@ -48,7 +48,7 @@ from src._schedule_store import (
     FireLatchPolicy,
     run_due_entries,
 )
-from src.devices.blind_automation import (
+from src.devices.tuya.blind_automation import (
     BlindOutcome,
     BlindRetryReport,
     BlindScheduleEntry,
@@ -63,9 +63,9 @@ from src.devices.blind_automation import (
     retry_failed_blinds,
     spend_blind_one_off,
 )
-from src.devices.tuya_client import list_devices
-from src.devices.tuya_display_names import load_tuya_display_names
-from src.energy.sun_position import sun_position
+from src.devices.tuya.tuya_client import list_devices
+from src.devices.tuya.tuya_display_names import load_tuya_display_names
+from src.energy.solar.sun_position import sun_position
 from src.local_time import HOME_TZ, to_home_wall
 from src.location_config import load_location_config
 from src.notify_config import build_alarm_notifier, notify_best_effort

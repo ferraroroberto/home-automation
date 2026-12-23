@@ -1,7 +1,7 @@
 """Background task: re-find Tuya devices whose LAN addresses moved.
 
 Pings the router to notice it coming back after an outage, watches the Tuya
-client's failing devices, and runs :mod:`src.devices.tuya_rediscovery` when
+client's failing devices, and runs :mod:`src.devices.tuya.tuya_rediscovery` when
 either says so. Never on a request path.
 """
 
@@ -14,9 +14,9 @@ import os
 from dotenv import load_dotenv
 
 from app.webapp._task_loop import run_loop
-from app.webapp.routers.tuya import TUYA_SNAPSHOT
-from src.devices import tuya_client
-from src.devices.tuya_rediscovery import COOLDOWN_S, RediscoveryTrigger, reconcile
+from app.webapp.routers.home.tuya import TUYA_SNAPSHOT
+from src.devices.tuya import tuya_client
+from src.devices.tuya.tuya_rediscovery import COOLDOWN_S, RediscoveryTrigger, reconcile
 from src.network.network_host import _ping_reachable
 from src.pools import PROBE, run_in
 

@@ -36,7 +36,7 @@ def _patch_lookup(
     ``sources_read`` mirrors the real signature: how many of the two boxes
     actually answered. It is what separates a dead zone from an unusable probe.
     """
-    import app.webapp.routers.network as router_mod
+    import app.webapp.routers.network.network as router_mod
 
     seen: list = []
 

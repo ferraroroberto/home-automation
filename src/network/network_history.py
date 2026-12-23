@@ -4,7 +4,7 @@ A tiny per-MAC registry behind the Network tab's Phase-4 features:
 ``first_seen`` / ``last_seen`` / ``times_seen``, the user's ``important`` flag,
 and the online/offline + new-device derivations the tab and its alerts lean on.
 
-**No background sampler.** Unlike :mod:`src.energy.energy_history`, this is updated on
+**No background sampler.** Unlike :mod:`src.energy.meters.energy_history`, this is updated on
 each ``GET /api/network`` read — the NETGEAR SOAP read is comparatively
 expensive and the Network tab polls it only while open. So "online" means *seen
 in the latest read*, and "offline" means *a known MAC absent from it*. The first
@@ -27,11 +27,11 @@ fills while the tab is open and from any speed test run in the background.
 
 **Randomised MACs are never recorded.** A modern phone rotates a per-SSID
 locally-administered address, so it is not a stable device to track — the caller
-(:mod:`app.webapp.routers.network`) filters those out before recording, which
+(:mod:`app.webapp.routers.network.network`) filters those out before recording, which
 also keeps the new-device alert from firing on every MAC rotation.
 
 UI-free: shared by the network API. Never imports the UI. Mirrors the
-connection/retention shape of :mod:`src.energy.energy_history`.
+connection/retention shape of :mod:`src.energy.meters.energy_history`.
 """
 
 from __future__ import annotations

@@ -2,7 +2,7 @@
 
 Unlike the all-bool toggle sets handled by :mod:`src._toggle_prefs`, this
 config carries an int and a list, so it keeps its own load/save on top of
-:mod:`src._atomic_json` (same pattern as :mod:`src.devices.display_names`):
+:mod:`src._atomic_json` (same pattern as :mod:`src.devices.hvac.display_names`):
 
 - ``enabled``           — master switch. Off means **no automatic shutdowns at
   all** (satellites *and* tower — "stay up until the end"). Supersedes the
@@ -71,7 +71,7 @@ def _clamp_threshold(value: object) -> int:
 
 def _legacy_enabled_seed() -> bool:
     """One-time migration seed: the old auto-shutdown toggle, if ever saved."""
-    from src.energy.power_notify_prefs import DEFAULT_PATH as LEGACY_PATH
+    from src.energy.meters.power_notify_prefs import DEFAULT_PATH as LEGACY_PATH
 
     try:
         raw = json.loads(Path(LEGACY_PATH).read_text(encoding="utf-8"))

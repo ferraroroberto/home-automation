@@ -17,8 +17,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.webapp.routers import energy as E
-from src.energy.energy_history import MIN_TRUSTED_COVERAGE
+from app.webapp.routers.energy import energy as E
+from src.energy.meters.energy_history import MIN_TRUSTED_COVERAGE
 from tests.unit.energy.test_energy_forecast_curve import _covered
 from tests.unit.energy.test_energy_forecast_curve import _day as _forecast_day
 

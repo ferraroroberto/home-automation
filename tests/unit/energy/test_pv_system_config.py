@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from src._schedule_store import StoreUnreadableError
-from src.energy.pv_system_config import (
+from src.energy.solar.pv_system_config import (
     COMBINED_THERMAL_ALLOWANCE,
     MIN_THERMAL_PERFORMANCE_RATIO,
     PvArray,

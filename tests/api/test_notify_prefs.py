@@ -58,7 +58,7 @@ def test_notify_prefs_unconfigured_reports_false(
 
 
 def test_power_notify_prefs_round_trip(client: TestClient, monkeypatch, tmp_path) -> None:
-    import src.energy.power_notify_prefs as prefs_mod
+    import src.energy.meters.power_notify_prefs as prefs_mod
 
     monkeypatch.setattr(prefs_mod, "DEFAULT_PATH", tmp_path / "power_notify_prefs.json")
     monkeypatch.setattr("app.webapp.routers._helpers.is_notify_configured", lambda: True)

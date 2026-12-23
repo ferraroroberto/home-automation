@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from src.energy import energy_history
-from src.energy.huawei_client import EnergyState
-from src.energy.pv_forecast import PvForecast
+from src.energy.meters import energy_history
+from src.energy.solar.huawei_client import EnergyState
+from src.energy.solar.pv_forecast import PvForecast
 
 
 def test_energy_route_runs_with_monkeypatched_cloud(
@@ -34,7 +34,7 @@ def test_energy_route_runs_with_monkeypatched_cloud(
         return state
 
     monkeypatch.setattr(
-        "app.webapp.routers.energy.fetch_energy_state", fake_fetch_energy_state
+        "app.webapp.routers.energy.energy.fetch_energy_state", fake_fetch_energy_state
     )
 
     resp = client.get("/api/energy")
@@ -62,7 +62,7 @@ def test_forecast_answers_without_actuals_on_a_blank_history(
     async def fake_fetch_pv_forecast(day: str) -> PvForecast:
         return PvForecast(available=True, day=day, expected=expected, expected_total_wh=1500.0)
 
-    monkeypatch.setattr("app.webapp.routers.energy.fetch_pv_forecast", fake_fetch_pv_forecast)
+    monkeypatch.setattr("app.webapp.routers.energy.energy.fetch_pv_forecast", fake_fetch_pv_forecast)
 
     resp = client.get("/api/energy/forecast")
     assert resp.status_code == 200

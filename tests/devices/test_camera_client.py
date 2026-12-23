@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`src.devices.camera_client` config + MAC address-recovery (#190).
+"""Unit tests for :mod:`src.devices.cameras.camera_client` config + MAC address-recovery (#190).
 
 Covers ``mac`` parsing, the atomic host-rewrite that persists a rediscovered
 address, and the ``_recover_host`` decision logic. No ONVIF, no network — the
@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.devices import camera_client as C
+from src.devices.cameras import camera_client as C
 from src.network import network_client
 
 

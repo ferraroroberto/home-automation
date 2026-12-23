@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from scripts import design_review_synthetic
-from src.energy import ups_client
+from src.energy.meters import ups_client
 
 
 def test_serve_pins_the_ups_reading_and_the_route_reports_it(
@@ -29,7 +29,7 @@ def test_serve_pins_the_ups_reading_and_the_route_reports_it(
         return live_state
 
     monkeypatch.setattr(ups_client, "fetch_ups_state", live)
-    monkeypatch.setattr("app.webapp.routers.ups.fetch_ups_state", live)
+    monkeypatch.setattr("app.webapp.routers.energy.ups.fetch_ups_state", live)
     # Registers every other binding for restore: pinning rebinds them in place.
     for name, module in list(sys.modules.items()):
         if getattr(module, "fetch_ups_state", None) is live:

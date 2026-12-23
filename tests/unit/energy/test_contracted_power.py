@@ -17,7 +17,8 @@ import pytest
 import app.webapp.contracted_power_monitor as CPM
 from app.webapp import power_notify, read_snapshot
 from src import activity_log
-from src.energy.contracted_power import (
+from src.energy.billing.tariff import load_tariff, save_contracted_power_kw
+from src.energy.meters.contracted_power import (
     MAX_READING_GAP_S,
     ContractedPowerAlertPrefs,
     OverloadTracker,
@@ -25,8 +26,7 @@ from src.energy.contracted_power import (
     save_alert_prefs,
     trip_seconds,
 )
-from src.energy.huawei_client import EnergyState
-from src.energy.tariff import load_tariff, save_contracted_power_kw
+from src.energy.solar.huawei_client import EnergyState
 from src.notify import NotifierError
 
 CONTRACTED_W = 4600.0

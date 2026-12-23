@@ -3,7 +3,7 @@
 Maps ``mac`` → category label: the user's manual "this device belongs in that
 group" choice for the DHCP reservation planner, made from the webapp instead of
 hand-editing ``config/dhcp_plan.json``. The atomic load/save/set logic is shared
-verbatim from :mod:`src.devices.display_names` (the same pattern as the network / tuya /
+verbatim from :mod:`src.devices.hvac.display_names` (the same pattern as the network / tuya /
 security rename stores) — only the on-disk path differs, so the stores stay in
 lock-step.
 
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from src._mac import normalize_mac
-from src.devices.display_names import load_display_names, set_display_name
+from src.devices.hvac.display_names import load_display_names, set_display_name
 from src.runtime_files import CONFIG_DIR
 
 DEFAULT_PATH = CONFIG_DIR / "dhcp_overrides.json"

@@ -6,7 +6,7 @@ from typing import Dict
 
 import pytest
 
-from src.devices.blind_targets import (
+from src.devices.tuya.blind_targets import (
     BlindTargetError,
     resolve_blind_target,
     valid_targets,

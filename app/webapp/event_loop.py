@@ -16,7 +16,7 @@ empirically: 800 concurrent aborted connections against a bare
 killed a ``ProactorEventLoop`` server after ~20. The selector loop has no
 asyncio subprocess support on Windows, so ``asyncio.create_subprocess_*``
 raises ``NotImplementedError`` when awaited on it. Any asyncio subprocess
-must go through ``src.devices.camera_ffmpeg``'s ``_run_on_proactor`` bridge
+must go through ``src.devices.cameras.camera_ffmpeg``'s ``_run_on_proactor`` bridge
 (a background thread running a proactor loop); ``WebappManager`` sidesteps
 the limit with plain ``subprocess.Popen``.
 

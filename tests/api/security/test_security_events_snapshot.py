@@ -19,7 +19,7 @@ def fetches(monkeypatch: pytest.MonkeyPatch) -> List[int]:
         return [SecurityEvent(time=f"2026-01-01T00:00:{59 - i:02d}Z", name=f"e{i}") for i in range(min(count, 60))]
 
     monkeypatch.setattr("app.webapp._event_log_scan.fetch_events", fake_fetch)
-    monkeypatch.setattr("app.webapp.routers.security.fetch_events", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.security.security.fetch_events", fake_fetch)
     return counts
 
 
@@ -47,8 +47,8 @@ def test_an_arm_or_bypass_refetches_the_log(
             raise RuntimeError("no confirmation")
         return SecurityState(reachable=True, label="Disarmed", mode="disarmed")
 
-    monkeypatch.setattr("app.webapp.routers.security.perform_manual_alarm_action", fake_write)
-    monkeypatch.setattr("app.webapp.routers.security.set_zone_bypass", fake_write)
+    monkeypatch.setattr("app.webapp.routers.security.security.perform_manual_alarm_action", fake_write)
+    monkeypatch.setattr("app.webapp.routers.security.security.set_zone_bypass", fake_write)
     client.get("/api/security/events")
     client.post("/api/security/disarm")
     client.get("/api/security/events")

@@ -1,7 +1,7 @@
 """Shared SQLite connection helper.
 
 Single canonical implementation of the WAL-mode connect context manager that
-``src/energy/energy_history.py``, ``src/network/network_history.py`` and
+``src/energy/meters/energy_history.py``, ``src/network/network_history.py`` and
 ``src/telemetry.py`` share — same pragmas
 (``journal_mode=WAL``, ``busy_timeout=5000``), same ``mkdir`` + ``Row``
 factory. Centralizes only the connection

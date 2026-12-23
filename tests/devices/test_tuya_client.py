@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`src.devices.tuya_client` LAN-rescan address reconciliation.
+"""Unit tests for :mod:`src.devices.tuya.tuya_client` LAN-rescan address reconciliation.
 
 Covers the Refresh-path logic that recovers stale ``devices.json`` IPs after a
 plug takes a new DHCP lease (issue #166): merge-by-device-id, no-IP recovery,
@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from src.devices import tuya_client as T
-from src.devices import tuya_cover_types as C
+from src.devices.tuya import tuya_client as T
+from src.devices.tuya import tuya_cover_types as C
 
 # Every test here hands the client a temp device file and a fake TinyTuya
 # device, and conftest keeps the real devices.json out of reach, so the

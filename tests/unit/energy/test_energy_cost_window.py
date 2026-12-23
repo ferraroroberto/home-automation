@@ -1,4 +1,4 @@
-"""Unit tests for :func:`app.webapp.routers.energy._window_days` (issue #429).
+"""Unit tests for :func:`app.webapp.routers.energy.energy._window_days` (issue #429).
 
 Pure logic: the fixed-cost proration must be capped at the actual span of
 retained history, not the nominal calendar length of the requested range —
@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from app.webapp.routers import energy as E
+from app.webapp.routers.energy import energy as E
 
 
 def _bucket_days_ago(days: float) -> dict:

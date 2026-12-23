@@ -3,7 +3,7 @@
 UI-free core. Shells out to the Hyper-V PowerShell cmdlets (``Get-VM`` /
 ``Start-VM`` / ``Stop-VM``) for **exactly one** VM named by ``HA_VM_NAME`` and
 flattens the result into a frozen :class:`HyperVState`. Mirrors
-``src/energy/ups_client.py``'s "shell out to a local Windows tool, parse
+``src/energy/meters/ups_client.py``'s "shell out to a local Windows tool, parse
 ``ConvertTo-Json``, flatten" shape, including the shared ``NO_WINDOW`` guard
 (``src/no_window.py``) so no console window pops on each Home-view poll.
 

@@ -8,7 +8,7 @@ into the vendor web UIs by hand.
 **Shipped.** Every proof below has since landed in the product: the UI spans
 `network.js` / `network-devices.js` / `network-wifi.js` / `network-survey.js` /
 `network-dhcp.js` in `app/webapp/static/`, backed by `GET /api/network`
-(`app/webapp/routers/network.py`); the prototype `src/network/network_client.py` is
+(`app/webapp/routers/network/network.py`); the prototype `src/network/network_client.py` is
 now the orchestrator over the split `src/network/network_ap.py` /
 `src/network/network_router.py` / `src/network/network_host.py`. See [network.md](network.md) for the current product
 surface;

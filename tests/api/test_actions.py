@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.webapp.actions_registry import ACTIONS, DESCRIPTIONS
-from src.devices.blind_automation import BlindOutcome
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac.melcloud_client import DeviceInfo
+from src.devices.tuya.blind_automation import BlindOutcome
 from src.quick_action_config import QuickActionsConfig
 from src.security.risco_client import RiscoCommandError, SecurityState
 
@@ -641,7 +641,7 @@ def test_action_events_are_tagged_distinctly_from_webapp_ui_calls(
     domain at all.
     """
     import app.webapp.actions_registry as registry
-    import app.webapp.routers.actions as router
+    import app.webapp.routers.system.actions as router
 
     monkeypatch.setattr(registry, "set_switch", lambda device_id, on: {})
 
@@ -727,7 +727,7 @@ def alarm_status_env(monkeypatch: pytest.MonkeyPatch) -> List[str]:
         writes.append(action)
         raise AssertionError("alarm_status must not send a command to the panel")
 
-    monkeypatch.setattr("app.webapp.routers.security.fetch_security_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.security.security.fetch_security_state", fake_fetch)
     monkeypatch.setattr(registry, "fetch_security_state", fake_fetch)
     monkeypatch.setattr(registry, "load_security_display_names", lambda: {"2": "Kitchen window"})
     monkeypatch.setattr(alarm_notify, "control_system", fake_control_system)

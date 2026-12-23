@@ -66,9 +66,9 @@ def test_presence_route_serializes_find_my_snapshot(
         ),
     ]
 
-    monkeypatch.setattr("app.webapp.routers.presence.load_people", lambda: {})
+    monkeypatch.setattr("app.webapp.routers.presence.presence.load_people", lambda: {})
     monkeypatch.setattr(
-        "app.webapp.routers.presence.get_cache",
+        "app.webapp.routers.presence.presence.get_cache",
         lambda: PresenceDiagnosticsCache(
             entities=entities,
             refreshed_at=datetime(2026, 6, 22, 10, 1, tzinfo=timezone.utc),
@@ -96,9 +96,9 @@ def test_presence_route_serializes_find_my_snapshot(
 def test_presence_route_returns_unavailable_when_icloud_needs_2fa(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
-    monkeypatch.setattr("app.webapp.routers.presence.load_people", lambda: {})
+    monkeypatch.setattr("app.webapp.routers.presence.presence.load_people", lambda: {})
     monkeypatch.setattr(
-        "app.webapp.routers.presence.get_cache",
+        "app.webapp.routers.presence.presence.get_cache",
         lambda: PresenceDiagnosticsCache(
             entities=[],
             refreshed_at=datetime(2026, 6, 22, 10, 1, tzinfo=timezone.utc),
@@ -117,9 +117,9 @@ def test_presence_route_surfaces_per_account_partial_state(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A partial two-account outage surfaces per-account diagnostics (#478)."""
-    monkeypatch.setattr("app.webapp.routers.presence.load_people", lambda: {})
+    monkeypatch.setattr("app.webapp.routers.presence.presence.load_people", lambda: {})
     monkeypatch.setattr(
-        "app.webapp.routers.presence.get_cache",
+        "app.webapp.routers.presence.presence.get_cache",
         lambda: PresenceDiagnosticsCache(
             entities=[],
             refreshed_at=datetime(2026, 7, 18, 10, 0, tzinfo=timezone.utc),

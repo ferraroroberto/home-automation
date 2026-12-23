@@ -23,8 +23,8 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, model_validat
 from app.webapp.middleware import require_authenticated
 from app.webapp.read_snapshot import ReadSnapshot
 from app.webapp.routers._helpers import make_http_error_mapper
-from src.devices import charger_client
-from src.devices.charger_client import (
+from src.devices.car import charger_client
+from src.devices.car.charger_client import (
     ChargerCommandError,
     ChargerConfigError,
     ChargerReading,

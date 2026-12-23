@@ -13,7 +13,7 @@ from typing import List
 import pytest
 from fastapi.testclient import TestClient
 
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac.melcloud_client import DeviceInfo
 
 
 def test_units_route_runs_with_monkeypatched_cloud(
@@ -38,7 +38,7 @@ def test_units_route_runs_with_monkeypatched_cloud(
         return [fake]
 
     monkeypatch.setattr(
-        "app.webapp.routers.units.fetch_devices", fake_fetch_devices
+        "app.webapp.routers.home.units.fetch_devices", fake_fetch_devices
     )
 
     resp = client.get("/api/units")
@@ -73,7 +73,7 @@ def test_units_route_reports_unreachable_unit(
         return [fake]
 
     monkeypatch.setattr(
-        "app.webapp.routers.units.fetch_devices", fake_fetch_devices
+        "app.webapp.routers.home.units.fetch_devices", fake_fetch_devices
     )
 
     resp = client.get("/api/units")
@@ -101,7 +101,7 @@ def test_units_route_reports_signed_boost_delta(
     Reuses the same ``boosted_target()`` the automation engine applies, so the
     sign can never drift from what is actually being written to the unit.
     """
-    from src.devices.hvac_automation import TempRule
+    from src.devices.hvac.hvac_automation import TempRule
 
     fake = DeviceInfo(
         unit_id="unit-boost",
@@ -117,9 +117,9 @@ def test_units_route_reports_signed_boost_delta(
     async def fake_fetch_devices() -> List[DeviceInfo]:
         return [fake]
 
-    monkeypatch.setattr("app.webapp.routers.units.fetch_devices", fake_fetch_devices)
+    monkeypatch.setattr("app.webapp.routers.home.units.fetch_devices", fake_fetch_devices)
     monkeypatch.setattr(
-        "app.webapp.routers.units.load_rules",
+        "app.webapp.routers.home.units.load_rules",
         lambda: {
             "unit-boost": TempRule(
                 enabled=True,
@@ -130,7 +130,7 @@ def test_units_route_reports_signed_boost_delta(
             )
         },
     )
-    monkeypatch.setattr("app.webapp.routers.units.automation.get_boost_active", lambda _uid: True)
+    monkeypatch.setattr("app.webapp.routers.home.units.automation.get_boost_active", lambda _uid: True)
 
     resp = client.get("/api/units")
     assert resp.status_code == 200
@@ -149,9 +149,9 @@ def test_units_carry_the_engines_idle_flag(client: TestClient, monkeypatch) -> N
     async def fake_fetch_devices() -> List[DeviceInfo]:
         return [fake]
 
-    monkeypatch.setattr("app.webapp.routers.units.fetch_devices", fake_fetch_devices)
+    monkeypatch.setattr("app.webapp.routers.home.units.fetch_devices", fake_fetch_devices)
     monkeypatch.setattr(
-        "app.webapp.routers.units.automation.get_idle_flagged", lambda uid: uid == "unit-idle"
+        "app.webapp.routers.home.units.automation.get_idle_flagged", lambda uid: uid == "unit-idle"
     )
     resp = client.get("/api/units")
     assert resp.status_code == 200
@@ -160,12 +160,12 @@ def test_units_carry_the_engines_idle_flag(client: TestClient, monkeypatch) -> N
 
 def test_schedule_routes_return_summary_and_entries_only(client: TestClient, monkeypatch) -> None:
     """GET and PUT answer with the summary and ``entries``; no flat single-schedule fields."""
-    from src.devices.hvac_automation import ScheduleEntry
+    from src.devices.hvac.hvac_automation import ScheduleEntry
 
     entry = ScheduleEntry(id="s1", enabled=True, time="07:30", operation_mode="Heat",
                           set_temperature=21.0)
-    monkeypatch.setattr("app.webapp.routers.units.load_schedules", lambda: {"u1": [entry]})
-    monkeypatch.setattr("app.webapp.routers.units.set_schedules", lambda uid, entries: entries)
+    monkeypatch.setattr("app.webapp.routers.home.units.load_schedules", lambda: {"u1": [entry]})
+    monkeypatch.setattr("app.webapp.routers.home.units.set_schedules", lambda uid, entries: entries)
 
     got = client.get("/api/units/u1/schedule").json()
     put = client.put("/api/units/u1/schedule", json={"entries": [{"id": "s1", "time": "07:30"}]})
@@ -180,7 +180,7 @@ def test_schedule_routes_return_summary_and_entries_only(client: TestClient, mon
 def test_schedule_route_round_trips_days(client: TestClient, tmp_path, monkeypatch) -> None:
     """Weekdays are stored cleaned; a payload without them means every day."""
     from src._schedule_store import DAYS
-    from src.devices import hvac_automation
+    from src.devices.hvac import hvac_automation
 
     monkeypatch.setattr(hvac_automation, "SCHEDULES_PATH", tmp_path / "hvac_schedules.json")
 
@@ -199,7 +199,7 @@ def test_schedule_route_answers_with_a_late_one_off_switched_off(
     client: TestClient, tmp_path, monkeypatch
 ) -> None:
     """The PUT answers with the list as stored, so the editor sees the change."""
-    from src.devices import hvac_automation
+    from src.devices.hvac import hvac_automation
 
     monkeypatch.setattr(hvac_automation, "SCHEDULES_PATH", tmp_path / "hvac_schedules.json")
 
@@ -212,7 +212,7 @@ def test_schedule_route_answers_with_a_late_one_off_switched_off(
 
 
 def test_schedule_route_serves_dates_and_next_runs(client: TestClient, tmp_path, monkeypatch) -> None:
-    from src.devices import hvac_automation
+    from src.devices.hvac import hvac_automation
 
     store = tmp_path / "hvac_schedules.json"
     monkeypatch.setattr(hvac_automation, "SCHEDULES_PATH", store)
@@ -233,7 +233,7 @@ def test_schedule_route_serves_dates_and_next_runs(client: TestClient, tmp_path,
 def test_schedule_route_refuses_a_bad_value_and_keeps_the_stored_list(
     client: TestClient, tmp_path, monkeypatch, entry
 ) -> None:
-    from src.devices import hvac_automation
+    from src.devices.hvac import hvac_automation
 
     monkeypatch.setattr(hvac_automation, "SCHEDULES_PATH", tmp_path / "hvac_schedules.json")
     client.put("/api/units/u1/schedule", json={"entries": [{"id": "keep", "time": "07:00"}]})
@@ -309,7 +309,7 @@ def test_control_unit_valid_payload_calls_set_device_state(
         return fake_updated
 
     monkeypatch.setattr(
-        "app.webapp.routers.units.set_device_state", fake_set_device_state
+        "app.webapp.routers.home.units.set_device_state", fake_set_device_state
     )
 
     resp = client.post(
@@ -348,7 +348,7 @@ def test_control_unit_omitted_fields_not_forwarded(
         return fake_updated
 
     monkeypatch.setattr(
-        "app.webapp.routers.units.set_device_state", fake_set_device_state
+        "app.webapp.routers.home.units.set_device_state", fake_set_device_state
     )
 
     resp = client.post("/api/units/unit-x", json={"power": False})
@@ -378,7 +378,7 @@ def test_control_unit_power_false_is_forwarded(
         return fake_updated
 
     monkeypatch.setattr(
-        "app.webapp.routers.units.set_device_state", fake_set_device_state
+        "app.webapp.routers.home.units.set_device_state", fake_set_device_state
     )
 
     resp = client.post("/api/units/unit-x", json={"power": False})

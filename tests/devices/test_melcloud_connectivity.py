@@ -13,8 +13,8 @@ import logging
 
 import pytest
 
-from src.devices import melcloud_client
-from src.devices.melcloud_client import (
+from src.devices.hvac import melcloud_client
+from src.devices.hvac.melcloud_client import (
     DeviceInfo,
     _connectivity_map,
     _log_reachability_changes,

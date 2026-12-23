@@ -157,7 +157,7 @@ def test_real_rules_route_representative_paths() -> None:
     assert tier("app/webapp/static/views/home.html") == "full"
     assert tier("app/webapp/static/_vendored/nav/nav-tabs.css") == "full"
     assert tier("app/webapp/static/_vendored/nav/nav-tabs.js") == "full"
-    assert tier("app/webapp/routers/energy.py") == "full"  # PR#596 trap
+    assert tier("app/webapp/routers/energy/energy.py") == "full"  # PR#596 trap
     assert tier("app/webapp/server.py") == "full"
     assert tier("app/webapp/presence_automation.py") == "full"
     assert tier("app/tray/tray.py") == "full"
@@ -174,8 +174,8 @@ def test_real_rules_route_representative_paths() -> None:
     assert tier("app/webapp/static/_vendored/icons/icons-sprite.html") == "static"
 
     # Backend / tooling / docs / meta -> skip (no browser impact of their own).
-    assert tier("src/energy/pv_forecast.py") == "skip"
-    assert tier("src/devices/melcloud_client.py") == "skip"
+    assert tier("src/energy/solar/pv_forecast.py") == "skip"
+    assert tier("src/devices/hvac/melcloud_client.py") == "skip"
     assert tier("assets/home_assistant/home_automation_app/climate.py") == "skip"
     assert tier("scripts/gen_icons.py") == "skip"
     assert tier("config/tariff.sample.json") == "skip"
@@ -208,8 +208,8 @@ def test_real_rules_route_representative_paths() -> None:
     # Mixed real diff (backend-only) -> skip; add a router/webapp file -> full.
     # (This is PR#596's actual shape: src + config + docs + tests, plus one
     # router line -- the router touch is what correctly forces full.)
-    assert tier("src/energy/pv_forecast.py", "config/pv_system.sample.json", "docs/energy/pv-forecast.md") == "skip"
+    assert tier("src/energy/solar/pv_forecast.py", "config/pv_system.sample.json", "docs/energy/pv-forecast.md") == "skip"
     assert tier(
-        "src/energy/pv_forecast.py", "config/pv_system.sample.json",
-        "docs/energy/pv-forecast.md", "app/webapp/routers/energy.py",
+        "src/energy/solar/pv_forecast.py", "config/pv_system.sample.json",
+        "docs/energy/pv-forecast.md", "app/webapp/routers/energy/energy.py",
     ) == "full"

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from src.energy.outdoor_temperature import parse_hourly
+from src.energy.solar.outdoor_temperature import parse_hourly
 
 
 def test_hours_group_by_local_date_and_a_thin_day_has_no_mean() -> None:

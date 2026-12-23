@@ -3,7 +3,7 @@
 One asyncio task started in the FastAPI lifespan, only where the automation
 engines are on and this process holds the ownership lock, so the car is never
 polled from a dev, worktree or test boot. It reads the owner's settings
-(``src.devices.tesla_settings``) on every tick, so switching collection on or
+(``src.devices.car.tesla_settings``) on every tick, so switching collection on or
 off or changing an interval applies on the next tick, with no restart. While
 collection is off (the default: every read is a billed Fleet API request) a
 tick does nothing.
@@ -25,7 +25,7 @@ Every Fleet API request is billed (Data: 500 requests per $1, with a $10
 monthly account discount), so the defaults are sized to stay inside the
 discount (worked through in ``docs/energy/tesla.md``), and every read logs its state
 and today's request count at info level. Before each read
-``src.devices.tesla_budget`` checks the month against the owner's budget: it
+``src.devices.car.tesla_budget`` checks the month against the owner's budget: it
 stretches the intervals when the projection reaches it and stops reading when
 it is used up. Settings or a request count that cannot be read mean no read.
 The blocking file and SQLite work runs on the ``src.pools`` background pool.
@@ -43,8 +43,8 @@ from dotenv import load_dotenv
 
 from app.webapp._task_loop import run_loop
 from src._env import _env_int
-from src.devices import tesla_budget, tesla_client, tesla_history
-from src.devices.tesla_settings import load_tesla_settings
+from src.devices.car import tesla_budget, tesla_client, tesla_history
+from src.devices.car.tesla_settings import load_tesla_settings
 from src.pools import BACKGROUND, run_in
 
 logger = logging.getLogger(__name__)

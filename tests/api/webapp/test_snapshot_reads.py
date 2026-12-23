@@ -15,8 +15,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.devices.hyperv_client import HyperVState
-from src.devices.tuya_client import TuyaDeviceInfo
-from src.energy.huawei_client import EnergyState
+from src.devices.tuya.tuya_client import TuyaDeviceInfo
+from src.energy.solar.huawei_client import EnergyState
 from src.security.risco_client import SecurityState, SecurityZone
 
 _DISARMED = SecurityState(
@@ -35,7 +35,7 @@ def security_fetches(monkeypatch: pytest.MonkeyPatch) -> List[int]:
         calls.append(1)
         return _DISARMED
 
-    monkeypatch.setattr("app.webapp.routers.security.fetch_security_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.security.security.fetch_security_state", fake_fetch)
     return calls
 
 
@@ -77,7 +77,7 @@ def test_zone_bypass_is_visible_on_the_next_read(
     async def fake_bypass(zone_id: int, bypass: bool) -> SecurityState:
         return replace(_DISARMED, zones=[replace(_DISARMED.zones[0], bypassed=bypass)])
 
-    monkeypatch.setattr("app.webapp.routers.security.set_zone_bypass", fake_bypass)
+    monkeypatch.setattr("app.webapp.routers.security.security.set_zone_bypass", fake_bypass)
     assert client.post("/api/security/zones/4/bypass", json={"bypass": True}).status_code == 200
 
     assert client.get("/api/security").json()["zones"][0]["bypassed"] is True
@@ -117,8 +117,8 @@ def test_hyperv_start_is_visible_on_the_next_read(
         fetches.append(1)
         return off
 
-    monkeypatch.setattr("app.webapp.routers.hyperv.fetch_hyperv_state", fake_fetch)
-    from app.webapp.routers import hyperv
+    monkeypatch.setattr("app.webapp.routers.home.hyperv.fetch_hyperv_state", fake_fetch)
+    from app.webapp.routers.home import hyperv
 
     monkeypatch.setitem(hyperv._ACTIONS, "start", lambda: replace(off, state="running"))
 
@@ -137,7 +137,7 @@ def test_energy_reads_share_one_fetch_and_carry_their_age(
         fetches.append(1)
         return EnergyState()
 
-    monkeypatch.setattr("app.webapp.routers.energy.fetch_energy_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.energy.energy.fetch_energy_state", fake_fetch)
     client.get("/api/energy")
     body = client.get("/api/energy").json()
     assert len(fetches) == 1
@@ -163,11 +163,11 @@ def test_tuya_switch_is_visible_on_the_next_read_and_names_stay_live(
         plug["on"] = on
 
     names: Dict[str, str] = {}
-    monkeypatch.setattr("app.webapp.routers.tuya.list_devices", lambda: [info])
-    monkeypatch.setattr("app.webapp.routers.tuya.read_device_state", fake_read)
-    monkeypatch.setattr("app.webapp.routers.tuya.set_switch", fake_switch)
-    monkeypatch.setattr("app.webapp.routers.tuya.load_tuya_display_names", lambda: dict(names))
-    monkeypatch.setattr("app.webapp.routers.tuya.load_hidden_tuya_ids", lambda: set())
+    monkeypatch.setattr("app.webapp.routers.home.tuya.list_devices", lambda: [info])
+    monkeypatch.setattr("app.webapp.routers.home.tuya.read_device_state", fake_read)
+    monkeypatch.setattr("app.webapp.routers.home.tuya.set_switch", fake_switch)
+    monkeypatch.setattr("app.webapp.routers.home.tuya.load_tuya_display_names", lambda: dict(names))
+    monkeypatch.setattr("app.webapp.routers.home.tuya.load_hidden_tuya_ids", lambda: set())
 
     assert client.get("/api/tuya").json()["devices"][0]["switch_on"] is False
     assert client.post("/api/tuya/plug-1/switch", json={"on": True}).status_code == 200
@@ -188,7 +188,7 @@ def test_ups_reads_share_one_fetch_and_a_failed_read_shows_as_error_not_latency(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """#769: ``upsc`` ran inside every request and its 5 s timeout hit one a minute."""
-    from src.energy.ups_client import UpsState
+    from src.energy.meters.ups_client import UpsState
 
     fetches: List[int] = []
     failed = UpsState(available=False, source="none", error="upsc timed out")
@@ -197,7 +197,7 @@ def test_ups_reads_share_one_fetch_and_a_failed_read_shows_as_error_not_latency(
         fetches.append(1)
         return failed
 
-    monkeypatch.setattr("app.webapp.routers.ups.fetch_ups_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.energy.ups.fetch_ups_state", fake_fetch)
     client.get("/api/ups")
     body = client.get("/api/ups").json()
     assert len(fetches) == 1
@@ -209,8 +209,8 @@ def test_a_slow_ups_tick_never_blocks_a_request(monkeypatch: pytest.MonkeyPatch)
     """The background refresh can sit in a 5 s ``upsc`` timeout; a read still answers at once."""
     import threading
 
-    from app.webapp.routers import ups
-    from src.energy.ups_client import UpsState
+    from app.webapp.routers.energy import ups
+    from src.energy.meters.ups_client import UpsState
 
     release = threading.Event()
     slow = {"on": False}
@@ -220,7 +220,7 @@ def test_a_slow_ups_tick_never_blocks_a_request(monkeypatch: pytest.MonkeyPatch)
             release.wait(10)
         return UpsState(available=True, source="nut", status="online")
 
-    monkeypatch.setattr("app.webapp.routers.ups.fetch_ups_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.energy.ups.fetch_ups_state", fake_fetch)
 
     async def run() -> None:
         await ups.UPS_SNAPSHOT.read()  # seeds the value and marks demand
@@ -238,7 +238,7 @@ def test_a_slow_ups_tick_never_blocks_a_request(monkeypatch: pytest.MonkeyPatch)
 def test_a_slow_energy_refresh_never_blocks_a_request(monkeypatch: pytest.MonkeyPatch) -> None:
     """#771: past its 10 s bound a read used to queue behind a slow Modbus/cloud
     refresh (~1 s); it now answers from the last reading at once."""
-    from app.webapp.routers import energy
+    from app.webapp.routers.energy import energy
 
     release = asyncio.Event()
     slow = {"on": False}
@@ -248,7 +248,7 @@ def test_a_slow_energy_refresh_never_blocks_a_request(monkeypatch: pytest.Monkey
             await asyncio.wait_for(release.wait(), 10)
         return EnergyState(pv_power_w=1234.0)
 
-    monkeypatch.setattr("app.webapp.routers.energy.fetch_energy_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.energy.energy.fetch_energy_state", fake_fetch)
 
     async def run() -> None:
         snap = energy.ENERGY_SNAPSHOT
@@ -268,12 +268,12 @@ def test_a_slow_energy_refresh_never_blocks_a_request(monkeypatch: pytest.Monkey
 def test_energy_says_stale_and_why_when_the_source_stops_refreshing(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from app.webapp.routers import energy
+    from app.webapp.routers.energy import energy
 
     async def fake_fetch() -> EnergyState:
         return EnergyState(pv_power_w=500.0)
 
-    monkeypatch.setattr("app.webapp.routers.energy.fetch_energy_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.energy.energy.fetch_energy_state", fake_fetch)
     fresh = client.get("/api/energy").json()["snapshot"]
     assert fresh["stale"] is False and fresh["error"] is None
 

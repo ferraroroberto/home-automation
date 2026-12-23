@@ -1,7 +1,7 @@
 """Tests for the local Modbus energy path (issue #618).
 
 Nothing here touches the real inverter: the transport
-(:func:`src.energy.huawei_modbus._read_blocks`) and the config loader are both
+(:func:`src.energy.solar.huawei_modbus._read_blocks`) and the config loader are both
 monkeypatched, so the register decoding, the sign convention, the caching, the
 MAC rediscovery and the fall-back-to-cloud branch are all exercised offline.
 
@@ -17,8 +17,8 @@ import struct
 
 import pytest
 
-from src.energy import huawei_client, huawei_modbus
-from src.energy.huawei_modbus import (
+from src.energy.solar import huawei_client, huawei_modbus
+from src.energy.solar.huawei_modbus import (
     ModbusConfig,
     _i32,
     _state_from_registers,

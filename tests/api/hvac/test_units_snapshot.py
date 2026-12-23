@@ -10,7 +10,7 @@ from typing import List
 import pytest
 from fastapi.testclient import TestClient
 
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac.melcloud_client import DeviceInfo
 
 _UNIT = DeviceInfo(
     unit_id="unit-x",
@@ -35,7 +35,7 @@ def fetches(monkeypatch: pytest.MonkeyPatch) -> List[int]:
         calls.append(1)
         return [_UNIT]
 
-    monkeypatch.setattr("app.webapp.routers.units.fetch_devices", fake_fetch_devices)
+    monkeypatch.setattr("app.webapp.routers.home.units.fetch_devices", fake_fetch_devices)
     return calls
 
 
@@ -58,7 +58,7 @@ def test_control_write_is_visible_on_the_next_read(
     async def fake_set_device_state(unit_id: str, **kwargs) -> DeviceInfo:
         return replace(_UNIT, set_temperature=kwargs["set_temperature"])
 
-    monkeypatch.setattr("app.webapp.routers.units.set_device_state", fake_set_device_state)
+    monkeypatch.setattr("app.webapp.routers.home.units.set_device_state", fake_set_device_state)
     assert client.post("/api/units/unit-x", json={"set_temperature": 26.0}).status_code == 200
 
     unit = client.get("/api/units").json()["units"][0]
@@ -74,7 +74,7 @@ def test_failed_control_write_forces_a_refetch(
     async def failing_set_device_state(unit_id: str, **kwargs) -> DeviceInfo:
         raise RuntimeError("cloud hiccup after the write landed")
 
-    monkeypatch.setattr("app.webapp.routers.units.set_device_state", failing_set_device_state)
+    monkeypatch.setattr("app.webapp.routers.home.units.set_device_state", failing_set_device_state)
     assert client.post("/api/units/unit-x", json={"power": False}).status_code == 502
 
     client.get("/api/units")

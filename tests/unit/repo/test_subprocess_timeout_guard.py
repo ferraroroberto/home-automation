@@ -40,9 +40,9 @@ _SAFE_EXCEPT_NAMES = {"TimeoutExpired", "SubprocessError", "Exception", "BaseExc
 _BASELINE: FrozenSet[Tuple[str, str]] = frozenset(
     {
         ("src/network/network_host.py", "_run_quiet"),
-        ("src/energy/ups_client.py", "_read_nut"),
-        ("src/energy/ups_client.py", "_read_nut_direct"),
-        ("src/energy/ups_client.py", "_read_windows_battery"),
+        ("src/energy/meters/ups_client.py", "_read_nut"),
+        ("src/energy/meters/ups_client.py", "_read_nut_direct"),
+        ("src/energy/meters/ups_client.py", "_read_windows_battery"),
         ("app/tray/tray.py", "_run_tailscale"),
         # Vendored byte-for-byte from the scaffold, so it cannot be edited here;
         # the vendored RespawnGuard.respawn() lets the timeout propagate to its

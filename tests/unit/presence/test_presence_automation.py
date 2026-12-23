@@ -688,7 +688,7 @@ def test_presence_tick_never_moves_blinds_when_the_action_failed(monkeypatch) ->
 def _count_security_logins(monkeypatch) -> list:
     """Wire a presence tick with no decision and count its RISCO reads on a fake clock."""
     import app.webapp.read_snapshot as RS
-    import app.webapp.routers.security  # noqa: F401 — registers the "security" snapshot
+    import app.webapp.routers.security.security  # noqa: F401 — registers the "security" snapshot
 
     _wire_common(monkeypatch)
     monkeypatch.setattr(PA, "_evaluate_current_decision", lambda *a, **k: None)
@@ -700,7 +700,7 @@ def _count_security_logins(monkeypatch) -> list:
 
     monkeypatch.setattr(PA, "fetch_security_state", fake_fetch_security_state)
     monkeypatch.setattr(
-        "app.webapp.routers.security.fetch_security_state", fake_fetch_security_state
+        "app.webapp.routers.security.security.fetch_security_state", fake_fetch_security_state
     )
     now = [1000.0]
     monkeypatch.setattr(RS.time, "monotonic", lambda: now[0])
@@ -708,7 +708,7 @@ def _count_security_logins(monkeypatch) -> list:
 
 
 def test_presence_tick_with_no_tab_logs_in_only_at_the_snapshot_cadence(monkeypatch) -> None:
-    from app.webapp.routers.security import SECURITY_SNAPSHOT
+    from app.webapp.routers.security.security import SECURITY_SNAPSHOT
 
     logins, now = _count_security_logins(monkeypatch)
 
@@ -726,7 +726,7 @@ def test_presence_tick_with_no_tab_logs_in_only_at_the_snapshot_cadence(monkeypa
 
 
 def test_presence_tick_with_a_tab_open_adds_no_login_of_its_own(monkeypatch) -> None:
-    from app.webapp.routers.security import SECURITY_SNAPSHOT
+    from app.webapp.routers.security.security import SECURITY_SNAPSHOT
 
     logins, now = _count_security_logins(monkeypatch)
 
@@ -745,7 +745,7 @@ def test_presence_tick_with_a_tab_open_adds_no_login_of_its_own(monkeypatch) -> 
 
 
 def test_presence_coordinated_recheck_forces_a_fresh_read(monkeypatch) -> None:
-    from app.webapp.routers.security import SECURITY_SNAPSHOT
+    from app.webapp.routers.security.security import SECURITY_SNAPSHOT
 
     logins, _now = _count_security_logins(monkeypatch)
 

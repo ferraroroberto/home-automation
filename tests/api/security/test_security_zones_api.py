@@ -40,7 +40,7 @@ def test_security_route_surfaces_trouble_and_ac_lost(
         return state
 
     monkeypatch.setattr(
-        "app.webapp.routers.security.fetch_security_state", fake_fetch_security_state
+        "app.webapp.routers.security.security.fetch_security_state", fake_fetch_security_state
     )
 
     resp = client.get("/api/security")
@@ -148,7 +148,7 @@ def test_security_zone_hidden_persists_and_merges(
         return state
 
     monkeypatch.setattr(
-        "app.webapp.routers.security.fetch_security_state", fake_fetch_security_state
+        "app.webapp.routers.security.security.fetch_security_state", fake_fetch_security_state
     )
     body = client.get("/api/security").json()
     zones = {z["id"]: z["hidden"] for z in body["zones"]}
@@ -230,7 +230,7 @@ def test_security_zone_trouble_ignore(
             zones=[SecurityZone(id=3, name="3", trouble=True)],
         )
 
-    monkeypatch.setattr("app.webapp.routers.security.fetch_security_state", fake_state)
+    monkeypatch.setattr("app.webapp.routers.security.security.fetch_security_state", fake_state)
 
     # Default: troubled but not ignored.
     body = client.get("/api/security").json()

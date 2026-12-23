@@ -1,7 +1,7 @@
 """Background contracted-power monitor: warn before the meter trips the supply.
 
 Reads the live grid import from the shared energy snapshot about every 10 s,
-feeds :class:`src.energy.contracted_power.OverloadTracker`, and on the
+feeds :class:`src.energy.meters.contracted_power.OverloadTracker`, and on the
 tracker's warning sends two independent alerts:
 
 1. a Telegram message through the alarm notifier (the same path the UPS
@@ -36,14 +36,14 @@ from app.webapp._env import _env_bool, _env_int
 from app.webapp._task_loop import run_loop
 from app.webapp.power_notify import _send_with_retry
 from src.activity_log import append_activity
-from src.energy.contracted_power import (
+from src.energy.billing.tariff import load_tariff
+from src.energy.meters.contracted_power import (
     ContractedPowerAlertPrefs,
     OverloadTracker,
     OverloadUpdate,
     load_alert_prefs,
 )
-from src.energy.huawei_client import fetch_energy_state
-from src.energy.tariff import load_tariff
+from src.energy.solar.huawei_client import fetch_energy_state
 from src.notify import Notifier, NotifierError
 from src.notify_config import build_alarm_notifier
 from src.pools import BACKGROUND, run_in

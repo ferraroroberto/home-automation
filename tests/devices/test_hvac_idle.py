@@ -15,16 +15,16 @@ from typing import Any, Dict, List
 import pytest
 
 import app.webapp.automation as hvac
-from src.devices.hvac_automation import TempRule
-from src.devices.hvac_idle import (
+from src.devices.hvac.hvac_automation import TempRule
+from src.devices.hvac.hvac_idle import (
     IdleConfig,
     IdleTracker,
     load_idle_config,
     looks_idle,
     recover_idle_unit,
 )
-from src.devices.hvac_verify import Verdict, VerifyConfig
-from src.devices.melcloud_client import DeviceInfo
+from src.devices.hvac.hvac_verify import Verdict, VerifyConfig
+from src.devices.hvac.melcloud_client import DeviceInfo
 
 UID = "u1"
 CFG = IdleConfig()  # 20 min window, 1 °C gap, 0.5 °C progress, 1 h cooldown

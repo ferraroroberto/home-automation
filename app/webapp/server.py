@@ -94,51 +94,54 @@ from app.webapp.power_monitor import start_power_monitor
 from app.webapp.presence_automation import start_presence_automation
 from app.webapp.presence_refresher import start_presence_refresher
 from app.webapp.process_stats import start_process_stats
-from app.webapp.routers import (
-    actions,
-    activity,
-    auth,
-    blind_schedules,
-    calendar_events,
-    cameras,
+from app.webapp.routers import misc
+from app.webapp.routers._helpers import BUILD_INFO, JS_BUNDLE, LONG_CACHE, STATIC_DIR
+from app.webapp.routers.car import charger
+from app.webapp.routers.energy import (
     circuits,
     contracted_power,
-    data_structure,
-    dhcp_plan,
     energy,
+    solar_ceiling,
+    tesla,
+    ups,
+    weather,
+)
+from app.webapp.routers.home import (
+    blind_schedules,
+    calendar_events,
     ha,
     hyperv,
     lights,
-    misc,
-    nav_debug,
-    network,
     pc_fleet,
-    presence,
-    presence_locate,
-    presence_trust,
-    push,
     reminders,
     scenes,
     searxng,
+    tuya,
+    units,
+    voice_commands,
+    wake_alarms,
+    web_search,
+)
+from app.webapp.routers.hvac import day_plan as hvac_day_plan
+from app.webapp.routers.hvac import presets as hvac_presets
+from app.webapp.routers.network import dhcp_plan, network
+from app.webapp.routers.presence import presence, presence_locate, presence_trust
+from app.webapp.routers.security import (
+    cameras,
     security,
     security_notify,
     security_override,
     security_scene,
     security_schedules,
-    solar_ceiling,
-    tesla,
-    tuya,
-    units,
-    ups,
-    voice_commands,
-    wake_alarms,
-    weather,
-    web_search,
 )
-from app.webapp.routers._helpers import BUILD_INFO, JS_BUNDLE, LONG_CACHE, STATIC_DIR
-from app.webapp.routers.car import charger
-from app.webapp.routers.hvac import day_plan as hvac_day_plan
-from app.webapp.routers.hvac import presets as hvac_presets
+from app.webapp.routers.system import (
+    actions,
+    activity,
+    auth,
+    data_structure,
+    nav_debug,
+    push,
+)
 from app.webapp.sampler import start_sampler
 from app.webapp.searxng_watchdog import start_searxng_watchdog
 from app.webapp.security_automation import start_security_schedules
@@ -151,7 +154,7 @@ from src import remote_bind, telemetry
 from src.automation_owner import AutomationOwnership, automation_engines_opt_in
 from src.compression import StreamSafeGZipMiddleware
 from src.data_structure import usage_db_path
-from src.devices.camera_token import verify as _verify_camera_token
+from src.devices.cameras.camera_token import verify as _verify_camera_token
 from src.google_connection_routes import GoogleConnection, google_connection_router
 from src.presence import calendar_write
 from src.push_notifications import validate_push_config

@@ -1,7 +1,7 @@
 """The password route locks out a guessing client and alerts the owner.
 
 Runs on a fake clock (no sleeping) and a fake notifier (no Telegram), so it
-proves the wiring in ``app/webapp/routers/auth.py`` without waiting or sending.
+proves the wiring in ``app/webapp/routers/system/auth.py`` without waiting or sending.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any, Callable, Iterator, List
 import pytest
 from fastapi.testclient import TestClient
 
-from app.webapp.routers.auth import make_login_alert
+from app.webapp.routers.system.auth import make_login_alert
 from src.login_lockout import LoginLockout
 
 _PASSWORD = "correct-horse"

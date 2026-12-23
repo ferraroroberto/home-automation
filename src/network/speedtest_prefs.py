@@ -7,7 +7,7 @@ once a night at the fixed quiet hour below; the result lands in the same
 ``internet_samples`` series the tile's sparklines read.
 
 Persisted atomically to gitignored ``config/speedtest_prefs.json`` (committed
-``…sample.json``), the same all-bool shape as :mod:`src.energy.power_notify_prefs`.
+``…sample.json``), the same all-bool shape as :mod:`src.energy.meters.power_notify_prefs`.
 """
 
 from __future__ import annotations

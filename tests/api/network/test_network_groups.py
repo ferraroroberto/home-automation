@@ -65,7 +65,7 @@ def net(monkeypatch: pytest.MonkeyPatch, tmp_path):
     async def fake_fetch(include_speedtest: bool = False) -> NetworkState:
         return _state(*devices)
 
-    monkeypatch.setattr("app.webapp.routers.network.fetch_network_state", fake_fetch)
+    monkeypatch.setattr("app.webapp.routers.network.network.fetch_network_state", fake_fetch)
     return devices
 
 
@@ -138,9 +138,9 @@ def test_offline_row_keeps_its_group_and_last_known_band(
     async def only_second(include_speedtest: bool = False) -> NetworkState:
         return _state(net[1])
 
-    monkeypatch.setattr("app.webapp.routers.network.fetch_network_state", only_second)
+    monkeypatch.setattr("app.webapp.routers.network.network.fetch_network_state", only_second)
     # The next real AP read, not the first one answered again from memory (#926).
-    from app.webapp.routers.network import NETWORK_SNAPSHOT
+    from app.webapp.routers.network.network import NETWORK_SNAPSHOT
 
     NETWORK_SNAPSHOT.invalidate()
 

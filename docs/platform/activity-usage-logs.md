@@ -27,7 +27,7 @@ The store lives at `webapp/telemetry.sqlite3` (gitignored, per-machine runtime, 
 
 Cost, measured rather than estimated: about 2,600 rows a day. A copy of the live store filled to 1,100 days holds 2.9 million rollup rows and 126,000 events in 310 MB. On that copy the Activity log reads in under 60 ms and the longest Energy window in under 100 ms, and the hourly fold takes 0.1 s. The store is write-side only for now; nothing reads the rollups yet.
 
-**Daily files: AC, circuits and energy in full detail.** An hourly rollup cannot say how many minutes a unit ran, which is what comparing two AC plans or fitting the house's heat model needs. So `src/energy/measurement_archive.py` writes every finished UTC day of the `hvac` and `circuit` readings, and of the energy samples, to `measurements/<year>/<date>-readings.csv.xz` and `<date>-energy.csv.xz` beside the database, during the same hourly compaction.
+**Daily files: AC, circuits and energy in full detail.** An hourly rollup cannot say how many minutes a unit ran, which is what comparing two AC plans or fitting the house's heat model needs. So `src/energy/meters/measurement_archive.py` writes every finished UTC day of the `hvac` and `circuit` readings, and of the energy samples, to `measurements/<year>/<date>-readings.csv.xz` and `<date>-energy.csv.xz` beside the database, during the same hourly compaction.
 
 - **Nothing is pruned before it is saved.** A day's raw rows leave the database only once its file has been written and read back. A failed write is logged, keeps the rows, and is retried an hour later.
 - **A day is written 24 hours after it ends**, because the energy sampler replays the current local day after a restart. A written file is never touched again.

@@ -16,7 +16,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List
 
-from app.webapp.routers import energy as E
+from app.webapp.routers.energy import energy as E
 from tests.unit.energy.test_energy_forecast_curve import (
     _FALL_BACK,
     _MADRID,

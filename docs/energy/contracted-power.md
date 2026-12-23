@@ -18,7 +18,7 @@ A Spanish household supply up to 15 kW is limited to its contracted power by a p
 
 ## The curve this app uses
 
-`src/energy/contracted_power.py` `TRIP_CURVE`. The ratio is grid import ÷ contracted power. Each band takes the **shortest** time its sources support:
+`src/energy/meters/contracted_power.py` `TRIP_CURVE`. The ratio is grid import ÷ contracted power. Each band takes the **shortest** time its sources support:
 
 | Import ÷ contracted | Assumed trip time | Basis |
 |---|---|---|

@@ -38,7 +38,7 @@ class FakeHaClient:
 def test_get_ha_returns_ha_owned_room_and_recent_interaction(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import app.webapp.routers.ha as router
+    import app.webapp.routers.home.ha as router
 
     monkeypatch.setattr(router, "HomeAssistantClient", FakeHaClient)
     monkeypatch.setattr(
@@ -68,7 +68,7 @@ def test_get_ha_returns_ha_owned_room_and_recent_interaction(
 def test_announce_checks_online_state_and_records_success(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import app.webapp.routers.ha as router
+    import app.webapp.routers.home.ha as router
 
     FakeHaClient.online = True
     FakeHaClient.announced = []
@@ -95,7 +95,7 @@ def test_announce_checks_online_state_and_records_success(
 def test_announce_distinguishes_empty_and_offline(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import app.webapp.routers.ha as router
+    import app.webapp.routers.home.ha as router
 
     monkeypatch.setattr(router, "HomeAssistantClient", FakeHaClient)
     empty = client.post(
@@ -133,7 +133,7 @@ class FakeVoiceClient:
 def test_streaming_transcription_proxy_create_chunk_finish(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import app.webapp.routers.ha as router
+    import app.webapp.routers.home.ha as router
 
     FakeVoiceClient.chunks = []
     monkeypatch.setattr(router, "VoiceTranscriberClient", FakeVoiceClient)

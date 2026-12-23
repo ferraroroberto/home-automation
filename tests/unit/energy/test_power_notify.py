@@ -1,6 +1,6 @@
 """Unit tests for the UPS power-event notification path.
 
-Covers :mod:`src.energy.power_notify_prefs`, :func:`app.webapp.power_notify.record_power_event`,
+Covers :mod:`src.energy.meters.power_notify_prefs`, :func:`app.webapp.power_notify.record_power_event`,
 and the edge-triggering in :func:`app.webapp.power_monitor.tick` (baseline on
 first read, fire only on a mains↔battery transition). No subprocess, no network.
 """
@@ -19,12 +19,12 @@ from app.webapp import power_notify, read_snapshot
 from app.webapp.power_notify import FleetShutdownResult
 from src import activity_log
 from src.devices.pc_fleet_prefs import PcFleetPrefs
-from src.energy.power_notify_prefs import (
+from src.energy.meters.power_notify_prefs import (
     PowerNotifyPrefs,
     load_power_notify_prefs,
     save_power_notify_prefs,
 )
-from src.energy.ups_client import UpsState
+from src.energy.meters.ups_client import UpsState
 from src.host_shutdown import LOW_BATTERY_GRACE_S
 from src.notify import NotifierError
 
@@ -364,7 +364,7 @@ def poll_clock(monkeypatch) -> List[float]:
     memory within ``max_age_s``; the monitor's ticks are a poll interval
     apart, so :func:`_next_poll` advances the clock by one between them.
     """
-    import app.webapp.routers.ups  # noqa: F401 — registers the "ups" snapshot
+    import app.webapp.routers.energy.ups  # noqa: F401 — registers the "ups" snapshot
 
     now = [1000.0]
     monkeypatch.setattr(read_snapshot.time, "monotonic", lambda: now[0])
@@ -616,7 +616,7 @@ def test_monitor_unknown_runtime_never_triggers_shutdown(monkeypatch) -> None:
 
 
 def test_monitor_and_sampler_share_one_ups_read(monkeypatch, poll_clock) -> None:
-    import app.webapp.routers.ups as ups_router
+    import app.webapp.routers.energy.ups as ups_router
     import app.webapp.telemetry_sampler as TS
 
     reads: List[int] = []
@@ -627,7 +627,7 @@ def test_monitor_and_sampler_share_one_ups_read(monkeypatch, poll_clock) -> None
 
     monkeypatch.setattr(PM, "fetch_ups_state", fake_fetch)
     monkeypatch.setattr(ups_router, "fetch_ups_state", fake_fetch)
-    monkeypatch.setattr("src.energy.ups_client.fetch_ups_state", fake_fetch)
+    monkeypatch.setattr("src.energy.meters.ups_client.fetch_ups_state", fake_fetch)
 
     async def run() -> None:
         await PM.tick(PM._MonitorState())

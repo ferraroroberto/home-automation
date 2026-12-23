@@ -40,7 +40,7 @@ def test_index_is_plain_without_accept_encoding(client: TestClient) -> None:
 def test_dictation_sse_is_not_compressed(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from app.webapp.routers import ha
+    from app.webapp.routers.home import ha
 
     class _FakeVoice:
         async def events(self, session_id: str):
@@ -61,7 +61,7 @@ def test_dictation_sse_is_not_compressed(
 def test_camera_mjpeg_stream_is_not_compressed(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from app.webapp.routers import cameras
+    from app.webapp.routers.security import cameras
 
     async def _frames(camera_id: str):
         yield b"\xff\xd8" + b"\x00" * 4000 + b"\xff\xd9"
@@ -114,7 +114,7 @@ async def _drain(path: str, first_chunk_seen: asyncio.Event) -> bytes:
 def test_dictation_sse_delivers_each_event_at_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.webapp.routers import ha
+    from app.webapp.routers.home import ha
 
     first = b"event: partial\ndata: one\n\n"
     second = b"event: partial\ndata: two\n\n"
@@ -141,7 +141,7 @@ def test_dictation_sse_delivers_each_event_at_once(
 def test_camera_mjpeg_delivers_each_frame_at_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.webapp.routers import cameras
+    from app.webapp.routers.security import cameras
 
     frame_one = b"\xff\xd8" + b"\x01" * 50 + b"\xff\xd9"
     frame_two = b"\xff\xd8" + b"\x02" * 50 + b"\xff\xd9"

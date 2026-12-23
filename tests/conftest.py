@@ -108,8 +108,8 @@ def _isolate_device_files(tmp_path, monkeypatch) -> None:
     stores decide whether a disarm opens the blinds, so no test may read them. A
     test that needs a device file or a blind store still sets its own.
     """
-    import src.devices.blind_automation as blind_automation
-    import src.devices.tuya_client as tuya_client
+    import src.devices.tuya.blind_automation as blind_automation
+    import src.devices.tuya.tuya_client as tuya_client
 
     monkeypatch.setattr(tuya_client, "_DEVICE_FILE", tmp_path / "devices.json")
     monkeypatch.setattr(blind_automation, "SCHEDULES_PATH", tmp_path / "blind_schedules.json")
@@ -122,10 +122,10 @@ def _isolate_tesla_settings(tmp_path, monkeypatch) -> None:
 
     The ``.env`` fallback is off too: the checkout's own values are the owner's.
     """
-    import src.devices.tesla_auth as tesla_auth
-    import src.devices.tesla_budget as tesla_budget
-    import src.devices.tesla_history as tesla_history
-    import src.devices.tesla_settings as tesla_settings
+    import src.devices.car.tesla_auth as tesla_auth
+    import src.devices.car.tesla_budget as tesla_budget
+    import src.devices.car.tesla_history as tesla_history
+    import src.devices.car.tesla_settings as tesla_settings
 
     monkeypatch.setattr(tesla_settings, "DEFAULT_PATH", tmp_path / "tesla_settings.json")
     for module in (tesla_auth, tesla_history, tesla_settings):
@@ -138,7 +138,7 @@ def _isolate_tesla_settings(tmp_path, monkeypatch) -> None:
 @pytest.fixture(autouse=True)
 def _no_live_charger(monkeypatch) -> None:
     """No test reads the owner's charger: none is set up, and no address is remembered."""
-    import src.devices.charger_client as charger_client
+    import src.devices.car.charger_client as charger_client
 
     monkeypatch.setattr(charger_client, "load_dotenv", lambda **_kw: None)
     monkeypatch.delenv("V2C_CHARGER_MAC", raising=False)

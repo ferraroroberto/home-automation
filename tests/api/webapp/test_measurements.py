@@ -9,9 +9,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src import telemetry
-from src.energy import energy_history
-from src.energy import measurement_archive as archive
-from src.energy.huawei_client import EnergyState
+from src.energy.meters import energy_history
+from src.energy.meters import measurement_archive as archive
+from src.energy.solar.huawei_client import EnergyState
 from src.telemetry import Reading
 
 _URL = "/api/measurements/freshness"

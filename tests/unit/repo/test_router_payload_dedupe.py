@@ -56,7 +56,7 @@ def test_no_duplicate_hidden_flag_payload_outside_helpers() -> None:
     the exact regression this issue's hide-flag finding was.
     """
     offenders: List[str] = []
-    for path in sorted(ROUTERS_DIR.glob("*.py")):
+    for path in sorted(ROUTERS_DIR.rglob("*.py")):
         if path.name == "_helpers.py":
             continue
         offenders.extend(

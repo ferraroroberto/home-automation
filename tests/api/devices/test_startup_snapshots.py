@@ -16,9 +16,11 @@ import pytest
 from fastapi import HTTPException
 
 from app.webapp import telemetry_sampler
-from app.webapp.routers import cameras, circuits, lights, tuya
-from src.devices.camera_client import CameraInfo
-from src.energy.athom_client import CircuitsState
+from app.webapp.routers.energy import circuits
+from app.webapp.routers.home import lights, tuya
+from app.webapp.routers.security import cameras
+from src.devices.cameras.camera_client import CameraInfo
+from src.energy.meters.athom_client import CircuitsState
 
 
 def _age(snap: Any, seconds: float) -> None:
@@ -111,9 +113,9 @@ def test_the_sampler_fills_the_lights_and_circuits_the_page_reads(
 
     for target, fake in (
         ("src.devices.elgato_client.fetch_lights", fake_lights),
-        ("src.energy.athom_client.fetch_circuits_state", fake_circuits),
-        ("app.webapp.routers.lights.fetch_lights", fake_lights),
-        ("app.webapp.routers.circuits.fetch_circuits_state", fake_circuits),
+        ("src.energy.meters.athom_client.fetch_circuits_state", fake_circuits),
+        ("app.webapp.routers.home.lights.fetch_lights", fake_lights),
+        ("app.webapp.routers.energy.circuits.fetch_circuits_state", fake_circuits),
     ):
         monkeypatch.setattr(target, fake)
 

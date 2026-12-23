@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src._atomic_json import atomic_write_bytes
-from src.devices.camera_ffmpeg import CAPTURE_DIR
+from src.devices.cameras.camera_ffmpeg import CAPTURE_DIR
 from src.hub import ModelNotServedError, client_id, ensure_model_served
 from src.runtime_files import make_dirs, write_bytes
 from src.security.alarm_scene_config import ScenePairing
@@ -132,7 +132,7 @@ async def refresh_baselines(camera_ids: List[str]) -> int:
     alarm is active, so the stored frame is a genuine "normal" reference.
     """
 
-    from src.devices.camera_client import snapshot
+    from src.devices.cameras.camera_client import snapshot
 
     async def _one(camera_id: str) -> bool:
         try:
@@ -163,7 +163,7 @@ def _save_trigger_frame(camera_id: str, zone_id: int, data: bytes, stamp: str) -
 async def _capture_one(
     pairing: ScenePairing, zone_name: str, *, settle_s: float, stamp: str
 ) -> SceneCapture:
-    from src.devices.camera_client import goto_preset, snapshot
+    from src.devices.cameras.camera_client import goto_preset, snapshot
 
     if pairing.preset_token:
         try:

@@ -37,9 +37,9 @@ def test_lights_route_runs_with_monkeypatched_lan(
     async def fake_fetch_lights() -> List[ElgatoLight]:
         return [light]
 
-    monkeypatch.setattr("app.webapp.routers.lights.fetch_lights", fake_fetch_lights)
+    monkeypatch.setattr("app.webapp.routers.home.lights.fetch_lights", fake_fetch_lights)
     monkeypatch.setattr(
-        "app.webapp.routers.lights.load_elgato_display_names",
+        "app.webapp.routers.home.lights.load_elgato_display_names",
         lambda: {"mac:AA:BB:CC:DD:EE:FF": "Desk left"},
     )
 
@@ -77,9 +77,9 @@ def test_lights_route_keeps_legacy_host_display_name_fallback(
     async def fake_fetch_lights() -> List[ElgatoLight]:
         return [light]
 
-    monkeypatch.setattr("app.webapp.routers.lights.fetch_lights", fake_fetch_lights)
+    monkeypatch.setattr("app.webapp.routers.home.lights.fetch_lights", fake_fetch_lights)
     monkeypatch.setattr(
-        "app.webapp.routers.lights.load_elgato_display_names",
+        "app.webapp.routers.home.lights.load_elgato_display_names",
         lambda: {"192.0.2.30:9123": "Legacy desk"},
     )
 
@@ -113,7 +113,7 @@ def test_lights_control_route_reads_back(
         return accepted
 
     monkeypatch.setattr(
-        "app.webapp.routers.lights.set_light_state", fake_set_light_state
+        "app.webapp.routers.home.lights.set_light_state", fake_set_light_state
     )
 
     resp = client.post(
@@ -144,7 +144,7 @@ def test_lights_display_name_route_persists_override(
         calls["display_name"] = display_name
 
     monkeypatch.setattr(
-        "app.webapp.routers.lights.set_elgato_display_name", fake_set_display_name
+        "app.webapp.routers.home.lights.set_elgato_display_name", fake_set_display_name
     )
 
     resp = client.put(

@@ -182,7 +182,7 @@ def refuse_sockets(event, args):
 def serve(argv):
     sys.addaudithook(refuse_sockets)
     from src.devices import elgato_client
-    from src.energy import athom_client
+    from src.energy.meters import athom_client
 
     print("found", elgato_client._discover_sync(0.1), athom_client._discover_sync(0.1))
     return 0

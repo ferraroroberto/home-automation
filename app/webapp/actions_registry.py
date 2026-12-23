@@ -25,7 +25,7 @@ import aiohttp
 from app.webapp import read_snapshot
 from app.webapp.alarm_notify import perform_manual_alarm_action
 from app.webapp.blind_schedules import settle_manual_move
-from src.devices.ac_targets import (
+from src.devices.hvac.ac_targets import (
     POWER_OFF,
     POWER_ON,
     TARGET_ALL,
@@ -36,17 +36,17 @@ from src.devices.ac_targets import (
     unit_names,
     valid_ac_targets,
 )
-from src.devices.blind_automation import move_blinds
-from src.devices.blind_targets import (
+from src.devices.hvac.display_names import load_display_names
+from src.devices.hvac.melcloud_client import DeviceInfo, fetch_devices, set_device_state
+from src.devices.tuya.blind_automation import move_blinds
+from src.devices.tuya.blind_targets import (
     TARGET_KITCHEN,
     BlindTargetError,
     blind_names,
     resolve_blind_target,
     valid_targets,
 )
-from src.devices.display_names import load_display_names
-from src.devices.melcloud_client import DeviceInfo, fetch_devices, set_device_state
-from src.devices.tuya_client import set_switch
+from src.devices.tuya.tuya_client import set_switch
 from src.pools import ON_DEMAND, run_in
 from src.quick_action_config import (
     QuickActionsConfig,
@@ -71,7 +71,7 @@ logger = logging.getLogger(__name__)
 _quick_actions_config: QuickActionsConfig = load_quick_actions_config()
 
 # HA's own MELCloud integration exposes one climate.* entity per room
-# (independent of this repo's src/devices/melcloud_client.py, which is a separate
+# (independent of this repo's src/devices/hvac/melcloud_client.py, which is a separate
 # integration against the same units). Confirmed reachable + controllable
 # when first wired up — but only via ``climate.set_hvac_mode``:
 # ``climate.turn_on``/``turn_off`` 500 on this integration (live-tested

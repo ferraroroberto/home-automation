@@ -46,9 +46,9 @@ def _wire_cache(monkeypatch: pytest.MonkeyPatch, tmp_path, *, entities) -> None:
     monkeypatch.setattr(pr, "DEFAULT_PATH", tmp_path / "presence_roles.json")
     monkeypatch.setattr(pp, "PLACES_PATH", tmp_path / "presence_places.json")
 
-    monkeypatch.setattr("app.webapp.routers.presence.load_people", lambda: {})
+    monkeypatch.setattr("app.webapp.routers.presence.presence.load_people", lambda: {})
     monkeypatch.setattr(
-        "app.webapp.routers.presence.get_cache",
+        "app.webapp.routers.presence.presence.get_cache",
         lambda: PresenceDiagnosticsCache(
             entities=entities, refreshed_at=datetime.now(timezone.utc), available=True, reason="ok"
         ),
@@ -103,11 +103,11 @@ def test_webhook_person_stale_behavior_unchanged(
 
     old = datetime.now(timezone.utc) - timedelta(hours=2)
     monkeypatch.setattr(
-        "app.webapp.routers.presence.load_people",
+        "app.webapp.routers.presence.presence.load_people",
         lambda: {"ana": PersonPresence("ana", "home", old)},
     )
     monkeypatch.setattr(
-        "app.webapp.routers.presence.get_cache",
+        "app.webapp.routers.presence.presence.get_cache",
         lambda: PresenceDiagnosticsCache(
             entities=[], refreshed_at=datetime.now(timezone.utc), available=True, reason="ok"
         ),
