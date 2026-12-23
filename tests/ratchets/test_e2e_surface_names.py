@@ -25,7 +25,7 @@ def test_every_e2e_surface_name_is_a_map_id() -> None:
     assert map_ids, "no surface ids parsed from docs/ux-surfaces.yaml"
 
     unknown: dict[str, list[str]] = {}
-    for path in sorted(E2E_DIR.glob("*.py")):
+    for path in sorted(E2E_DIR.rglob("*.py")):
         if path.name == "_surface.py":
             continue  # the vendored hook's docstring shows an example name
         for name in _CALL_RE.findall(path.read_text(encoding="utf-8")):
