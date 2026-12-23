@@ -33,7 +33,8 @@
 .tesla-session-row .action-row-meta { white-space: normal; }
 .tesla-history-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* The efficiency unit is the long one: its column takes what it needs. */
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   gap: var(--space-sm);
   margin: var(--space-xs) 0 0;
 }
