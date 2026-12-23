@@ -253,20 +253,31 @@ def _setpoint_stops_at_the_mode_minimum(
     assert posts == [], "the floor must not POST a sub-range value"
 
 
-def _fan_segment_posts_fan_speed(
+def _six_fan_speeds_are_a_select_and_post_fan_speed(
     page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable
 ) -> None:
     mock_api(sample_units)
     _open_sheet(page, base_url, "unit-1")
-    fan = page.locator("#detailFanSpeed")
-    # The selected segment is the state; numbered speeds read as digits.
-    expect(fan.locator('[aria-pressed="true"]')).to_have_text("Auto")
+    fan = page.locator("#detailFanSelect")
+    expect(page.locator("#detailFanSpeed")).to_be_hidden()
+    # Numbered speeds read as digits.
+    expect(fan.locator("option:checked")).to_have_text("Auto")
     with page.expect_request(
         lambda r: r.url.endswith("/api/units/unit-1") and r.method == "POST"
     ) as info:
-        fan.locator('[data-value="Three"]').click()
+        fan.select_option("Three")
     assert info.value.post_data_json == {"fan_speed": "Three"}
-    expect(fan.locator('[aria-pressed="true"]')).to_have_text("3")
+    expect(fan.locator("option:checked")).to_have_text("3")
+
+
+def _five_fan_speeds_stay_segmented(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable
+) -> None:
+    sample_units[0]["fan_speeds"] = ["Auto", "One", "Two", "Three", "Four"]
+    mock_api(sample_units)
+    _open_sheet(page, base_url, "unit-1")
+    expect(page.locator("#detailFanSelect")).to_be_hidden()
+    expect(page.locator('#detailFanSpeed [aria-pressed="true"]')).to_have_text("Auto")
 
 
 def _offline_unit_row_is_marked_and_inert(
@@ -484,7 +495,7 @@ def _offline_unit_disables_unit_commands_only(
     expect(page.locator("#detailTempDown")).to_be_disabled()
     expect(page.locator("#detailTempUp")).to_be_disabled()
     expect(page.locator("#detailMode .segmented-item:enabled")).to_have_count(0)
-    expect(page.locator("#detailFanSpeed .segmented-item:enabled")).to_have_count(0)
+    expect(page.locator("#detailFanSelect")).to_be_disabled()
     surface(page, "ac.unit-sheet-offline")
     _open_page(page, "vanes")
     expect(page.locator("#detailVaneVertical")).to_be_disabled()
@@ -840,7 +851,8 @@ def test_ac_tab(
         _units_snapshot_paints_before_live_refresh,
         _power_toggle_posts_and_rerenders,
         _closing_the_sheet_sends_a_dialled_setpoint,
-        _fan_segment_posts_fan_speed,
+        _six_fan_speeds_are_a_select_and_post_fan_speed,
+        _five_fan_speeds_stay_segmented,
         _offline_unit_row_is_marked_and_inert,
         _offline_unit_row_marked_on_home_summary,
         _row_meta_carries_the_rule_and_the_boost_chip,

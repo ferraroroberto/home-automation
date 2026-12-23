@@ -886,6 +886,7 @@ export const els = {
   detailMode: document.getElementById('detailMode'),
   detailFanSpeed: document.getElementById('detailFanSpeed'),
   detailFanSpeedRow: document.getElementById('detailFanSpeedRow'),
+  detailFanSelect: document.getElementById('detailFanSelect'),
   detailVanesLink: document.getElementById('detailVanesLink'),
   detailVanesValue: document.getElementById('detailVanesValue'),
   detailRuleValue: document.getElementById('detailRuleValue'),

@@ -18,6 +18,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._flow import run_flow
+from tests.e2e._surface import surface
 
 
 def _boot(page: Page, base_url: str) -> list:
@@ -114,6 +115,7 @@ def _build_readout_restarts_the_app_and_reloads_on_the_new_build(
     readout.click()
     sheet = page.locator('dialog[data-surface="app.restart-sheet"]')
     expect(sheet).to_be_visible()
+    surface(page, "app.restart-sheet")
     page.evaluate("window.__beforeRestart = true")
     sheet.get_by_role("button", name="Restart app").click()
 
@@ -170,6 +172,7 @@ def _a_behind_checkout_offers_pull_and_restart_and_restarts_only_on_the_tap(
 
     toast = page.locator('[data-surface="app.startup-update"]')
     expect(toast).to_contain_text("Update available")
+    surface(page, "app.startup-update")
     # The page only offers: nothing has been pulled or restarted yet.
     assert pulls == [] and restarts == []
 
@@ -192,6 +195,28 @@ def _an_up_to_date_or_unchecked_app_shows_no_startup_toast(
     expect(page.locator('[data-surface="app.startup-update"]')).to_have_count(0)
 
 
+@pytest.mark.chromium_only
+def _a_newer_build_under_an_open_page_offers_a_reload(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable
+) -> None:
+    mock_api(sample_units)
+    page.route(
+        "**/api/version",
+        lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"git_sha": "abc1234", "asset_hash": "a-newer-build"}),
+        ),
+    )
+    _boot(page, base_url)
+    page.wait_for_selector("#acUnits .ac-row", state="attached")
+    # The watch reads on the return to the foreground, not at boot.
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+
+    banner = page.locator('[data-surface="app.update-banner"]')
+    expect(banner).to_contain_text("New version available")
+    surface(page, "app.update-banner")
+
+
 def test_app_boots_and_renders_unit_rows(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
@@ -204,4 +229,5 @@ def test_app_boots_and_renders_unit_rows(
         _failed_restart_is_shown_with_its_reason_and_never_as_success,
         _a_behind_checkout_offers_pull_and_restart_and_restarts_only_on_the_tap,
         _an_up_to_date_or_unchecked_app_shows_no_startup_toast,
+        _a_newer_build_under_an_open_page_offers_a_reload,
     )

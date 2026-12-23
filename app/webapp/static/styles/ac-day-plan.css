@@ -10,13 +10,16 @@
 
 dialog.ac-day-plan { --settings-measure: 1600px; }
 
+.dp-controls {
+  margin: var(--space-md) 0 var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+}
 .dp-tools {
   display: grid;
   /* On a phone each picker has the row, so a long preset name stays whole,
      and Day and Date share one; from a tablet up all four sit in one row. */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm) var(--space-md);
-  margin: var(--space-md) 0 var(--space-sm);
 }
 .dp-field { display: grid; gap: var(--space-xs); min-width: 0; }
 .dp-field-pick { grid-column: 1 / -1; }

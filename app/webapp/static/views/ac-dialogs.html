@@ -49,6 +49,8 @@
         <div id="detailFanSpeedRow" class="unit-sheet-field" hidden>
           <span id="detailFanLabel" class="unit-sheet-label">Fan</span>
           <div id="detailFanSpeed" class="segmented" role="group" aria-labelledby="detailFanLabel" data-track="ac.fan"></div>
+          <!-- Six or more speeds (design.md `segmented` holds 2-5). -->
+          <select id="detailFanSelect" class="select-native" aria-labelledby="detailFanLabel" data-track="ac.fan" hidden></select>
         </div>
 
         <!-- Settings-group rows (design.md `settings group`): a lead glyph,
@@ -313,6 +315,9 @@
       <button data-track="ac.day-plan-close" id="acDayPlanClose" type="button" class="icon-button settings-page-close" aria-label="Close the day plan"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
     </header>
     <div class="settings-page-body ac-day-plan-body">
+      <!-- A card, so each field's boundary clears 3:1: the page's canvas is
+           darker than the surface `control-border` is chosen against. -->
+      <div class="card dp-controls">
       <div class="dp-tools">
         <label class="dp-field dp-field-pick">
           <span class="dp-field-label">Preset</span>
@@ -351,6 +356,7 @@
           </label>
           <button data-track="ac.day-plan-save" id="acDayPlanSave" type="button" class="button-primary" disabled>Save as preset</button>
         </div>
+      </div>
       </div>
       <div class="dp-legend-row">
         <div id="acDayPlanLegend" class="dp-legend"></div>
