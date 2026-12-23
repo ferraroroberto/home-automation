@@ -453,19 +453,26 @@ function nudgeHandle(ev, handle) {
   replan(handle.dataset.unitId, point.entry_id);
 }
 
-// Re-plan the draft and redraw; focus returns to the handle that moved.
+// Re-plan the draft and redraw; focus returns to the handle that moved, unless
+// the person has moved on while the server answered: taking it back from the
+// name field would swallow what they type.
 async function replan(unitId, entryId) {
   editNote = '';
+  const from = document.activeElement;
   try {
     draftPlan = await planDraft(choice.date);
   } catch (exc) {
     if (!isAuthRequired(exc)) editNote = 'The draft could not be planned: ' + friendlyError(exc);
   }
   hoverMinute = null;
+  const rowsEl = $('acDayPlanRows');
+  const held = document.activeElement;
+  // Read before render(), which drops the focused handle with its row.
+  const free = held === from || held === document.body || rowsEl.contains(held);
   render();
-  const again = $('acDayPlanRows').querySelector(
+  const again = rowsEl.querySelector(
     '.dp-handle[data-unit-id="' + unitId + '"][data-entry-id="' + entryId + '"]');
-  if (again) again.focus();
+  if (again && free) again.focus();
 }
 
 // ----------------------------------------------------------- the edit bar
