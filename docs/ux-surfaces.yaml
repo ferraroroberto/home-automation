@@ -2115,6 +2115,24 @@ surfaces:
       - "no Smart Life device is configured"
     holds:
       - "the group's empty line reading No Smart Life devices configured"
+  - id: iot.ups-empty
+    area: devices
+    title: UPS empty
+    root:
+      none: "a state drawn in the UPS row of the Power group, with no root of its own"
+    reach:
+      - "no UPS is detected"
+    holds:
+      - "the UPS row reading No UPS detected"
+  - id: iot.ups-unavailable
+    area: devices
+    title: UPS unavailable
+    root:
+      none: "a state drawn in the UPS row of the Power group, with no root of its own"
+    reach:
+      - "the UPS read failed and no earlier figures exist"
+    holds:
+      - "the UPS row reading Status unavailable"
   - id: iot.plugs-unavailable
     area: devices
     title: Plugs unavailable

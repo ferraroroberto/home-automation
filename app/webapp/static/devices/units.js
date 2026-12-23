@@ -458,11 +458,20 @@ function renderSheet(unit) {
 
   const fans = unit.fan_speeds || [];
   els.detailFanSpeedRow.hidden = !fans.length;
-  renderSegmented(els.detailFanSpeed, fans, unit.fan_speed, {
-    label: optionLabel,
-    disabled: !live,
-    onPick: function (fan) { applyControl(unit.unit_id, { fan_speed: fan }); },
-  });
+  // design.md: a segmented control holds 2-5 peers; more is a select.
+  const fanAsSelect = fans.length > 5;
+  els.detailFanSpeed.hidden = fanAsSelect;
+  els.detailFanSelect.hidden = !fanAsSelect;
+  if (fanAsSelect) {
+    fillSelect(els.detailFanSelect, fans, unit.fan_speed);
+    els.detailFanSelect.disabled = !live;
+  } else {
+    renderSegmented(els.detailFanSpeed, fans, unit.fan_speed, {
+      label: optionLabel,
+      disabled: !live,
+      onPick: function (fan) { applyControl(unit.unit_id, { fan_speed: fan }); },
+    });
+  }
 
   els.detailVanesLink.hidden = !unit.has_vane_vertical && !unit.has_vane_horizontal;
   els.detailVaneVerticalRow.hidden = !unit.has_vane_vertical;
@@ -718,6 +727,9 @@ export function wireUnitsControls() {
   els.detailPower.addEventListener('click', function () {
     const unit = state.selectedId ? unitById(state.selectedId) : null;
     if (unit && canCommand(unit)) applyControl(unit.unit_id, { power: unit.power !== true });
+  });
+  els.detailFanSelect.addEventListener('change', function () {
+    if (state.selectedId) applyControl(state.selectedId, { fan_speed: els.detailFanSelect.value });
   });
   els.detailVaneVertical.addEventListener('change', function () {
     if (state.selectedId) applyControl(state.selectedId, { vane_vertical_direction: els.detailVaneVertical.value });

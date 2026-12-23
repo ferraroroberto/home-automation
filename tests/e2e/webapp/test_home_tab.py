@@ -335,6 +335,24 @@ def _wake_alarm_row_keeps_its_card_inset(
     assert abs((card["x"] + card["width"] - (toggle["x"] + toggle["width"])) - 14) <= 1, (toggle, card)
 
 
+def _ringing_alarm_leads_next_up_with_dismiss(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable,
+) -> None:
+    _stub_next_up(page, alarms=[{
+        "id": "a1", "label": "Wake up", "enabled": True, "time": "07:00",
+        "days": _WEEKDAYS, "date": None, "ringing": True,
+    }])
+    mock_api(sample_units)
+    mock_energy()
+    boot_home(page, base_url)
+
+    banner = page.locator('[data-surface="home.wake-ringing"]')
+    expect(banner).to_contain_text("Wake up is ringing")
+    expect(banner.get_by_role("button", name="Dismiss")).to_be_visible()
+    surface(page, "home.wake-ringing")
+
+
 def _wake_alarm_editor_is_staged(
     page: Page, base_url: str, sample_units: List[Dict],
     mock_api: Callable, mock_energy: Callable,
@@ -499,6 +517,7 @@ def test_home_dashboard(
         _home_shows_ac_summary_line_per_unit,
         _scene_row_asks_once_then_runs_and_reports,
         _wake_alarm_row_keeps_its_card_inset,
+        _ringing_alarm_leads_next_up_with_dismiss,
         _wake_alarm_editor_is_staged,
         _timers_and_reminders_are_next_up_rows,
         _perf_review_ready_selector_is_visible_on_home,
