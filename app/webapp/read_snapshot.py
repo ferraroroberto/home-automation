@@ -174,7 +174,11 @@ class ReadSnapshot(Generic[T]):
                 self._refresh_in_background()
         elif self._needs_fetch():
             async with self._lock:
-                if self._needs_fetch():  # another reader may have just fetched
+                # Serve-stale: a reader that waited out the fetch in front of it takes
+                # that value. Its age counts from the fetch's start, so a slow fetch is
+                # already past max_age_s and would otherwise be run a second time.
+                served = self.stale_after_s is not None and self._value is not None and self._dirty_seq == 0
+                if not served and self._needs_fetch():  # another reader may have just fetched
                     await self._refresh("inline")
         assert self._value is not None
         return self._value, self.describe()

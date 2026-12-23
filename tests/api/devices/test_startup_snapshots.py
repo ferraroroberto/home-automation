@@ -125,3 +125,23 @@ def test_the_sampler_fills_the_lights_and_circuits_the_page_reads(
 
     asyncio.run(run())
     assert calls == ["lights", "circuits"]  # the page reads cost no second sweep
+
+
+def test_a_reader_waiting_on_a_slow_warm_up_does_not_fetch_again(
+    upstream: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A warm-up longer than the freshness bound must not be paid twice."""
+    monkeypatch.setattr(cameras.CAMERAS_SNAPSHOT, "max_age_s", 0.01)
+
+    async def run() -> None:
+        upstream["release"] = asyncio.Event()
+        warm = asyncio.create_task(cameras.CAMERAS_SNAPSHOT.warm())
+        await asyncio.sleep(0)
+        reader = asyncio.create_task(cameras.list_cameras())
+        await asyncio.sleep(0.05)  # the warm-up is now older than max_age_s
+        upstream["release"].set()
+        await warm
+        assert len((await reader)["cameras"]) == 1
+        assert upstream["calls"] == 1
+
+    asyncio.run(run())
