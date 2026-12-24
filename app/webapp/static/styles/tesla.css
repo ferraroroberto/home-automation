@@ -30,7 +30,8 @@
 .tesla-day-label { font-weight: 600; text-align: center; }
 /* The place names and the figures under them are read whole: both lines wrap. */
 .tesla-session-row .action-row-title { white-space: normal; overflow-wrap: anywhere; }
-.tesla-session-row .action-row-meta { white-space: normal; }
+.tesla-session-row .action-row-meta,
+.tesla-session-row .action-row-meta-text { white-space: normal; }
 .tesla-history-stats {
   display: grid;
   /* The efficiency unit is the long one: its column takes what it needs. */
@@ -102,3 +103,39 @@
   width: 6rem;
 }
 .tesla-settings-body output { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+
+/* ------------------------------------------- Car › History › Savings
+   Both cars' cost by category in a plain table, then the monthly chart and
+   every charge on the shared action rows with its cost at the row's end. */
+.ev-savings-table {
+  width: 100%;
+  margin: var(--space-sm) 0 0;
+  border-collapse: collapse;
+  font-size: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+.ev-savings-table th,
+.ev-savings-table td { padding: var(--space-sm) 0 var(--space-sm) var(--space-sm); text-align: right; }
+.ev-savings-table th:first-child { padding-left: 0; text-align: left; font-weight: 400; }
+.ev-savings-table thead th { color: var(--muted); font-weight: 400; }
+.ev-savings-table tbody tr { border-top: 1px solid var(--line-muted); }
+.ev-savings-table .ev-savings-total th,
+.ev-savings-table .ev-savings-total td { font-weight: 700; }
+.ev-charge-cost { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Settings › Savings inputs: the single inputs use the rows above; a dated
+   input is its label and Add button over one line per record. */
+.ev-input-label { display: flex; flex-direction: column; }
+.ev-input-label > .muted { font-weight: 400; }
+.detail-card .tesla-settings-body > .row > .input-native[data-input] { width: 9.5rem; }
+.ev-dated { padding: 12px 0; border-top: 1px solid var(--line-muted); }
+.ev-dated-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); font-weight: 600; }
+.ev-records { margin: var(--space-sm) 0 0; padding: 0; list-style: none; }
+.ev-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.ev-record + .ev-record { margin-top: var(--space-sm); }
+.ev-record .input-native { box-sizing: border-box; width: 100%; min-width: 0; }

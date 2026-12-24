@@ -256,6 +256,18 @@
         <h2 tabindex="-1" autofocus>Car history</h2>
         <button data-track="devices.tesla-history-close" id="teslaHistoryClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
+      <ul class="action-rows">
+        <li class="action-row">
+          <button data-track="devices.ev-savings-open" id="evSavingsOpen" type="button" class="action-row-main has-avatar" aria-haspopup="dialog">
+            <span class="row-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-euro"></use></svg></span>
+            <span class="action-row-text">
+              <span class="action-row-title">Savings</span>
+              <span class="action-row-meta">Every charge priced, against the previous car</span>
+            </span>
+            <svg class="icon action-row-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+          </button>
+        </li>
+      </ul>
       <div class="segmented" id="teslaHistoryPeriod" role="group" aria-label="History period" data-track="tesla.history-period">
         <button type="button" class="segmented-item" aria-pressed="false" data-period="day">Day</button>
         <button type="button" class="segmented-item" aria-pressed="true" data-period="week">Week</button>
@@ -290,6 +302,52 @@
       <p class="muted small detail-hint">Home-charging energy comes from the home charger, or from the car when the charger has no record. Drive energy is estimated from the battery drop. A place marked “about” was read some time after the car arrived.</p>
       <div class="detail-actions">
         <button data-track="devices.tesla-history-done" id="teslaHistoryDone" type="button" class="button-primary detail-save-btn">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Car › History › Savings: what the car costs against the one it replaced
+       (GET /api/tesla/savings, devices/ev-savings.js). Read-only; its inputs
+       are the Savings inputs sheet in Settings. -->
+  <dialog data-track-view="ev-savings-sheet" data-surface="iot.ev-savings-sheet" id="evSavingsSheet" class="detail-dialog tesla-history-sheet" data-testid="ev-savings-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus>Savings</h2>
+        <button data-track="devices.ev-savings-close" id="evSavingsClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div id="evSavingsBody" class="tesla-history-body" data-state="loading" aria-live="polite">
+        <div id="evSavingsNote" class="tesla-history-note" role="status"></div>
+        <div id="evSavingsData" hidden>
+          <dl class="tesla-history-stats" data-testid="ev-savings-stats">
+            <div class="tesla-stat"><dt>Saved so far</dt><dd id="evStatSaved">—</dd></div>
+            <div class="tesla-stat"><dt>Break-even</dt><dd id="evStatBreakEven">—</dd></div>
+            <div class="tesla-stat"><dt>Distance</dt><dd id="evStatKm">—</dd></div>
+          </dl>
+          <p id="evSavingsCaption" class="muted small tesla-history-caption"></p>
+          <p id="evSavingsGaps" class="muted small tesla-history-caption" data-testid="ev-savings-gaps" hidden></p>
+          <table class="ev-savings-table" data-testid="ev-savings-table">
+            <thead><tr><th scope="col">Cost so far</th><th scope="col">Electric</th><th scope="col">Previous</th><th scope="col">Saved</th></tr></thead>
+            <tbody id="evSavingsTable"></tbody>
+          </table>
+          <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-chart-line"></use></svg>Cost per month</h3>
+          <div class="chart-wrap tesla-chart-wrap"><canvas id="evSavingsChart" aria-label="Cost per month of the electric and the previous car, energy and fixed costs" role="img"></canvas></div>
+          <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-plug-zap"></use></svg>Charges</h3>
+          <ul id="evChargeList" class="action-rows tesla-session-list" data-testid="ev-charge-list"></ul>
+          <button data-track="devices.ev-savings-all-charges" id="evChargesAll" type="button" class="button-tint" hidden></button>
+        </div>
+      </div>
+      <ul class="action-rows">
+        <li class="action-row">
+          <button data-track="devices.ev-savings-inputs" id="evSavingsInputsOpen" type="button" class="action-row-main has-avatar" aria-haspopup="dialog">
+            <span class="row-avatar" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg></span>
+            <span class="action-row-text"><span class="action-row-title">Savings inputs</span></span>
+            <svg class="icon action-row-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+          </button>
+        </li>
+      </ul>
+      <p class="muted small detail-hint">Grid energy costs its tariff period's price with taxes. Own solar costs the export price, the money not earned by selling it. The break-even date assumes the average saving so far.</p>
+      <div class="detail-actions">
+        <button data-track="devices.ev-savings-done" id="evSavingsDone" type="button" class="button-primary detail-save-btn">Done</button>
       </div>
     </div>
   </dialog>

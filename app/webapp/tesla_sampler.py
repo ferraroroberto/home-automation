@@ -61,7 +61,6 @@ logger = logging.getLogger(__name__)
 # The loop wakes this often to decide whether a read is due; the read
 # cadence itself comes from :class:`TeslaSamplerConfig`.
 _LOOP_TICK_S = 30
-_PRUNE_INTERVAL_S = 24 * 3600
 
 
 @dataclass(frozen=True)
@@ -99,7 +98,6 @@ class CadenceState:
     quiet_until: float = 0.0
     # Reads stay at the active interval until then, after the last driving read.
     settle_until: float = 0.0
-    last_prune: float = 0.0
     guard: tesla_budget.GuardState = tesla_budget.GuardState.CLEAR
 
 
@@ -199,12 +197,6 @@ async def _tick(state: CadenceState) -> None:
             logger.warning("⚠️ Tesla history write failed: %s", exc)
         usage = await run_in(BACKGROUND, tesla_budget.load_usage)
         logger.info("🚗 Tesla %s (requests today: %d, this month: %d)", reading.state, usage.today, usage.month)
-    if now - state.last_prune >= _PRUNE_INTERVAL_S:
-        state.last_prune = now
-        try:
-            await run_in(BACKGROUND, tesla_history.prune, history)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("⚠️ Tesla history prune failed: %s", exc)
 
 
 async def _run() -> None:

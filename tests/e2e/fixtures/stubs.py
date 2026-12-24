@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import BrowserContext, Page, Route
 
+from tests.e2e.fixtures.ev_savings import ev_savings_settings_body
 from tests.e2e.fixtures.tesla import tesla_settings_body
 
 _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -132,6 +133,9 @@ def stub_tesla_settings_api(page: Page) -> None:
     """Answer Settings › Tesla and charger from a fixed body, not the app's own store."""
     page.route("**/api/settings/tesla", lambda route: route.fulfill(
         status=200, content_type="application/json", body=json.dumps(tesla_settings_body()),
+    ) if route.request.method == "GET" else route.fallback())
+    page.route("**/api/settings/ev-savings", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps(ev_savings_settings_body()),
     ) if route.request.method == "GET" else route.fallback())
 
 

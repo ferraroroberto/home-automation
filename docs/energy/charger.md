@@ -35,7 +35,9 @@ The charger accepts commands from anyone on the local network. The app does not 
 
 `src/devices/car/charger_sessions.py` writes one row per plug-in to `charging_sessions` in the [Tesla store](tesla.md#store), with `source = 'charger'` and location home. A pause keeps the session open; unplugging the car, or the unit's session counter restarting, ends it.
 
-When the car recorded the same charge at home, the history shows the charger's figure and drops the car's, so no charge counts twice. The car's figure is the fallback for a charge the charger has no row for. The two differ slightly: the charger measures what it delivers, the car what reached the battery.
+When the car recorded the same charge at home, the history shows the charger's figure and drops the car's, so no charge counts twice. The car's figure is the fallback for a charge the charger has no row for. Each reading of the counter while the car charges is kept in `charger_readings`, which is how [the savings view](ev-savings.md) knows the hours the energy was delivered in. The charger's local API has no log of past charges, so nothing from before the app began reading it can be imported.
+
+The two differ slightly: the charger measures what it delivers, the car what reached the battery.
 
 ## In the app
 

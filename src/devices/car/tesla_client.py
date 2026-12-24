@@ -93,6 +93,8 @@ class TeslaSample:
     shift_state: Optional[str]
     speed_kmh: Optional[float]
     at_home: Optional[bool]
+    # Plugged into a Tesla fast charger; ``None`` when the car did not say.
+    supercharger: Optional[bool] = None
 
     @property
     def driving(self) -> bool:
@@ -165,6 +167,14 @@ def _position(payload: Dict[str, Any], sample: TeslaSample) -> Optional[TeslaPos
     return TeslaPosition(ts=sample.ts, lat=lat, lon=lon, at_home=sample.at_home)
 
 
+def _at_supercharger(charge: Dict[str, Any]) -> Optional[bool]:
+    """Whether the car is on a Tesla fast charger, from its own charge state."""
+    present = charge.get("fast_charger_present")
+    if present is None:
+        return None
+    return bool(present) and str(charge.get("fast_charger_brand") or "").lower() == "tesla"
+
+
 def parse_vehicle_data(payload: Dict[str, Any], ts: Optional[int] = None) -> TeslaSample:
     """Turn a ``vehicle_data`` response body into a metric, coordinate-free sample."""
     data = payload.get("response") or {}
@@ -183,6 +193,7 @@ def parse_vehicle_data(payload: Dict[str, Any], ts: Optional[int] = None) -> Tes
         shift_state=drive.get("shift_state"),
         speed_kmh=round(speed_mph * _KM_PER_MILE, 1) if speed_mph is not None else None,
         at_home=at_home(drive.get("latitude"), drive.get("longitude")),
+        supercharger=_at_supercharger(charge),
     )
 
 

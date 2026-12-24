@@ -127,13 +127,14 @@ def _isolate_tesla_settings(tmp_path, monkeypatch) -> None:
 
     The ``.env`` fallback is off too: the checkout's own values are the owner's.
     """
+    import src.devices.car.ev_savings_settings as ev_savings_settings
     import src.devices.car.tesla_auth as tesla_auth
     import src.devices.car.tesla_budget as tesla_budget
-    import src.devices.car.tesla_history as tesla_history
     import src.devices.car.tesla_settings as tesla_settings
 
     monkeypatch.setattr(tesla_settings, "DEFAULT_PATH", tmp_path / "tesla_settings.json")
-    for module in (tesla_auth, tesla_history, tesla_settings):
+    monkeypatch.setattr(ev_savings_settings, "DEFAULT_PATH", tmp_path / "ev_savings.json")
+    for module in (tesla_auth, tesla_settings):
         monkeypatch.setattr(module, "load_dotenv", lambda **_kw: None)
     monkeypatch.setattr(tesla_budget, "DEFAULT_DB_PATH", tmp_path / "tesla_requests.sqlite3")
     for name in ("SAMPLER_ENABLED", "ACTIVE_INTERVAL_S", "IDLE_INTERVAL_S", "USABLE_KWH", "HOME_RADIUS_M"):

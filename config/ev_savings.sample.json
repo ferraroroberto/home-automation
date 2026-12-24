@@ -1,0 +1,20 @@
+{
+  "purchase_date": "2020-01-15",
+  "purchase_odometer_km": 10,
+  "ev_price_eur": 30000,
+  "ev_kwh_per_100km": null,
+  "old_price_eur": 20000,
+  "old_value_eur": 5000,
+  "old_repair_eur": 0,
+  "old_l_per_100km": 7,
+  "estimated_eur_kwh": null,
+  "ev_insurance_eur_year": [{"from": "2020-01-15", "value": 500}],
+  "ev_maintenance_eur_year": [{"from": "2020-01-15", "value": 100}],
+  "ev_road_tax_eur_year": [{"from": "2020-01-15", "value": 50}],
+  "old_fuel_eur_l": [{"from": "2020-01-15", "value": 1.5}, {"from": "2020-06-01", "value": 1.4}],
+  "old_insurance_eur_year": [{"from": "2020-01-15", "value": 400}],
+  "old_maintenance_eur_year": [{"from": "2020-01-15", "value": 300}],
+  "old_road_tax_eur_year": [{"from": "2020-01-15", "value": 150}],
+  "supercharger_eur_kwh": [{"from": "2020-01-15", "value": 0.4}],
+  "other_eur_kwh": []
+}
