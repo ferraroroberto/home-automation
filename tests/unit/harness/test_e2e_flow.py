@@ -95,7 +95,10 @@ def test_page_is_reset_between_steps_and_not_before_the_first() -> None:
 
     assert seen == ["first", "second"]
     reset = page.log[page.log.index("init hold") + 1 : page.log.index("second runs")]
-    assert reset[:3] == ["clear_storage", "goto about:blank", "unroute_all"]
+    # Storage is cleared from a page with no app code, or a late answer refills it.
+    assert reset[:4] == [
+        "goto http://app.test/healthz", "clear_storage", "goto about:blank", "unroute_all",
+    ]
     assert "close hold" in reset
     assert "clear_cookies" in reset
     assert "viewport 390" in reset and "media null" in reset

@@ -52,6 +52,9 @@ def _reset_page(
 ) -> None:
     """Return ``page`` to the state a fresh test starts from."""
     if page.url.startswith(base_url):
+        # Clear storage from a page that runs no app code: a late answer in the
+        # step's own page would write its snapshot back after the clear.
+        page.goto(f"{base_url}/healthz")
         page.evaluate("() => { localStorage.clear(); sessionStorage.clear(); }")
     page.goto("about:blank")
     page.unroute_all(behavior="ignoreErrors")
