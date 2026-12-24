@@ -133,7 +133,7 @@
   border-radius: 999px;
   background: var(--accent-fill);
   color: var(--accent-fg);
-  font-size: 0.6875rem;
+  font-size: var(--font-caption);
   font-weight: 700;
   line-height: 16px;
   text-align: center;

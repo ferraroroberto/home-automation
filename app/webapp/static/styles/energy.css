@@ -130,7 +130,7 @@
 .contracted-power-curve { margin: 0 0 var(--gap); padding-left: 1.2em; display: grid; gap: 4px; }
 .chart-wrap-export { height: 180px; margin-top: var(--gap); }
 .export-rate-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); margin-top: var(--gap); }
-.export-rate-form label { display: grid; gap: 6px; color: var(--muted); font-size: .78rem; font-weight: 600; }
+.export-rate-form label { display: grid; gap: 6px; color: var(--muted); font-size: var(--font-label); font-weight: 600; }
 .export-rate-hourly { height: auto; min-height: 76px; resize: vertical; padding: 10px 12px; }
 .export-rate-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 /* Azimuth convention reminder + the live compass reading of what was typed —
