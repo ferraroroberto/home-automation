@@ -9,9 +9,10 @@ app (see ``docs/energy/tesla.md``). This module owns everything secret about tha
   (``TESLA_TOKENS_PATH`` overrides it), written atomically on every refresh
   because Tesla rotates the refresh token and the old one stops working.
 
-No token, secret or code is ever logged. The scopes requested are read-only
-data scopes: no command scope is asked for, so even a leaked token cannot
-drive the car.
+No token, secret or code is ever logged. Every scope but one is a read-only data
+scope. ``vehicle_charging_cmds`` is asked for only because Tesla bundles the
+charging history with it; it would also let a token start and stop charging, and
+no code here does: the app is read-only by construction (``tesla_client``).
 
 UI-free; the sampler, the API and ``src/list_tesla.py`` share it.
 """
@@ -44,7 +45,8 @@ TOKEN_URL = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token"  # noqa:
 # Read-only: device data for battery/charge/odometer, location only so the
 # sampler can derive a home/away flag in memory (coordinates are never stored).
 # ``offline_access`` yields the refresh token; ``openid`` is required by Tesla.
-SCOPES = "openid offline_access vehicle_device_data vehicle_location"
+# ``vehicle_charging_cmds``: the billed Supercharger history, and nothing else.
+SCOPES = "openid offline_access vehicle_device_data vehicle_location vehicle_charging_cmds"
 PARTNER_SCOPES = "openid vehicle_device_data vehicle_location"
 
 DEFAULT_TOKENS_PATH = CONFIG_DIR / "tesla_tokens.json"
@@ -128,7 +130,7 @@ async def _post_token(form: Dict[str, str]) -> Dict[str, Any]:
 
 
 def authorize_url(config: TeslaAppConfig, state: str) -> str:
-    """The URL the owner opens once to log in and grant the read scopes."""
+    """The URL the owner opens once to log in and grant the scopes."""
     if not config.client_id or not config.redirect_uri:
         raise TeslaAuthError("TESLA_CLIENT_ID and TESLA_REDIRECT_URI must be set in .env")
     query = {

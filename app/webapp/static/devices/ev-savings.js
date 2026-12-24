@@ -36,6 +36,12 @@ const PLACES = {
   odometer: { label: 'Before recording', glyph: 'car' },
 };
 
+// What the totals miss that is not an input of the owner's.
+const GAP_LABELS = {
+  supercharger_bill: 'a Supercharger bill',
+  supercharger_currency: 'a Supercharger bill in another currency',
+};
+
 const $ = (id) => document.getElementById(id);
 
 let chart = null;
@@ -89,7 +95,7 @@ function captionText() {
 // What the totals leave out, by the input that would complete them.
 function gapsText() {
   const lines = [];
-  if (data.missing.length) lines.push('Not known yet: ' + data.missing.map(savingsInputLabel).join(', ') + '.');
+  if (data.missing.length) lines.push('Not known yet: ' + data.missing.map(function (key) { return GAP_LABELS[key] || savingsInputLabel(key); }).join(', ') + '.');
   const left = Object.keys(CATEGORY_LABELS).filter(function (c) { return !data.counted.includes(c); });
   if (left.length && data.saved_eur != null) {
     lines.push('Left out of the totals for both cars: ' +
@@ -97,6 +103,19 @@ function gapsText() {
   }
   if (data.unpriced_charges) lines.push('Charges with no energy reading, not counted: ' + data.unpriced_charges + '.');
   return lines.join(' ');
+}
+
+// Where the Supercharger prices stand: a failed or refused import is never "no charges".
+function billsText(status) {
+  if (status.state === 'ok') {
+    return 'Supercharger bills: ' + (status.charges ? status.charges + ' from the Tesla account' : 'none on the account') +
+      ', checked ' + new Date(status.checked_at * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' }) + '.';
+  }
+  if (status.state === 'scope_missing') {
+    return 'Supercharger bills: scope missing. Log in to Tesla again to allow charging history.';
+  }
+  if (status.state === 'never') return 'Supercharger bills: not imported yet.';
+  return 'Supercharger bills: the last import failed.';
 }
 
 function tableRow(label, figures, total) {
@@ -168,6 +187,7 @@ async function render() {
   const gaps = gapsText();
   $('evSavingsGaps').textContent = gaps;
   $('evSavingsGaps').hidden = !gaps;
+  $('evSavingsBills').textContent = billsText(data.supercharger_import);
   renderTable();
   renderCharges();
   $('evSavingsNote').hidden = true;

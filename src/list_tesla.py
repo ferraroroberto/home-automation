@@ -5,6 +5,7 @@
     python -m src.list_tesla register          # register TESLA_DOMAIN with Tesla (once)
     python -m src.list_tesla probe             # read the car once (never wakes it)
     python -m src.list_tesla stored            # what the local store holds (no Tesla call)
+    python -m src.list_tesla history           # import the billed Supercharger history
 
 ``probe`` prints the connectivity state and, when the car is awake, the sample
 the sampler would store: metric units, no VIN, no coordinates. Setup order and
@@ -23,7 +24,7 @@ import sys
 
 import aiohttp
 
-from src.devices.car import tesla_history
+from src.devices.car import supercharger_history, tesla_history
 from src.devices.car.tesla_auth import (
     TeslaAuthError,
     authorize_url,
@@ -67,6 +68,21 @@ async def _probe() -> None:
     logger.info("requests counted today: %d", load_usage().today)
 
 
+async def _history() -> None:
+    """Import the billed Supercharger history and say how it went; counts only."""
+    tesla_history.init_db()
+    status = await supercharger_history.import_history()
+    logger.info("Supercharger history: %s (%d bills stored)", status.state, status.charges)
+    if status.state == "scope_missing":
+        logger.info("The login lacks the charging scope: run auth-url, then auth-code")
+
+
+async def _login(code: str) -> None:
+    """Store the tokens, then import at once: the new login may carry a scope the last one lacked."""
+    await exchange_code(load_app_config(), code)
+    await _history()
+
+
 def _stored() -> None:
     """The latest stored sample, recent sessions and monthly totals, from the store only."""
     tesla_history.init_db()
@@ -84,15 +100,18 @@ def main(argv: list[str]) -> None:
     sub.add_parser("register")
     sub.add_parser("probe")
     sub.add_parser("stored")
+    sub.add_parser("history")
     args = parser.parse_args(argv)
 
     try:
         if args.cmd == "auth-url":
             logger.info("%s", authorize_url(load_app_config(), secrets.token_urlsafe(16)))
         elif args.cmd == "auth-code":
-            asyncio.run(exchange_code(load_app_config(), args.code))
+            asyncio.run(_login(args.code))
         elif args.cmd == "register":
             asyncio.run(_register())
+        elif args.cmd == "history":
+            asyncio.run(_history())
         elif args.cmd == "stored":
             _stored()
         else:

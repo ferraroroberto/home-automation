@@ -49,10 +49,11 @@ SERIES: Dict[str, Tuple[float, float]] = {
     "old_insurance_eur_year": (0, 20_000),
     "old_maintenance_eur_year": (0, 20_000),
     "old_road_tax_eur_year": (0, 20_000),
-    "supercharger_eur_kwh": (0, 5),
     "other_eur_kwh": (0, 5),
 }
 _MAX_RECORDS = 200
+# Inputs a saved file may still hold that nothing reads: a Supercharger charge is what was billed.
+_RETIRED = frozenset({"supercharger_eur_kwh"})
 _FIRST_DAY, _LAST_DAY = date(2000, 1, 1), date(2100, 1, 1)
 
 
@@ -161,6 +162,8 @@ def load_ev_savings_settings(path: Optional[Path] = None) -> EvSavingsSettings:
     raw = read_json(Path(path) if path is not None else DEFAULT_PATH, None)
     settings = EvSavingsSettings()
     for name, value in (raw.items() if isinstance(raw, dict) else ()):
+        if name in _RETIRED:
+            continue
         try:
             settings = _apply(settings, name, value)
         except ValueError as exc:

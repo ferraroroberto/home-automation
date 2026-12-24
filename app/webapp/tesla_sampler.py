@@ -32,6 +32,9 @@ and today's request count at info level. Before each read
 ``src.devices.car.tesla_budget`` checks the month against the owner's budget: it
 stretches the intervals when the projection reaches it and stops reading when
 it is used up. Settings or a request count that cannot be read mean no read.
+While collection is on, the account's billed Supercharger history is also read
+every few hours (``src.devices.car.supercharger_history``); that asks Tesla's
+servers, not the car, and stops with the budget guard like any read.
 The blocking file and SQLite work runs on the ``src.pools`` background pool.
 
 Every read with a position also keeps it as one of the car's trail points
@@ -52,7 +55,7 @@ from dotenv import load_dotenv
 
 from app.webapp._task_loop import run_loop
 from src._env import _env_int
-from src.devices.car import tesla_budget, tesla_client, tesla_history, trip_places
+from src.devices.car import supercharger_history, tesla_budget, tesla_client, tesla_history, trip_places
 from src.devices.car.tesla_settings import load_tesla_settings
 from src.pools import BACKGROUND, run_in
 
@@ -168,12 +171,25 @@ async def _within_budget(state: CadenceState, config: TeslaSamplerConfig, now: f
     return read_due(state, paced, now)
 
 
+async def _import_bills() -> None:
+    """Read the Supercharger bills when due and the budget still allows a request."""
+    try:
+        if not await run_in(BACKGROUND, supercharger_history.import_due):
+            return
+        if (await run_in(BACKGROUND, _budget_status)).guard is tesla_budget.GuardState.PAUSED:
+            return
+        await supercharger_history.import_history()
+    except Exception as exc:  # noqa: BLE001 — the bills never stop the car being read
+        logger.warning("⚠️ Supercharger history import failed: %s", exc)
+
+
 async def _tick(state: CadenceState) -> None:
     config = await run_in(BACKGROUND, load_sampler_config)
     if not config.enabled:
         # Forget what the car was doing: after a gap, ask for its state before its data.
         state.active, state.idle_since = False, None
         return
+    await _import_bills()
     history = await run_in(BACKGROUND, tesla_history.load_history_config)
     now = time.monotonic()
     if read_due(state, config, now) and await _within_budget(state, config, now):
