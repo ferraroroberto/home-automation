@@ -126,16 +126,28 @@ def test_only_the_latest_position_is_kept(tmp_path) -> None:
         assert conn.execute("SELECT COUNT(*) FROM position").fetchone()[0] == 1
 
 
-def test_prune_drops_old_samples_but_keeps_sessions(tmp_path) -> None:
+def test_nothing_in_the_store_is_ever_deleted(tmp_path) -> None:
+    """A read from years ago is still there after the store is opened and rebuilt."""
     db = tmp_path / "tesla.sqlite3"
     th.init_db(db)
-    old = int(time.time()) - 100 * 86400
+    old = int(time.time()) - 1000 * 86400
     for sample in SEQUENCE:
         th.record_sample(replace(sample, ts=sample.ts - T0 + old), db)
     th.refresh_sessions(th.TeslaHistoryConfig(), db)
-    assert th.prune(th.TeslaHistoryConfig(raw_retention_days=90), db) == len(SEQUENCE)
-    assert th.latest(db)["sample"] is None
-    assert len(th.recent_sessions(path=db)["drives"]) == 1
+    th.init_db(db)
+    with th.connect_store(db) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == len(SEQUENCE)
+    assert not hasattr(th, "prune")
+
+
+def test_a_supercharger_session_is_marked(tmp_path) -> None:
+    db = tmp_path / "tesla.sqlite3"
+    th.init_db(db)
+    for sample in SEQUENCE:
+        th.record_sample(replace(sample, at_home=False, supercharger=sample.charging), db)
+    th.refresh_sessions(th.TeslaHistoryConfig(), db)
+    [charge] = th.recent_sessions(path=db)["charging"]
+    assert (charge["location"], charge["supercharger"]) == ("away", 1)
 
 
 def test_history_rejects_unknown_period(tmp_path) -> None:

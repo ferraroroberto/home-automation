@@ -2,7 +2,9 @@
 
 One row per plug-in in the Tesla store's ``charging_sessions`` table, with
 ``source = 'charger'`` and ``location = 'home'``. The row is written while the
-car charges and grows with each reading, so a restart loses nothing.
+car charges and grows with each reading, so a restart loses nothing. Each
+reading of the counter while the car charges is kept in ``charger_readings``,
+which says in which hours the energy was delivered.
 
 The unit's session counter (kWh) decides where a session ends. A pause, such as
 dynamic mode waiting for sun, keeps the counter and so stays one session; the
@@ -79,6 +81,9 @@ def record_reading(tracker: SessionTracker, reading: ChargerReading, path: Optio
     peak_kw = None if reading.power_w is None else round(reading.power_w / 1000, 2)
     with connect_store(path) as conn:
         row = _last_row(conn)
+        if charging and reading.session_kwh is not None:
+            conn.execute("INSERT OR REPLACE INTO charger_readings (ts, session_kwh, power_w) VALUES (?, ?, ?)",
+                         (reading.ts, reading.session_kwh, reading.power_w))
         _settle_open(tracker, row, reading)
         if tracker.open_start is None:
             if not charging:

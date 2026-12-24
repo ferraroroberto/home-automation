@@ -854,6 +854,7 @@ surfaces:
       - History in Devices › Car
     holds:
       - a Day, Week or Month switch
+      - a Savings row
       - Distance, Charged and Efficiency
       - in Week and Month, Distance and Charged energy charts, Recent charging, Recent drives
       - in Day, a day picker and that day's Charging and Drives
@@ -870,6 +871,33 @@ surfaces:
     links:
       - to: iot.tesla-route-sheet
         via: a drive row with a route
+      - to: iot.ev-savings-sheet
+        via: Savings
+  - id: iot.ev-savings-sheet
+    area: devices
+    title: Savings sheet
+    root: data-surface
+    reach:
+      - Savings in the Car history sheet
+    holds:
+      - Saved so far, the Break-even month and the distance since the purchase
+      - what is not known yet, and the costs left out of the totals because of it
+      - both cars' cost so far for energy, insurance, maintenance and road tax, with the saving of each
+      - a chart of both cars' cost per month, energy and fixed costs
+      - every charge with its place, energy, rate and cost, and for one on own solar the split and the export price
+      - a Savings inputs row
+      - Done
+    does:
+      - Show all lists every charge; the newest ten show first
+    states:
+      - Unknown in place of any figure an input is missing for
+      - a charge from before recording reads Before recording and estimated, with its distance and a cost marked ~
+      - Break-even reads Reached, or Not at this rate when the savings do not lead there
+      - asks for the purchase date when none is set
+    links:
+      - to: settings.ev-savings-inputs-sheet
+        via: Savings inputs
+    why: a cost missing for one car is left out for both, so an unknown never passes for a saving
   - id: iot.tesla-route-sheet
     area: devices
     title: Drive route sheet
@@ -1459,6 +1487,8 @@ surfaces:
         via: Car data collection
       - to: settings.tesla-budget-sheet
         via: Request budget
+      - to: settings.ev-savings-inputs-sheet
+        via: Savings inputs
       - to: settings.tesla-charger
         via: the Home charger row
       - to: settings.searxng-sheet
@@ -1697,6 +1727,26 @@ surfaces:
       - Paused when the budget is used up, until next month
       - Unknown when the request count could not be read
     why: the car must never cost money because nobody was looking
+  - id: settings.ev-savings-inputs-sheet
+    area: settings
+    title: Savings inputs sheet
+    root: data-surface
+    reach:
+      - Savings inputs in Settings › Tesla and charger
+      - Savings inputs in the Savings sheet
+    holds:
+      - the purchase date and the odometer that day
+      - the electric car's price, efficiency, insurance, maintenance and road tax
+      - the previous car's purchase price, value at the switch, repair needed to keep it, fuel consumption, fuel price, insurance, maintenance and road tax
+      - the price of a Supercharger, of other chargers and of estimated charges
+    does:
+      - each value applies as it is changed, and an open Savings sheet follows
+      - Add starts a dated record; its bin removes it
+    states:
+      - an input reads Unknown until it is entered, or Not set when no total waits for it, and clearing it makes it so again
+      - the row counts the inputs still unknown, or says All set
+      - Efficiency shows the measured figure while it is empty
+    why: no figure is hard-coded, so each one the result rests on can be seen and corrected
   - id: settings.tesla-charger
     area: settings
     title: Home charger row

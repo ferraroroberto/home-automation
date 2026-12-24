@@ -1,0 +1,59 @@
+"""EV savings fixtures: synthetic ``/api/tesla/savings`` and ``/api/settings/ev-savings`` bodies."""
+
+from __future__ import annotations
+
+import time
+from datetime import date, timedelta
+from typing import Any, Dict
+
+from src.devices.car.ev_savings_settings import SCALARS, SERIES
+
+
+def ev_savings_settings_body() -> Dict[str, Any]:
+    """The inputs: some set, the previous car's insurance unknown."""
+    inputs: Dict[str, Any] = {name: None for name in ("purchase_date", *SCALARS)}
+    inputs.update({name: [] for name in SERIES})
+    inputs.update({
+        "purchase_date": "2020-01-15", "ev_price_eur": 30000.0, "old_value_eur": 5000.0, "old_l_per_100km": 7.0,
+        "old_fuel_eur_l": [{"from": "2020-01-15", "value": 1.5}],
+        "ev_insurance_eur_year": [{"from": "2020-01-15", "value": 500.0}],
+    })
+    limits = {name: {"min": low, "max": high} for name, (low, high) in {**SCALARS, **SERIES}.items()}
+    return {"inputs": inputs, "limits": limits, "measured_kwh_per_100km": 16.4}
+
+
+def _charge(days_ago: int, place: str, **over: Any) -> Dict[str, Any]:
+    start = int(time.time()) - days_ago * 86400
+    base = {
+        "start_ts": start, "end_ts": start + 7200, "place": place, "kwh": 20.0, "cost_eur": 4.0,
+        "rate_eur_kwh": 0.2, "grid_kwh": None, "solar_kwh": None, "grid_rate_eur_kwh": None,
+        "export_rate_eur_kwh": None, "estimated": False, "month": "2020-02", "km": None,
+    }
+    return {**base, **over}
+
+
+def ev_savings_body() -> Dict[str, Any]:
+    """Two months of savings: solar, Supercharger and odometer charges, one category unknown."""
+    month_ev = {"energy": 40.0, "insurance": 41.0, "maintenance": 8.0, "road_tax": 4.0}
+    month_old = {"energy": 105.0, "insurance": None, "maintenance": 25.0, "road_tax": 12.0}
+    return {
+        "configured": True, "currency": "EUR", "since": "2020-01-15", "recorded_since": "2020-02-01",
+        "km": 2000.0, "efficiency": {"kwh_per_100km": 16.4, "source": "measured"}, "estimated": True,
+        "unpriced_charges": 0, "missing": ["old_insurance_eur_year"], "up_front_eur": 25000.0,
+        "categories": {
+            "energy": {"ev": 80.0, "old": 210.0, "saved": 130.0},
+            "insurance": {"ev": 82.0, "old": None, "saved": None},
+            "maintenance": {"ev": 16.0, "old": 50.0, "saved": 34.0},
+            "road_tax": {"ev": 8.0, "old": 24.0, "saved": 16.0},
+        },
+        "counted": ["energy", "maintenance", "road_tax"],
+        "saved_eur": 180.0, "ev_eur": 104.0, "old_eur": 284.0,
+        "break_even": {"state": "projected", "date": (date.today() + timedelta(days=3650)).isoformat()},
+        "months": [{"month": m, "km": 1000.0, "ev": month_ev, "old": month_old} for m in ("2020-01", "2020-02")],
+        "charges": [
+            _charge(1, "home", cost_eur=2.6, rate_eur_kwh=0.13, grid_kwh=8.0, solar_kwh=12.0,
+                    grid_rate_eur_kwh=0.25, export_rate_eur_kwh=0.05),
+            _charge(3, "supercharger", kwh=30.0, cost_eur=None, rate_eur_kwh=None),
+            _charge(40, "odometer", kwh=164.0, cost_eur=21.3, km=1000.0, rate_eur_kwh=0.13, estimated=True),
+        ],
+    }

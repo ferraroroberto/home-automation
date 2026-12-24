@@ -75,11 +75,12 @@ A count or a settings file that cannot be read means no read, and the sheet says
 
 ## Store
 
-`tesla_history.sqlite3` in the fleet runtime-data folder (`TESLA_HISTORY_DB_PATH` overrides it), through `src/_sqlite.py`:
+`tesla_history.sqlite3` in the fleet runtime-data folder (`TESLA_HISTORY_DB_PATH` overrides it), through `src/_sqlite.py`. **The data is permanent**: nothing in the store is pruned and there is no retention setting, because the [savings view](ev-savings.md) needs the whole history.
 
-- `samples` — battery %, range (km), charging state, charger power (kW), energy added (kWh), odometer (km), gear, speed (km/h), `at_home`, and `place`, the [name of the place](#trip-places) for a parked read. Kept `TESLA_RAW_RETENTION_DAYS` (90).
+- `samples` — battery %, range (km), charging state, charger power (kW), energy added (kWh), odometer (km), gear, speed (km/h), `at_home`, and `place`, the [name of the place](#trip-places) for a parked read, and `supercharger`, whether the car said it was on a Tesla fast charger.
 - `drives` — start/end, km from the odometer, battery % at each end, and energy estimated as the %-drop times the usable battery setting (60 kWh, a Model Y RWD). Built from consecutive parked reads, so a short trip the poll missed still counts when the odometer moved. `start_place` and `end_place` name the two ends, each with an “about” flag, and `anchor_ts` is the parked read the drive started from, where its route window opens.
 - `charging_sessions` — start/end, kWh added (the car's own per-session counter, final value from the closing read), peak kW, battery % at each end, home/away/unknown, and `source`: `car`, or `charger` for the rows the [home charger](charger.md#charging-sessions) writes. Where both saw the same home charge, the history uses the charger's figure.
+- `charger_readings` — the home charger's session counter and power, once a minute while it charges, so a charge can be priced for each hour it ran.
 - `status` — the last connectivity state and when it was checked.
 - `position` — one row: the last known position and when it was read, overwritten by each read that has a position.
 - `trail_points` — located points, one per device and second: the car's own (device `car`, from every read with a position, with its speed and gear) and the household's phones' (OwnTracks, with speed and accuracy). A drive's route, stops and speeds are read from them: [`car-trail.md`](car-trail.md).

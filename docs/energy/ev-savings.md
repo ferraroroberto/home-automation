@@ -1,0 +1,60 @@
+# EV savings
+
+Whether the electric car pays off against the car it replaced, at this household's own prices. **Car history › Savings** shows the money saved so far, the projected break-even month, both cars' cost by category and by month, and every charge with its place, energy, rate and cost. Everything it rests on is an input in **Settings › Tesla and charger › Savings inputs**, or is measured; no figure is in the code.
+
+It is an estimate from household monitoring, computed on each read from the local stores. It never calls Tesla.
+
+## Compared with the car app
+
+The car app's Charge Stats is the starting model. What Tesla documents about it ([support page](https://www.tesla.com/support/tesla-app/charge-stats)):
+
+| | The car app | This app |
+| --- | --- | --- |
+| Charging cost | By place: home, Supercharger, other | The same places, for every charge as well as every month |
+| Home price | The utility rate plan entered in the app | The household's dated tariff, for each hour of the charge, taxes included |
+| Own solar | Not described | Split from the grid energy for each hour and priced at the export rate |
+| Supercharger cost | The account's billing data | A price entered in Settings; see [Superchargers](#superchargers) |
+| Other places | The region's average price, which the owner can change | A price entered in Settings |
+| Savings | Estimated fuel cost of a comparable car, less the charging cost | The same, from the previous car's own consumption and dated fuel prices |
+| Cost of ownership | Not included | Insurance, maintenance and road tax of both cars, and the money paid up front |
+| Break-even | Not included | Projected from the average saving so far |
+
+## What a charge costs
+
+- **Home.** The charge's energy is laid over the clock hours it ran in, from the charger's counter readings, or the car's when the charger has none. In each hour the grid supplied it up to the hour's net import, the way the bill nets the meter ([tariff model](tariff-model.md)); the rest is own solar that would otherwise have been exported. Grid energy costs the hour's tariff period price with electricity tax and VAT, before any discount. Own solar costs the export rate, the money given up by not selling it.
+- **Supercharger and other places.** The energy times the price entered in Settings for that date.
+- **Place unknown.** The estimated price below, marked estimated.
+
+A home hour with no meter reading is priced as grid energy, and the charge is marked estimated. A charge with no energy figure takes it from the battery % at each end, also marked estimated.
+
+The home rate leaves out the bill's discount, because its yearly cap is shared by the whole house and no single load owns it.
+
+### Superchargers
+
+The car says whether it is on a Tesla fast charger, so a charge is recognised as a Supercharger's from the regular reads, with the energy the car counted. The account's own billing history (`GET /api/1/dx/charging/history`) is **not read**: Tesla puts it behind the `vehicle_charging_cmds` scope, which also grants start and stop commands, and this app asks for no command scope ([`tesla.md`](tesla.md)). Without it the endpoint answers `403 missing scope: vehicle_charging_cmds`. A Supercharger's cost is therefore its energy times the price entered in Settings, and unknown until one is entered.
+
+## Before recording began
+
+Neither the car's API nor the home charger's local API returns past charges without that scope. The distance between the odometer on the purchase day and the first stored read is known, so its charging is estimated: distance × efficiency, spread evenly over the days and priced at the average price of the recorded home charges, or at **Price of estimated charges** when one is entered. These rows read *Before recording* and *estimated*.
+
+Efficiency is the recorded drives' energy over their distance, once they cover 50 km, unless one is entered. It comes from the battery drop, so it leaves out charging losses.
+
+## Savings and break-even
+
+Four categories are compared for each day since the purchase: energy, insurance, maintenance and road tax. The previous car's energy is the same distance at its consumption and the fuel price of the day. Yearly costs count by the day.
+
+**Unknown is never zero.** A category counts only when both cars' figures are known. Otherwise it is left out for both, and the sheet names the missing input. Without energy there is no total. To say that a cost is nil, enter 0.
+
+- **Extra paid up front**: the electric car's price, less the previous car's value at the switch and the repair it needed to stay on the road. The previous car's own purchase price is kept for the record only: it was spent either way.
+- **Break-even**: the day the savings reach that amount if they go on at their average so far. It moves a lot in the first months, and says *Not at this rate* when it is more than a century away.
+
+## Inputs
+
+`config/ev_savings.json` (gitignored; `config/ev_savings.sample.json` shows the shape with synthetic values) through `GET`/`PUT /api/settings/ev-savings`. A dated input is a list of `{"from", "value"}` records: each applies from its date until the next, and the first also covers earlier days. `null` or an empty list means unknown.
+
+`GET /api/tesla/savings` serves the view. Code: `src/devices/car/ev_savings.py` (the model), `charge_costs.py` (one charge's price), `ev_savings_settings.py` (the inputs).
+
+## Limits
+
+- The own-solar split needs the hour's meter reading, which the energy history keeps for about three years by default ([`energy-history.md`](energy-history.md)). An older charge is priced as grid energy and marked estimated.
+- The value of either car today, the cost of the money and purchase aid received later are not counted. Aid can be entered by lowering the purchase price.

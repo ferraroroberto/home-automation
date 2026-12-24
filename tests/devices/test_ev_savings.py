@@ -1,0 +1,269 @@
+"""EV savings: priced charges, the odometer estimate, totals and the break-even date.
+
+Every price, distance and date is synthetic.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, Dict, List
+
+import pytest
+
+from src.devices.car import ev_savings, tesla_history
+from src.devices.car.charge_costs import (
+    ChargePlace,
+    MeterHours,
+    energy_by_hour,
+    price_charge,
+)
+from src.devices.car.charger_client import ChargerReading, ChargeState
+from src.devices.car.charger_sessions import SessionTracker, record_reading
+from src.devices.car.ev_savings_settings import (
+    DatedValue,
+    EvSavingsSettings,
+    load_ev_savings_settings,
+    save_ev_savings_settings,
+    value_on,
+)
+from src.energy.billing.rate_history import parse_rate_history
+from src.energy.billing.tariff import ExportRate, Period, Tariff
+from src.local_time import HOME_TZ
+
+_BOUGHT = date(2020, 1, 1)
+_NIGHT = int(datetime(2020, 2, 3, 6, tzinfo=HOME_TZ).timestamp())  # a Monday; P3 until 08:00, then P2
+
+
+def _tariff(export: bool = True, configured: bool = True) -> Tariff:
+    prices = {"P1": 0.4, "P2": 0.3, "P3": 0.1}
+    return Tariff(
+        currency="EUR", name="Synthetic", calendar="2.0TD",
+        rate_history=parse_rate_history({"periods": {k: {"price_eur_kwh": v} for k, v in prices.items()}}),
+        export_rates=[ExportRate(date(2020, 1, 1), 0.05)] if export else [],
+        periods={k: Period(k, k) for k in prices}, period_order=sorted(prices), holidays=frozenset(),
+        fixed={}, configured=configured,
+    )
+
+
+def _charge(start: int, hours: float, kwh: float | None, location: str = "home", **over: Any) -> Dict[str, Any]:
+    return {"start_ts": start, "end_ts": start + int(hours * 3600), "kwh_added": kwh, "start_pct": None,
+            "end_pct": None, "location": location, "source": "charger", "supercharger": None, **over}
+
+
+def _bucket(hour: int, import_kwh: float, export_kwh: float = 0.0) -> Dict[str, Any]:
+    return {"hour_start": hour, "import_wh": import_kwh * 1000, "export_wh": export_kwh * 1000}
+
+
+def _price(charge: Dict[str, Any], meter: MeterHours, tariff: Tariff | None = None, points=(),
+           settings: EvSavingsSettings = EvSavingsSettings()):
+    return price_charge(charge, points, meter, tariff or _tariff(), settings, 60.0)
+
+
+def _series(**values: float) -> Dict[str, tuple]:
+    return {name: (DatedValue(_BOUGHT, value),) for name, value in values.items()}
+
+
+def test_each_hour_of_a_home_charge_takes_its_own_period_rate() -> None:
+    meter = MeterHours.from_buckets([_bucket(_NIGHT + 3600, 9.0), _bucket(_NIGHT + 7200, 9.0)])
+    priced = _price(_charge(_NIGHT + 3600, 2, 8.0), meter)  # 07:00-09:00: P3, then P2
+    assert priced.cost_eur == pytest.approx(4 * 0.1 + 4 * 0.3)
+    assert (priced.grid_kwh, priced.solar_kwh, priced.estimated) == (pytest.approx(8.0), pytest.approx(0.0), False)
+
+
+def test_energy_beyond_the_net_import_is_own_solar_at_the_export_rate() -> None:
+    # The hour imported 3 and exported 1, so the grid gave the car 2 of its 5 kWh.
+    meter = MeterHours.from_buckets([_bucket(_NIGHT, 3.0, 1.0)])
+    priced = _price(_charge(_NIGHT, 1, 5.0), meter)
+    assert (priced.grid_kwh, priced.solar_kwh) == (pytest.approx(2.0), pytest.approx(3.0))
+    assert priced.cost_eur == pytest.approx(2 * 0.1 + 3 * 0.05)
+    assert priced.export_rate_eur_kwh == pytest.approx(0.05)
+
+
+def test_two_charges_in_one_hour_do_not_share_the_same_import() -> None:
+    meter = MeterHours.from_buckets([_bucket(_NIGHT, 3.0)])
+    first = _price(_charge(_NIGHT, 0.5, 2.0), meter)
+    second = _price(_charge(_NIGHT + 1800, 0.5, 2.0), meter)
+    assert (first.grid_kwh, second.grid_kwh) == (pytest.approx(2.0), pytest.approx(1.0))
+
+
+def test_an_hour_with_no_meter_reading_is_estimated_as_grid() -> None:
+    priced = _price(_charge(_NIGHT, 1, 5.0), MeterHours({}))
+    assert priced.estimated and priced.cost_eur == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("tariff", [_tariff(export=False), _tariff(configured=False)])
+def test_a_missing_rate_leaves_the_cost_unknown(tariff: Tariff) -> None:
+    priced = _price(_charge(_NIGHT, 1, 5.0), MeterHours({_NIGHT: 0.0}), tariff)
+    assert priced.cost_eur is None and priced.rate_eur_kwh is None
+
+
+def test_the_counter_readings_place_the_energy_and_a_pause_takes_none() -> None:
+    start, end = _NIGHT, _NIGHT + 3 * 3600
+    points = [(start + 3600, 4.0), (start + 7200, 4.0), (end, 5.0)]
+    assert energy_by_hour(start, end, 10.0, points) == pytest.approx({
+        start: 8.0, start + 7200: 2.0})
+    assert sum(energy_by_hour(start + 600, end - 700, 7.0, ()).values()) == pytest.approx(7.0)
+
+
+def test_a_charge_away_takes_the_owner_price_or_stays_unknown() -> None:
+    settings = EvSavingsSettings(series=_series(supercharger_eur_kwh=0.5))
+    fast = _price(_charge(_NIGHT, 1, 10.0, "away", supercharger=1), MeterHours({}), settings=settings)
+    other = _price(_charge(_NIGHT, 1, 10.0, "away", supercharger=0), MeterHours({}), settings=settings)
+    assert (fast.place, fast.cost_eur) == (ChargePlace.SUPERCHARGER, pytest.approx(5.0))
+    assert (other.place, other.cost_eur) == (ChargePlace.OTHER, None)
+
+
+def test_a_charge_with_no_counter_takes_its_energy_from_the_battery() -> None:
+    charge = _charge(_NIGHT, 1, None, start_pct=20.0, end_pct=30.0)
+    priced = _price(charge, MeterHours({_NIGHT: 9.0}))
+    assert priced.kwh == pytest.approx(6.0) and priced.estimated
+
+
+def _noon(day: date) -> int:
+    return int(datetime(day.year, day.month, day.day, 12, tzinfo=HOME_TZ).timestamp())
+
+
+_FULL = EvSavingsSettings(
+    purchase_date=_BOUGHT,
+    numbers={"purchase_odometer_km": 10.0, "ev_price_eur": 20_000.0, "old_value_eur": 4_000.0,
+             "old_repair_eur": 1_000.0, "old_l_per_100km": 10.0, "ev_kwh_per_100km": 20.0},
+    series=_series(old_fuel_eur_l=1.0, ev_insurance_eur_year=365.25, old_insurance_eur_year=730.5,
+                   ev_maintenance_eur_year=0.0, old_maintenance_eur_year=365.25,
+                   ev_road_tax_eur_year=0.0, old_road_tax_eur_year=365.25),
+)
+#: 1,000 km before recording began on day 10, then 100 km and one 10 kWh grid charge.
+_RECORDS = ev_savings.Records(
+    charges=[_charge(_noon(date(2020, 1, 15)), 1, 10.0)],
+    drives=[{"start_ts": _noon(date(2020, 1, 14)), "km": 100.0, "energy_kwh": 15.0}],
+    first_odometer=(_noon(date(2020, 1, 10)), 1010.0),
+)
+_TODAY = date(2020, 1, 20)
+
+
+def _build(settings: EvSavingsSettings = _FULL, records: ev_savings.Records = _RECORDS) -> Dict[str, Any]:
+    meter = MeterHours({_noon(date(2020, 1, 15)): 50.0})
+    return ev_savings.build(settings, records, meter, _tariff(), 60.0, _TODAY)
+
+
+def test_totals_months_and_break_even() -> None:
+    out = _build()
+    # Noon on a Wednesday is P1 (0.4): the charge cost 4, and the 200 kWh of the gap 80 at that average.
+    assert out["categories"]["energy"] == pytest.approx({"ev": 84.0, "old": 110.0, "saved": 26.0})
+    # Twenty days: insurance saves 1 a day, maintenance and road tax 1 each.
+    assert out["saved_eur"] == pytest.approx(26 + 20 * 3)
+    assert out["up_front_eur"] == pytest.approx(15_000)
+    days_left = round((15_000 - 86) / (86 / 20))
+    assert out["break_even"] == {"state": "projected", "date": (_TODAY + timedelta(days=days_left)).isoformat()}
+    assert out["missing"] == [] and out["km"] == pytest.approx(1100)
+    [charge, gap] = out["charges"]
+    assert (charge["place"], charge["estimated"]) == ("home", False)
+    assert (gap["place"], gap["estimated"], gap["kwh"], gap["km"]) == ("odometer", True, 200.0, 1000.0)
+
+
+def test_changing_an_input_changes_the_savings_and_the_date() -> None:
+    dearer = EvSavingsSettings(_FULL.purchase_date, _FULL.numbers, {**_FULL.series, **_series(old_fuel_eur_l=2.0)})
+    before, after = _build(), _build(dearer)
+    assert after["saved_eur"] == pytest.approx(before["saved_eur"] + 110)
+    assert after["break_even"]["date"] < before["break_even"]["date"]
+
+
+def test_an_unknown_fixed_cost_leaves_its_category_out_for_both_cars() -> None:
+    series = {k: v for k, v in _FULL.series.items() if k != "old_insurance_eur_year"}
+    out = _build(EvSavingsSettings(_BOUGHT, _FULL.numbers, series))
+    assert out["categories"]["insurance"] == {"ev": 20.0, "old": None, "saved": None}
+    assert out["missing"] == ["old_insurance_eur_year"] and "insurance" not in out["counted"]
+    assert out["saved_eur"] == pytest.approx(26 + 20 * 2)
+
+
+@pytest.mark.parametrize("name", ["old_l_per_100km", "ev_price_eur"])
+def test_a_missing_number_makes_the_break_even_unknown(name: str) -> None:
+    numbers = {k: v for k, v in _FULL.numbers.items() if k != name}
+    out = _build(EvSavingsSettings(_BOUGHT, numbers, _FULL.series))
+    assert out["break_even"] == {"state": "unknown", "date": None}
+    assert name in out["missing"]
+    assert (out["saved_eur"] is None) == (name == "old_l_per_100km")
+
+
+def test_an_unpriced_charge_makes_the_energy_unknown_never_free() -> None:
+    away = _charge(_noon(date(2020, 1, 16)), 1, 30.0, "away", supercharger=1)
+    out = _build(records=ev_savings.Records([*_RECORDS.charges, away], _RECORDS.drives, _RECORDS.first_odometer))
+    assert out["saved_eur"] is None and out["missing"] == ["supercharger_eur_kwh"]
+
+
+def test_the_gap_is_split_over_its_months_and_needs_the_odometer() -> None:
+    late = ev_savings.Records([], [], (_noon(date(2020, 2, 10)), 4110.0))
+    out = ev_savings.build(_FULL, late, MeterHours({}), _tariff(), 60.0, date(2020, 2, 20))
+    assert [(r["month"], r["km"]) for r in out["charges"]] == [("2020-02", 1000.0), ("2020-01", 3100.0)]
+    # No home charge to average and no price entered: the cost is unknown, and says which input would fill it.
+    assert out["saved_eur"] is None and "estimated_eur_kwh" in out["missing"]
+    numbers = {k: v for k, v in _FULL.numbers.items() if k != "purchase_odometer_km"}
+    unknown = _build(EvSavingsSettings(_BOUGHT, numbers, _FULL.series))
+    assert "purchase_odometer_km" in unknown["missing"]
+
+
+def test_efficiency_defaults_to_the_recorded_drives() -> None:
+    numbers = {k: v for k, v in _FULL.numbers.items() if k != "ev_kwh_per_100km"}
+    out = _build(EvSavingsSettings(_BOUGHT, numbers, _FULL.series))
+    assert out["efficiency"] == {"kwh_per_100km": 15.0, "source": "measured"}
+
+
+def test_break_even_states() -> None:
+    assert ev_savings._break_even(100, 100, 5, _TODAY)["state"] == "reached"
+    assert ev_savings._break_even(100, -1, 5, _TODAY)["state"] == "not_at_this_rate"
+    assert ev_savings._break_even(1e9, 0.01, 5, _TODAY)["state"] == "not_at_this_rate"
+
+
+def test_value_on_uses_the_latest_record_and_the_first_for_earlier_days() -> None:
+    records = [DatedValue(date(2020, 1, 1), 1.0), DatedValue(date(2020, 6, 1), 2.0)]
+    days = [date(2019, 1, 1), date(2020, 5, 31), date(2020, 6, 1)]
+    assert [value_on(records, day) for day in days] == [1.0, 1.0, 2.0]
+    assert value_on([], _TODAY) is None
+
+
+def test_settings_round_trip_and_clear(tmp_path: Path) -> None:
+    path = tmp_path / "ev_savings.json"
+    assert load_ev_savings_settings(path).to_dict()["ev_price_eur"] is None
+    save_ev_savings_settings({
+        "purchase_date": "2020-01-01", "ev_price_eur": 20_000,
+        "old_fuel_eur_l": [{"from": "2020-06-01", "value": 1.4}, {"from": "2020-01-01", "value": 1.5}],
+    }, path)
+    save_ev_savings_settings({"ev_price_eur": None}, path)
+    stored = load_ev_savings_settings(path).to_dict()
+    assert (stored["purchase_date"], stored["ev_price_eur"]) == ("2020-01-01", None)
+    assert [r["from"] for r in stored["old_fuel_eur_l"]] == ["2020-01-01", "2020-06-01"]
+
+
+@pytest.mark.parametrize("changes", [
+    {"nope": 1}, {"ev_price_eur": -1}, {"ev_price_eur": True}, {"purchase_date": "soon"},
+    {"old_fuel_eur_l": [{"from": "2020-01-01", "value": 0}]},
+    {"old_fuel_eur_l": [{"from": "2020-01-01", "value": 1}, {"from": "2020-01-01", "value": 2}]},
+])
+def test_a_refused_value_saves_nothing(tmp_path: Path, changes: Dict[str, Any]) -> None:
+    path = tmp_path / "ev_savings.json"
+    with pytest.raises(ValueError):
+        save_ev_savings_settings({"old_value_eur": 5, **changes}, path)
+    assert not path.exists()
+
+
+def test_the_committed_sample_is_valid() -> None:
+    sample = Path(__file__).resolve().parents[2] / "config" / "ev_savings.sample.json"
+    settings = load_ev_savings_settings(sample)
+    assert settings.purchase_date is not None and settings.dated("old_fuel_eur_l")
+
+
+def test_records_come_from_the_store_with_the_charger_counter(tmp_path: Path) -> None:
+    db = tmp_path / "tesla.sqlite3"
+    tesla_history.init_db(db)
+    tracker = SessionTracker()
+    readings: List[ChargerReading] = [
+        ChargerReading(**{**{f: None for f in ChargerReading.__dataclass_fields__},
+                          "ts": _NIGHT + 60 * i, "state": ChargeState.CHARGING, "power_w": 6000.0,
+                          "session_kwh": 0.1 * i, "charge_time_s": 60 * i})
+        for i in range(4)
+    ]
+    for reading in readings:
+        record_reading(tracker, reading, db)
+    records = ev_savings.read_records(db)
+    [charge] = records.charges
+    assert [kwh for _, kwh in records.points[charge["start_ts"]]] == pytest.approx([0.0, 0.1, 0.2, 0.3])

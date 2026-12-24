@@ -3,14 +3,17 @@
 Lives in the fleet runtime-data folder (``tesla_history.sqlite3``;
 ``TESLA_HISTORY_DB_PATH`` overrides it) through the shared WAL helper.
 
-* ``samples`` — every read of an awake car, kept for a bounded window
-  (``TESLA_RAW_RETENTION_DAYS``, default 90).
+Nothing in it is ever deleted: the savings view needs the whole history.
+
+* ``samples`` — every read of an awake car.
 * ``drives`` / ``charging_sessions`` — built from the samples by
-  :func:`build_sessions` and kept indefinitely (a few rows a day). The weekly
-  and monthly figures are grouped from these on read, so there is no rollup
+  :func:`build_sessions` (a few rows a day). The weekly and monthly figures are grouped from these on read, so there is no rollup
   table to keep in sync.
 * ``status`` — one row: the last connectivity state seen and when, so any
   process (not just the sampler's) can show "asleep" and "last seen".
+* ``charger_readings`` — the home charger's session counter while it delivers
+  energy (:mod:`src.devices.car.charger_sessions`), so a charge can be priced
+  for each hour it ran.
 
 * ``position`` — one row: the last known position, overwritten by each read
   that has one.
@@ -43,9 +46,6 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, ContextManager, Dict, Iterable, List, Mapping, Optional, Tuple
 
-from dotenv import load_dotenv
-
-from src._env import _env_int
 from src._sqlite import connect as _sqlite_connect
 from src.devices.car import drive_route, trail, trip_places
 from src.devices.car.tesla_budget import DEFAULT_DB_PATH
@@ -75,18 +75,13 @@ _SESSION_TABLES = ("drives", "charging_sessions")
 
 @dataclass(frozen=True)
 class TeslaHistoryConfig:
-    """Store knobs: the capacity from Settings, the retention from ``.env``."""
+    """Store knobs, from Settings."""
 
     usable_kwh: float = 60.0
-    raw_retention_days: int = 90
 
 
 def load_history_config() -> TeslaHistoryConfig:
-    load_dotenv(override=True)
-    return TeslaHistoryConfig(
-        usable_kwh=load_tesla_settings().usable_kwh,
-        raw_retention_days=max(1, _env_int("TESLA_RAW_RETENTION_DAYS", 90)),
-    )
+    return TeslaHistoryConfig(usable_kwh=load_tesla_settings().usable_kwh)
 
 
 @dataclass(frozen=True)
@@ -116,6 +111,8 @@ class ChargingSession:
     end_pct: Optional[float]
     location: str  # home | away | unknown
     source: str = "car"
+    # Whether it was at a Supercharger; ``None`` when the car did not say.
+    supercharger: Optional[bool] = None
 
 
 # --------------------------------------------------------------- connection
@@ -162,16 +159,22 @@ def init_db(path: Optional[Path] = None) -> None:
                 lon REAL NOT NULL,
                 at_home INTEGER
             );
+            CREATE TABLE IF NOT EXISTS charger_readings (
+                ts INTEGER PRIMARY KEY,
+                session_kwh REAL NOT NULL,
+                power_w REAL
+            );
             """
         )
         _ensure_charging_table(conn)
-        _ensure_place_columns(conn)
+        _ensure_added_columns(conn)
         trail.ensure_table(conn)
 
 
-#: Place columns added to tables an older store already has.
-_PLACE_COLUMNS = {
-    "samples": {"place": "TEXT"},
+#: Columns added to tables an older store already has.
+_ADDED_COLUMNS = {
+    "samples": {"place": "TEXT", "supercharger": "INTEGER"},
+    "charging_sessions": {"supercharger": "INTEGER"},
     "drives": {
         "start_place": "TEXT", "end_place": "TEXT",
         "start_about": "INTEGER NOT NULL DEFAULT 0", "end_about": "INTEGER NOT NULL DEFAULT 0",
@@ -180,15 +183,15 @@ _PLACE_COLUMNS = {
 }
 
 
-def _ensure_place_columns(conn: sqlite3.Connection) -> None:
-    for table, columns in _PLACE_COLUMNS.items():
-        # security-exempt: the table names come from the _PLACE_COLUMNS literal; identifiers cannot be bound
+def _ensure_added_columns(conn: sqlite3.Connection) -> None:
+    for table, columns in _ADDED_COLUMNS.items():
+        # security-exempt: the table names come from the _ADDED_COLUMNS literal; identifiers cannot be bound
         have = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
         for column, decl in columns.items():
             if column in have:
                 continue
             try:
-                # security-exempt: names and types come from the _PLACE_COLUMNS literal; identifiers cannot be bound
+                # security-exempt: names and types come from the _ADDED_COLUMNS literal; identifiers cannot be bound
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
             except sqlite3.OperationalError as exc:
                 # The sampler and a request can both find the column missing.
@@ -253,9 +256,11 @@ def record_sample(sample: TeslaSample, path: Optional[Path] = None, *,
         conn.execute(
             """INSERT OR REPLACE INTO samples
                (ts, battery_pct, range_km, charging_state, charger_power_kw,
-                charge_energy_added_kwh, odometer_km, shift_state, speed_kmh, at_home, place)
+                charge_energy_added_kwh, odometer_km, shift_state, speed_kmh, at_home, place,
+                supercharger)
                VALUES (:ts, :battery_pct, :range_km, :charging_state, :charger_power_kw,
-                       :charge_energy_added_kwh, :odometer_km, :shift_state, :speed_kmh, :at_home, :place)""",
+                       :charge_energy_added_kwh, :odometer_km, :shift_state, :speed_kmh, :at_home, :place,
+                       :supercharger)""",
             row,
         )
         conn.commit()
@@ -284,7 +289,7 @@ def record_position(position: TeslaPosition, path: Optional[Path] = None) -> Non
 
 # -------------------------------------------------------- session building
 def _row_to_sample(row: sqlite3.Row) -> TeslaSample:
-    at_home = row["at_home"]
+    at_home, supercharger = row["at_home"], row["supercharger"]
     return TeslaSample(
         ts=row["ts"],
         battery_pct=row["battery_pct"],
@@ -296,6 +301,7 @@ def _row_to_sample(row: sqlite3.Row) -> TeslaSample:
         shift_state=row["shift_state"],
         speed_kmh=row["speed_kmh"],
         at_home=None if at_home is None else bool(at_home),
+        supercharger=None if supercharger is None else bool(supercharger),
     )
 
 
@@ -388,6 +394,7 @@ def _session_from_run(run: List[TeslaSample], closer: TeslaSample) -> ChargingSe
     energies = [s.charge_energy_added_kwh for s in (*run, closer) if s.charge_energy_added_kwh is not None]
     powers = [s.charger_power_kw for s in run if s.charger_power_kw is not None]
     homes = {s.at_home for s in run if s.at_home is not None}
+    chargers = {s.supercharger for s in run if s.supercharger is not None}
     location = "home" if True in homes else ("away" if homes == {False} else "unknown")
     return ChargingSession(
         start_ts=run[0].ts,
@@ -397,6 +404,7 @@ def _session_from_run(run: List[TeslaSample], closer: TeslaSample) -> ChargingSe
         start_pct=run[0].battery_pct,
         end_pct=closer.battery_pct,
         location=location,
+        supercharger=(True in chargers) if chargers else None,
     )
 
 
@@ -457,8 +465,8 @@ def _last_session_end(conn: sqlite3.Connection, table: str) -> int:
 def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) -> None:
     """Store the sessions completed since the last stored one (idempotent).
 
-    Each kind is scanned from the end of its latest stored row, so a pruned
-    stretch is never rescanned into a truncated duplicate. A drive is anchored
+    Each kind is scanned from the end of its latest stored row, so a
+    stored stretch is never scanned again. A drive is anchored
     by the parked read that closed it, so its scan includes that read. A
     charging session may instead be closed at its own last charging read (a
     silence or a counter restart), so its scan starts strictly after the end:
@@ -485,8 +493,9 @@ def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) ->
             [asdict(d) for d in drives],
         )
         conn.executemany(
-            "INSERT OR REPLACE INTO charging_sessions VALUES"
-            " (:start_ts, :end_ts, :kwh_added, :peak_kw, :start_pct, :end_pct, :location, :source)",
+            "INSERT OR REPLACE INTO charging_sessions (start_ts, end_ts, kwh_added, peak_kw, start_pct,"
+            " end_pct, location, source, supercharger) VALUES (:start_ts, :end_ts, :kwh_added, :peak_kw,"
+            " :start_pct, :end_pct, :location, :source, :supercharger)",
             [asdict(s) for s in sessions],
         )
         conn.commit()
@@ -517,15 +526,6 @@ def record_trail_points(points: Iterable[trail.TrailPoint], path: Optional[Path]
     with connect_store(path) as conn:
         trail.ensure_table(conn)
         return trail.record_points(conn, points)
-
-
-def prune(config: TeslaHistoryConfig, path: Optional[Path] = None) -> int:
-    """Drop raw samples past retention; drives and sessions are kept."""
-    cutoff = int(time.time()) - config.raw_retention_days * 86400
-    with connect_store(path) as conn:
-        deleted = conn.execute("DELETE FROM samples WHERE ts < ?", (cutoff,)).rowcount
-        conn.commit()
-    return deleted
 
 
 # ------------------------------------------------------------------- reads

@@ -35,6 +35,7 @@ _SHEET_SURFACES = {
     "searxngSheet": "settings.searxng-sheet",
     "teslaCollectionSheet": "settings.tesla-collection-sheet",
     "teslaBudgetSheet": "settings.tesla-budget-sheet",
+    "evSavingsInputsSheet": "settings.ev-savings-inputs-sheet",
     "contractedPowerSheet": "energy.contracted-power-sheet",
 }
 
@@ -96,7 +97,7 @@ def _settings_is_inset_groups_and_every_row_opens_its_sheet(
     surface(page, "settings.root")
 
     rows = pane.locator("[data-settings-sheet]")
-    assert rows.count() == 15
+    assert rows.count() == 16
     for index in range(rows.count()):
         row = rows.nth(index)
         sheet_id = row.get_attribute("data-settings-sheet")
