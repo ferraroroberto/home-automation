@@ -106,6 +106,10 @@ def _inputs_save_one_field_at_a_time(page: Page, base_url: str) -> None:
     expect(page.locator("#evSavingsInputsValue")).to_have_text("7 unknown")
     page.locator("[data-settings-sheet=evSavingsInputsSheet]").click()
 
+    # Only an input a total waits for reads Unknown, as the row counts it.
+    expect(page.locator("[data-input=old_repair_eur]")).to_have_attribute("placeholder", "Unknown")
+    expect(page.locator("[data-input=old_price_eur]")).to_have_attribute("placeholder", "Not set")
+    expect(page.locator("[data-input=other_eur_kwh] li")).to_have_text("Not set")
     price = page.locator("[data-input=ev_price_eur]")
     expect(price).to_have_value("30000")
     price.fill("28000")

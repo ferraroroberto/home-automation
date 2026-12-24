@@ -1743,7 +1743,7 @@ surfaces:
       - each value applies as it is changed, and an open Savings sheet follows
       - Add starts a dated record; its bin removes it
     states:
-      - an input reads Unknown until it is entered, and clearing it makes it unknown again
+      - an input reads Unknown until it is entered, or Not set when no total waits for it, and clearing it makes it so again
       - the row counts the inputs still unknown, or says All set
       - Efficiency shows the measured figure while it is empty
     why: no figure is hard-coded, so each one the result rests on can be seen and corrected

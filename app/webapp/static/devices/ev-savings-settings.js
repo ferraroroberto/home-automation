@@ -103,10 +103,15 @@ function inputEl(field, type, value, label) {
   return input;
 }
 
+// "Unknown" is a gap the row in Settings counts; an input nothing waits for is only "Not set".
+function emptyWord(field) {
+  return OPTIONAL.has(field.key) ? 'Not set' : 'Unknown';
+}
+
 function placeholderFor(field) {
   const measured = current.measured_kwh_per_100km;
   if (field.key === 'ev_kwh_per_100km' && measured != null) return trimNum(measured) + ' measured';
-  return field.key === 'estimated_eur_kwh' ? 'Average' : 'Unknown';
+  return field.key === 'estimated_eur_kwh' ? 'Average' : emptyWord(field);
 }
 
 // The number typed; null when empty, undefined when out of range (and says so).
@@ -242,7 +247,7 @@ function datedBlock(field) {
     if (records.length) return;
     const none = document.createElement('li');
     none.className = 'muted small';
-    none.textContent = 'Unknown';
+    none.textContent = emptyWord(field);
     list.appendChild(none);
   }
 
