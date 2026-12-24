@@ -12,7 +12,12 @@ from typing import Any, Dict, List
 import pytest
 
 from src.devices.car import ev_savings, tesla_history
-from src.devices.car.charge_costs import ChargePlace, MeterHours, energy_by_hour, price_charge
+from src.devices.car.charge_costs import (
+    ChargePlace,
+    MeterHours,
+    energy_by_hour,
+    price_charge,
+)
 from src.devices.car.charger_client import ChargerReading, ChargeState
 from src.devices.car.charger_sessions import SessionTracker, record_reading
 from src.devices.car.ev_savings_settings import (

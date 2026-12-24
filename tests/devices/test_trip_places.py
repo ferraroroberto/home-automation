@@ -161,7 +161,8 @@ def test_day_range_is_the_local_day_and_sums_only_its_own_rows(tmp_path) -> None
             conn.execute("INSERT INTO drives (start_ts, end_ts, km, energy_kwh) VALUES (?, ?, ?, 1.0)",
                          (ts, ts + 60, km * 10))
         # A charge through midnight belongs to the day it began.
-        conn.execute("INSERT INTO charging_sessions VALUES (?, ?, 9.0, 7.4, 50, 65, 'home', 'car')",
+        conn.execute("INSERT INTO charging_sessions (start_ts, end_ts, kwh_added, peak_kw, start_pct,"
+                     " end_pct, location, source) VALUES (?, ?, 9.0, 7.4, 50, 65, 'home', 'car')",
                      (_at(2026, 10, 25, 23, 0), _at(2026, 10, 26, 2, 0)))
     conn.close()
 

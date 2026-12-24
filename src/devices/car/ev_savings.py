@@ -27,7 +27,13 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from src.devices.car import tesla_history
-from src.devices.car.charge_costs import ChargePlace, CounterPoint, MeterHours, PricedCharge, price_charge
+from src.devices.car.charge_costs import (
+    ChargePlace,
+    CounterPoint,
+    MeterHours,
+    PricedCharge,
+    price_charge,
+)
 from src.devices.car.ev_savings_settings import (
     DatedValue,
     EvSavingsSettings,
