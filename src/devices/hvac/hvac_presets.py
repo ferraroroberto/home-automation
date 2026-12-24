@@ -143,7 +143,7 @@ class PresetStore:
 
 
 # ------------------------------------------------------------- reading a copy
-_RULE_FLAGS = ("enabled", "boost_enabled")
+_RULE_FLAGS = ("enabled", "boost_enabled", "early_start_enabled")
 _RULE_FIELDS = frozenset(f.name for f in fields(TempRule))
 _ENTRY_FIELDS = frozenset(f.name for f in fields(ScheduleEntry))
 _ENTRY_CHOICES = {
@@ -181,7 +181,7 @@ def _parse_rule(raw: Any, where: str) -> TempRule:
             values[name] = None
         else:
             values[name] = _number(value, f"{where}.{name}")
-    return TempRule(**values)
+    return hvac.rule_from_stored(values)
 
 
 def _check_known(raw: Dict[str, Any], known: frozenset, where: str, what: str) -> None:
@@ -262,7 +262,7 @@ def _stored_settings(raw: Dict[str, Any]) -> AcSettings:
     rules would let one odd value the app once accepted lock every preset away.
     """
     return AcSettings(
-        {uid: TempRule(**rule) for uid, rule in raw["rules"].items()},
+        {uid: hvac.rule_from_stored(rule) for uid, rule in raw["rules"].items()},
         {
             uid: [hvac.clean_schedule_entry(entry, "schedule") for entry in entries]
             for uid, entries in raw["schedules"].items()

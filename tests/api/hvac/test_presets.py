@@ -288,3 +288,12 @@ def test_a_description_is_listed_edited_exported_imported_and_kept_on_overwrite(
         "description"] == ""
     too_long = client.put(f"{_URL}/{preset_id}", json={"description": "x" * 1001})
     assert too_long.status_code == 400 and "description" in too_long.json()["detail"]
+
+
+def test_a_page_from_an_older_build_keeps_solar_turn_on(client: TestClient) -> None:
+    url = "/api/units/u1/rule"
+    client.put(url, json={"enabled": True, "early_start_enabled": True})
+    client.put(url, json={"enabled": True, "heat_target": 19.0})
+    assert client.get(url).json()["early_start_enabled"] is True
+    client.put(url, json={"enabled": True, "early_start_enabled": False})
+    assert client.get(url).json()["early_start_enabled"] is False

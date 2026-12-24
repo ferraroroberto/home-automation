@@ -571,7 +571,8 @@ async function loadAutomation(unitId) {
 
 function setRuleFieldsEnabled(enabled) {
   [els.ruleEnabled, els.ruleCoolTarget, els.ruleHeatTarget, els.ruleWeekendCoolTarget,
-    els.ruleWeekendHeatTarget, els.ruleBoostEnabled, els.ruleBoostOffset]
+    els.ruleWeekendHeatTarget, els.ruleBoostEnabled, els.ruleBoostOffset,
+    els.ruleEarlyStartEnabled]
     .forEach(function (field) { field.disabled = !enabled; });
 }
 
@@ -583,6 +584,7 @@ function fillRuleFields(rule) {
   els.ruleWeekendHeatTarget.value = rule.weekend_heat_target == null ? '' : rule.weekend_heat_target;
   setToggleState(els.ruleBoostEnabled, rule.boost_enabled === true);
   els.ruleBoostOffset.value = rule.boost_offset_c == null ? '' : rule.boost_offset_c;
+  setToggleState(els.ruleEarlyStartEnabled, rule.early_start_enabled === true);
 }
 
 async function saveDisplayName(unitId) {
@@ -622,6 +624,7 @@ async function saveRule(unitId) {
     // Not Optional server-side (always steers by a real offset) — fall back
     // to the same 2.0 default rather than sending null.
     boost_offset_c: numOrNull(els.ruleBoostOffset) == null ? 2.0 : numOrNull(els.ruleBoostOffset),
+    early_start_enabled: isToggleOn(els.ruleEarlyStartEnabled),
   };
   try {
     await jsonApi('/api/units/' + encodeURIComponent(unitId) + '/rule', {
@@ -750,6 +753,7 @@ export function wireUnitsControls() {
   // change (blur), each with its toast.
   wireToggle(els.ruleEnabled, function () { if (state.selectedId) saveRule(state.selectedId); });
   wireToggle(els.ruleBoostEnabled, function () { if (state.selectedId) saveRule(state.selectedId); });
+  wireToggle(els.ruleEarlyStartEnabled, function () { if (state.selectedId) saveRule(state.selectedId); });
   [els.ruleCoolTarget, els.ruleHeatTarget, els.ruleWeekendCoolTarget, els.ruleWeekendHeatTarget,
     els.ruleBoostOffset].forEach(function (input) {
     input.addEventListener('input', function () { ruleDirty = true; });

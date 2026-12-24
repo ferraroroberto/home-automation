@@ -298,6 +298,7 @@ class RulePayload(BaseModel):
     boost_offset_c: float = 2.0
     weekend_cool_target: Optional[float] = None
     weekend_heat_target: Optional[float] = None
+    early_start_enabled: bool = False
 
 
 class ScheduleEntryPayload(BaseModel):
@@ -360,11 +361,11 @@ async def get_rule(unit_id: str) -> Dict[str, Any]:
 async def update_rule(unit_id: str, payload: RulePayload) -> Dict[str, Any]:
     try:
         stored = load_rules().get(unit_id) or TempRule()
-        # A client from before the weekend targets does not send them: an
+        # A page still open from an older build does not send every field: an
         # omitted one keeps its stored value instead of being cleared.
         kept = {
             name: getattr(stored, name)
-            for name in ("weekend_cool_target", "weekend_heat_target")
+            for name in ("weekend_cool_target", "weekend_heat_target", "early_start_enabled")
             if name not in payload.model_fields_set
         }
         rule = TempRule(**{**payload.model_dump(), **kept})

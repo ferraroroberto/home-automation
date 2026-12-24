@@ -90,6 +90,9 @@ class TempRule:
     # Saturday and Sunday targets; ``None`` means the same as on weekdays.
     weekend_cool_target: Optional[float] = None
     weekend_heat_target: Optional[float] = None
+    # Solar turn on: start up to two hours before the next on-entry on sustained
+    # surplus (src.devices.hvac.hvac_early_start). Inert unless `enabled`.
+    early_start_enabled: bool = False
 
 
 @dataclass(frozen=True)
@@ -671,10 +674,20 @@ def clean_schedule_entry(raw: Dict[str, Any], fallback_id: str) -> ScheduleEntry
     return ScheduleEntry(**core, **{k: raw[k] for k in _ACTION_FIELDS if k in raw})
 
 
+def rule_from_stored(raw: Dict[str, Any]) -> TempRule:
+    """A stored rule as a :class:`TempRule`.
+
+    One saved without ``early_start_enabled`` takes it from its solar boost. The
+    live store and the presets both read through here, so a loaded preset does
+    not look edited; the next save writes the value out.
+    """
+    return TempRule(**{"early_start_enabled": bool(raw.get("boost_enabled", False)), **raw})
+
+
 def load_rules(path: Optional[Path] = None) -> Dict[str, TempRule]:
     """Return {unit_id: TempRule} from disk, or {} if absent."""
     target = Path(path) if path is not None else RULES_PATH
-    return {uid: TempRule(**raw) for uid, raw in _load(target).items()}
+    return {uid: rule_from_stored(raw) for uid, raw in _load(target).items()}
 
 
 def save_rules(rules: Dict[str, TempRule], path: Optional[Path] = None) -> None:
@@ -693,6 +706,7 @@ def set_rule(unit_id: str, rule: TempRule, path: Optional[Path] = None) -> None:
         or rule.weekend_cool_target is not None
         or rule.weekend_heat_target is not None
         or rule.boost_enabled
+        or rule.early_start_enabled
     ):
         rules[unit_id] = rule
     else:

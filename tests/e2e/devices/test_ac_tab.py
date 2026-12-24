@@ -580,6 +580,12 @@ def _rule_switch_saves_at_once(
     ) as info:
         page.locator("#ruleEnabled").click()
     assert info.value.post_data_json["enabled"] is True
+    assert info.value.post_data_json["early_start_enabled"] is False
+    with page.expect_request(
+        lambda r: r.url.endswith("/api/units/unit-1/rule") and r.method == "PUT"
+    ) as info:
+        page.locator("#ruleEarlyStartEnabled").click()
+    assert info.value.post_data_json["early_start_enabled"] is True
     # A number saves on change (blur).
     page.locator("#ruleCoolTarget").fill("23")
     with page.expect_request(
