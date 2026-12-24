@@ -15,7 +15,11 @@ import pytest
 from src.devices.tuya import blind_automation as B
 from src.devices.tuya import blind_position as P
 from src.devices.tuya import blind_timing as T
-from src.devices.tuya.tuya_client import TuyaCommandError, TuyaDeviceInfo
+from src.devices.tuya.tuya_client import (
+    COVER_SEND_WAIT_S,
+    TuyaCommandError,
+    TuyaDeviceInfo,
+)
 
 DOWN_S = 20.0
 UP_S = 24.0
@@ -27,6 +31,8 @@ class FakeClock:
     def __init__(self) -> None:
         self.now = 1000.0
         self._waiting: List[Tuple[float, "asyncio.Future[None]"]] = []
+        # Worker threads held inside a call that takes time.
+        self._held: List[Tuple[float, threading.Event]] = []
 
     def __call__(self) -> float:
         return self.now
@@ -36,18 +42,26 @@ class FakeClock:
         self._waiting.append((self.now + delay, future))
         await future
 
+    def hold(self, seconds: float) -> None:
+        """Block the calling worker thread for ``seconds`` of fake time."""
+        released = threading.Event()
+        self._held.append((self.now + seconds, released))
+        assert released.wait(20), "the test never advanced the clock past this call"
+
     async def advance(self, seconds: float) -> None:
         end = self.now + seconds
         await settle()
         while True:
-            due = sorted(
-                (w for w in self._waiting if w[0] <= end and not w[1].done()),
-                key=lambda w: w[0],
-            )
+            due = [(at, w) for at, w in self._waiting if at <= end and not w.done()]
+            due += [(at, h) for at, h in self._held if at <= end and not h.is_set()]
             if not due:
                 break
-            self.now = max(self.now, due[0][0])
-            due[0][1].set_result(None)
+            at, waiter = min(due, key=lambda entry: entry[0])
+            self.now = max(self.now, at)
+            if isinstance(waiter, threading.Event):
+                waiter.set()
+            else:
+                waiter.set_result(None)
             await settle()
         self.now = end
 
@@ -79,6 +93,30 @@ class FakeLan:
         return [action for _, _, action in self.sent]
 
 
+class FakeBlind:
+    """A blind that moves the moment a command frame reaches it.
+
+    ``set_cover`` returns only after the client's fixed wait for the answer,
+    as the real call does.
+    """
+
+    def __init__(self, clock: FakeClock, down_s: float, up_s: float, position: float) -> None:
+        self.clock, self.down_s, self.up_s = clock, down_s, up_s
+        self._position, self._action, self._since = position, "stop", clock.now
+
+    @property
+    def position(self) -> float:
+        elapsed = self.clock.now - self._since
+        step = {"close": elapsed / self.down_s, "open": -elapsed / self.up_s, "stop": 0.0}
+        return min(1.0, max(0.0, self._position + step[self._action]))
+
+    def set_cover(self, device_id: str, action: str) -> dict:
+        self._position = self.position
+        self._action, self._since = action, self.clock.now
+        self.clock.hold(COVER_SEND_WAIT_S)
+        return {}
+
+
 def _info(device_id: str) -> TuyaDeviceInfo:
     return TuyaDeviceInfo(
         device_id=device_id, name=device_id, ip="192.0.2.1", version=3.4,
@@ -94,6 +132,7 @@ def rig(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(B, "list_devices", lambda: [_info("a"), _info("b")])
     monkeypatch.setattr(P.presets, "sleep", clock.sleep)
     monkeypatch.setattr(P.presets.tracker, "clock", clock)
+    monkeypatch.setattr(B, "clock", clock)
     T.update_blind_timing("a", {"down_s": DOWN_S, "up_s": UP_S})
     return clock, lan
 
@@ -148,6 +187,82 @@ def test_unknown_position_goes_fully_up_first(rig) -> None:
     assert _position() == pytest.approx(0.5, abs=0.05)
 
 
+@pytest.mark.parametrize("fraction", P.PRESETS)
+@pytest.mark.parametrize(
+    "known, really_at", [(None, 0.6), (0.0, 0.0), (1.0, 1.0)], ids=["unknown", "top", "bottom"]
+)
+@pytest.mark.parametrize("down_s, up_s", [(12.0, 14.0), (30.0, 32.0)])
+def test_the_blind_itself_ends_at_the_preset(
+    rig, monkeypatch, caplog, down_s, up_s, known, really_at, fraction
+) -> None:
+    """The blind moves when the frame lands, a second before the send returns."""
+    clock, _ = rig
+    caplog.set_level("INFO")
+    blind = FakeBlind(clock, down_s, up_s, really_at)
+    monkeypatch.setattr(B, "set_cover", blind.set_cover)
+    T.update_blind_timing("a", {"down_s": down_s, "up_s": up_s})
+
+    async def scenario() -> None:
+        if known is not None:
+            P.presets.tracker.set_position("a", known)
+        go = asyncio.create_task(P.presets.go_to("a", fraction))
+        await clock.advance(1.1 * up_s + down_s + 5)
+        await go
+
+    asyncio.run(scenario())
+    assert blind.position == pytest.approx(fraction, abs=0.02)
+    assert _position() == pytest.approx(blind.position, abs=0.02)
+    log = caplog.text
+    assert "planned" in log and "stop scheduled" in log and "stop sent" in log
+
+
+def test_repeated_presets_do_not_drift(rig, monkeypatch) -> None:
+    clock, _ = rig
+    blind = FakeBlind(clock, DOWN_S, UP_S, 0.0)
+    monkeypatch.setattr(B, "set_cover", blind.set_cover)
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.0)
+        for fraction in (0.25, 0.5, 0.75, 0.25, 0.75, 0.5):
+            go = asyncio.create_task(P.presets.go_to("a", fraction))
+            await clock.advance(UP_S)
+            await go
+
+    asyncio.run(scenario())
+    assert blind.position == pytest.approx(0.5, abs=0.02)
+
+
+def test_a_run_shorter_than_the_send_keeps_the_estimate_right(rig, monkeypatch) -> None:
+    clock, _ = rig
+    blind = FakeBlind(clock, DOWN_S, UP_S, 0.22)
+    monkeypatch.setattr(B, "set_cover", blind.set_cover)
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.22)
+        go = asyncio.create_task(P.presets.go_to("a", 0.25))
+        await clock.advance(5)
+        await go
+
+    asyncio.run(scenario())
+    assert blind.position == pytest.approx(0.25, abs=0.01)
+    assert _position() == pytest.approx(0.25, abs=0.01)
+
+
+def test_calibration_measures_from_the_moment_the_blind_starts(rig, monkeypatch) -> None:
+    clock, _ = rig
+    blind = FakeBlind(clock, 17.0, 19.0, 0.0)
+    monkeypatch.setattr(B, "set_cover", blind.set_cover)
+
+    async def scenario() -> None:
+        start = asyncio.create_task(P.presets.start_calibration("a", "down"))
+        await clock.advance(17.0)
+        await start
+        P.presets.finish_calibration("a", "down")
+
+    asyncio.run(scenario())
+    assert T.load_blind_timing("a").down_s == 17.0
+
+
 @pytest.mark.parametrize("tap", ["open", "close", "stop"])
 def test_a_newer_tap_cancels_the_pending_timed_stop(rig, tap: str) -> None:
     clock, lan = rig
@@ -192,6 +307,8 @@ def test_a_move_send_that_hangs_does_not_hold_the_stop_back(rig) -> None:
         await go
 
     asyncio.run(scenario())
+    # Whether the hung move reached the blind is not known.
+    assert _position() is None
 
 
 def test_a_move_the_blind_refuses_is_stopped_and_reported(rig) -> None:

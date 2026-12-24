@@ -18,7 +18,7 @@ const STEPS = [
   { direction: 'down', step: 'start', label: 'Start down',
     text: 'Put the blind fully up, then press Start down.' },
   { direction: 'down', step: 'done', label: 'It is at the bottom',
-    text: 'The blind is going down. Press the button as soon as it stops at the bottom.' },
+    text: 'The blind is going down. Press the button as soon as it looks fully down, even if the motor still runs.' },
   { direction: 'up', step: 'start', label: 'Start up',
     text: 'Down time saved. Now press Start up.' },
   { direction: 'up', step: 'done', label: 'It is at the top',

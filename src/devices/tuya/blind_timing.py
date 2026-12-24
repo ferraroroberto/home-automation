@@ -113,6 +113,10 @@ def update_blind_timing(device_id: str, changes: Dict[str, Any]) -> BlindTiming:
             )
     timings[device_id] = timing
     _save(timings)
+    logger.info(
+        "ℹ️ Blind %s: travel times typed in, down %s s, up %s s", device_id, timing.down_s,
+        timing.up_s,
+    )
     return timing
 
 
@@ -128,4 +132,5 @@ def record_calibration(device_id: str, direction: str, seconds: float) -> BlindT
             if mate.group == timing.group:
                 timings[other] = replace(mate, **{key: value})
     _save(timings)
+    logger.info("ℹ️ Blind %s: %s travel measured, %.1f s", device_id, direction, value)
     return timing

@@ -39,6 +39,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -65,6 +66,7 @@ from src._schedule_store import (
 )
 from src._toggle_prefs import load_toggle_prefs, save_toggle_prefs
 from src.devices.tuya.tuya_client import (
+    COVER_SEND_WAIT_S,
     TuyaCommandError,
     TuyaConfigError,
     TuyaDeviceNotFoundError,
@@ -75,6 +77,9 @@ from src.pools import ON_DEMAND, run_in
 from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
+
+# What BlindOutcome.sent_at is measured on.
+clock: Callable[[], float] = time.monotonic
 
 CoverAction = Literal["open", "close", "stop"]
 COVER_ACTIONS: tuple[str, ...] = ("open", "close", "stop")
@@ -91,6 +96,8 @@ class BlindOutcome:
     command: int = 0
     # Not sent: a newer command reached this blind first. Neither moved nor failed.
     superseded: bool = False
+    # Monotonic time the blind got the command, when it was accepted.
+    sent_at: Optional[float] = None
 
 
 # Delays before each retry of an up/down move's failed blinds:
@@ -137,17 +144,21 @@ _latest_action: Dict[str, CoverAction] = {}
 _delivered: Dict[str, int] = {}
 _send_guard = threading.Lock()
 
-# Called from the sending thread with (device_id, action, ok) once the newest
-# command to a blind was delivered or failed; the position estimate listens.
-delivery_listeners: List[Callable[[str, str, bool], None]] = []
+# Called from the sending thread with (device_id, action, ok, sent_at) once the
+# newest command to a blind was delivered or failed; the position estimate listens.
+delivery_listeners: List[Callable[[str, str, bool, Optional[float]], None]] = []
 
 
 def _set_cover_outcome(device_id: str, action: CoverAction, command: int) -> BlindOutcome:
+    started = clock()
     try:
         set_cover(device_id, action)
     except (TuyaCommandError, TuyaConfigError, TuyaDeviceNotFoundError) as exc:
         return BlindOutcome(device_id=device_id, ok=False, error=str(exc), command=command)
-    return BlindOutcome(device_id=device_id, ok=True, command=command)
+    # The blind acts on the frame, not on the end of the client's fixed wait for
+    # the answer; counting back from the return also leaves out a slow connect.
+    sent_at = max(started, clock() - COVER_SEND_WAIT_S)
+    return BlindOutcome(device_id=device_id, ok=True, command=command, sent_at=sent_at)
 
 
 def _send_newest(device_id: str, action: CoverAction, command: int) -> BlindOutcome:
@@ -185,7 +196,7 @@ def _send_newest(device_id: str, action: CoverAction, command: int) -> BlindOutc
         newest_action = _latest_action.get(device_id)
     if newest == command:
         for listener in delivery_listeners:
-            listener(device_id, action, outcome.ok)
+            listener(device_id, action, outcome.ok, outcome.sent_at)
     if reassert and newest_action is not None:
         _reassert_newest(device_id, newest_action, newest, overtaken=action)
     return outcome
