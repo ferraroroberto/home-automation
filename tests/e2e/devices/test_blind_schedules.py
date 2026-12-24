@@ -281,10 +281,76 @@ def _schedule_row_text_is_flush_with_the_sheet_content_edge(
     assert abs((switch["x"] + switch["width"]) - (edge["x"] + edge["width"])) <= 1, (switch, edge)
 
 
+def _blind_sheet_presets_and_timing(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable, mock_tuya: Callable,
+) -> None:
+    """#1524: a blind row opens its sheet with the timed presets; Settings ›
+    Blind timing edits the travel times and runs the calibration."""
+    _boot(page, base_url, sample_units, mock_api, mock_energy, mock_tuya, [])
+    card = {"device_id": "blind-a", "name": "Test Blind A", "down_s": 20.0, "up_s": 24.0,
+            "group": "", "position": None, "moving": None, "remaining_s": 0,
+            "calibrating": None}
+    untimed = {**card, "device_id": "blind-b", "name": "Test Blind B",
+               "down_s": None, "up_s": None}
+    sent: List[tuple] = []
+
+    def handle(route: Route) -> None:
+        request = route.request
+        if request.method != "GET":
+            sent.append((request.method, request.url.split("/api/")[1], request.post_data_json))
+        body = ({"device_id": "blind-a", "status": "moving", "goes_up_first": True}
+                if request.url.endswith("/preset") else {"blinds": [card, untimed]})
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route("**/api/blinds/timing**", handle)
+    page.route("**/api/tuya/*/preset", handle)
+
+    page.locator('[data-device-id="blind-a"] .action-row-main').click()
+    sheet = page.locator("#blindSheet")
+    expect(sheet).to_be_visible()
+    expect(page.locator("#blindSheetPosition")).to_have_text("Position unknown")
+    expect(page.locator("#blindSheetNote")).to_contain_text("goes fully up first")
+    expect(sheet.locator(".blind-btn")).to_have_count(3)
+    assert_no_horizontal_overflow(page)
+    surface(page, "iot.blind-sheet")
+    sheet.locator('[data-preset="0.5"]').click()
+    expect(sheet.locator(".sheet-toast")).to_contain_text("Going fully up first")
+    assert sent == [("POST", "tuya/blind-a/preset", {"preset": 0.5})]
+    page.locator("#blindSheetDone").click()
+
+    page.locator('[data-device-id="blind-b"] .action-row-main').click()
+    expect(sheet.locator('[data-preset="0.25"]')).to_be_disabled()
+    page.locator("#blindSheetTiming").click()
+    timing = page.locator("#blindTimingSheet")
+    expect(timing.locator(".blind-timing-item")).to_have_count(2)
+    assert_no_horizontal_overflow(page)
+    surface(page, "settings.blind-timing-sheet")
+
+    sent.clear()
+    down = timing.locator('[data-device-id="blind-a"] [data-field="down_s"]')
+    down.fill("21.5")
+    down.press("Tab")
+    expect(timing.locator(".sheet-toast")).to_contain_text("Saved")
+    assert sent == [("PUT", "blinds/timing/blind-a", {"down_s": 21.5})]
+
+    sent.clear()
+    timing.locator('[data-device-id="blind-b"] .button-tint').click()
+    step_button = page.locator("#blindCalibrateStep")
+    expect(step_button).to_have_text("Start down")
+    surface(page, "settings.blind-calibrate-dialog")
+    step_button.click()
+    expect(step_button).to_have_text("It is at the bottom")
+    # Closing mid-run stops the blind.
+    with page.expect_response("**/calibrate"):
+        page.locator("#blindCalibrateClose").click()
+    assert [body["step"] for _, _, body in sent] == ["start", "cancel"]
+
+
 def test_blind_schedules(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
-    """Blind schedules: list and add, row tap vs switch, one-off and next run, late one-off notice, follow-alarm switch, row text inset."""
+    """Blind schedules: list and add, row tap vs switch, one-off and next run, late one-off notice, follow-alarm switch, row text inset, blind sheet and timing."""
     run_flow(
         request, page, base_url,
         _blind_schedule_lists_and_adds_an_entry,
@@ -293,4 +359,5 @@ def test_blind_schedules(
         _late_one_off_says_why_it_will_not_run,
         _blinds_follow_alarm_switch_saves,
         _schedule_row_text_is_flush_with_the_sheet_content_edge,
+        _blind_sheet_presets_and_timing,
     )

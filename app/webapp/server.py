@@ -17,6 +17,7 @@ with the router set, as an exhaustive per-endpoint table would.
     weather            → /api/weather
     tuya               → /api/tuya*                      (Smart Life / Tuya plugs, blinds)
     blind_schedules    → /api/blinds/schedules, /api/blinds/alarm-pairing
+    blind_timing       → /api/blinds/timing*, /api/tuya/{id}/preset
     ups                → /api/ups*                        (USB UPS + notify prefs)
     tesla              → /api/tesla*                      (read-only car card, history, sessions; its settings at /api/settings/tesla)
     charger            → /api/charger*                    (V2C home charger: live reading, start/pause, current, dynamic mode)
@@ -109,6 +110,7 @@ from app.webapp.routers.energy import (
 )
 from app.webapp.routers.home import (
     blind_schedules,
+    blind_timing,
     calendar_events,
     ha,
     hyperv,
@@ -484,7 +486,7 @@ def create_app() -> FastAPI:
     ))
     # Registration order is the match order for overlapping paths.
     for module in (
-        misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla, charger, trail,
+        misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, blind_timing, ups, tesla, charger, trail,
         lights, cameras, security, security_schedules, security_scene,
         security_override, security_notify, network, dhcp_plan, presence,
         presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,
