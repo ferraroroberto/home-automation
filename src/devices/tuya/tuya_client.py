@@ -43,6 +43,9 @@ logger = logging.getLogger("tuya")
 _DEVICE_FILE = DEVICES_PATH
 _LOCAL_TIMEOUT_SECONDS = 1.0
 _LOCAL_RETRY_LIMIT = 1
+# TinyTuya sleeps this long between sending a frame and reading the answer, so
+# a command call returns at least this much later than the device acted on it.
+COVER_SEND_WAIT_S = 1.0
 # UDP broadcast scan window for a LAN rediscovery. Long enough for sleepy plugs
 # to emit at least one beacon, short enough for an interactive button press;
 # never part of a page-load read.
@@ -463,7 +466,7 @@ def _connect(device_id: str, cls: type[tinytuya.Device] = tinytuya.Device) -> ti
     device.set_socketPersistent(False)
     device.set_socketTimeout(_LOCAL_TIMEOUT_SECONDS)
     device.set_socketRetryLimit(_LOCAL_RETRY_LIMIT)
-    device.set_sendWait(1)
+    device.set_sendWait(COVER_SEND_WAIT_S)
     return device
 
 
