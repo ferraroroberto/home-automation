@@ -15,9 +15,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from src.devices.car import supercharger_history as sh
-from src.devices.car import tesla_auth
+from src.devices.car import tesla_auth, tesla_history
 from src.devices.car import tesla_client as tc
-from src.devices.car import tesla_history
 
 
 def _fee(total: Any, *, kind: str = "CHARGING", uom: str = "kwh", usage: Any = 20, currency: str = "EUR") -> Dict:

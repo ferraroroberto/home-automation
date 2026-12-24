@@ -55,7 +55,13 @@ from dotenv import load_dotenv
 
 from app.webapp._task_loop import run_loop
 from src._env import _env_int
-from src.devices.car import supercharger_history, tesla_budget, tesla_client, tesla_history, trip_places
+from src.devices.car import (
+    supercharger_history,
+    tesla_budget,
+    tesla_client,
+    tesla_history,
+    trip_places,
+)
 from src.devices.car.tesla_settings import load_tesla_settings
 from src.pools import BACKGROUND, run_in
 
