@@ -35,6 +35,12 @@ def _boot_plugs(
     mock_api(sample_units)
     mock_energy()
     mock_tuya(sample_plugs)
+    # Unstubbed, the real light answers whenever it can, and its failure toast
+    # replaces the one a step is reading.
+    page.route(
+        "**/api/lights",
+        lambda route: route.fulfill(json={"lights": []}),
+    )
     page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator("#tabIot").click()
