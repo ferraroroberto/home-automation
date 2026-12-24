@@ -40,6 +40,9 @@ from src.safe_files.safe_body import limited_body
 from src.security.risco_client import RiscoCommandError, RiscoConfigError
 from src.voice.ha_client import HaClientError
 
+#: An action names itself and a few settings.
+MAX_BODY_BYTES = 64 * 1024
+
 router = APIRouter()
 
 # The voice connector's capability manifest (the fleet contract in project-scaffolding's architecture decisions):

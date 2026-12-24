@@ -19,6 +19,9 @@ from src.runtime_files import log_path
 from src.safe_files.safe_body import limited_json
 from src.webapp_config import WebappConfig, load_webapp_config, save_webapp_config
 
+#: A sign-in body holds one password.
+MAX_BODY_BYTES = 16 * 1024
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
@@ -74,6 +77,8 @@ async def _maybe_json(request: Request) -> Dict[str, Any]:
         try:
             data = await limited_json(request, MAX_BODY_BYTES)
             return data if isinstance(data, dict) else {}
+        except HTTPException:  # over the limit: tell the caller
+            raise
         except Exception:
             return {}
     return {}

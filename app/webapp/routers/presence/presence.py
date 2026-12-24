@@ -64,6 +64,9 @@ from src.presence.presence_skip_away_arm import (
 from src.safe_files.safe_body import limited_json
 from src.secret_compare import secrets_match
 
+#: The largest body a page or a phone sends here.
+MAX_BODY_BYTES = 1024 * 1024
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
