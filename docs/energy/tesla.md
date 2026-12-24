@@ -47,7 +47,7 @@ Every read logs `🚗 Tesla <state> (requests today: N, this month: M)` at info 
 
 Bills are kept by Tesla's session id in `supercharger_bills`, so a re-run adds nothing. The last outcome is kept beside them: `ok`, `scope_missing`, `error`, or `never` before the first. Only `ok` says what the account holds, and a failed or refused read leaves the stored bills in place. The [savings view](ev-savings.md#superchargers) shows the outcome.
 
-Tesla publishes no response format for this endpoint. The fields read (`sessionId`, `chargeStartDateTime`, `chargeStopDateTime` and each fee's `feeType`, `uom`, `usageBase`, `usageTier1`–`4`, `totalDue`, `currencyCode`) are the ones community clients use; an answer in another shape is an `error`, never an empty history.
+Pages count from 1 (`pageNo=0` answers `400 Invalid page no`); a refusal's message goes into the error and the log. Tesla publishes no response format for this endpoint. The fields read (`sessionId`, `chargeStartDateTime`, `chargeStopDateTime` and each fee's `feeType`, `uom`, `usageBase`, `usageTier1`–`4`, `totalDue`, `currencyCode`) are the ones community clients use; an answer in another shape is an `error`, never an empty history.
 
 ## Settings and the budget guard
 
