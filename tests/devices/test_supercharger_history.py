@@ -46,10 +46,10 @@ class _Response:
 
 
 class _Account:
-    """A canned account that pages from ``base`` and serves two records a page."""
+    """A canned account that pages from 1, serves two records a page and rejects page 0 as Tesla does."""
 
-    def __init__(self, records: List[Dict], *, base: int = 0) -> None:
-        self.records, self.base, self.pages = records, base, []
+    def __init__(self, records: List[Dict]) -> None:
+        self.records, self.pages = records, []
         self.refusal: _Response | None = None
 
     async def get(self, session: Any, config: Any, path: str) -> _Response:
@@ -58,7 +58,9 @@ class _Account:
         self.pages.append(page)
         if self.refusal is not None:
             return self.refusal
-        first = max(0, page - self.base) * 2
+        if page < 1:
+            return _Response(400, {"code": 400, "message": "Invalid page no"})
+        first = (page - 1) * 2
         return _Response(200, {"data": self.records[first:first + 2], "totalResults": len(self.records)})
 
 
@@ -78,13 +80,20 @@ def _account(monkeypatch, *args: Any, **kwargs: Any) -> _Account:
     return account
 
 
-@pytest.mark.parametrize("base", [0, 1])
-def test_the_whole_history_is_imported_once_however_often_it_runs(store, monkeypatch, base) -> None:
-    _account(monkeypatch, [_record(n) for n in range(1, 6)], base=base)
+def test_the_whole_history_is_imported_once_however_often_it_runs(store, monkeypatch) -> None:
+    account = _account(monkeypatch, [_record(n) for n in range(1, 6)])
     for _ in range(2):
         status = asyncio.run(sh.import_history())
         assert (status.state, status.charges) == ("ok", 5)
     assert [bill.session_id for bill in sh.load_bills()] == ["1", "2", "3", "4", "5"]
+    assert min(account.pages) == 1
+
+
+def test_a_refused_page_logs_teslas_message(store, monkeypatch) -> None:
+    _account(monkeypatch, []).refusal = _Response(400, {"code": 400, "message": "Invalid page no"})
+    monkeypatch.setattr(tc, "load_app_config", lambda: object())
+    history = asyncio.run(tc.read_charging_history())
+    assert "HTTP 400: Invalid page no" in (history.error or "")
 
 
 def test_a_login_without_the_scope_is_its_own_state_and_keeps_the_bills(store, monkeypatch) -> None:

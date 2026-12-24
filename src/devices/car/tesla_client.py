@@ -27,6 +27,7 @@ UI-free; used by ``app/webapp/tesla_sampler.py`` and ``src/list_tesla.py``.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -384,25 +385,35 @@ def _history_page(payload: Any) -> Tuple[List[Dict[str, Any]], Optional[int]]:
     return body, None if total is None else int(total)
 
 
+def _refusal_message(text: str) -> str:
+    """Tesla's ``message`` from an error body (it holds no account data), else a short excerpt."""
+    try:
+        message = json.loads(text).get("message")
+    except (ValueError, AttributeError):
+        message = None
+    return str(message or text)[:200] or "no message"
+
+
 async def _read_history(config: TeslaAppConfig) -> ChargingHistory:
     """Every page of the history.
 
-    Tesla does not document whether pages count from 0 or 1, so paging starts at
-    0 and records are kept by session id: a repeated page adds nothing.
+    Pages count from 1 (Tesla answers page 0 with a 400), and records are kept
+    by session id so a repeated page adds nothing.
     """
     found: Dict[str, BilledSession] = {}
     total: Optional[int] = None
     vin = (os.getenv("TESLA_VIN") or "").strip().upper()
     timeout = aiohttp.ClientTimeout(total=_TIMEOUT_S)
     async with aiohttp.ClientSession(timeout=timeout) as session:
-        for page in range(_HISTORY_MAX_PAGES):
+        for page in range(1, _HISTORY_MAX_PAGES + 1):
             query = {**({"vin": vin} if vin else {}), "pageNo": page, "pageSize": _HISTORY_PAGE_SIZE}
             resp = await _get(session, config, f"{_HISTORY_PATH}?{urlencode(query)}")
             async with resp:
                 if resp.status == 403 and "scope" in (await resp.text()).lower():
                     return ChargingHistory(HistoryState.SCOPE_MISSING)
                 if resp.status != 200:
-                    raise RuntimeError(f"charging history returned HTTP {resp.status}")
+                    raise RuntimeError(
+                        f"charging history returned HTTP {resp.status}: {_refusal_message(await resp.text())}")
                 records, reported = _history_page(await resp.json(content_type=None))
             total = reported if reported is not None else total
             before = len(found)
@@ -410,8 +421,7 @@ async def _read_history(config: TeslaAppConfig) -> ChargingHistory:
                 billed = parse_billed_session(record)
                 found[billed.session_id] = billed
             done = total is not None and len(found) >= total
-            # Page 1 may repeat page 0, so only a later page with nothing new ends the history.
-            if done or not records or (page > 1 and len(found) == before):
+            if done or not records or len(found) == before:
                 break
         else:
             raise RuntimeError("charging history did not end")
