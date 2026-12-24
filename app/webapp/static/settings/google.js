@@ -7,7 +7,7 @@
 'use strict';
 
 import { jsonApi } from '../shared/api.js';
-import { initGoogleConnection } from '../_vendored/google-connection/google-connection.js';
+import { initGoogleConnection } from '../_vendored/access/google-connection/google-connection.js';
 
 let connection = null;
 

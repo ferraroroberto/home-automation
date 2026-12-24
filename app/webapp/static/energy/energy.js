@@ -21,7 +21,7 @@
 import { state, els, reportFetchOk, toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { esc, group, fmtW, fmtPct } from '../shared/format.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { isSnapshotRestored, restoreSnapshot, saveSnapshot, snapshotLabel } from '../shared/snapshots.js';
 import {
   createLiveChart, setLiveData, pushLivePoint,

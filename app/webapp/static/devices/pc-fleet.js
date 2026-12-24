@@ -19,7 +19,7 @@ import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
 import { setToggleState, isToggleOn, wireToggle, buildToggle } from '../widgets/toggle.js';
 import { esc } from '../shared/format.js';
 import { chipEl } from '../widgets/chip.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { createPoller } from '../shared/poll.js';
 
 const POLL_MS = 15_000;

@@ -17,13 +17,13 @@ import {
   writeToken,
   THEME_KEY,
 } from './shared/state.js';
-import { icon } from './_vendored/icons/icons.js';
-import { bindTextSize } from './_vendored/text-size/text-size.js';
-import { buildReadoutText } from './_vendored/page-foot/page-foot.js';
-import { initRestartSheet } from './_vendored/page-foot/restart-sheet.js';
-import { initStartupUpdate } from './_vendored/page-foot/startup-update.js';
-import { initUsageLog } from './_vendored/usage-log/usage-log.js';
-import { initBuildWatch } from './_vendored/build-watch/build-watch.js';
+import { icon } from './_vendored/shell/icons/icons.js';
+import { bindTextSize } from './_vendored/shell/text-size/text-size.js';
+import { buildReadoutText } from './_vendored/shell/page-foot/page-foot.js';
+import { initRestartSheet } from './_vendored/shell/page-foot/restart-sheet.js';
+import { initStartupUpdate } from './_vendored/shell/page-foot/startup-update.js';
+import { initUsageLog } from './_vendored/data/usage-log/usage-log.js';
+import { initBuildWatch } from './_vendored/shell/build-watch/build-watch.js';
 import { jsonApi, postJsonResult, setSignInHandler } from './shared/api.js';
 import { wireTabs } from './tabs.js';
 import { onSettingsTab, wireSettings } from './settings/settings.js';

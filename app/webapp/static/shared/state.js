@@ -13,7 +13,7 @@
 'use strict';
 
 import { friendlyError } from './format.js';
-import { showToast } from '../_vendored/toast/toast.js';
+import { showToast } from '../_vendored/surfaces/toast/toast.js';
 
 export const TOKEN_KEY = 'home-automation.token';
 
@@ -980,7 +980,7 @@ export function toast(msg, kind) {
 
 // ------------------------------------------------------ mode presentation
 // Mode → Lucide glyph name (rendered through icon() from the vendored
-// _vendored/icons/icons.js at the call sites; this returns the bare name, not
+// _vendored/shell/icons/icons.js at the call sites; this returns the bare name, not
 // markup).
 const MODE_ICONS = {
   Heat: 'flame',

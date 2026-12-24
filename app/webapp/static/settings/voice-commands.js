@@ -13,7 +13,7 @@
 
 import { state, els } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { chipEl } from '../widgets/chip.js';
 import { friendlyError } from '../shared/format.js';
 import { onSettingsSheetOpen } from './settings.js';

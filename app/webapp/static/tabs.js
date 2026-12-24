@@ -4,7 +4,7 @@
  * holds): every page header's gear opens its full-page dialog over the
  * current tab, and its close or Escape returns to that tab.
  *
- * Thin adapter over the vendored _vendored/nav/nav-tabs.js — that
+ * Thin adapter over the vendored _vendored/shell/nav/nav-tabs.js — that
  * file owns tab/pane discovery, ARIA + roving tabindex, localStorage
  * persistence and the sliding active capsule. This module only keeps
  * state.tab in sync and opens Settings. */
@@ -12,7 +12,7 @@
 'use strict';
 
 import { state, TAB_KEY } from './shared/state.js';
-import { initNavTabs } from './_vendored/nav/nav-tabs.js';
+import { initNavTabs } from './_vendored/shell/nav/nav-tabs.js';
 
 // Tabs folded into 'iot'. The vendored switcher drops a stored tab
 // name it doesn't recognise and falls back to the first one, so without this an

@@ -12,13 +12,13 @@
 'use strict';
 
 import { api, jsonApi, isAuthRequired } from '../shared/api.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { createPoller } from '../shared/poll.js';
 import { els, state, toast } from '../shared/state.js';
 import { esc, friendlyError, staleReadingNote } from '../shared/format.js';
 import { chipHtml } from '../widgets/chip.js';
 import { sheet } from '../widgets/sheet.js';
-import { attachRecWave, createLevelSource } from '../_vendored/rec-wave/rec-wave.js';
+import { attachRecWave, createLevelSource } from '../_vendored/controls/rec-wave/rec-wave.js';
 
 const POLL_MS = 15_000;
 const CHUNK_MS = 1_000;

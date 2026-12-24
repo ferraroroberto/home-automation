@@ -17,7 +17,7 @@ import { confirmAction } from '../widgets/confirm.js';
 import { buildToggle } from '../widgets/toggle.js';
 import { esc, friendlyError } from '../shared/format.js';
 import { chipEl } from '../widgets/chip.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 let dhcpPlanLoading = false;
 let dhcpPlanLoaded = false;

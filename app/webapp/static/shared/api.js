@@ -13,7 +13,7 @@
 'use strict';
 
 import { readToken, toast, writeToken } from './state.js';
-import { requestSignIn } from '../_vendored/sign-in/sign-in.js';
+import { requestSignIn } from '../_vendored/access/sign-in/sign-in.js';
 import { friendlyError } from './format.js';
 
 const DEFAULT_TIMEOUT_MS = 30000;

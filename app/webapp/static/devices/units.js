@@ -26,7 +26,7 @@ import {
   modeIcon,
   HOME_PINNED_UNITS_KEY,
 } from '../shared/state.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { chipEl } from '../widgets/chip.js';
 import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
 import { toggleMarkup, setToggleState, isToggleOn, wireToggle } from '../widgets/toggle.js';

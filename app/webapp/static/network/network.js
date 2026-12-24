@@ -31,9 +31,9 @@ import {
 } from '../shared/state.js';
 import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
 import { esc, fmtMbps, fmtMs, fmtPct, friendlyError } from '../shared/format.js';
-import { icon } from '../_vendored/icons/icons.js';
-import { runBusy } from '../_vendored/button/busy.js';
-import { showToast } from '../_vendored/toast/toast.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
+import { runBusy } from '../_vendored/controls/button/busy.js';
+import { showToast } from '../_vendored/surfaces/toast/toast.js';
 import {
   restoreSnapshot,
   saveSnapshot,
