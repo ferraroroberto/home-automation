@@ -23,7 +23,7 @@
 import { state, els, toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
 import { buildToggle } from '../widgets/toggle.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { createPoller } from '../shared/poll.js';
 import { friendlyError } from '../shared/format.js';
 import { denseListEditor } from '../widgets/dense-editor.js';

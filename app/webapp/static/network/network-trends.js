@@ -12,7 +12,7 @@
 import { els } from '../shared/state.js';
 import { jsonApi } from '../shared/api.js';
 import { fmtMbps, fmtMs } from '../shared/format.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 const W = 300;          // viewBox width — the SVG stretches to its cell
 const H = 40;           // viewBox height (CSS pins the rendered height)

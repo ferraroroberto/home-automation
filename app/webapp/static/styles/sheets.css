@@ -1,5 +1,5 @@
 /* ----------------------------------------------------------- detail modal
-   The shell is the vendored modal (_vendored/modal/modal.css): the
+   The shell is the vendored modal (_vendored/surfaces/modal/modal.css): the
    dialog, its iOS anchoring and scroll lock, the header and its icon-button
    close, the rows and the sticky footer. Only this app's additions follow. */
 /* Banner explaining why the unit's mode/fan/vane selects are disabled.

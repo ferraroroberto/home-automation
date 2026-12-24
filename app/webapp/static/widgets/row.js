@@ -7,7 +7,7 @@
  * verb. Rows of different tabs that show the same kind of thing use this one
  * renderer; a tab that needs a variation adds an optional field here.
  *
- * The anatomy is the vendored action-row (_vendored/action-row/, verbatim):
+ * The anatomy is the vendored action-row (_vendored/controls/action-row/, verbatim):
  * `.action-row-main` is the stretched tap target and the trailing item is its
  * sibling, so a tap on the switch never also opens the sheet. Two parts are
  * this app's until the vendored action-row takes them upstream: the leading
@@ -48,7 +48,7 @@
 
 'use strict';
 
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 export function avatarEl(glyph, badge) {
   const av = document.createElement('span');

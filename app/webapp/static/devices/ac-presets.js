@@ -13,7 +13,7 @@
 
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { friendlyError } from '../shared/format.js';
-import { showToast } from '../_vendored/toast/toast.js';
+import { showToast } from '../_vendored/surfaces/toast/toast.js';
 import { confirmAction } from '../widgets/confirm.js';
 import { chipEl } from '../widgets/chip.js';
 import { rowEl } from '../widgets/row.js';

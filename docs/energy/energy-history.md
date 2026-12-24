@@ -64,7 +64,7 @@ root font-size (93.75% / 100% / 112.5%) before first paint by the same inline
 `<head>` script that stamps the theme. The viewport is zoom-locked, so this is
 the app's own way to enlarge text (WCAG 1.4.4). Type is rem-based and scales;
 geometry (nav, rows, hit targets, control height, icons) stays in px. The
-control is the vendored `_vendored/text-size/` component from
+control is the vendored `_vendored/shell/text-size/` component from
 `project-scaffolding`, byte-identical; never edit it per-app.
 
 On desktop the tabs are a top segmented control; on a phone / installed PWA they

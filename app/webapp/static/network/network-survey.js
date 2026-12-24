@@ -27,7 +27,7 @@ import { persistedPref } from '../shared/persisted-pref.js';
 import { api, jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
 import { emptyStateEl } from '../widgets/empty-state.js';
 import { bandLabel, fmtAgo, renderSignalBar } from '../shared/format.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 // Same identity precedence the device list uses (custom label → vendor →
 // hostname → MAC), imported rather than restated so a rename shows up here too.
 import { deviceByMac, deviceLabel } from './network-devices.js';

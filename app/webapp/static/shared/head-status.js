@@ -20,7 +20,7 @@
 
 'use strict';
 
-import { renderHeadStatus } from '../_vendored/home-head/home-head.js';
+import { renderHeadStatus } from '../_vendored/shell/home-head/home-head.js';
 
 // tab -> Map(source -> { exceptions: [{text, tone}], fact: string })
 const parts = new Map();

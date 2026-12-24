@@ -28,7 +28,7 @@ import { detailModal } from '../widgets/detail-modal.js';
 import { setHeadPart } from '../shared/head-status.js';
 import { rowEl } from '../widgets/row.js';
 import { chipEl } from '../widgets/chip.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 // The two list filters, on the shared localStorage wrapper: the Offline
 // row's fold (closed by default) and Show hidden.

@@ -21,7 +21,7 @@ import { rowEl } from '../widgets/row.js';
 import { sheet } from '../widgets/sheet.js';
 import { renderFilterTrigger } from '../widgets/filter-trigger.js';
 import { toggleMarkup, setToggleState } from '../widgets/toggle.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { detailModal } from '../widgets/detail-modal.js';
 import { chipEl } from '../widgets/chip.js';
 import { setHeadPart } from '../shared/head-status.js';

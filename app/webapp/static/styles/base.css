@@ -371,7 +371,7 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
 .card-toolbar .utility-btn { flex: none; }
 .net-wifi-body > .card-toolbar { padding-top: 0; margin-bottom: var(--space-sm); }
 
-/* Page header: the vendored home-head (_vendored/home-head/) opens every
+/* Page header: the vendored home-head (_vendored/shell/home-head/) opens every
    pane. Its title is this app's pane heading, so the h2 drops its UA margin;
    the theme toggle and the Settings gear sit side by side on the right, the
    gear following the toggle rather than taking its own auto margin. */
@@ -423,7 +423,7 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
 }
 /* Desktop-only on purpose (disjoint media condition, per the vendored nav
    README's "Don't diverge" rule): on the mobile-pill breakpoint
-   `_vendored/nav/nav-tabs.css` owns .app's padding — safe-area-inset-top on
+   `_vendored/shell/nav/nav-tabs.css` owns .app's padding — safe-area-inset-top on
    top, nav-pill clearance on the bottom. That file loads BEFORE this one, so
    an unconditioned `padding` shorthand here silently wins the cascade and
    flattens both (content under the iOS status bar). */
@@ -466,7 +466,7 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
 
 
 /* ----------------------------------------------- segmented control
-   The control is the vendored one (_vendored/segmented/), normalized
+   The control is the vendored one (_vendored/controls/segmented/), normalized
    upstream from this app's own: the track, the
    raised selected segment that IS the state, the 44px bands, the dark fill,
    and the real 44px row of .segmented--verbs. It carries no outer margin, so
@@ -497,7 +497,7 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
 
 /* ---------- tabs ----------
    Nav geometry, the desktop segmented control, and the mobile floating pill
-   are owned by the vendored _vendored/nav/nav-tabs.css — see its
+   are owned by the vendored _vendored/shell/nav/nav-tabs.css — see its
    <link> in index.html, ordered before this stylesheet so overrides below win
    the cascade. `.tab.active`, sizing and the sliding capsule all live there;
    do not re-add them here.
@@ -523,7 +523,7 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
 .ac-snapshot-note { margin: 0; padding: var(--space-sm) 14px; border-top: 1px solid var(--line-muted); }
 
 /* ------------------------------------------- shared row extensions
-   The vendored action-row (_vendored/action-row/) owns the row: the stretched
+   The vendored action-row (_vendored/controls/action-row/) owns the row: the stretched
    tap target, the title and meta type, the hairline. Two parts are this app's
    until the vendored action-row takes them upstream:
    - the leading avatar (design.md `avatar`): a 36px squircle on neutral-soft

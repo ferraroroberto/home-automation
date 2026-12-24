@@ -163,7 +163,7 @@
 .ceiling-note:empty { display: none; }
 
 /* Labelled utility buttons (Refresh, Show hidden, Zoom in, Wake, ...) are the
-   vendored .button-surface tier (_vendored/button/): it owns the fill,
+   vendored .button-surface tier (_vendored/controls/button/): it owns the fill,
    hairline, --control-h height, label colour and the flat disabled recipe.
    This class carries only the layout the retired pill row gave them, so
    no row shifts: it grows in a flex row, centres an inline glyph beside its

@@ -1,6 +1,6 @@
 """``GET /api/schema``: the structure of the app's SQLite files, read live.
 
-The server half of ``app/webapp/static/_vendored/data-structure/``. The app
+The server half of ``app/webapp/static/_vendored/data/data-structure/``. The app
 declares each database in code or from its own config, with the label its
 Settings row shows:
 

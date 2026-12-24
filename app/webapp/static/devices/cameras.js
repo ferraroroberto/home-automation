@@ -21,7 +21,7 @@ import { api, jsonApi, isAuthRequired, reportActionFailure } from '../shared/api
 import { staleReadingNote } from '../shared/format.js';
 import { confirmAction } from '../widgets/confirm.js';
 import { emptyStateEl } from '../widgets/empty-state.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { chipEl } from '../widgets/chip.js';
 import { createTabLoader, createViewState, ViewState } from '../shared/view-state.js';
 import { sheet } from '../widgets/sheet.js';

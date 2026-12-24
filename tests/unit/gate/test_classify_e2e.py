@@ -155,8 +155,8 @@ def test_real_rules_route_representative_paths() -> None:
     assert tier("app/webapp/static/styles/base.css") == "full"
     assert tier("app/webapp/static/index.html") == "full"
     assert tier("app/webapp/static/views/home.html") == "full"
-    assert tier("app/webapp/static/_vendored/nav/nav-tabs.css") == "full"
-    assert tier("app/webapp/static/_vendored/nav/nav-tabs.js") == "full"
+    assert tier("app/webapp/static/_vendored/shell/nav/nav-tabs.css") == "full"
+    assert tier("app/webapp/static/_vendored/shell/nav/nav-tabs.js") == "full"
     assert tier("app/webapp/routers/energy/energy.py") == "full"  # PR#596 trap
     assert tier("app/webapp/server.py") == "full"
     assert tier("app/webapp/presence_automation.py") == "full"
@@ -171,7 +171,7 @@ def test_real_rules_route_representative_paths() -> None:
     # Inert static assets -> static.
     assert tier("app/webapp/static/icons/favicon.ico") == "static"
     assert tier("app/webapp/static/icons/icon-192.png") == "static"
-    assert tier("app/webapp/static/_vendored/icons/icons-sprite.html") == "static"
+    assert tier("app/webapp/static/_vendored/shell/icons/icons-sprite.html") == "static"
 
     # Backend / tooling / docs / meta -> skip (no browser impact of their own).
     assert tier("src/energy/solar/pv_forecast.py") == "skip"
@@ -188,8 +188,8 @@ def test_real_rules_route_representative_paths() -> None:
     assert tier(".env.example") == "skip"  # #778: was unclassified -> full
     # #778: a vendored component's README is docs the PWA never loads; the
     # app/webapp/ full rule must not reach it before the md -> none rule.
-    assert tier("app/webapp/static/_vendored/nav/README.md") == "skip"
-    assert tier("app/webapp/static/_vendored/icons/README.md") == "skip"
+    assert tier("app/webapp/static/_vendored/shell/nav/README.md") == "skip"
+    assert tier("app/webapp/static/_vendored/shell/icons/README.md") == "skip"
     assert tier("CLAUDE.md") == "skip"
     assert tier(".fleet.toml") == "skip"
     assert tier(".ratchets/docs.json") == "skip"
