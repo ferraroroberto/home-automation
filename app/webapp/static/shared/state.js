@@ -908,6 +908,7 @@ export const els = {
   ruleWeekendHeatTarget: document.getElementById('ruleWeekendHeatTarget'),
   ruleBoostEnabled: document.getElementById('ruleBoostEnabled'),
   ruleBoostOffset: document.getElementById('ruleBoostOffset'),
+  ruleEarlyStartEnabled: document.getElementById('ruleEarlyStartEnabled'),
   // Unit sheet — schedules page + its staged editor dialog
   schedList: document.getElementById('schedList'),
   schedNote: document.getElementById('schedNote'),

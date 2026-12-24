@@ -20,6 +20,10 @@ live state once and, per unit:
   admission/shed transition commands the unit's setpoint immediately instead of
   waiting out the throttle. Without it every eligible unit reacted to the same
   surplus reading in the same tick, which oscillates rather than controls.
+* **Solar turn on** — an off unit whose schedule starts it within two hours
+  may start early on sustained surplus. It queues for the same admission as a
+  boost and is never switched off for lack of surplus
+  (:mod:`src.devices.hvac.hvac_early_start`).
 * **Schedule verification** — after each schedule fire, a background task
   watches the unit's own fan readback, power-cycles a unit that did not
   follow, and tells the owner when a cycle starts and how the check ended
@@ -43,6 +47,7 @@ import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from functools import partial
 from typing import Any, AsyncIterator, Collection, Dict, List, Optional, Set, Tuple
 
 from dotenv import load_dotenv
@@ -51,6 +56,7 @@ from app.webapp import read_snapshot
 from app.webapp._env import _env_bool, _env_float, _env_int
 from app.webapp._task_loop import run_loop, spawn_background_task
 from app.webapp.boost_transitions import Steerable, log_boost_hold, set_boost
+from app.webapp.early_start import EarlyStart, early_start_for, start_early
 from src import telemetry
 from src._schedule_store import (
     DailyFireLatch,
@@ -71,6 +77,10 @@ from src.devices.hvac.hvac_automation import (
     spend_unit_one_off,
     target_for_mode,
     transition_setpoint,
+)
+from src.devices.hvac.hvac_early_start import (
+    EARLY_START_LATCH_POLICY,
+    SurplusAverage,
 )
 from src.devices.hvac.hvac_idle import (
     IdleConfig,
@@ -187,10 +197,14 @@ def _schedule_profile(sched) -> Dict[str, Any]:
     }
 
 
+async def _write_profile(uid: str, sched: ScheduleEntry) -> None:
+    await _write_unit(uid, **_schedule_profile(sched))
+
+
 async def _apply_schedule(unit: DeviceInfo, sched) -> None:
     """Write one schedule entry to one unit."""
     logger.info("⏰ Applying schedule to '%s' (%s, %s)", unit.name, sched.time, sched.id)
-    await _write_unit(unit.unit_id, **_schedule_profile(sched))
+    await _write_profile(unit.unit_id, sched)
 
 
 def _owner_name(unit: DeviceInfo) -> str:
@@ -357,8 +371,8 @@ async def _write_transition_setpoint(
     the setpoint straight from the (un)boosted target instead of one step from
     the current one — see :func:`src.devices.hvac.hvac_automation.transition_setpoint` for
     why the sequencer is unsound without it. Still clamped by ``_mode_range``,
-    and still a **setpoint write only**: the coordinator never adds a power
-    path, so the compressor is never cycled.
+    and still a **setpoint write only**. The coordinator's one power write is
+    the early start's switch-on, so it never cycles the compressor.
     """
     unit = item.unit
     target = boosted_target(
@@ -401,14 +415,17 @@ async def _coordinate_boost(
     surplus_w: Optional[float],
     as_of: Optional[str],
     monotonic: float,
+    early: Optional[Dict[str, EarlyStart]] = None,
 ) -> None:
     """Sequence boost across the fleet: at most one admission or shed per tick.
 
     Per-unit hysteresis (:func:`next_boost_state`) only says whether a unit
     *wants* boost; :func:`next_boost_admission` decides who actually gets it now.
     The coordinator knobs are re-read here every tick so an Energy-tab edit is
-    live without a tray restart.
+    live without a tray restart. ``early`` holds the off units that may start
+    early; each queues like a unit that wants boost.
     """
+    early = early or {}
     by_uid: Dict[str, Steerable] = {}
     wants: Dict[str, bool] = {}
     for item in steerable:
@@ -425,9 +442,9 @@ async def _coordinate_boost(
             surplus_off_w=config.boost_surplus_off_w,
             min_duration_s=config.boost_min_duration_s,
         )
+    wants.update(dict.fromkeys(early, True))
 
-    # Nobody opted in and nothing is boosted → no decision to make. Keeps a
-    # boost-free install from re-reading the coordinator file every poll.
+    # No decision to make: a boost-free install never re-reads the coordinator file.
     if not wants and not state.boost_order:
         state.boost_hold_logged = None
         return
@@ -467,7 +484,16 @@ async def _coordinate_boost(
             config, state, item, boosted=False, monotonic=monotonic
         )
 
-    if decision.admit is not None:
+    if decision.admit in early:
+        await start_early(
+            state, early[decision.admit],
+            write_profile=_write_profile,
+            write_transition=partial(
+                _write_transition_setpoint, config, state, boosted=True, monotonic=monotonic
+            ),
+            surplus_w=surplus_w, reason=decision.reason, as_of=as_of, monotonic=monotonic,
+        )
+    elif decision.admit is not None:
         item = by_uid[decision.admit]
         set_boost(
             state, decision.admit, item.unit.name, True, monotonic,
@@ -478,7 +504,8 @@ async def _coordinate_boost(
         )
 
     log_boost_hold(
-        state, decision, surplus_w, by_uid,
+        state, decision, surplus_w,
+        {uid: item.unit.name for uid, item in {**by_uid, **early}.items()},
         monotonic=monotonic, dwell_s=config.boost_readmit_dwell_s,
     )
 
@@ -534,13 +561,15 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
     # One shared FusionSolar read per tick (already 60s-cached upstream), only
     # when at least one unit has opted in.
     energy = None
-    if any(rule.boost_enabled for rule in rules.values()):
+    if any(rule.boost_enabled or rule.early_start_enabled for rule in rules.values()):
         energy = await fetch_energy_state()
     surplus = energy.pv_surplus_w if energy is not None else None
     as_of = energy.as_of if energy is not None else None
+    state.surplus.add(monotonic, surplus)
 
     # --- Pass 1: schedules, then who is eligible to be steered at all. ---
     steerable: List[Steerable] = []
+    early: Dict[str, EarlyStart] = {}
     for unit in devices:
         uid = unit.unit_id
 
@@ -553,6 +582,12 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
         _watch_idle(config, state, unit, monotonic)
 
         rule = rules.get(uid)
+        start = early_start_for(
+            state, unit, rule, schedules.get(uid, []), now, monotonic,
+            surplus_on_w=config.boost_surplus_on_w,
+        )
+        if start is not None:
+            early[uid] = start
         if rule is None or not rule.enabled or unit.power is not True:
             if state.boost_active.get(uid):
                 set_boost(
@@ -587,7 +622,7 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
     # --- Pass 2: one fleet-wide boost decision. Evaluated every tick,
     # deliberately not gated by the adjust throttle below, so hysteresis,
     # min-duration and settle timing all track real elapsed time. ---
-    await _coordinate_boost(config, state, steerable, surplus, as_of, monotonic)
+    await _coordinate_boost(config, state, steerable, surplus, as_of, monotonic, early)
 
     # --- Pass 3: the steady-state steering nudge, unchanged. An
     # already-boosted unit is back on the gradual one-step-per-interval law here;
@@ -654,6 +689,11 @@ class _EngineState:
     boost_shed_at: Dict[str, float] = field(default_factory=dict)  # monotonic ts each unit last left boost
     # "unit:entry" -> local date the schedule entry last fired.
     latch: DailyFireLatch = field(default_factory=lambda: DailyFireLatch(FIRE_LATCH_POLICY))
+    # Solar turn on: the averaged surplus, and unit id -> local date of its last early start.
+    surplus: SurplusAverage = field(default_factory=SurplusAverage)
+    early_latch: DailyFireLatch = field(
+        default_factory=lambda: DailyFireLatch(EARLY_START_LATCH_POLICY)
+    )
     # Coordinator state. boost_order is the *admission order* — an explicit
     # ordered record, because boost_since is a dict of transition stamps and is
     # the wrong shape to reason about LIFO shedding with.

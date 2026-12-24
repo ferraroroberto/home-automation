@@ -543,7 +543,8 @@ surfaces:
     holds:
       - Enabled, a Cool target and a Heat target for the room, each with an optional weekend one
       - Solar boost with a Boost offset
-      - a line saying the rule steers the setpoint until the room reaches the target, and boost goes further while there is surplus
+      - Solar turn on
+      - a line saying the rule steers the setpoint until the room reaches the target, boost goes further while there is surplus, and Solar turn on starts the unit up to 2 hours before its schedule
     does:
       - each field is applied as it is made
     why: the rule keeps the unit's setpoint working toward a room temperature instead of the unit's own sensor

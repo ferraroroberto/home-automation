@@ -82,7 +82,7 @@ def log_boost_hold(
     state: Any,
     decision,
     surplus_w: Optional[float],
-    by_uid: Dict[str, Steerable],
+    names: Dict[str, str],
     monotonic: Optional[float] = None,
     dwell_s: int = 0,
 ) -> None:
@@ -106,8 +106,7 @@ def log_boost_hold(
         "hvac", "boost_hold", entity_id=uid, source="hvac_automation",
         payload={"pv_surplus_w": surplus_w, "reason": decision.reason},
     )
-    item = by_uid.get(uid)
-    name = item.unit.name if item else uid
+    name = names.get(uid, uid)
     if decision.reason == "held_dwell":
         shed_at = state.boost_shed_at.get(uid)
         ago = None if shed_at is None or monotonic is None else int(monotonic - shed_at)

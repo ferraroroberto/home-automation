@@ -103,8 +103,8 @@
       </div>
 
       <!-- Dynamic-setpoint rule: hold a desired ROOM temperature by nudging
-           the unit's own (unreliable) setpoint each interval. Never powers the
-           unit on/off. Cool/heat targets; the active one follows current mode. -->
+           the unit's own (unreliable) setpoint each interval. Only Solar turn on
+           powers the unit, on. Cool/heat targets; the active one follows current mode. -->
       <div class="unit-sheet-page" data-surface="ac.unit-sheet-rule" data-page="rule" data-title="Temperature rule" hidden>
         <div class="row">
           <span>Enabled</span>
@@ -141,7 +141,15 @@
           <span>Boost offset (°C)</span>
           <input id="ruleBoostOffset" type="number" step="0.5" min="0.5" max="5" class="input-native" placeholder="2.0">
         </label>
-        <p class="muted small detail-hint">Steers the unit's setpoint until the room reaches the target for its mode. An empty weekend target is the same as on weekdays. Solar boost goes further while there is surplus.</p>
+        <!-- Starts the unit up to 2 h before its next scheduled switch-on
+             while surplus lasts; never switches it off. -->
+        <div class="row">
+          <span>Solar turn on</span>
+          <button data-track="ac.rule-early-start-enabled" id="ruleEarlyStartEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable solar turn on">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </div>
+        <p class="muted small detail-hint">Steers the unit's setpoint until the room reaches the target for its mode. An empty weekend target is the same as on weekdays. Solar boost goes further while there is surplus. Solar turn on starts the unit up to 2 hours before its schedule when surplus lasts.</p>
       </div>
 
       <!-- Schedules: a dense collection (design.md): one summary row per
