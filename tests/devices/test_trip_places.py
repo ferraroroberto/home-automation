@@ -88,12 +88,26 @@ def test_a_closely_read_drive_names_both_ends() -> None:
     assert _ends(samples, {samples[3].ts: "Exampleton"}) == ("Home", False, "Exampleton", False)
 
 
-def test_a_coarse_read_makes_that_end_about() -> None:
+def test_a_coarse_read_makes_the_end_about_but_not_a_settled_start() -> None:
     samples = [_s(0, 100), _s(30, 102, shift_state="D"), _s(34, 120)]
     names = {samples[0].ts: "Exampleton", samples[2].ts: "Sampleford"}
-    assert _ends(samples, names) == ("Exampleton", True, "Sampleford", False)
-    # No read while driving at all: neither end is close to the drive.
-    assert _ends([samples[0], samples[2]], names) == ("Exampleton", True, "Sampleford", True)
+    # The car had not moved since it was read parked at the start, so it left from there.
+    assert _ends(samples, names) == ("Exampleton", False, "Sampleford", False)
+    # No read while driving at all: the end is far from the drive.
+    assert _ends([samples[0], samples[2]], names) == ("Exampleton", False, "Sampleford", True)
+
+
+def test_a_start_with_no_place_takes_the_last_placed_read_while_the_odometer_stayed() -> None:
+    placed, unplaced = _s(0, 100), _s(30, 100, at_home=None)
+    samples = [placed, unplaced, _s(40, 102, shift_state="D"), _s(44, 120)]
+    names = {placed.ts: "Exampleton", samples[3].ts: "Sampleford"}
+    assert _ends(samples, names) == ("Exampleton", False, "Sampleford", False)
+    # From a read before the scan, as the store passes it in.
+    [drive] = th.build_sessions(samples[1:], 60.0, names, placed=(100.0, "Exampleton"))[0]
+    assert (drive.start_place, drive.start_about, drive.anchor_ts) == ("Exampleton", False, unplaced.ts)
+    # Once the odometer moved, that place says nothing about the start.
+    [drive] = th.build_sessions(samples[1:], 60.0, names, placed=(90.0, "Exampleton"))[0]
+    assert (drive.start_place, drive.start_about) == (None, False)
 
 
 def test_an_end_with_no_position_is_unknown_and_never_about() -> None:

@@ -21,7 +21,7 @@ from src.devices.car.tesla_settings import save_tesla_settings
 from src.local_time import HOME_TZ
 
 CONFIG = ts.TeslaSamplerConfig(enabled=True, active_interval_s=120, idle_interval_s=600,
-                               idle_before_quiet_s=900, quiet_s=1200)
+                               idle_before_quiet_s=900, quiet_s=1200, settle_s=300)
 
 
 def _sample(**kw) -> TeslaSample:
@@ -37,13 +37,66 @@ def test_cadence_fast_while_active_slow_while_idle() -> None:
     assert ts.read_due(state, CONFIG, 0)
     ts.note_reading(state, CONFIG, TeslaReading("online", _sample(shift_state="D", speed_kmh=50.0)), 0)
     assert not ts.read_due(state, CONFIG, 119) and ts.read_due(state, CONFIG, 120)
+    ts.note_reading(state, CONFIG, TeslaReading("online", _sample()), 400)  # past the settle window
+    assert not ts.read_due(state, CONFIG, 900) and ts.read_due(state, CONFIG, 1000)
+
+
+def test_reads_stay_fast_for_the_settle_window_after_a_drive() -> None:
+    state = ts.CadenceState()
+    ts.note_reading(state, CONFIG, TeslaReading("online", _sample(shift_state="D", speed_kmh=50.0)), 0)
+    # Parked inside the window: the next read still comes at the driving interval.
     ts.note_reading(state, CONFIG, TeslaReading("online", _sample()), 120)
-    assert not ts.read_due(state, CONFIG, 600) and ts.read_due(state, CONFIG, 720)
+    assert state.active and ts.read_due(state, CONFIG, 240)
+    ts.note_reading(state, CONFIG, TeslaReading("online", _sample()), 240)
+    assert state.active
+    ts.note_reading(state, CONFIG, TeslaReading("online", _sample()), 360)  # window over
+    assert not state.active and not ts.read_due(state, CONFIG, 900)
+    # A car that falls asleep ends the window at once.
+    ts.note_reading(state, CONFIG, TeslaReading("online", _sample(shift_state="D", speed_kmh=50.0)), 1000)
+    ts.note_reading(state, CONFIG, TeslaReading("asleep"), 1120)
+    assert not state.active and state.settle_until == 0.0
+
+
+def test_the_settle_window_keeps_the_month_under_the_budget(monkeypatch) -> None:
+    """The documented month with the settle window still clears the guard at the defaults.
+
+    Each day: three half-hour drives, each followed by the settle window, one
+    five-hour charge every fourth day, and the car asleep the rest.
+    """
+    config = _default_config(monkeypatch)
+    driving = TeslaReading("online", _sample(shift_state="D", speed_kmh=50.0))
+    parked = TeslaReading("online", _sample())
+    charging = TeslaReading("online", _sample(charging_state="Charging"))
+    asleep = TeslaReading("asleep")
+
+    def car_at(day: int, t: int) -> TeslaReading:
+        for start in (8 * 3600, 13 * 3600, 18 * 3600):
+            if start <= t < start + 1800:
+                return driving
+            if start + 1800 <= t < start + 1800 + config.settle_s + 600:
+                return parked
+        return charging if day % 4 == 0 and 22 * 3600 <= t < 27 * 3600 else asleep
+
+    state, requests = ts.CadenceState(), 0
+    for day in range(7):
+        for t in range(0, 86400, ts._LOOP_TICK_S):
+            now = day * 86400 + t
+            if not ts.read_due(state, config, now):
+                continue
+            reading = car_at(day, t)
+            # Active reads go straight to the data; any other read asks for the state first.
+            requests += 1 if state.active else (2 if reading.awake else 1)
+            ts.note_reading(state, config, reading, now)
+    now = datetime(2026, 6, 8, tzinfo=HOME_TZ)
+    usage = tb.Usage(today=0, month=requests, recent=requests, recent_since=now.timestamp() - 7 * 86400)
+    status = tb.evaluate(save_tesla_settings({"enabled": True}), usage, now)
+    assert status.guard is tb.GuardState.CLEAR
+    assert status.projected_requests < status.budget_requests
 
 
 def _default_config(monkeypatch) -> ts.TeslaSamplerConfig:
     """The shipped cadence, with no override from this machine's ``.env``."""
-    for key in ("IDLE_BEFORE_QUIET_S", "QUIET_S"):
+    for key in ("IDLE_BEFORE_QUIET_S", "QUIET_S", "SETTLE_S"):
         monkeypatch.delenv(f"TESLA_{key}", raising=False)
     monkeypatch.setattr(ts, "load_dotenv", lambda **kw: None)
     return ts.load_sampler_config()
@@ -91,6 +144,7 @@ def test_env_example_shows_the_default_cadence(monkeypatch) -> None:
         "IDLE_INTERVAL_S": config.idle_interval_s,
         "IDLE_BEFORE_QUIET_S": config.idle_before_quiet_s,
         "QUIET_S": config.quiet_s,
+        "SETTLE_S": config.settle_s,
     }
 
 
@@ -145,6 +199,9 @@ def test_online_tick_stores_a_sample(tmp_path, monkeypatch) -> None:
         assert conn.execute("SELECT place FROM samples").fetchone()[0] == "Exampleton"
     position = th.last_position()
     assert position is not None and (position.lat, position.lon) == (10.5, 20.5)
+    # The read's position is also kept as one of the car's trail points.
+    with th.connect_store() as conn:
+        assert [tuple(r) for r in conn.execute("SELECT device, lat, lon FROM trail_points")] == [("car", 10.5, 20.5)]
 
     sample = th.latest()["sample"]
     assert sample["battery_pct"] == 60.0 and sample["range_km"] == 300.0

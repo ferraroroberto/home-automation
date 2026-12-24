@@ -68,7 +68,8 @@ def test_client_exposes_read_methods_only() -> None:
         name for name, obj in inspect.getmembers(tc, inspect.isfunction)
         if obj.__module__ == tc.__name__ and not name.startswith("_")
     }
-    assert public == {"parse_vehicle_data", "read_vehicle"}
+    # ``at_home`` compares a position with the home location on this machine; it sends nothing.
+    assert public == {"at_home", "parse_vehicle_data", "read_vehicle"}
 
     source = Path(tc.__file__).read_text(encoding="utf-8")
     for forbidden in (".post(", ".put(", ".patch(", ".delete(", "wake_up", "/command/"):

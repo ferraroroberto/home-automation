@@ -1,0 +1,6 @@
+{
+  "devices": {
+    "phone-a": {"label": "Person A"},
+    "phone-b": {"label": "Person B"}
+  }
+}

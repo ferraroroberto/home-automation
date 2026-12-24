@@ -244,9 +244,41 @@
           <ul id="teslaDriveList" class="action-rows tesla-session-list" data-testid="tesla-drive-list"></ul>
         </div>
       </div>
-      <p class="muted small detail-hint">Home-charging energy comes from the home charger, or from the car when the charger has no record. Drive energy is estimated from the battery drop. A place marked “about” was read some time before or after the drive.</p>
+      <p class="muted small detail-hint">Home-charging energy comes from the home charger, or from the car when the charger has no record. Drive energy is estimated from the battery drop. A place marked “about” was read some time after the car arrived.</p>
       <div class="detail-actions">
         <button data-track="devices.tesla-history-done" id="teslaHistoryDone" type="button" class="button-primary detail-save-btn">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Car › History › a drive: its route drawn on this device from the
+       stored points (GET /api/tesla/drives/{start_ts}/route), no map tiles;
+       its speeds, who recorded it, and its stops. Read-only. -->
+  <dialog data-track-view="tesla-route-sheet" data-surface="iot.tesla-route-sheet" id="teslaRouteSheet" class="detail-dialog tesla-route-sheet" data-testid="tesla-route-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus id="teslaRouteTitle">Drive route</h2>
+        <button data-track="devices.tesla-route-close" id="teslaRouteClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <p id="teslaRouteWhen" class="muted small tesla-history-caption"></p>
+      <div id="teslaRouteBody" class="tesla-history-body" data-state="loading" aria-live="polite">
+        <div id="teslaRouteNote" class="tesla-history-note" role="status"></div>
+        <div id="teslaRouteData" hidden>
+          <dl class="tesla-history-stats" data-testid="tesla-route-stats">
+            <div class="tesla-stat"><dt>Top speed</dt><dd id="teslaRouteTop">—</dd></div>
+            <div class="tesla-stat"><dt>Average</dt><dd id="teslaRouteAvg">—</dd></div>
+            <div class="tesla-stat"><dt>Stops</dt><dd id="teslaRouteStopCount">—</dd></div>
+          </dl>
+          <svg id="teslaRouteMap" class="tesla-route-map" role="img" aria-label="The drive's route, from the start circle to the end square" data-testid="tesla-route-map"></svg>
+          <ul id="teslaRouteLegend" class="tesla-route-legend" aria-label="Recorded by"></ul>
+          <p id="teslaRouteOthers" class="muted small tesla-history-caption" hidden></p>
+          <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-map-pin"></use></svg>Stops</h3>
+          <ul id="teslaRouteStops" class="action-rows tesla-session-list" data-testid="tesla-route-stops"></ul>
+        </div>
+      </div>
+      <p class="muted small detail-hint">Drawn on this device from the points the car and the phones in it recorded; no map service is asked. The car alone gives one point per read, so its line is coarse. Average speed counts the time moving.</p>
+      <div class="detail-actions">
+        <button data-track="devices.tesla-route-done" id="teslaRouteDone" type="button" class="button-primary detail-save-btn">Done</button>
       </div>
     </div>
   </dialog>

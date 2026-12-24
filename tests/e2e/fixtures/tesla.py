@@ -145,10 +145,13 @@ def tesla_day_body(day: str) -> Dict:
     body["drives"] = [
         {"start_ts": morning, "end_ts": morning + 1440, "km": 25.0, "start_pct": 80.0, "end_pct": 71.0,
          "energy_kwh": 5.4, "start_place": "Home", "end_place": "the office",
-         "start_about": False, "end_about": False},
+         "start_about": False, "end_about": False,
+         "route": {"has_route": True, "stops": 1, "top_kmh": 92.0, "avg_kmh": 41.0,
+                   "recorded_by": ["Person A", "Person B"]}},
         {"start_ts": morning + 30000, "end_ts": morning + 31800, "km": 6.0, "start_pct": 71.0, "end_pct": 69.0,
          "energy_kwh": 1.2, "start_place": "near Sampleford-upon-Example", "end_place": None,
-         "start_about": True, "end_about": False},
+         "start_about": True, "end_about": False,
+         "route": {"has_route": False, "stops": 0, "top_kmh": None, "avg_kmh": None, "recorded_by": []}},
     ]
     body["charging"] = [
         {"start_ts": morning + 40000, "end_ts": morning + 45000, "kwh_added": 9.1, "peak_kw": 7.4,
@@ -157,9 +160,30 @@ def tesla_day_body(day: str) -> Dict:
     return body
 
 
+def tesla_route_body(start_ts: int) -> Dict:
+    """A drive's route on synthetic points: two phones aboard, one elsewhere, one stop."""
+    def _line(device: str, label: str, shown: bool, lat0: float) -> Dict:
+        points = [[start_ts + 60 * i, lat0 + 0.002 * i, 20.0 + 0.001 * (i % 5), 40.0 + i] for i in range(25)]
+        return {"device": device, "label": label, "aboard": shown, "shown": shown, "points": points}
+
+    return {
+        "configured": True,
+        "trails": [
+            {**_line("car", "Car", True, 10.0), "shown": False},
+            _line("phone-a", "Person A", True, 10.0),
+            _line("phone-b", "Person B", True, 10.0005),
+            _line("phone-c", "Person C", False, 30.0),
+        ],
+        "stops": [{"start_ts": start_ts + 600, "end_ts": start_ts + 960, "lat": 10.02, "lon": 20.0,
+                   "place": "Exampleton"}],
+        "top_kmh": 92.0,
+        "avg_kmh": 41.0,
+    }
+
+
 @pytest.fixture
 def mock_tesla_history(page: Page) -> Callable[..., None]:
-    """Stub ``GET /api/tesla/history`` (per period) and ``/sessions`` on ``page``."""
+    """Stub ``GET /api/tesla/history`` (per period), ``/sessions`` and a drive's route on ``page``."""
     def _install(history: Callable[[str], Dict], sessions: Dict) -> None:
         def _history(route) -> None:
             query = parse_qs(urlsplit(route.request.url).query)
@@ -175,4 +199,10 @@ def mock_tesla_history(page: Page) -> Callable[..., None]:
             "**/api/tesla/sessions*",
             lambda route: route.fulfill(status=200, content_type="application/json", body=json_body(sessions)),
         )
+
+        def _route(route) -> None:
+            start_ts = int(urlsplit(route.request.url).path.split("/")[-2])
+            route.fulfill(status=200, content_type="application/json", body=json_body(tesla_route_body(start_ts)))
+
+        page.route("**/api/tesla/drives/*/route", _route)
     return _install

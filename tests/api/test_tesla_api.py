@@ -49,7 +49,9 @@ def test_every_tesla_route_is_get_only() -> None:
 
     routes = [r for r in router.routes if isinstance(r, APIRoute)]
     assert len(routes) == len(router.routes)
-    assert {r.path for r in routes} == {"/api/tesla", "/api/tesla/history", "/api/tesla/sessions"}
+    assert {r.path for r in routes} == {
+        "/api/tesla", "/api/tesla/history", "/api/tesla/sessions", "/api/tesla/drives/{start_ts}/route",
+    }
     for route in routes:
         assert route.methods <= {"GET", "HEAD"}, f"{route.path} accepts {route.methods}"
 

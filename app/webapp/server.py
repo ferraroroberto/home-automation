@@ -20,6 +20,7 @@ with the router set, as an exhaustive per-endpoint table would.
     ups                → /api/ups*                        (USB UPS + notify prefs)
     tesla              → /api/tesla*                      (read-only car card, history, sessions; its settings at /api/settings/tesla)
     charger            → /api/charger*                    (V2C home charger: live reading, start/pause, current, dynamic mode)
+    trail              → /api/trail/owntracks             (phone locations for the car's trip trail; tailnet only, per-phone sign-in)
     lights             → /api/lights*                     (Elgato lights)
     cameras            → /api/cameras*                    (RTSP/ONVIF, snapshot, stream, PTZ, presets)
     security           → /api/security, /api/security/events, /api/security/{action}, zones
@@ -96,7 +97,7 @@ from app.webapp.presence_refresher import start_presence_refresher
 from app.webapp.process_stats import start_process_stats
 from app.webapp.routers import misc
 from app.webapp.routers._helpers import BUILD_INFO, JS_BUNDLE, LONG_CACHE, STATIC_DIR
-from app.webapp.routers.car import charger
+from app.webapp.routers.car import charger, trail
 from app.webapp.routers.energy import (
     circuits,
     contracted_power,
@@ -483,7 +484,7 @@ def create_app() -> FastAPI:
     ))
     # Registration order is the match order for overlapping paths.
     for module in (
-        misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla, charger,
+        misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, ups, tesla, charger, trail,
         lights, cameras, security, security_schedules, security_scene,
         security_override, security_notify, network, dhcp_plan, presence,
         presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,

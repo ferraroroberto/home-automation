@@ -54,6 +54,11 @@ export function fmtAgo(epochSeconds) {
   return Math.floor(hours / 24) + ' d ago';
 }
 
+/** The local clock time ("08:10") of an epoch-seconds timestamp. */
+export function fmtClock(tsSeconds) {
+  return new Date(tsSeconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
 /** Percent, 0–100 in — "42%", no space (the network/ups dominant form; the
  *  energy tab used to print "42 %"). Callers holding a 0–1 fraction convert
  *  at the call site. */

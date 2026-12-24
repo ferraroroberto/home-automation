@@ -7,7 +7,8 @@ Mirrors the sibling fleet apps (photo-ocr, app-launcher):
   every other caller, an unknown one or a proxy-forwarded loopback request
   included, signs in (``src/local_caller.py``).
 - ``/``, ``/static/*``, ``/healthz``, ``/api/login`` stay reachable so the
-  page can boot and swap a password for the token.
+  page can boot and swap a password for the token. The presence webhooks and
+  the car trail ingest check their own secret.
 - Otherwise accept the token from ``Authorization: Bearer …`` only: a
   credential in a URL lands in logs, history and Referer headers.
 - For camera stream/snapshot paths only: also accept the ``camera_stream``
@@ -56,7 +57,9 @@ _AUTH_EXEMPT_PREFIXES = (
     "/healthz",
     "/api/presence/webhook",
 )
-_AUTH_EXEMPT_EXACT = frozenset({"/", "/healthz", "/api/login"})
+# The car trail ingest signs each phone in itself and admits only tailnet callers
+# (routers/car/trail.py): a phone app cannot send the bearer token.
+_AUTH_EXEMPT_EXACT = frozenset({"/", "/healthz", "/api/login", "/api/trail/owntracks"})
 
 # The cookie that carries the scoped camera token on stream/snapshot requests.
 CAMERA_COOKIE = "camera_stream"

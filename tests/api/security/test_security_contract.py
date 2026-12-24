@@ -18,6 +18,6 @@ def test_a_redirect_to_the_metadata_address_is_refused() -> None:
     assert_redirect_to_metadata_refused(lambda url: fetch(url, allow_loopback=True), refused=OutboundRefused)
 
 
-# security-contract-exempt: replay: the only webhook routes (POST /api/presence/webhook and /api/presence/webhooks/{person_id}/{state}) are called by phone automations that send a static bearer secret and no delivery id or signed timestamp, so a ReplayGuard has nothing to key on; the route only sets one person's home/away state, which a repeat leaves unchanged
+# security-contract-exempt: replay: the only webhook routes (POST /api/presence/webhook and /api/presence/webhooks/{person_id}/{state}, and the car trail's POST /api/trail/owntracks) are called by phone apps that send a static secret and no delivery id or signed timestamp, so a ReplayGuard has nothing to key on; a presence repeat leaves one person's home/away state unchanged, and a repeated OwnTracks point is the same device and second, which the store keeps once
 
 # security-contract-exempt: ticket: the app serves no WebSocket route (no @router.websocket, no add_websocket_route) and the page opens no WebSocket to it, so there is no socket ticket to mint or redeem
