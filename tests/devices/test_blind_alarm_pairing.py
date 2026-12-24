@@ -37,7 +37,7 @@ def _entry(time: str, action: str, days=None, enabled: bool = True) -> B.BlindSc
         ("disarm", "disarm", True, None, None),     # daytime unknown: leave them
         ("arm", "arm", False, None, None),          # pairing off
         ("disarm", "disarm", False, True, None),
-        ("guardian_hold", "hold", True, True, None),
+        ("skip_arm", "skip", True, True, None),       # no command sent: blinds stay put
     ],
 )
 def test_alarm_blind_action(kind, action, enabled, daytime, expected) -> None:

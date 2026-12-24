@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Dict, Optional
+from datetime import datetime, timezone
+from typing import Optional
 
 from dotenv import load_dotenv
 
@@ -25,7 +24,6 @@ from app.webapp.alarm_notify import (
 )
 from app.webapp.alarm_scene_automation import consider_security_read
 from app.webapp.blind_schedules import follow_alarm
-from app.webapp.presence_refresher import PresenceDiagnosticsCache, get_cache
 from app.webapp.security_override_automation import (
     consider_security_read as consider_security_override,
 )
@@ -38,7 +36,6 @@ from src.presence.presence_blocks import (
     set_arm_block,
     set_missing_block,
 )
-from src.presence.presence_display_names import load_presence_display_names
 from src.presence.presence_engine import (
     PresenceDecision,
     append_trigger_log,
@@ -64,160 +61,6 @@ from src.security.risco_client import SecurityState, fetch_security_state
 
 logger = logging.getLogger(__name__)
 
-# Default staleness bound for the guardian-home read: a Find My fix older than
-# a day says nothing about who is home now, so it must never hold the arm.
-_GUARDIAN_HOME_STALE_AFTER_S_DEFAULT = 24 * 60 * 60
-
-# How long an arm may wait for an unread guardian before the owner is told.
-# Longer than one 15-minute iCloud refresh, so a single failed fetch heals
-# without a message.
-_GUARDIAN_READ_WAIT_S_DEFAULT = 20 * 60
-
-# Floor between attempts to deliver that message when a send fails.
-_UNREAD_NOTICE_RETRY_S = 5 * 60
-
-# Why a guardian's read is not established, and what the owner is told about it.
-_REASON_UNREAD = "unread"
-_REASON_MISSING = "missing"
-_REASON_AMBIGUOUS = "ambiguous"
-_UNREAD_NOTICE_CAUSE = {
-    _REASON_UNREAD: "Find My has not said whether the guardian is home",
-    _REASON_MISSING: "the guardian's device was not found in Find My",
-    _REASON_AMBIGUOUS: "more than one Find My device matches the guardian's name",
-}
-
-
-@dataclass(frozen=True)
-class GuardianHomeConfig:
-    """Which untracked household member(s) can hold the arm when home.
-
-    Config-driven rather than a hardcoded name in source — the repo is public.
-    ``names`` are matched against each iCloud entity's *effective* display
-    name (the same ``presence_display_names`` override, or raw device name,
-    the Presence list shows), case-insensitively.
-    """
-
-    names: tuple[str, ...] = ()
-    stale_after_s: int = _GUARDIAN_HOME_STALE_AFTER_S_DEFAULT
-    read_wait_s: int = _GUARDIAN_READ_WAIT_S_DEFAULT
-
-
-@dataclass
-class _UnreadWait:
-    """The arm currently waiting for a guardian read: which departure, when
-    its notice is due, and the reason last logged. In memory: a restart starts a
-    new iCloud read, so it starts a new wait; a notice already sent is recorded
-    in the state file."""
-
-    key: str = ""
-    notice_due: Optional[datetime] = None
-    reason: str = ""
-
-
-_UNREAD_WAIT = _UnreadWait()
-
-
-def _load_guardian_home_config() -> GuardianHomeConfig:
-    import os
-
-    raw = os.getenv("PRESENCE_GUARDIAN_HOME_NAMES", "")
-    names = tuple(name.strip() for name in raw.split(",") if name.strip())
-    return GuardianHomeConfig(
-        names=names,
-        stale_after_s=max(
-            60,
-            _env_int(
-                "PRESENCE_GUARDIAN_HOME_STALE_AFTER_S",
-                _GUARDIAN_HOME_STALE_AFTER_S_DEFAULT,
-            ),
-        ),
-        read_wait_s=max(
-            0, _env_int("PRESENCE_GUARDIAN_READ_WAIT_S", _GUARDIAN_READ_WAIT_S_DEFAULT)
-        ),
-    )
-
-
-def _entities_by_effective_label(cache: PresenceDiagnosticsCache) -> Dict[str, list]:
-    """Index ``cache.entities`` by effective display name (lowercased).
-
-    "Effective" = the ``presence_display_names`` override, falling back to the
-    raw Find My device name — what :func:`_read_guardian` matches
-    configured guardian names against.
-    """
-
-    names = load_presence_display_names()
-    by_name: Dict[str, list] = {}
-    for entity in cache.entities:
-        label = (names.get(entity.entity_id) or entity.name or "").strip().lower()
-        if label:
-            by_name.setdefault(label, []).append(entity)
-    return by_name
-
-
-@dataclass(frozen=True)
-class GuardianRead:
-    """What Find My says about the configured guardians right now.
-
-    ``home_name`` is a guardian confirmed home. ``unread_reason`` says why at
-    least one guardian could not be read (a ``_REASON_*`` value), so "nobody
-    home" is not established; it is never folded into away. Both unset: no
-    guardian is home, or none is configured.
-    """
-
-    home_name: Optional[str] = None
-    unread_reason: Optional[str] = None
-
-    @property
-    def unread(self) -> bool:
-        return self.unread_reason is not None
-
-
-def _read_guardian(
-    cache: PresenceDiagnosticsCache,
-    guardian_config: GuardianHomeConfig,
-    *,
-    at: datetime,
-) -> GuardianRead:
-    """Classify the configured guardians as home, not home or unread.
-
-    Find My is the presence source only for a guardian — a household member
-    with no webhook Shortcut at all, only an iCloud/Find My family-sharing
-    entity. A Shortcut person's Find My read is display-only and never reaches
-    the engine.
-
-    Unread: the guardian's entity carries no location, is absent from the read
-    (``missing`` once every account answered), or shares its name with another
-    entity (``ambiguous``). None of these says the guardian left. A fix older
-    than ``guardian_config.stale_after_s`` (default 24h) is not home: it must
-    not hold the arm forever. With several unread guardians the first one's
-    reason is kept.
-    """
-
-    if not guardian_config.names:
-        return GuardianRead()
-    complete = cache.refreshed_at is not None and cache.reason == "ok"
-    unread_reason: Optional[str] = None
-    by_name = _entities_by_effective_label(cache)
-    for name in guardian_config.names:
-        matches = by_name.get(name.strip().lower(), [])
-        if len(matches) > 1:
-            unread_reason = unread_reason or _REASON_AMBIGUOUS
-            continue
-        if not matches:
-            unread_reason = unread_reason or (
-                _REASON_MISSING if complete else _REASON_UNREAD
-            )
-            continue
-        entity = matches[0]
-        if entity.at_home is None or entity.last_seen is None:
-            unread_reason = unread_reason or _REASON_UNREAD
-            continue
-        age_s = (at - entity.last_seen.astimezone(timezone.utc)).total_seconds()
-        if entity.at_home and age_s < guardian_config.stale_after_s:
-            return GuardianRead(home_name=name)
-    return GuardianRead(unread_reason=unread_reason)
-
-
 def _skip_away_arm_or_off() -> bool:
     """The "Don't arm when away" flag, read as off when the store is unreadable.
 
@@ -234,7 +77,6 @@ def _skip_away_arm_or_off() -> bool:
 def _evaluate_current_decision(
     security_mode: str,
     known_person_ids: tuple[str, ...] = (),
-    guardian: GuardianRead = GuardianRead(),
 ) -> Optional[PresenceDecision]:
     """Load current presence inputs and evaluate one alarm decision."""
 
@@ -257,8 +99,6 @@ def _evaluate_current_decision(
         at=datetime.now(timezone.utc),
         override_perimeter=load_kids_home_override(),
         known_person_ids=known_person_ids,
-        guardian_home_name=guardian.home_name,
-        guardian_unread=guardian.unread,
         skip_away_arm=_skip_away_arm_or_off(),
     )
 
@@ -402,68 +242,11 @@ def _clear_skip_away_arm_on_arrival() -> None:
         )
 
 
-async def _notify_guardian_hold(guardian_name: str) -> None:
-    """Best-effort Telegram message for a guardian-home arm hold.
-
-    Bypasses ``record_alarm_action``'s composer on purpose: this isn't an
-    alarm-command outcome (no command was ever attempted), and unlike
-    ``OUTCOME_BLOCKED`` it must always reach Telegram — the stuck-presence
-    block's "never notify, it's frequent noise" rule doesn't apply
-    here, this is a one-off-per-departure explanation the household asked
-    for.
-    """
-
-    text = (
-        f"🏠 Mom and dad are away, {guardian_name} is home — not arming, "
-        "since someone is home."
-    )
-    await notify_best_effort(text, label="Guardian-hold")
-
-
-async def _wait_for_guardian_read(
-    decision: PresenceDecision, reason: str, read_wait_s: int
-) -> None:
-    """Hold an arm whose guardian read is not established; tell the owner past the bound.
-
-    Never arms, however long the wait: only a read can say the house is empty.
-    The decision is recorded once the message is out, which ends the notices for
-    this departure while leaving its arm pending for a later read.
-    """
-
-    now = datetime.now(timezone.utc)
-    if _UNREAD_WAIT.key != decision.key or _UNREAD_WAIT.notice_due is None:
-        _UNREAD_WAIT.key = decision.key
-        _UNREAD_WAIT.notice_due = now + timedelta(seconds=read_wait_s)
-        _UNREAD_WAIT.reason = ""
-        _append_decision_trigger_log(decision, "deferred")
-    if _UNREAD_WAIT.reason != reason:
-        _UNREAD_WAIT.reason = reason
-        logger.info(
-            "🛡️ arm deferred: guardian presence not established (%s), notice due %s",
-            reason,
-            _UNREAD_WAIT.notice_due.isoformat(),
-        )
-    if now < _UNREAD_WAIT.notice_due:
-        return
-    logger.warning("⚠️ Arm still deferred past the bound: guardian presence %s", reason)
-    sent = await notify_best_effort(
-        f"⚠️ Everyone left, but {_UNREAD_NOTICE_CAUSE[reason]}, "
-        "so the alarm was not armed. If the house is empty, arm it yourself. It "
-        "arms on its own only once Find My shows nobody home.",
-        label="Guardian-unread",
-    )
-    if not sent:
-        _UNREAD_WAIT.notice_due = now + timedelta(seconds=_UNREAD_NOTICE_RETRY_S)
-        return
-    mark_decision_applied(decision, "not armed")
-    _append_decision_trigger_log(decision, "not armed")
-
-
 async def _notify_away_arm_skip(kids_home_cleared: bool) -> None:
-    """Best-effort Telegram line for a skipped away-arm, on the guardian-hold path.
+    """Best-effort Telegram line for a skipped away-arm.
 
-    Like the guardian hold, no alarm command was attempted, so it bypasses
-    ``record_alarm_action``'s composer and always reaches Telegram.
+    No alarm command was attempted, so it bypasses ``record_alarm_action``'s
+    composer and always reaches Telegram.
     """
 
     text = (
@@ -499,32 +282,6 @@ async def _apply_away_arm_skip(decision: PresenceDecision) -> None:
     )
     _append_decision_trigger_log(decision, "skipped")
     await _notify_away_arm_skip(kids_home_cleared)
-
-
-async def _apply_non_command_decision(
-    decision: PresenceDecision, guardian: GuardianRead, read_wait_s: int
-) -> bool:
-    """Apply a decision that sends no RISCO command; ``False`` for arm/disarm.
-
-    The guardian hold, the guardian wait and the away-arm skip never reach the confirm/lock
-    machinery or the blinds.
-    """
-
-    if decision.kind == "guardian_hold":
-        mark_decision_applied(decision, "held")
-        logger.info("🏠 Presence automation holding arm — %s", decision.reason)
-        await _notify_guardian_hold(guardian.home_name)
-        _append_decision_trigger_log(decision, "held")
-        return True
-    if decision.kind == "guardian_unread":
-        await _wait_for_guardian_read(
-            decision, guardian.unread_reason or _REASON_UNREAD, read_wait_s
-        )
-        return True
-    if decision.kind == "skip_arm":
-        await _apply_away_arm_skip(decision)
-        return True
-    return False
 
 
 async def _alert_on_panel_events(security: SecurityState) -> None:
@@ -618,16 +375,6 @@ async def tick() -> None:
     security = await read_snapshot.read_fresh("security", fetch_security_state)
     await _alert_on_panel_events(security)
 
-    # An untracked household member (e.g. "Nonna") who has no webhook
-    # Shortcut, so Find My is their presence source — computed once per tick,
-    # snapshot reused (not re-fetched) for the coordinated re-check inside the
-    # lock below.
-    guardian_config = _load_guardian_home_config()
-    guardian = _read_guardian(get_cache(), guardian_config, at=datetime.now(timezone.utc))
-    if not guardian.unread:
-        # A later outage in the same departure is a new wait.
-        _UNREAD_WAIT.key = ""
-
     # The roster is a union of everyone ever seen — refreshed here
     # so a person who reports in for the first time is known from that tick on,
     # and written only when it actually grows. It can never shrink, which is
@@ -640,13 +387,13 @@ async def tick() -> None:
     _consume_satisfied_disarm(security.mode, known_person_ids)
     _clear_skip_away_arm_on_arrival()
 
-    decision = _evaluate_current_decision(
-        security.mode, known_person_ids, guardian
-    )
+    decision = _evaluate_current_decision(security.mode, known_person_ids)
     if decision is None:
         return
 
-    if await _apply_non_command_decision(decision, guardian, guardian_config.read_wait_s):
+    # A skip sends no RISCO command, so it never reaches the lock or the blinds.
+    if decision.kind == "skip_arm":
+        await _apply_away_arm_skip(decision)
         return
 
     outcome = "started"
@@ -657,11 +404,9 @@ async def tick() -> None:
         # acting so a decision is never applied from a stale snapshot. A forced
         # read, installed in the shared snapshot so the endpoint sees it too.
         security = await read_snapshot.refresh("security", fetch_security_state)
-        refreshed_decision = _evaluate_current_decision(
-            security.mode, known_person_ids, guardian
-        )
-        # A re-check that now yields a non-command decision (the override was
-        # switched on while waiting) is stale too; the next tick applies it.
+        refreshed_decision = _evaluate_current_decision(security.mode, known_person_ids)
+        # A re-check that now yields a skip (the override was switched on while
+        # waiting) is stale too; the next tick applies it.
         if refreshed_decision is None or refreshed_decision.kind not in ("arm", "disarm"):
             logger.info(
                 "ℹ️ Presence automation skipped stale %s decision after coordinated re-check",
