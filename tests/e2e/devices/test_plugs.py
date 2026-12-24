@@ -25,7 +25,6 @@ from tests.e2e._geometry import (
 )
 from tests.e2e._surface import surface
 
-
 _QUIET_READS: Dict[str, Dict] = {
     "lights": {"lights": []},
     "hyperv": {"hyperv": {"available": False, "state": "not_found", "phase": "not_found"}},
