@@ -96,7 +96,7 @@ def _settings_is_inset_groups_and_every_row_opens_its_sheet(
     surface(page, "settings.root")
 
     rows = pane.locator("[data-settings-sheet]")
-    assert rows.count() == 14
+    assert rows.count() == 15
     for index in range(rows.count()):
         row = rows.nth(index)
         sheet_id = row.get_attribute("data-settings-sheet")

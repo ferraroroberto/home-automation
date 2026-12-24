@@ -137,6 +137,10 @@ _latest_action: Dict[str, CoverAction] = {}
 _delivered: Dict[str, int] = {}
 _send_guard = threading.Lock()
 
+# Called from the sending thread with (device_id, action, ok) once the newest
+# command to a blind was delivered or failed; the position estimate listens.
+delivery_listeners: List[Callable[[str, str, bool], None]] = []
+
 
 def _set_cover_outcome(device_id: str, action: CoverAction, command: int) -> BlindOutcome:
     try:
@@ -179,6 +183,9 @@ def _send_newest(device_id: str, action: CoverAction, command: int) -> BlindOutc
         newest = _latest_command.get(device_id, command)
         reassert = newest != command and _delivered.get(device_id) == newest
         newest_action = _latest_action.get(device_id)
+    if newest == command:
+        for listener in delivery_listeners:
+            listener(device_id, action, outcome.ok)
     if reassert and newest_action is not None:
         _reassert_newest(device_id, newest_action, newest, overtaken=action)
     return outcome
@@ -200,7 +207,8 @@ def _reassert_newest(
         )
 
 
-async def _send_cover(device_id: str, action: CoverAction, command: int) -> BlindOutcome:
+async def send_blind(device_id: str, action: CoverAction, command: int) -> BlindOutcome:
+    """Send one numbered command (:func:`note_blind_command`) to one blind."""
     return await run_in(ON_DEMAND, _send_newest, device_id, action, command)
 
 
@@ -236,7 +244,7 @@ async def move_blinds(
 
     command = note_blind_command(targets)
     outcomes = list(
-        await asyncio.gather(*(_send_cover(device_id, action, command) for device_id in targets))
+        await asyncio.gather(*(send_blind(device_id, action, command) for device_id in targets))
     )
     failed = [o for o in outcomes if not o.ok and not o.superseded]
     if failed:
@@ -302,7 +310,7 @@ async def retry_failed_blinds(
             break
         await sleep(delay)
         results = await asyncio.gather(
-            *(_send_cover(o.device_id, action, o.command) for o in pending)
+            *(send_blind(o.device_id, action, o.command) for o in pending)
         )
         pending = []
         for result in results:

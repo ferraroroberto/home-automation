@@ -1,0 +1,9 @@
+{
+  "blinds": {
+    "your-blind-device-id": {
+      "down_s": 22.5,
+      "up_s": 24.0,
+      "group": "Living room"
+    }
+  }
+}

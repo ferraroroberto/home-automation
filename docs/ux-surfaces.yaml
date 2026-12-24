@@ -706,6 +706,8 @@ surfaces:
         via: a circuit row
       - to: iot.blind-schedules-sheet
         via: Schedule
+      - to: iot.blind-sheet
+        via: a blind row
       - to: iot.tesla-history-sheet
         via: History
       - to: iot.charger-sheet
@@ -765,7 +767,7 @@ surfaces:
     root: data-surface
     reach:
       - a plug row
-      - Name and details for a Tuya light
+      - Name and details for a Tuya light or a blind
     holds:
       - Display name
       - Hidden
@@ -787,6 +789,30 @@ surfaces:
     does:
       - Save stores the name, the sign flip and the hidden flag
     why: the figures a person looks up on purpose live here, so each row carries exactly one number
+  - id: iot.blind-sheet
+    area: devices
+    title: Blind sheet
+    root: data-surface
+    reach:
+      - a blind row
+    holds:
+      - the estimated position, with Up, Stop and Down
+      - ¼ down, ½ down and ¾ down
+      - Blind timing, Name and details
+      - Done
+    does:
+      - each tap is sent as it is made; a preset moves the blind and stops it on a timer
+      - any newer command cancels a pending timed Stop
+      - from an unknown position a preset goes fully up first
+    states:
+      - a blind with no travel times has its presets disabled and says why
+      - an unknown position says so, since moves from a wall switch or the vendor app are not seen
+    why: the blinds report no position, so presets are time-based and the position is an estimate
+    links:
+      - to: settings.blind-timing-sheet
+        via: Blind timing
+      - to: iot.plug-dialog
+        via: Name and details
   - id: iot.blind-schedules-sheet
     area: devices
     title: Blind schedule sheet
@@ -1391,7 +1417,7 @@ surfaces:
     holds:
       - Display, a Text size control
       - Notifications, Alarm and UPS power
-      - Home & people, Home location, Places, Presence automation
+      - Home & people, Home location, Places, Presence automation, Blind timing
       - Energy, PV system, Export compensation, Solar boost, Sun-position check
       - Tesla and charger, Car data collection, Request budget, Home charger
       - Voice, Search engine, What can I say?
@@ -1417,6 +1443,8 @@ surfaces:
         via: Places
       - to: settings.presence-automation-sheet
         via: Presence automation
+      - to: settings.blind-timing-sheet
+        via: Blind timing
       - to: energy.pv-system-sheet
         via: PV system
       - to: energy.contracted-power-sheet
@@ -1480,6 +1508,36 @@ surfaces:
     links:
       - to: app.restart-sheet
         via: Restart now
+  - id: settings.blind-timing-sheet
+    area: settings
+    title: Blind timing
+    root: data-surface
+    reach:
+      - Blind timing in Settings › Home & people
+      - Blind timing in a blind sheet
+    holds:
+      - per blind, Down and Up seconds, Group, and Calibrate or Re-calibrate
+      - Done
+    does:
+      - a field saves as it changes and changes that blind only
+      - Calibrate opens the guided calibration
+    why: blinds of equal speed share a group so they take one calibration
+    links:
+      - to: settings.blind-calibrate-dialog
+        via: Calibrate or Re-calibrate
+  - id: settings.blind-calibrate-dialog
+    area: settings
+    title: Blind calibration
+    root: data-surface
+    reach:
+      - Calibrate or Re-calibrate in Blind timing
+    holds:
+      - one instruction and one button, through Start down, at the bottom, Start up, at the top
+    does:
+      - the server times each direction and stores it for the blind and its group
+      - closing it while the blind moves stops the blind
+    states:
+      - a command from elsewhere voids the run and that direction starts again
   - id: settings.notify-alarm-sheet
     area: settings
     title: Alarm notifications

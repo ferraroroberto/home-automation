@@ -73,6 +73,49 @@
     </div>
   </dialog>
 
+  <!-- A blind: Up · Stop · Down and the timed presets, instant. The estimate
+       comes from the commands this app sent (blind-sheet.js). -->
+  <dialog data-track-view="blind-sheet" data-surface="iot.blind-sheet" id="blindSheet" class="detail-dialog blind-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus id="blindSheetName">Blind</h2>
+        <button data-track="devices.blind-sheet-close" id="blindSheetClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="row">
+        <span id="blindSheetPosition" role="status">Reading…</span>
+        <div id="blindSheetVerbs"></div>
+      </div>
+      <div class="blind-presets" role="group" aria-label="Move to a position" data-track="blind.preset">
+        <button data-track="devices.blind-preset-quarter" type="button" class="button-tint" data-preset="0.25" disabled>¼ down</button>
+        <button data-track="devices.blind-preset-half" type="button" class="button-tint" data-preset="0.5" disabled>½ down</button>
+        <button data-track="devices.blind-preset-three-quarters" type="button" class="button-tint" data-preset="0.75" disabled>¾ down</button>
+      </div>
+      <p id="blindSheetNote" class="muted small detail-hint" hidden></p>
+      <ul class="action-rows unit-sheet-links">
+        <li class="action-row">
+          <button data-track="devices.blind-sheet-timing" id="blindSheetTiming" type="button" class="action-row-main settings-link" aria-haspopup="dialog">
+            <svg class="icon settings-link-icon" aria-hidden="true"><use href="#i-clock"></use></svg>
+            <span class="action-row-title">Blind timing</span>
+            <span id="blindSheetTimingMeta" class="settings-link-value"></span>
+            <svg class="icon settings-link-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+          </button>
+        </li>
+        <li class="action-row">
+          <button data-track="devices.blind-sheet-edit" id="blindSheetEdit" type="button" class="action-row-main settings-link" aria-haspopup="dialog">
+            <svg class="icon settings-link-icon" aria-hidden="true"><use href="#i-pencil"></use></svg>
+            <span class="action-row-title">Name and details</span>
+            <span class="settings-link-value">Name, hidden</span>
+            <svg class="icon settings-link-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+          </button>
+        </li>
+      </ul>
+      <div class="detail-actions">
+        <div class="sheet-toast" role="status" aria-live="polite" hidden></div>
+        <button data-track="devices.blind-sheet-done" id="blindSheetDone" type="button" class="button-primary detail-save-btn">Done</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Devices › Charger › Controls: instant. Each change is one command, and the
        sheet shows the charger's own state once it has confirmed it. -->
   <dialog data-track-view="charger-sheet" data-surface="iot.charger-sheet" id="chargerSheet" class="detail-dialog">

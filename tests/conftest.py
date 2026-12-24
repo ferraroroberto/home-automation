@@ -102,18 +102,23 @@ def _isolate_activity_stores(tmp_path, monkeypatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _isolate_device_files(tmp_path, monkeypatch) -> None:
-    """Point the Tuya device file and the blind alarm and schedule stores at temp paths.
+    """Point the Tuya device file and the blind stores at temp paths.
 
     The real ``devices.json`` holds the LAN keys a write needs, and the real blind
     stores decide whether a disarm opens the blinds, so no test may read them. A
     test that needs a device file or a blind store still sets its own.
     """
     import src.devices.tuya.blind_automation as blind_automation
+    import src.devices.tuya.blind_position as blind_position
+    import src.devices.tuya.blind_timing as blind_timing
     import src.devices.tuya.tuya_client as tuya_client
 
     monkeypatch.setattr(tuya_client, "_DEVICE_FILE", tmp_path / "devices.json")
     monkeypatch.setattr(blind_automation, "SCHEDULES_PATH", tmp_path / "blind_schedules.json")
     monkeypatch.setattr(blind_automation, "ALARM_PREFS_PATH", tmp_path / "blind_alarm.json")
+    monkeypatch.setattr(blind_timing, "TIMING_PATH", tmp_path / "blind_timing.json")
+    # Estimated positions and pending timed Stops are process memory.
+    blind_position.presets.reset()
 
 
 @pytest.fixture(autouse=True)
