@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import app.webapp.presence_automation as PA
 from src.presence.presence_blocks import ArmBlockObservation
