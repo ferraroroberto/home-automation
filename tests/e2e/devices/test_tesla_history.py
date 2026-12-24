@@ -144,6 +144,42 @@ def _day_picker_steps_back_and_an_empty_day_says_so(
     expect(page.locator("#teslaHistoryCharts")).to_be_visible()
 
 
+def _a_drive_row_opens_its_route(
+    page: Page, base_url: str, mock_tesla_history: Callable,
+    sample_tesla_history: Callable, sample_tesla_sessions: Dict,
+) -> None:
+    mock_tesla_history(sample_tesla_history, sample_tesla_sessions)
+    page.set_viewport_size({"width": 390, "height": 844})
+    _open_history(page, base_url)
+    page.locator("#teslaHistoryPeriod [data-period=day]").click()
+    drives = page.get_by_test_id("tesla-drive-list")
+    expect(drives.locator(".action-row-meta").first).to_contain_text(
+        "1 stop · top 92 km/h · avg 41 km/h · by Person A and Person B")
+    # Only a drive with a recorded route is a button.
+    expect(drives.locator("button.action-row-main")).to_have_count(1)
+
+    drives.locator("button.action-row-main").click()
+    route_sheet = page.get_by_test_id("tesla-route-sheet")
+    expect(route_sheet).to_be_visible()
+    expect(page.locator("#teslaRouteBody")).to_have_attribute("data-state", "ready")
+    expect(page.locator("#teslaRouteTitle")).to_have_text("Home to the office")
+    expect(page.locator("#teslaRouteTop")).to_have_text("92 km/h")
+    expect(page.locator("#teslaRouteAvg")).to_have_text("41 km/h")
+    expect(page.locator("#teslaRouteStopCount")).to_have_text("1")
+    # Both phones aboard are drawn, each with its own dash; the car and the phone elsewhere are not.
+    lines = page.get_by_test_id("tesla-route-map").locator("polyline")
+    expect(lines).to_have_count(2)
+    assert lines.evaluate_all("(ls) => ls.map((l) => l.getAttribute('stroke-dasharray') || '')") == ["", "7 5"]
+    expect(page.locator("#teslaRouteLegend li")).to_have_text(["Person A", "Person B"])
+    expect(page.locator("#teslaRouteOthers")).to_have_text("Also sent points, not in the car: Person C")
+    expect(page.get_by_test_id("tesla-route-stops").locator(".action-row-title")).to_have_text(["Exampleton"])
+    assert_no_horizontal_overflow(page)
+
+    page.locator("#teslaRouteDone").click()
+    expect(route_sheet).to_be_hidden()
+    expect(page.get_by_test_id("tesla-history-sheet")).to_be_visible()
+
+
 @pytest.mark.chromium_only
 def _history_empty_state_while_collection_is_off(
     page: Page, base_url: str, mock_tesla_history: Callable,
@@ -175,7 +211,7 @@ def test_tesla_history(
     mock_api: Callable, sample_units: List[Dict], mock_energy: Callable,
     mock_tesla: Callable, sample_tesla: Dict,
 ) -> None:
-    """Car history sheet: figures, charts and sessions at phone and desktop widths in both themes, month toggle, day picker, empty state, error retry."""
+    """Car history sheet: figures, charts and sessions at phone and desktop widths in both themes, month toggle, day picker, a drive's route, empty state, error retry."""
     run_flow(
         request, page, base_url,
         (_history_sheet_shows_figures_charts_and_sessions, {'leg': (390, 'light')}),
@@ -184,6 +220,7 @@ def test_tesla_history(
         (_history_sheet_shows_figures_charts_and_sessions, {'leg': (1280, 'dark')}),
         _month_toggle_reads_the_monthly_figures,
         _day_picker_steps_back_and_an_empty_day_says_so,
+        _a_drive_row_opens_its_route,
         _history_empty_state_while_collection_is_off,
         _history_error_offers_retry,
         per_step=lambda: _set_up_car(

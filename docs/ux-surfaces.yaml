@@ -831,13 +831,36 @@ surfaces:
       - in Week and Month, Distance and Charged energy charts, Recent charging, Recent drives
       - in Day, a day picker and that day's Charging and Drives
       - for each drive, the place and time it started and ended
+      - for a drive with a recorded route, its stops, top and average speed and who recorded it, and a chevron
       - a note that home-charging energy comes from the home charger, or from the car when the charger has no record, and drive energy is estimated from the battery drop
     does:
       - the switch changes the period
       - the picker's arrows step one day back or forward, never past today
+      - a drive row with a recorded route opens its route
     states:
       - No drives or charging this day, on a day with neither
-      - a place reads "about" when the car was read long before or after the drive, and "unknown" when no position was read
+      - an end place reads "about" when the car was read long after it arrived, and "unknown" when no position was read
+    links:
+      - to: iot.tesla-route-sheet
+        via: a drive row with a route
+  - id: iot.tesla-route-sheet
+    area: devices
+    title: Drive route sheet
+    root: data-surface
+    reach:
+      - a drive row with a route in the Car history sheet
+    holds:
+      - the drive's two places, its times and distance
+      - Top speed, Average and Stops
+      - the route drawn on this device, start as a circle, end as a square and each stop as a ring, one line per phone that was in the car or the car's own line when none was
+      - who recorded each line, told apart by colour and dash, and any phone that sent points without being in the car
+      - the stops, each with its place, times and minutes
+      - Done
+    does:
+      - reads the drive's route once when it opens
+    states:
+      - No route was recorded for this drive, when fewer than two points were
+      - The route is unavailable right now, with Retry, when the read fails
   - id: iot.charger-sheet
     area: devices
     title: Charger sheet

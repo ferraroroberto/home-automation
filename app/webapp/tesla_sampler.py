@@ -14,6 +14,10 @@ fetched only while it is online. Then:
 
 * driving or charging — read every ``active_interval_s`` (240 s),
   straight to ``vehicle_data`` with no separate state check;
+* just parked after a drive — the same, for ``TESLA_SETTLE_S`` (900 s), so a
+  short stop is read as parked and splits the drive in two, and the drive's
+  end place is read close to the arrival. The budget guard paces these reads
+  like any active one;
 * online but idle — every ``idle_interval_s`` (1800 s), long enough for
   the car to fall asleep between reads (data reads reset its sleep timer;
   state checks do not). Where that interval is set shorter, the quiet window
@@ -29,6 +33,11 @@ and today's request count at info level. Before each read
 stretches the intervals when the projection reaches it and stops reading when
 it is used up. Settings or a request count that cannot be read mean no read.
 The blocking file and SQLite work runs on the ``src.pools`` background pool.
+
+Every read with a position also keeps it as one of the car's trail points
+(``src.devices.car.trail``), with its speed and gear, so a drive has a coarse
+route even with no phone aboard. That costs no request: the position comes in
+the ``vehicle_data`` answer the read asked for anyway.
 """
 
 from __future__ import annotations
@@ -62,6 +71,7 @@ class TeslaSamplerConfig:
     idle_interval_s: int = 1800
     idle_before_quiet_s: int = 900
     quiet_s: int = 1200
+    settle_s: int = 900
 
 
 def load_sampler_config() -> TeslaSamplerConfig:
@@ -74,6 +84,7 @@ def load_sampler_config() -> TeslaSamplerConfig:
         idle_interval_s=settings.idle_interval_s,
         idle_before_quiet_s=max(60, _env_int("TESLA_IDLE_BEFORE_QUIET_S", 900)),
         quiet_s=max(60, _env_int("TESLA_QUIET_S", 1200)),
+        settle_s=max(0, _env_int("TESLA_SETTLE_S", 900)),
     )
 
 
@@ -86,6 +97,8 @@ class CadenceState:
     # When the current online-but-idle stretch began; None while active/asleep.
     idle_since: Optional[float] = None
     quiet_until: float = 0.0
+    # Reads stay at the active interval until then, after the last driving read.
+    settle_until: float = 0.0
     last_prune: float = 0.0
     guard: tesla_budget.GuardState = tesla_budget.GuardState.CLEAR
 
@@ -108,13 +121,18 @@ def note_reading(state: CadenceState, config: TeslaSamplerConfig, reading: tesla
     """Advance the cadence from a reading (pure apart from ``state``)."""
     state.last_read = now
     sample = reading.sample
+    if sample is not None and sample.driving:
+        state.settle_until = now + config.settle_s
     if sample is not None and (sample.driving or sample.charging):
         state.active, state.idle_since, state.quiet_until = True, None, 0.0
         return
-    state.active = False
     if not reading.awake:
-        state.idle_since = None
+        state.active, state.idle_since, state.settle_until = False, None, 0.0
         return
+    if sample is not None and now < state.settle_until:
+        state.active, state.idle_since = True, None
+        return
+    state.active = False
     if sample is None:
         return  # a state-only check inside the quiet window: the idle clock is paused
     if state.idle_since is None:
@@ -174,6 +192,8 @@ async def _tick(state: CadenceState) -> None:
                     place = await run_in(BACKGROUND, trip_places.place_label, reading.position)
             if reading.sample is not None:
                 await run_in(BACKGROUND, tesla_history.record_sample, reading.sample, place=place)
+                if reading.position is not None:
+                    await run_in(BACKGROUND, tesla_history.record_car_point, reading.position, reading.sample)
                 await run_in(BACKGROUND, tesla_history.refresh_sessions, history)
         except Exception as exc:  # noqa: BLE001 — a store failure never kills the loop
             logger.warning("⚠️ Tesla history write failed: %s", exc)

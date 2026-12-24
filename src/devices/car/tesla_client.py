@@ -6,7 +6,7 @@ Two reads, both plain HTTP GETs:
   (``online`` / ``asleep`` / ``offline``). That endpoint answers from Tesla's
   side without contacting the car, so it never wakes it.
 * Only when the car is ``online`` does it fetch ``vehicle_data`` (battery,
-  range, charging, odometer, gear, speed, and position for the home flag).
+  range, charging, odometer, gear, speed and position).
 
 There is deliberately no wake-up and no command call: the client can read the
 car and nothing else, and ``tests/devices/test_tesla_client.py`` holds it to
@@ -15,8 +15,9 @@ that. A sleeping car is a state, not an error.
 Never raises: every failure becomes a :class:`TeslaReading` with
 ``state="error"`` and a backoff window, so a broken login or a Tesla outage
 cannot kill the sampler or flood the API. A sample carries only an ``at_home``
-flag. The position travels beside it as a :class:`TeslaPosition`, of which the
-store keeps the latest only; it is never logged. Every request is counted before it is sent (``tesla_budget``); one that
+flag. The position travels beside it as a :class:`TeslaPosition`, which the
+store keeps as the last known position and as one of the car's trail points
+(``src.devices.car.trail``); it is never logged. Every request is counted before it is sent (``tesla_budget``); one that
 cannot be counted is not sent.
 
 UI-free; used by ``app/webapp/tesla_sampler.py`` and ``src/list_tesla.py``.
@@ -146,7 +147,7 @@ def _miles_to_km(value: Any) -> Optional[float]:
         return None
 
 
-def _at_home(lat: Any, lon: Any) -> Optional[bool]:
+def at_home(lat: Any, lon: Any) -> Optional[bool]:
     """Home/away from a position, or ``None`` when either side is unknown."""
     lat_f, lon_f = optional_float(lat), optional_float(lon)
     home = load_location_config()
@@ -181,7 +182,7 @@ def parse_vehicle_data(payload: Dict[str, Any], ts: Optional[int] = None) -> Tes
         odometer_km=_miles_to_km(vehicle.get("odometer")),
         shift_state=drive.get("shift_state"),
         speed_kmh=round(speed_mph * _KM_PER_MILE, 1) if speed_mph is not None else None,
-        at_home=_at_home(drive.get("latitude"), drive.get("longitude")),
+        at_home=at_home(drive.get("latitude"), drive.get("longitude")),
     )
 
 

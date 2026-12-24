@@ -14,12 +14,14 @@ Lives in the fleet runtime-data folder (``tesla_history.sqlite3``;
 
 * ``position`` — one row: the last known position, overwritten by each read
   that has one.
+* ``trail_points`` — the located points of the car's reads and of the
+  household's phones (:mod:`src.devices.car.trail`), from which a drive's
+  route, stops and speed are read (:mod:`src.devices.car.drive_route`).
 
-**No coordinate history.** The coordinates live in the single ``position`` row
-and nowhere else. A sample carries an ``at_home`` flag and, for a parked read
-only, the name of the place (:mod:`src.devices.car.trip_places`), dropped with
-the sample; a read while driving stores none, so a route is never kept. A drive
-keeps the names of its two ends for as long as the drive.
+A sample carries an ``at_home`` flag and, for a parked read only, the name of
+the place (:mod:`src.devices.car.trip_places`). A drive keeps the names of its
+two ends and ``anchor_ts``, the parked read it started from, which opens the
+window its route points are taken from.
 
 Drive energy is estimated from the battery-% drop times the usable capacity
 (a setting, default 60 for a Model Y RWD) — an estimate, not a
@@ -45,8 +47,9 @@ from dotenv import load_dotenv
 
 from src._env import _env_int
 from src._sqlite import connect as _sqlite_connect
+from src.devices.car import drive_route, trail, trip_places
 from src.devices.car.tesla_budget import DEFAULT_DB_PATH
-from src.devices.car.tesla_client import TeslaPosition, TeslaSample
+from src.devices.car.tesla_client import TeslaPosition, TeslaSample, at_home
 from src.devices.car.tesla_settings import load_tesla_settings
 from src.devices.car.trip_places import HOME_LABEL
 from src.local_time import HOME_TZ
@@ -99,6 +102,8 @@ class Drive:
     end_place: Optional[str] = None
     start_about: bool = False
     end_about: bool = False
+    # The parked read the drive started from; ``None`` on a drive stored before it was kept.
+    anchor_ts: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -161,6 +166,7 @@ def init_db(path: Optional[Path] = None) -> None:
         )
         _ensure_charging_table(conn)
         _ensure_place_columns(conn)
+        trail.ensure_table(conn)
 
 
 #: Place columns added to tables an older store already has.
@@ -169,6 +175,7 @@ _PLACE_COLUMNS = {
     "drives": {
         "start_place": "TEXT", "end_place": "TEXT",
         "start_about": "INTEGER NOT NULL DEFAULT 0", "end_about": "INTEGER NOT NULL DEFAULT 0",
+        "anchor_ts": "INTEGER",
     },
 }
 
@@ -303,7 +310,7 @@ def _drive_between(start: TeslaSample, end: TeslaSample, start_ts: int,
     if start.battery_pct is not None and end.battery_pct is not None:
         energy = round(max(0.0, start.battery_pct - end.battery_pct) / 100.0 * usable_kwh, 2)
     return Drive(start_ts=start_ts, end_ts=end.ts, km=km, start_pct=start.battery_pct,
-                 end_pct=end.battery_pct, energy_kwh=energy)
+                 end_pct=end.battery_pct, energy_kwh=energy, anchor_ts=start.ts)
 
 
 def _place_at(sample: TeslaSample, places: Mapping[int, str]) -> Optional[str]:
@@ -311,26 +318,51 @@ def _place_at(sample: TeslaSample, places: Mapping[int, str]) -> Optional[str]:
     return places.get(sample.ts) or (HOME_LABEL if sample.at_home else None)
 
 
-def _with_places(drive: Drive, anchor: TeslaSample, after_anchor: TeslaSample,
-                 before_closer: TeslaSample, closer: TeslaSample, places: Mapping[int, str]) -> Drive:
-    """The drive with both ends named, "about" where the reads around an end are far apart."""
-    start, end = _place_at(anchor, places), _place_at(closer, places)
+#: A parked read with a place: its odometer and the place's name.
+_Placed = Tuple[float, str]
+
+
+def _settled_start(anchor: TeslaSample, placed: Optional[_Placed]) -> Optional[str]:
+    """The start place when the car has not moved since a parked read that had one.
+
+    Everything between that read and the drive's first driving read belongs to
+    this drive, so the drive left from that place: no "about".
+    """
+    if placed is None or anchor.odometer_km is None:
+        return None
+    odometer, place = placed
+    return place if abs(anchor.odometer_km - odometer) < _MIN_DRIVE_KM else None
+
+
+def _with_places(drive: Drive, anchor: TeslaSample, before_closer: TeslaSample, closer: TeslaSample,
+                 places: Mapping[int, str], placed: Optional[_Placed]) -> Drive:
+    """The drive with both ends named, "about" where the reads around an end are far apart.
+
+    The start is the place of the last parked read with one, while the odometer
+    has not moved since; the end is "about" when the read that closed the
+    drive came long after the last read while driving.
+    """
+    settled = _settled_start(anchor, placed)
+    start = settled or _place_at(anchor, places)
+    end = _place_at(closer, places)
     return replace(
         drive,
         start_place=start,
         end_place=end,
-        start_about=start is not None and after_anchor.ts - anchor.ts > _PLACE_GAP_S,
+        start_about=start is not None and settled is None,
         end_about=end is not None and closer.ts - before_closer.ts > _PLACE_GAP_S,
     )
 
 
-def _build_drives(samples: List[TeslaSample], usable_kwh: float, places: Mapping[int, str]) -> List[Drive]:
+def _build_drives(samples: List[TeslaSample], usable_kwh: float, places: Mapping[int, str],
+                  placed: Optional[_Placed] = None) -> List[Drive]:
     """Drives between consecutive parked reads.
 
     A drive is whatever moved the odometer between two parked samples: a run
     of driving samples in between, or none at all when the poll cadence missed
     a short trip. It starts at the first driving sample (or the earlier parked
     read when none was seen) and is complete only once a parked read closes it.
+    ``placed`` is the last parked read with a place before ``samples``.
     """
     drives: List[Drive] = []
     anchor: Optional[TeslaSample] = None
@@ -344,8 +376,10 @@ def _build_drives(samples: List[TeslaSample], usable_kwh: float, places: Mapping
             start_ts = first_driving.ts if first_driving is not None else anchor.ts
             drive = _drive_between(anchor, sample, start_ts, usable_kwh)
             if drive is not None:
-                drives.append(_with_places(
-                    drive, anchor, first_driving or sample, last_driving or anchor, sample, places))
+                drives.append(_with_places(drive, anchor, last_driving or anchor, sample, places, placed))
+        place = _place_at(sample, places)
+        if place is not None and sample.odometer_km is not None:
+            placed = (sample.odometer_km, place)
         anchor, first_driving, last_driving = sample, None, None
     return drives
 
@@ -399,13 +433,15 @@ def _build_charging(samples: List[TeslaSample]) -> List[ChargingSession]:
 
 
 def build_sessions(samples: Iterable[TeslaSample], usable_kwh: float,
-                   places: Optional[Mapping[int, str]] = None) -> Tuple[List[Drive], List[ChargingSession]]:
+                   places: Optional[Mapping[int, str]] = None,
+                   placed: Optional[_Placed] = None) -> Tuple[List[Drive], List[ChargingSession]]:
     """Completed drives and charging sessions from samples (pure).
 
-    ``places`` names the place of a parked read, by its ``ts``.
+    ``places`` names the place of a parked read, by its ``ts``; ``placed`` is
+    the odometer and place of the last parked read with one before them.
     """
     ordered = sorted(samples, key=lambda s: s.ts)
-    return _build_drives(ordered, usable_kwh, places or {}), _build_charging(ordered)
+    return _build_drives(ordered, usable_kwh, places or {}, placed), _build_charging(ordered)
 
 
 def _last_session_end(conn: sqlite3.Connection, table: str) -> int:
@@ -437,13 +473,15 @@ def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) ->
 
         rows = rows_since("drives", inclusive=True)
         places = {r["ts"]: r["place"] for r in rows if r["place"]}
-        drives, _ = build_sessions(map(_row_to_sample, rows), config.usable_kwh, places)
+        drives, _ = build_sessions(map(_row_to_sample, rows), config.usable_kwh, places,
+                                   _placed_before(conn, rows[0]["ts"]) if rows else None)
         _, sessions = build_sessions(
             map(_row_to_sample, rows_since("charging_sessions", inclusive=False)), config.usable_kwh)
         conn.executemany(
             "INSERT OR REPLACE INTO drives (start_ts, end_ts, km, start_pct, end_pct, energy_kwh,"
-            " start_place, end_place, start_about, end_about) VALUES (:start_ts, :end_ts, :km, :start_pct,"
-            " :end_pct, :energy_kwh, :start_place, :end_place, :start_about, :end_about)",
+            " start_place, end_place, start_about, end_about, anchor_ts) VALUES (:start_ts, :end_ts, :km,"
+            " :start_pct, :end_pct, :energy_kwh, :start_place, :end_place, :start_about, :end_about,"
+            " :anchor_ts)",
             [asdict(d) for d in drives],
         )
         conn.executemany(
@@ -452,6 +490,33 @@ def refresh_sessions(config: TeslaHistoryConfig, path: Optional[Path] = None) ->
             [asdict(s) for s in sessions],
         )
         conn.commit()
+
+
+def _placed_before(conn: sqlite3.Connection, ts: int) -> Optional[_Placed]:
+    """The odometer and place of the last parked read with a place before ``ts``."""
+    row = conn.execute(
+        "SELECT odometer_km, place FROM samples WHERE ts < ? AND place IS NOT NULL"
+        " AND odometer_km IS NOT NULL ORDER BY ts DESC LIMIT 1",
+        (ts,),
+    ).fetchone()
+    return (row["odometer_km"], row["place"]) if row else None
+
+
+def record_car_point(position: TeslaPosition, sample: TeslaSample, path: Optional[Path] = None) -> None:
+    """Keep a read's position, speed and gear as one of the car's trail points."""
+    with connect_store(path) as conn:
+        trail.record_points(conn, [trail.car_point(position, sample)])
+
+
+def record_trail_points(points: Iterable[trail.TrailPoint], path: Optional[Path] = None) -> int:
+    """Store points a phone sent; returns how many were new.
+
+    The ingest can run before the sampler ever opened the store, so the table
+    is made here too.
+    """
+    with connect_store(path) as conn:
+        trail.ensure_table(conn)
+        return trail.record_points(conn, points)
 
 
 def prune(config: TeslaHistoryConfig, path: Optional[Path] = None) -> int:
@@ -520,15 +585,63 @@ def merge_charging(rows: Iterable[sqlite3.Row]) -> List[Dict[str, Any]]:
     return sorted([*chargers, *cars], key=lambda r: r["start_ts"])
 
 
-def _drive_dict(row: sqlite3.Row) -> Dict[str, Any]:
-    return {**dict(row), "start_about": bool(row["start_about"]), "end_about": bool(row["end_about"])}
+def _route_of(conn: sqlite3.Connection, drive: sqlite3.Row) -> drive_route.DriveRoute:
+    start = drive["anchor_ts"] if drive["anchor_ts"] is not None else drive["start_ts"]
+    return drive_route.build_route(trail.points_between(conn, start, drive["end_ts"]), drive["km"])
+
+
+def _drive_dict(conn: sqlite3.Connection, row: sqlite3.Row, labels: Mapping[str, str]) -> Dict[str, Any]:
+    """A drive for the history sheet: its row, plus its route's stops, speeds and recorder."""
+    out = {**dict(row), "start_about": bool(row["start_about"]), "end_about": bool(row["end_about"])}
+    out["route"] = drive_route.summary(_route_of(conn, row), labels)
+    return out
+
+
+def drive_route_detail(start_ts: int, path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """One drive with its route: each device's points, the stops and the speeds.
+
+    ``None`` when no drive starts at ``start_ts``. A phone that was not aboard
+    is listed, with its points, but ``shown`` is false.
+    """
+    labels = trail.device_labels()
+    with connect_store(path) as conn:
+        row = conn.execute("SELECT * FROM drives WHERE start_ts = ?", (start_ts,)).fetchone()
+        if row is None:
+            return None
+        route = _route_of(conn, row)
+        drive = _drive_dict(conn, row, labels)
+    shown = set(route.recorded_by)
+    return {
+        "drive": drive,
+        "trails": [
+            {
+                "device": t.device,
+                "label": labels.get(t.device, t.device),
+                "aboard": t.aboard,
+                "shown": t.device in shown,
+                "points": [[p.ts, p.lat, p.lon, p.speed_kmh] for p in t.points],
+            }
+            for t in route.trails
+        ],
+        "stops": [{**asdict(s), "place": _stop_place(s)} for s in route.stops],
+        "top_kmh": route.top_kmh,
+        "avg_kmh": route.avg_kmh,
+    }
+
+
+def _stop_place(stop: drive_route.Stop) -> Optional[str]:
+    """A stop's place name, found the way a parked read's is (on this machine)."""
+    return trip_places.place_label(TeslaPosition(ts=stop.start_ts, lat=stop.lat, lon=stop.lon,
+                                                 at_home=at_home(stop.lat, stop.lon)))
 
 
 def recent_sessions(limit: int = 20, path: Optional[Path] = None) -> Dict[str, List[Dict[str, Any]]]:
+    labels = trail.device_labels()
     with connect_store(path) as conn:
         drives = conn.execute("SELECT * FROM drives ORDER BY start_ts DESC LIMIT ?", (limit,)).fetchall()
         charges = merge_charging(conn.execute("SELECT * FROM charging_sessions").fetchall())
-    return {"drives": [_drive_dict(r) for r in drives], "charging": charges[::-1][:limit]}
+        out = [_drive_dict(conn, r, labels) for r in drives]
+    return {"drives": out, "charging": charges[::-1][:limit]}
 
 
 def _bucket_start(ts: int, period: str) -> datetime:
@@ -565,6 +678,7 @@ def day_history(day: date, path: Optional[Path] = None) -> Dict[str, Any]:
     start = datetime(day.year, day.month, day.day, tzinfo=HOME_TZ)
     end = start + timedelta(days=1)  # wall-clock midnight, so a clock change gives a 23 h or 25 h day
     first, after = int(start.timestamp()), int(end.timestamp())
+    labels = trail.device_labels()
     with connect_store(path) as conn:
         drives = conn.execute(
             "SELECT * FROM drives WHERE start_ts >= ? AND start_ts < ? ORDER BY start_ts", (first, after),
@@ -572,10 +686,11 @@ def day_history(day: date, path: Optional[Path] = None) -> Dict[str, Any]:
         # Merged before the day is cut, so a charge the car and the charger
         # began on either side of midnight is still counted once.
         merged = merge_charging(conn.execute("SELECT * FROM charging_sessions").fetchall())
+        rows = [_drive_dict(conn, r, labels) for r in drives]
     charges = [c for c in merged if first <= c["start_ts"] < after]
     return {
         "buckets": _buckets(drives, charges, "day"),
-        "drives": [_drive_dict(r) for r in drives],
+        "drives": rows,
         "charging": charges,
     }
 

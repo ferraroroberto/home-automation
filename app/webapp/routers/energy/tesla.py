@@ -5,8 +5,10 @@ its latest stored sample, the last state seen and the last known position,
 labelled from the owner's saved places without any outside lookup. ``GET /api/tesla/history``
 and ``GET /api/tesla/sessions`` back the card's history sheet: per-week or
 per-month figures, one day's figures with its drives and charging, and the
-latest drives and charging sessions. A drive names its two ends; no
-coordinates leave through either route.
+latest drives and charging sessions. A drive names its two ends and carries
+its route's summary (stops, top and average speed, who recorded it), with no
+coordinates. ``GET /api/tesla/drives/{start_ts}/route`` is the one route that
+serves a drive's points, for the route view the owner opens from its row.
 
 No route here calls Tesla: the sampler (``app/webapp/tesla_sampler.py``) is
 the only reader of the car, and these routes read what it stored. ``router``
@@ -155,6 +157,21 @@ async def get_tesla_history(
 async def get_tesla_sessions(limit: int = Query(10, ge=1, le=100)) -> Dict[str, Any]:
     """The latest drives and charging sessions, newest first."""
     return await run_in(HOT_POLL, _sessions, limit)
+
+
+def _drive_route(start_ts: int) -> Dict[str, Any]:
+    if not _configured():
+        return {"configured": False}
+    detail = tesla_history.drive_route_detail(start_ts)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="no drive starts then")
+    return {"configured": True, **detail}
+
+
+@router.get("/api/tesla/drives/{start_ts}/route")
+async def get_tesla_drive_route(start_ts: int) -> Dict[str, Any]:
+    """One drive's route: each device's points, its stops and its speeds."""
+    return await run_in(ON_DEMAND, _drive_route, start_ts)
 
 
 class TeslaSettingsPayload(BaseModel):

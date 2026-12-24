@@ -13,6 +13,10 @@
  * reads as a gap instead of the neighbouring bars closing up. Day has no
  * chart: its breakdown is the list of drives and charges.
  *
+ * A drive row adds its route's summary (stops, top and average speed, who
+ * recorded it) where one was recorded, and then the whole row opens the
+ * route sheet (tesla-route.js); the chevron says so.
+ *
  * Lifecycle (data-state on #teslaHistoryBody): loading, ready, empty (no
  * drive or charging session stored yet or on the day shown, or collection
  * off), stale (a re-read
@@ -23,8 +27,9 @@
 
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { emptyStateEl } from '../widgets/empty-state.js';
-import { localIsoDate, plural } from '../shared/format.js';
+import { fmtClock, localIsoDate, plural } from '../shared/format.js';
 import { sheet } from '../widgets/sheet.js';
+import { openTeslaRoute } from './tesla-route.js';
 import {
   createTeslaChargeChart,
   createTeslaKmChart,
@@ -144,10 +149,6 @@ function renderStats(current) {
   $('teslaStatsCaption').textContent = parts.join(' · ');
 }
 
-function fmtClock(tsSeconds) {
-  return new Date(tsSeconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
 function fmtDay(d) {
   return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 }
@@ -193,12 +194,38 @@ function sessionRow(title, when, figures, avatar) {
   return li;
 }
 
+// The route's figures for a drive row; none when no route was recorded.
+function routeFigures(route) {
+  if (!route || !route.has_route) return [];
+  return [
+    plural(route.stops, 'stop'),
+    route.top_kmh == null ? null : 'top ' + Math.round(route.top_kmh) + ' km/h',
+    route.avg_kmh == null ? null : 'avg ' + Math.round(route.avg_kmh) + ' km/h',
+    route.recorded_by.length ? 'by ' + route.recorded_by.join(' and ') : null,
+  ];
+}
+
 function driveRow(d) {
-  return sessionRow(driveRoute(d), fmtWhen(d.start_ts) + ' to ' + fmtClock(d.end_ts), [
+  const title = driveRoute(d);
+  const li = sessionRow(title, fmtWhen(d.start_ts) + ' to ' + fmtClock(d.end_ts), [
     Number(d.km).toFixed(1) + ' km',
     d.energy_kwh == null ? null : '~' + fmtTeslaKwh(d.energy_kwh),
     pctSpan(d.start_pct, d.end_pct),
+    ...routeFigures(d.route),
   ], 'car');
+  if (!d.route || !d.route.has_route) return li;
+  // The row's one action is its route: the whole row is the button.
+  const main = li.querySelector('.action-row-main');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = main.className;
+  button.dataset.track = 'devices.tesla-drive-route';
+  button.replaceChildren(...main.childNodes);
+  button.insertAdjacentHTML('beforeend',
+    '<svg class="icon action-row-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>');
+  button.addEventListener('click', function () { openTeslaRoute(d, title, button); });
+  main.replaceWith(button);
+  return li;
 }
 
 function noneRow(text) {
