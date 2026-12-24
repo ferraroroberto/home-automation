@@ -14,24 +14,29 @@ The kilometres driven before recording began come from the odometer. Their
 charging is an estimate (distance times efficiency, at the average price of a
 home charge) and is marked so.
 
+A Supercharger charge is what the account was billed. Each stored bill is one
+charge, in place of whatever the car recorded for the same stop, and the billed
+energy of the unrecorded stretch comes off its odometer estimate.
+
 :func:`build` is pure. :func:`load` reads the stores and calls it.
 """
 
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
-from src.devices.car import tesla_history
+from src.devices.car import supercharger_history, tesla_history
 from src.devices.car.charge_costs import (
     ChargePlace,
     CounterPoint,
     MeterHours,
     PricedCharge,
+    price_bill,
     price_charge,
 )
 from src.devices.car.ev_savings_settings import (
@@ -40,6 +45,7 @@ from src.devices.car.ev_savings_settings import (
     load_ev_savings_settings,
     value_on,
 )
+from src.devices.car.tesla_client import BilledSession
 from src.devices.car.tesla_settings import load_tesla_settings
 from src.energy.billing.tariff import Tariff, load_tariff
 from src.energy.meters import energy_history
@@ -51,6 +57,8 @@ _DAYS_PER_YEAR = 365.25
 _MIN_EFFICIENCY_KM = 50.0
 #: A break-even further away than this is not a forecast anyone can use.
 _MAX_BREAK_EVEN_DAYS = 100 * 365
+#: How late the sampler can notice a charge, for matching a car-flagged Supercharger session to its bill.
+_BILL_MATCH_S = 30 * 60
 
 #: Fixed cost categories; each has an ``ev_…`` and an ``old_…`` yearly input.
 FIXED_CATEGORIES = ("insurance", "maintenance", "road_tax")
@@ -76,6 +84,9 @@ class Records:
     first_odometer: Optional[Tuple[int, float]] = None
     #: Counter readings of each charge, by its start.
     points: Mapping[int, Sequence[CounterPoint]] = field(default_factory=dict)
+    #: Billed Supercharger sessions, and the outcome of their last import.
+    bills: Sequence[BilledSession] = ()
+    bill_import: Optional[supercharger_history.ImportStatus] = None
 
 
 @dataclass(frozen=True)
@@ -145,16 +156,41 @@ def _with_estimates(charges: Sequence[PricedCharge], rate: Optional[float]) -> L
     ]
 
 
-def _gap_rows(gap: Optional[_Gap], efficiency: Optional[float], rate: Optional[float]) -> List[Dict[str, Any]]:
-    """One estimated charging row per month of the gap."""
+def _same_stop(bill: BilledSession, charge: Mapping[str, Any]) -> bool:
+    """Whether a recorded away charge is the billed one: the car cannot be in two at once."""
+    if charge["location"] == "home":
+        return False
+    margin = _BILL_MATCH_S if charge.get("supercharger") else 0
+    return charge["start_ts"] <= bill.end_ts + margin and charge["end_ts"] >= bill.start_ts - margin
+
+
+def _billed(records: Records, since: Optional[date],
+            currency: str) -> Tuple[List[PricedCharge], List[Mapping[str, Any]]]:
+    """The billed charges, and the recorded ones no bill stands for, both from ``since`` on."""
+    left = list(records.charges)
+    priced = []
+    for bill in records.bills:
+        same = [charge for charge in left if _same_stop(bill, charge)]
+        left = [charge for charge in left if charge not in same]
+        energies = [charge["kwh_added"] for charge in same if charge["kwh_added"] is not None]
+        if since is None or _day_of(bill.start_ts) >= since:
+            priced.append(price_bill(bill, sum(energies) if energies else None, currency))
+    return priced, [c for c in left if since is None or _day_of(c["start_ts"]) >= since]
+
+
+def _gap_rows(gap: Optional[_Gap], efficiency: Optional[float], rate: Optional[float],
+              billed_kwh: float = 0.0) -> List[Dict[str, Any]]:
+    """One estimated charging row per month of the gap, less the energy billed within it."""
     km_by_month: Dict[str, float] = {}
     first_day: Dict[str, date] = {}
     for day in gap.days() if gap else []:
         km_by_month[_month(day)] = km_by_month.get(_month(day), 0.0) + (gap.km_per_day if gap else 0.0)
         first_day.setdefault(_month(day), day)
     rows = []
+    total_kwh = gap.km * efficiency / 100 if gap and efficiency is not None else 0.0
+    unbilled = max(0.0, total_kwh - billed_kwh) / total_kwh if total_kwh > 0 else 1.0
     for month, km in km_by_month.items():
-        kwh = km * efficiency / 100 if efficiency is not None else None
+        kwh = km * efficiency / 100 * unbilled if efficiency is not None else None
         start = first_day[month]
         rows.append({
             "start_ts": int(datetime(start.year, start.month, start.day, tzinfo=HOME_TZ).timestamp()),
@@ -204,7 +240,9 @@ def _monthly(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], km_
         ev_energy: Optional[float] = 0.0
         for row in rows:
             # A charge with no energy figure at all is listed, never priced; ``unpriced`` counts it.
-            if row["month"] == month and (row["kwh"] is not None or row["place"] == "odometer"):
+            # A Supercharger charge is money paid: without its cost the month is unknown.
+            if row["month"] == month and (row["kwh"] is not None or row["cost_eur"] is not None
+                                          or row["place"] in ("odometer", "supercharger")):
                 ev_energy = _add(ev_energy, row["cost_eur"])
         ev: Dict[str, Optional[float]] = {"energy": ev_energy}
         old: Dict[str, Optional[float]] = {"energy": _fuel_cost(settings, km_by_day, days)}
@@ -216,7 +254,7 @@ def _monthly(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], km_
 
 
 def _missing(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], gap_known: bool,
-             efficiency: Optional[float]) -> List[str]:
+             efficiency: Optional[float], foreign_bill: bool) -> List[str]:
     """The inputs whose absence leaves something out, by name."""
     missing = [name for name in ("ev_price_eur", "old_value_eur", "old_repair_eur", "old_l_per_100km")
                if settings.number(name) is None]
@@ -228,8 +266,11 @@ def _missing(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], gap
     if not gap_known:
         missing.append("purchase_odometer_km")
     unpriced = {row["place"] for row in rows if row["cost_eur"] is None and row["kwh"] is not None}
-    missing += [name for place, name in (("supercharger", "supercharger_eur_kwh"), ("other", "other_eur_kwh"),
-                                         ("home", "tariff")) if place in unpriced]
+    missing += [name for place, name in (("other", "other_eur_kwh"), ("home", "tariff")) if place in unpriced]
+    if foreign_bill:
+        missing.append("supercharger_currency")
+    elif any(row["place"] == "supercharger" and row["cost_eur"] is None for row in rows):
+        missing.append("supercharger_bill")
     if any(row["place"] in ("odometer", "unknown") and row["cost_eur"] is None and row["kwh"] is not None
            for row in rows):
         missing.append("estimated_eur_kwh")
@@ -294,15 +335,21 @@ def build(settings: EvSavingsSettings, records: Records, meter: MeterHours, tari
           usable_kwh: float, today: date) -> Dict[str, Any]:
     """The savings view: totals, months and every charge, newest first (pure)."""
     since = settings.purchase_date
-    charges = [c for c in records.charges if since is None or _day_of(c["start_ts"]) >= since]
-    priced = [price_charge(c, records.points.get(c["start_ts"], ()), meter, tariff, settings, usable_kwh)
-              for c in charges]
+    billed, charges = _billed(records, since, tariff.currency)
+    priced = billed + [price_charge(c, records.points.get(c["start_ts"], ()), meter, tariff, settings, usable_kwh)
+                       for c in charges]
     entered = settings.number("estimated_eur_kwh")
     rate = entered if entered is not None else _average_home_rate(priced)
     efficiency, source = _efficiency(settings, records.drives)
     gap = _gap(settings, records.first_odometer)
     rows = [{**c.to_dict(), "place": c.place.value, "month": _month(_day_of(c.start_ts)), "km": None}
-            for c in _with_estimates(priced, rate)] + _gap_rows(gap, efficiency, rate)
+            for c in _with_estimates(priced, rate)]
+    first_read = records.first_odometer[0] if records.first_odometer else 0
+    rows += _gap_rows(gap, efficiency, rate, sum(c.kwh or 0.0 for c in billed if c.start_ts < first_read))
+    foreign_bill = any(
+        b.cost and b.currency != tariff.currency and (since is None or _day_of(b.start_ts) >= since)
+        for b in records.bills
+    )
     gap_known = settings.number("purchase_odometer_km") is not None
     km_by_day = _km_by_day(records.drives, gap, since) if since else {}
     months = _monthly(settings, rows, km_by_day, since, today) if since and since <= today else []
@@ -316,8 +363,10 @@ def build(settings: EvSavingsSettings, records: Records, meter: MeterHours, tari
         "km": sum(km_by_day.values()) if since else None,
         "efficiency": {"kwh_per_100km": efficiency, "source": source},
         "estimated": any(row["estimated"] for row in rows),
-        "unpriced_charges": sum(1 for row in rows if row["kwh"] is None and row["place"] != "odometer"),
-        "missing": _missing(settings, rows, gap_known, efficiency),
+        "unpriced_charges": sum(1 for row in rows if row["kwh"] is None and row["cost_eur"] is None
+                                and row["place"] not in ("odometer", "supercharger")),
+        "missing": _missing(settings, rows, gap_known, efficiency, foreign_bill),
+        "supercharger_import": asdict(records.bill_import) if records.bill_import else None,
         "up_front_eur": up_front,
         **totals,
         "break_even": _break_even(up_front, totals["saved_eur"], days, today),
@@ -351,7 +400,8 @@ def read_records(path: Optional[Path] = None) -> Records:
         first = conn.execute(
             "SELECT ts, odometer_km FROM samples WHERE odometer_km IS NOT NULL ORDER BY ts LIMIT 1").fetchone()
         points = {c["start_ts"]: _read_points(conn, c) for c in charges if c["location"] == "home"}
-    return Records(charges, drives, (first["ts"], first["odometer_km"]) if first else None, points)
+    return Records(charges, drives, (first["ts"], first["odometer_km"]) if first else None, points,
+                   supercharger_history.load_bills(path), supercharger_history.load_status(path))
 
 
 def _meter_hours(charges: Sequence[Mapping[str, Any]]) -> MeterHours:

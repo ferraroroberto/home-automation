@@ -15,6 +15,5 @@
   "old_insurance_eur_year": [{"from": "2020-01-15", "value": 400}],
   "old_maintenance_eur_year": [{"from": "2020-01-15", "value": 300}],
   "old_road_tax_eur_year": [{"from": "2020-01-15", "value": 150}],
-  "supercharger_eur_kwh": [{"from": "2020-01-15", "value": 0.4}],
   "other_eur_kwh": []
 }

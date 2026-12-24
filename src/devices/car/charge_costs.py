@@ -7,6 +7,9 @@ otherwise have been exported. Grid energy costs the all-in rate of the hour's
 tariff period; own solar costs the export rate, the money given up by not
 selling it.
 
+A Supercharger charge is priced only from what the Tesla account was billed
+(:func:`price_bill`); one with no bill stored has no cost.
+
 An hour with no meter reading is priced as grid energy and marks the charge
 ``estimated``. A price nobody entered leaves the cost ``None``, never zero.
 
@@ -21,6 +24,7 @@ from enum import Enum
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 from src.devices.car.ev_savings_settings import EvSavingsSettings, value_on
+from src.devices.car.tesla_client import BilledSession
 from src.energy.billing.tariff import Tariff, period_for, rate_for
 from src.local_time import HOME_TZ
 
@@ -180,10 +184,18 @@ def price_charge(charge: Mapping[str, Any], points: Sequence[CounterPoint], mete
         return PricedCharge(**{**priced.__dict__, "estimated": priced.estimated or estimated})
     day = datetime.fromtimestamp(charge["start_ts"], HOME_TZ).date()
     rate = None
-    if place is ChargePlace.SUPERCHARGER:
-        rate = value_on(settings.dated("supercharger_eur_kwh"), day)
-    elif place is ChargePlace.OTHER:
+    if place is ChargePlace.OTHER:
         rate = value_on(settings.dated("other_eur_kwh"), day)
     cost = kwh * rate if kwh is not None and rate is not None else None
     return PricedCharge(start_ts=charge["start_ts"], end_ts=charge["end_ts"], place=place, kwh=kwh,
                         cost_eur=cost, rate_eur_kwh=rate, estimated=estimated)
+
+
+def price_bill(bill: BilledSession, recorded_kwh: Optional[float], currency: str) -> PricedCharge:
+    """A billed Supercharger session. A bill in another currency is not converted: unknown."""
+    kwh = bill.kwh if bill.kwh is not None else recorded_kwh
+    cost = bill.cost if bill.cost == 0 or bill.currency == currency else None
+    return PricedCharge(
+        start_ts=bill.start_ts, end_ts=bill.end_ts, place=ChargePlace.SUPERCHARGER, kwh=kwh,
+        cost_eur=cost, rate_eur_kwh=cost / kwh if cost is not None and kwh else None,
+    )

@@ -13,7 +13,7 @@ The car app's Charge Stats is the starting model. What Tesla documents about it 
 | Charging cost | By place: home, Supercharger, other | The same places, for every charge as well as every month |
 | Home price | The utility rate plan entered in the app | The household's dated tariff, for each hour of the charge, taxes included |
 | Own solar | Not described | Split from the grid energy for each hour and priced at the export rate |
-| Supercharger cost | The account's billing data | A price entered in Settings; see [Superchargers](#superchargers) |
+| Supercharger cost | The account's billing data | The same billing data; see [Superchargers](#superchargers) |
 | Other places | The region's average price, which the owner can change | A price entered in Settings |
 | Savings | Estimated fuel cost of a comparable car, less the charging cost | The same, from the previous car's own consumption and dated fuel prices |
 | Cost of ownership | Not included | Insurance, maintenance and road tax of both cars, and the money paid up front |
@@ -22,7 +22,8 @@ The car app's Charge Stats is the starting model. What Tesla documents about it 
 ## What a charge costs
 
 - **Home.** The charge's energy is laid over the clock hours it ran in, from the charger's counter readings, or the car's when the charger has none. In each hour the grid supplied it up to the hour's net import, the way the bill nets the meter ([tariff model](tariff-model.md)); the rest is own solar that would otherwise have been exported. Grid energy costs the hour's tariff period price with electricity tax and VAT, before any discount. Own solar costs the export rate, the money given up by not selling it.
-- **Supercharger and other places.** The energy times the price entered in Settings for that date.
+- **Supercharger.** What the account was billed; see [Superchargers](#superchargers).
+- **Other places.** The energy times the price entered in Settings for that date.
 - **Place unknown.** The estimated price below, marked estimated.
 
 A home hour with no meter reading is priced as grid energy, and the charge is marked estimated. A charge with no energy figure takes it from the battery % at each end, also marked estimated.
@@ -31,11 +32,18 @@ The home rate leaves out the bill's discount, because its yearly cap is shared b
 
 ### Superchargers
 
-The car says whether it is on a Tesla fast charger, so a charge is recognised as a Supercharger's from the regular reads, with the energy the car counted. The account's own billing history (`GET /api/1/dx/charging/history`) is **not read**: Tesla puts it behind the `vehicle_charging_cmds` scope, which also grants start and stop commands, and this app asks for no command scope ([`tesla.md`](tesla.md)). Without it the endpoint answers `403 missing scope: vehicle_charging_cmds`. A Supercharger's cost is therefore its energy times the price entered in Settings, and unknown until one is entered.
+A Supercharger charge is priced only from the account's charging history ([`tesla.md`](tesla.md#supercharger-history)), never from an entered rate or an estimate.
+
+- Each stored bill is one charge, from the purchase day on. Its cost is the total of every fee on it, parking and idle fees included. It takes the place of whatever the car recorded for the same stop (up to 30 minutes apart, the delay with which a poll can notice a charge).
+- The energy is the billed kWh. A session billed by the minute takes the car's figure when the car saw it, and otherwise has none: its money still counts.
+- A charge the car recorded as a Supercharger's with no bill stored has no cost, so the energy total reads *Unknown* until the bill is imported.
+- A bill in another currency than the tariff's is not converted, and leaves the energy total *Unknown* too.
+
+The sheet says where the import stands: the number of bills and when they were checked, *scope missing*, *not imported yet*, or that the last import failed.
 
 ## Before recording began
 
-Neither the car's API nor the home charger's local API returns past charges without that scope. The distance between the odometer on the purchase day and the first stored read is known, so its charging is estimated: distance × efficiency, spread evenly over the days and priced at the average price of the recorded home charges, or at **Price of estimated charges** when one is entered. These rows read *Before recording* and *estimated*.
+Only Supercharger bills reach back before recording began. The distance between the odometer on the purchase day and the first stored read is known, so the rest of its charging is estimated: distance × efficiency, less the energy billed in that stretch, spread evenly over the days and priced at the average price of the recorded home charges, or at **Price of estimated charges** when one is entered. These rows read *Before recording* and *estimated*.
 
 Efficiency is the recorded drives' energy over their distance, once they cover 50 km, unless one is entered. It comes from the battery drop, so it leaves out charging losses.
 

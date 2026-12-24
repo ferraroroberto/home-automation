@@ -132,6 +132,8 @@ def _isolate_tesla_settings(tmp_path, monkeypatch) -> None:
     import src.devices.car.tesla_budget as tesla_budget
     import src.devices.car.tesla_settings as tesla_settings
 
+    monkeypatch.setattr(tesla_auth, "DEFAULT_TOKENS_PATH", tmp_path / "tesla_tokens.json")
+    monkeypatch.delenv("TESLA_TOKENS_PATH", raising=False)
     monkeypatch.setattr(tesla_settings, "DEFAULT_PATH", tmp_path / "tesla_settings.json")
     monkeypatch.setattr(ev_savings_settings, "DEFAULT_PATH", tmp_path / "ev_savings.json")
     for module in (tesla_auth, tesla_settings):

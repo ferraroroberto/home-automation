@@ -44,7 +44,6 @@ const GROUPS = [
     { key: 'old_road_tax_eur_year', label: 'Road tax', dated: true, ...YEARLY },
   ] },
   { title: 'Charging away and estimates', fields: [
-    { key: 'supercharger_eur_kwh', label: 'Supercharger price', dated: true, unit: '€/kWh', step: '0.001' },
     { key: 'other_eur_kwh', label: 'Other chargers', dated: true, unit: '€/kWh', step: '0.001' },
     { key: 'estimated_eur_kwh', label: 'Price of estimated charges', unit: '€/kWh', step: '0.001',
       hint: 'Empty uses the average price of a home charge.' },
@@ -52,7 +51,7 @@ const GROUPS = [
 ];
 const FIELDS = GROUPS.flatMap(function (group) { return group.fields; });
 // These have a default when empty, or are in no total: empty is not a gap.
-const OPTIONAL = new Set(['ev_kwh_per_100km', 'old_price_eur', 'estimated_eur_kwh', 'supercharger_eur_kwh', 'other_eur_kwh']);
+const OPTIONAL = new Set(['ev_kwh_per_100km', 'old_price_eur', 'estimated_eur_kwh', 'other_eur_kwh']);
 
 const $ = (id) => document.getElementById(id);
 

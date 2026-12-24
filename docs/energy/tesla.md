@@ -1,6 +1,6 @@
 # Tesla (read-only)
 
-The app reads the household's Tesla through the **Tesla Fleet API directly** and keeps what it reads in a local SQLite store: samples, drives, charging sessions and each drive's route points, for analysing kilometres driven, energy charged and the trips themselves. It is read-only by construction. No command, wake-up or write endpoint exists in the code, and the OAuth scopes requested include no command scope.
+The app reads the household's Tesla through the **Tesla Fleet API directly** and keeps what it reads in a local SQLite store: samples, drives, charging sessions and each drive's route points, for analysing kilometres driven, energy charged and the trips themselves. It is read-only by construction: no command, wake-up or write endpoint exists in the code, and a test fails if one appears. One requested scope, `vehicle_charging_cmds`, would let a token start and stop charging; it is held only because Tesla bundles the charging history with it.
 
 ## Route and why
 
@@ -17,7 +17,7 @@ Streaming (Fleet Telemetry) would cost less per signal, but the car has to reach
 
 - Fleet API base (Europe, including Spain): `https://fleet-api.prd.eu.vn.cloud.tesla.com` (`TESLA_FLEET_BASE_URL` overrides it).
 - Login: `https://auth.tesla.com/oauth2/v3/authorize`; tokens: `https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token`.
-- Scopes: `openid offline_access vehicle_device_data vehicle_location`. Location is requested so the sampler can tell home from away and the car card can show the last known position; see [Privacy](#privacy).
+- Scopes: `openid offline_access vehicle_device_data vehicle_location vehicle_charging_cmds`. Location is requested so the sampler can tell home from away and the car card can show the last known position; see [Privacy](#privacy). `vehicle_charging_cmds` is held only because Tesla bundles charging history with it: without it `GET /api/1/dx/charging/history` answers `403 missing scope`. The app sends no charging command; the guard test in `tests/devices/test_tesla_client.py` allows only the Fleet API paths it reads.
 
 ## Cost
 
@@ -40,6 +40,14 @@ The price of the slow interval is resolution: the sampler can take up to 30 minu
 After a drive the reads stay at the driving interval for `TESLA_SETTLE_S` (900 s): a stop of a few minutes is then read as parked, which splits an out-and-back trip into two drives, and the end of a drive is read close to the arrival. The guard below paces these reads like any other active read, and a car that falls asleep ends the window at once. A test runs the defaults over a week with three drives a day and checks that the month's projection stays under the budget.
 
 Every read logs `🚗 Tesla <state> (requests today: N, this month: M)` at info level in the webapp log, and Settings › Tesla and charger › Request budget shows the same counts with their cost: ~90 a day matches the estimate, and ~160 every day would use up the discount. If it runs high, raise the parked interval first.
+
+## Supercharger history
+
+`GET /api/1/dx/charging/history` returns what the account was billed for each Supercharger session. It asks Tesla's servers, not the car. The sampler reads the whole history every six hours while collection is on, again as soon as a new login follows a *scope missing*, and not at all while the budget guard is paused; `python -m src.list_tesla history` (and `auth-code`, after storing the tokens) reads it at once. One read is a request per 50 sessions plus at most two, so four a day cost well under a dollar a month.
+
+Bills are kept by Tesla's session id in `supercharger_bills`, so a re-run adds nothing. The last outcome is kept beside them: `ok`, `scope_missing`, `error`, or `never` before the first. Only `ok` says what the account holds, and a failed or refused read leaves the stored bills in place. The [savings view](ev-savings.md#superchargers) shows the outcome.
+
+Tesla publishes no response format for this endpoint. The fields read (`sessionId`, `chargeStartDateTime`, `chargeStopDateTime` and each fee's `feeType`, `uom`, `usageBase`, `usageTier1`–`4`, `totalDue`, `currencyCode`) are the ones community clients use; an answer in another shape is an `error`, never an empty history.
 
 ## Settings and the budget guard
 
@@ -81,6 +89,7 @@ A count or a settings file that cannot be read means no read, and the sheet says
 - `drives` — start/end, km from the odometer, battery % at each end, and energy estimated as the %-drop times the usable battery setting (60 kWh, a Model Y RWD). Built from consecutive parked reads, so a short trip the poll missed still counts when the odometer moved. `start_place` and `end_place` name the two ends, each with an “about” flag, and `anchor_ts` is the parked read the drive started from, where its route window opens.
 - `charging_sessions` — start/end, kWh added (the car's own per-session counter, final value from the closing read), peak kW, battery % at each end, home/away/unknown, and `source`: `car`, or `charger` for the rows the [home charger](charger.md#charging-sessions) writes. Where both saw the same home charge, the history uses the charger's figure.
 - `charger_readings` — the home charger's session counter and power, once a minute while it charges, so a charge can be priced for each hour it ran.
+- `supercharger_bills` — one row per billed [Supercharger session](#supercharger-history): times, kWh, cost and currency; no site name and no VIN. `supercharger_import` holds the last import's outcome.
 - `status` — the last connectivity state and when it was checked.
 - `position` — one row: the last known position and when it was read, overwritten by each read that has a position.
 - `trail_points` — located points, one per device and second: the car's own (device `car`, from every read with a position, with its speed and gear) and the household's phones' (OwnTracks, with speed and accuracy). A drive's route, stops and speeds are read from them: [`car-trail.md`](car-trail.md).
@@ -135,9 +144,9 @@ To rotate the key, in Git Bash:
 
 ## Owner steps
 
-Steps 1–4 are done: the app is approved, the key is served, the login is stored, and the sampler is on. They stay here for a new account or a fresh install.
+Steps 1–4 are done: the app is approved, the key is served, the login is stored, and the sampler is on. They stay here for a new account or a fresh install. A login stored before the charging scope was requested has to be repeated once (step 3); until then the savings view says *scope missing*.
 
-1. **Developer account and app** (done). Sign in at `developer.tesla.com` with the Tesla account that owns the car and create an application. Choose the read-only scopes (vehicle information, vehicle location), set an allowed redirect URI, and copy the client id and secret into `.env` (`TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, `TESLA_REDIRECT_URI`). Tesla approves an individual developer's app.
+1. **Developer account and app** (done). Sign in at `developer.tesla.com` with the Tesla account that owns the car and create an application. Choose vehicle information, vehicle location and vehicle charging management (for the charging history only; leave vehicle commands off), set an allowed redirect URI, and copy the client id and secret into `.env` (`TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, `TESLA_REDIRECT_URI`). Tesla approves an individual developer's app.
 2. **Public-key domain** (done). The public key is served at `https://<domain>/.well-known/appspecific/com.tesla.3p.public-key.pem`, on the app's domain (`TESLA_DOMAIN` in `.env`); see [Public key](#public-key). Register the domain for the EU region once: `python -m src.list_tesla register`. Read-only access needs no virtual key on the car.
 3. **Login** (done). `python -m src.list_tesla auth-url`, open the printed URL, log in and approve; copy the `code` parameter from the redirect and run `python -m src.list_tesla auth-code <code>`. The tokens land in `config/tesla_tokens.json` and refresh themselves.
 4. **Probe, then enable** (done). `python -m src.list_tesla probe` prints the state and, if the car is awake, the sample it would store. Then switch on **Collect car data** in Settings › Tesla and charger; no restart is needed.

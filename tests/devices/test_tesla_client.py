@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import re
 from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
 
 from src._backoff import BackoffTracker
+from src.devices.car import tesla_auth
 from src.devices.car import tesla_client as tc
 from src.location_config import LocationConfig
 
@@ -69,11 +71,54 @@ def test_client_exposes_read_methods_only() -> None:
         if obj.__module__ == tc.__name__ and not name.startswith("_")
     }
     # ``at_home`` compares a position with the home location on this machine; it sends nothing.
-    assert public == {"at_home", "parse_vehicle_data", "read_vehicle"}
+    assert public == {"at_home", "parse_billed_session", "parse_vehicle_data",
+                      "read_charging_history", "read_vehicle"}
 
-    source = Path(tc.__file__).read_text(encoding="utf-8")
-    for forbidden in (".post(", ".put(", ".patch(", ".delete(", "wake_up", "/command/"):
-        assert forbidden not in source, forbidden
+
+
+_ROOT = Path(__file__).resolve().parents[2]
+# Every Fleet API path the app may name, with path parameters as ``{}``. The two
+# scopes would let a token command the car, so a new path has to be argued here.
+_READ_PATHS = {"/api/1/vehicles", "/api/1/vehicles/{}", "/api/1/vehicles/{}/vehicle_data",
+               "/api/1/dx/charging/history"}
+# The only POSTs towards Tesla: the OAuth token and the one-off domain registration.
+_ALLOWED_WRITES = {"src/devices/car/tesla_auth.py": ["session.post(TOKEN_URL"],
+                   "src/list_tesla.py": ["session.post("]}
+
+
+def _tesla_sources() -> Dict[str, str]:
+    """Every module that is part of the Tesla client or talks to the Fleet API."""
+    sources = {}
+    for path in [*_ROOT.glob("src/**/*.py"), *_ROOT.glob("app/**/*.py")]:
+        text = path.read_text(encoding="utf-8")
+        name = path.relative_to(_ROOT).as_posix()
+        if path.name.startswith(("tesla_", "supercharger_")) and name.startswith("src/") \
+                or "fleet_base_url" in text or "/api/1/" in text:
+            sources[name] = text
+    return sources
+
+
+def test_no_command_or_write_endpoint_exists() -> None:
+    sources = _tesla_sources()
+    assert {"src/devices/car/tesla_client.py", "src/devices/car/tesla_auth.py", "src/list_tesla.py"} <= set(sources)
+    paths = set()
+    for name, text in sources.items():
+        for forbidden in ("/command/", "wake_up", "signed_command", "set_charg", "charge_start", "charge_stop"):
+            assert forbidden not in text, f"{name}: {forbidden}"
+        writes = re.findall(r"\.(?:post|put|patch|delete|request)\(", text)
+        allowed = _ALLOWED_WRITES.get(name, [])
+        assert len(writes) == len(allowed) and all(call in text for call in allowed), f"{name}: {writes}"
+        for found in re.findall(r"/api/1/[A-Za-z0-9_/{}]+", text):
+            path = re.sub(r"\{[^}]*\}", "{}", found)
+            if name == "src/list_tesla.py" and path == "/api/1/partner_accounts":
+                continue
+            paths.add(path)
+    assert paths == _READ_PATHS
+
+
+def test_the_login_asks_for_the_charging_history_scope() -> None:
+    assert "vehicle_charging_cmds" in tesla_auth.SCOPES.split()
+    assert "vehicle_cmds" not in tesla_auth.SCOPES.split()
 
 
 def test_asleep_car_is_not_woken_and_yields_no_sample(fake_api) -> None:

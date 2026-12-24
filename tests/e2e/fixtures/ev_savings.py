@@ -39,7 +39,8 @@ def ev_savings_body() -> Dict[str, Any]:
     return {
         "configured": True, "currency": "EUR", "since": "2020-01-15", "recorded_since": "2020-02-01",
         "km": 2000.0, "efficiency": {"kwh_per_100km": 16.4, "source": "measured"}, "estimated": True,
-        "unpriced_charges": 0, "missing": ["old_insurance_eur_year"], "up_front_eur": 25000.0,
+        "unpriced_charges": 0, "missing": ["old_insurance_eur_year", "supercharger_bill"], "up_front_eur": 25000.0,
+        "supercharger_import": {"state": "scope_missing", "checked_at": int(time.time()), "charges": 0},
         "categories": {
             "energy": {"ev": 80.0, "old": 210.0, "saved": 130.0},
             "insurance": {"ev": 82.0, "old": None, "saved": None},

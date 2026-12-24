@@ -27,6 +27,7 @@ from src.devices.car.ev_savings_settings import (
     save_ev_savings_settings,
     value_on,
 )
+from src.devices.car.tesla_client import BilledSession
 from src.energy.billing.rate_history import parse_rate_history
 from src.energy.billing.tariff import ExportRate, Period, Tariff
 from src.local_time import HOME_TZ
@@ -107,11 +108,12 @@ def test_the_counter_readings_place_the_energy_and_a_pause_takes_none() -> None:
 
 
 def test_a_charge_away_takes_the_owner_price_or_stays_unknown() -> None:
-    settings = EvSavingsSettings(series=_series(supercharger_eur_kwh=0.5))
+    settings = EvSavingsSettings(series=_series(other_eur_kwh=0.5))
     fast = _price(_charge(_NIGHT, 1, 10.0, "away", supercharger=1), MeterHours({}), settings=settings)
     other = _price(_charge(_NIGHT, 1, 10.0, "away", supercharger=0), MeterHours({}), settings=settings)
-    assert (fast.place, fast.cost_eur) == (ChargePlace.SUPERCHARGER, pytest.approx(5.0))
-    assert (other.place, other.cost_eur) == (ChargePlace.OTHER, None)
+    # A Supercharger charge is never priced from an input: only its bill says what it cost.
+    assert (fast.place, fast.cost_eur) == (ChargePlace.SUPERCHARGER, None)
+    assert (other.place, other.cost_eur) == (ChargePlace.OTHER, pytest.approx(5.0))
 
 
 def test_a_charge_with_no_counter_takes_its_energy_from_the_battery() -> None:
@@ -188,7 +190,53 @@ def test_a_missing_number_makes_the_break_even_unknown(name: str) -> None:
 def test_an_unpriced_charge_makes_the_energy_unknown_never_free() -> None:
     away = _charge(_noon(date(2020, 1, 16)), 1, 30.0, "away", supercharger=1)
     out = _build(records=ev_savings.Records([*_RECORDS.charges, away], _RECORDS.drives, _RECORDS.first_odometer))
-    assert out["saved_eur"] is None and out["missing"] == ["supercharger_eur_kwh"]
+    assert out["saved_eur"] is None and out["missing"] == ["supercharger_bill"]
+
+
+def _bill(start: int, kwh: float | None, cost: float | None, currency: str | None = "EUR",
+          session_id: str = "a") -> BilledSession:
+    return BilledSession(session_id, start, start + 1800, kwh, cost, currency)
+
+
+def _with_bills(*bills: BilledSession, charges: tuple = ()) -> ev_savings.Records:
+    return ev_savings.Records([*_RECORDS.charges, *charges], _RECORDS.drives, _RECORDS.first_odometer, bills=bills)
+
+
+def test_a_bill_replaces_what_the_car_recorded_for_the_same_stop() -> None:
+    at = _noon(date(2020, 1, 16))
+    # The car noticed the charge 20 minutes after the bill had ended.
+    seen = _charge(at + 3000, 0.2, 25.0, "away", supercharger=1)
+    out = _build(records=_with_bills(_bill(at, 30.0, 12.0), charges=(seen,)))
+    [billed] = [r for r in out["charges"] if r["place"] == "supercharger"]
+    assert (billed["kwh"], billed["cost_eur"], billed["rate_eur_kwh"], billed["estimated"]) == (30.0, 12.0, 0.4, False)
+    assert out["categories"]["energy"]["ev"] == pytest.approx(84 + 12) and out["missing"] == []
+
+
+def test_a_bill_before_recording_comes_off_the_odometer_estimate() -> None:
+    out = _build(records=_with_bills(_bill(_noon(date(2020, 1, 3)), 50.0, 30.0)))
+    [gap] = [r for r in out["charges"] if r["place"] == "odometer"]
+    # 200 kWh were driven in the gap; 50 of them are on the bill, so 150 are estimated.
+    assert (gap["kwh"], gap["km"]) == (pytest.approx(150.0), 1000.0)
+    assert out["categories"]["energy"]["ev"] == pytest.approx(4 + 30 + 150 * 0.4)
+
+
+def test_a_bill_by_the_minute_counts_its_money_without_an_energy_figure() -> None:
+    out = _build(records=_with_bills(_bill(_noon(date(2020, 1, 16)), None, 7.0)))
+    assert out["categories"]["energy"]["ev"] == pytest.approx(84 + 7) and out["unpriced_charges"] == 0
+
+
+@pytest.mark.parametrize(("cost", "currency", "missing"), [
+    (9.0, "CHF", "supercharger_currency"),
+    (None, None, "supercharger_bill"),
+])
+def test_a_bill_that_cannot_be_priced_leaves_the_energy_unknown(cost, currency, missing) -> None:
+    out = _build(records=_with_bills(_bill(_noon(date(2020, 1, 16)), None, cost, currency)))
+    assert out["saved_eur"] is None and out["missing"] == [missing]
+
+
+def test_a_bill_before_the_purchase_is_not_this_cars_cost() -> None:
+    out = _build(records=_with_bills(_bill(_noon(date(2019, 12, 1)), 30.0, 12.0)))
+    assert not [r for r in out["charges"] if r["place"] == "supercharger"]
 
 
 def test_the_gap_is_split_over_its_months_and_needs_the_odometer() -> None:

@@ -52,7 +52,10 @@ def _sheet_shows_totals_gaps_and_every_charge(
     expect(page.locator("#evStatKm")).to_have_text("2,000 km")
     expect(page.locator("#evSavingsCaption")).to_contain_text("partly estimated")
     expect(page.get_by_test_id("ev-savings-gaps")).to_have_text(
-        "Not known yet: previous car insurance. Left out of the totals for both cars: insurance.")
+        "Not known yet: previous car insurance, a Supercharger bill. "
+        "Left out of the totals for both cars: insurance.")
+    expect(page.get_by_test_id("ev-savings-bills")).to_have_text(
+        "Supercharger bills: scope missing. Log in to Tesla again to allow charging history.")
 
     rows = page.get_by_test_id("ev-savings-table").locator("tbody tr")
     expect(rows.nth(1)).to_have_text("Insurance€82UnknownUnknown")
