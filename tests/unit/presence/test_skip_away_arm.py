@@ -65,12 +65,6 @@ def test_override_off_leaves_the_arm_decision_unchanged(state) -> None:
     assert decision.key == f"arm:{_LEFT.isoformat()}"
 
 
-def test_guardian_hold_wins_over_the_override(state) -> None:
-    decision = _decide([_away("roberto")], skip_away_arm=True, guardian_home_name="Nonna")
-
-    assert decision is not None and decision.kind == "guardian_hold"
-
-
 def test_no_skip_before_the_grace_period_is_over(state) -> None:
     early = _LEFT + timedelta(minutes=4)
     assert _decide([_away("roberto")], at=early, skip_away_arm=True) is None
@@ -176,7 +170,6 @@ def house(monkeypatch, state):
     monkeypatch.setattr(PA, "check_security_transitions", noop)
     monkeypatch.setattr(PA, "consider_security_read", lambda s: None)
     monkeypatch.setattr(PA, "consider_security_override", lambda **_k: None)
-    monkeypatch.setattr(PA, "_read_guardian", lambda cache, cfg, at: PA.GuardianRead())
     monkeypatch.setattr(PA, "remember_known_people", lambda ids: tuple(ids))
     monkeypatch.setattr(PA, "_sync_arm_block_diagnostic", lambda *a, **k: None)
     monkeypatch.setattr(PA, "_sync_missing_block_diagnostic", noop)
@@ -212,6 +205,11 @@ def test_tick_skips_the_arm_clears_the_override_and_announces_it(house) -> None:
     assert house["confirm"] == []
     assert len(house["notify"]) == 1
 
+    # One skip only: the next departure arms in full.
+    house["people"]["roberto"] = _away("roberto", _LEFT + timedelta(seconds=30))
+    asyncio.run(PA.tick())
+    assert house["confirm"] == ["arm"]
+
 
 def test_tick_with_both_overrides_arms_nothing_and_clears_both(house) -> None:
     P.set_kids_home_override(True)
@@ -229,6 +227,15 @@ def test_tick_with_the_override_off_arms_as_today(house) -> None:
     asyncio.run(PA.tick())
 
     assert house["confirm"] == ["arm"]
+    assert house["notify"] == []
+
+
+def test_tick_with_kids_home_on_arms_perimeter(house) -> None:
+    P.set_kids_home_override(True)
+
+    asyncio.run(PA.tick())
+
+    assert house["confirm"] == ["perimeter"]
     assert house["notify"] == []
 
 

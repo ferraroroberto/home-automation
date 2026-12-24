@@ -3,8 +3,7 @@
 Automation decisions come only from explicit home/away webhooks keyed by
 stable person ids: a person's last Shortcut report is their state, however long
 ago it landed, because the Shortcut is edge-triggered (no heartbeat) and an old
-report is simply someone who stayed put. iCloud/Find My never overrides it; the
-caller reads Find My only for the untracked guardian (``guardian_home_name``).
+report is simply someone who stayed put. iCloud/Find My never overrides it.
 """
 
 from __future__ import annotations
@@ -419,8 +418,6 @@ def evaluate_alarm_decision(
     at: Optional[datetime] = None,
     override_perimeter: bool = False,
     known_person_ids: Iterable[str] = (),
-    guardian_home_name: Optional[str] = None,
-    guardian_unread: bool = False,
     skip_away_arm: bool = False,
 ) -> Optional[PresenceDecision]:
     """Return the next alarm action, or ``None`` when no action is safe.
@@ -430,27 +427,9 @@ def evaluate_alarm_decision(
     Each person's last Shortcut report decides, whatever its age.
     ``known_person_ids`` is the roster this household is supposed
     to be tracking; a member with no record at all refuses every decision.
-    ``guardian_home_name`` is the display name of an untracked
-    household member (e.g. "Nonna") whose iCloud/Find My read currently shows
-    them home and fresh (<24h by default) — set by the caller, which owns the
-    staleness/matching logic since it isn't webhook-tracked "presence" at all.
-    When set, the everyone-away arm trigger below returns a ``guardian_hold``
-    decision instead of arming: takes priority over ``override_perimeter``,
-    since a person actually home means no mode should engage. Deliberately
-    keyed and edge-triggered independently of the ordinary ``arm`` key (see
-    the branch below) so the underlying "everyone away" arm trigger is left
-    unconsumed — once the guardian leaves or their read goes stale, the same
-    departure episode can still arm normally.
-
-    ``guardian_unread`` says a configured guardian's read is not established,
-    which is not the same as away: the arm about to be issued becomes a
-    ``guardian_unread`` decision, returned on every call until the caller
-    records it (once the owner has been told). It leaves the ``arm`` key
-    unconsumed too, so a read that arrives later still holds or arms.
-
     ``skip_away_arm`` (the one-shot "Don't arm when away" toggle) turns the
     arm that is about to be issued into a ``skip_arm`` decision carrying the
-    same ``arm:`` key. It never creates an arm and loses to the guardian hold.
+    same ``arm:`` key. It never creates an arm.
     """
 
     stamp = at or now_utc()
@@ -473,8 +452,6 @@ def evaluate_alarm_decision(
             config=config,
             stamp=stamp,
             override_perimeter=override_perimeter,
-            guardian_home_name=guardian_home_name,
-            guardian_unread=guardian_unread,
             skip_away_arm=skip_away_arm,
         )
     return None
@@ -526,8 +503,6 @@ def _arm_decision(
     config: PresenceAutomationConfig,
     stamp: datetime,
     override_perimeter: bool,
-    guardian_home_name: Optional[str],
-    guardian_unread: bool = False,
     skip_away_arm: bool = False,
 ) -> Optional[PresenceDecision]:
     """The arm branch of :func:`evaluate_alarm_decision`: every tracked person
@@ -539,34 +514,8 @@ def _arm_decision(
     all_away_since = max(p.state_since for p in away)
     if (stamp - all_away_since).total_seconds() < config.arm_away_after_s:
         return None
-    if guardian_home_name:
-        # Own key namespace ("guardian_hold", not "arm") so recording this
-        # decision never marks the real arm key as applied - the everyone-
-        # away trigger must still be able to fire later for this same
-        # episode once the guardian leaves or their read goes stale.
-        hold_key = f"guardian_hold:{guardian_home_name}:{all_away_since.isoformat()}"
-        if hold_key == _last_key("guardian_hold") or _manual_after(all_away_since):
-            return None
-        return PresenceDecision(
-            kind="guardian_hold",
-            action="hold",
-            key=hold_key,
-            reason=f"everyone tracked away, but {guardian_home_name} is home",
-            transition_at=all_away_since,
-        )
     key = f"arm:{all_away_since.isoformat()}"
     if key != _last_key("arm") and not _manual_after(all_away_since):
-        if guardian_unread:
-            unread_key = f"guardian_unread:{all_away_since.isoformat()}"
-            if unread_key == _last_key("guardian_unread"):
-                return None
-            return PresenceDecision(
-                kind="guardian_unread",
-                action="wait",
-                key=unread_key,
-                reason="everyone tracked away, but guardian presence is not established",
-                transition_at=all_away_since,
-            )
         if skip_away_arm:
             # Last, after every gate above: the skip only replaces an arm that
             # was about to be sent, and shares its key so recording it consumes
