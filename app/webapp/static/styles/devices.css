@@ -34,6 +34,16 @@
 .row-value.circuit-watts-negative { color: var(--attention-text); }
 /* The All blinds row and the blind rows are two lists: one hairline between. */
 .blinds-all-row { border-bottom: 1px solid var(--line-muted); }
+
+/* The blind sheet's three timed presets, equal thirds. */
+.blind-presets { display: flex; gap: 8px; padding: 8px 0; }
+.blind-presets > button { flex: 1; min-height: 44px; }
+
+/* Settings › Blind timing: one block per blind, a hairline between. */
+.blind-timing-item { padding: 12px 0; border-top: 1px solid var(--line-muted); }
+.blind-timing-item h3 { margin: 0 0 4px; font-size: inherit; }
+.blind-timing-item input[type="number"] { width: 7em; }
+.blind-timing-item .button-tint { min-height: 44px; }
 /* The Offline fold: its chevron turns down while the plugs are listed. */
 .plugs-offline-row [aria-expanded="true"] .action-row-chevron { transform: rotate(90deg); }
 .device-rows .empty-state { padding: var(--space-md) 14px; }

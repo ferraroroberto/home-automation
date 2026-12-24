@@ -56,6 +56,8 @@ import { onSearxngTab, wireSearxng } from './settings/searxng.js';
 import { onHaTab, wireHa } from './devices/ha.js';
 import { onLightsTab, wireLightControls, restoreLightsSnapshot } from './devices/lights.js';
 import { onBlindSchedulesTab, wireBlindSchedules } from './devices/blind-schedules.js';
+import { wireBlindSheet } from './devices/blind-sheet.js';
+import { onBlindTimingTab, wireBlindTiming } from './devices/blind-timing.js';
 import { onSecurityTab, wireSecuritySheets, wireZoneDetail, wireSecurityHiddenToggle, wireSecuritySchedules, wireScenePairings, wireSecurityOverrides, wirePresenceControls, wirePresencePlaces, wireSecurityNotify } from './security/security.js';
 import { onWakeAlarmsTab, wireWakeAlarms } from './home/wake-alarms.js';
 import { onRemindersTab, wireReminders } from './home/reminders.js';
@@ -155,6 +157,8 @@ setSignInHandler(loadUnits);
   wireEnergyControls();
   wirePlugsToggle();
   wirePlugsPair();
+  wireBlindSheet();
+  wireBlindTiming();
   wireBlindsGroup();
   wireBlindSchedules();
   wirePlugDetail();
@@ -200,7 +204,7 @@ setSignInHandler(loadUnits);
   wireTabs(function (tab) {
     // dynamic-id-exempt: `tab` is one of the fixed nav tab keys, never user content
     usage.trackView(tab);
-    onUnitsTab(tab); onEnergyTab(tab); onPlugsTab(tab); onCircuitsTab(tab); onUpsTab(tab); onPcFleetTab(tab); onVmTab(tab); onChargerTab(tab); onTeslaTab(tab); onTeslaSettingsTab(tab); onSearxngTab(tab); onHaTab(tab); onLightsTab(tab); onBlindSchedulesTab(tab); onNetworkTab(tab); onSecurityTab(tab); onCamerasTab(tab); onWakeAlarmsTab(tab); onRemindersTab(tab); onSettingsTab(tab);
+    onUnitsTab(tab); onEnergyTab(tab); onPlugsTab(tab); onCircuitsTab(tab); onUpsTab(tab); onPcFleetTab(tab); onVmTab(tab); onChargerTab(tab); onTeslaTab(tab); onTeslaSettingsTab(tab); onSearxngTab(tab); onHaTab(tab); onLightsTab(tab); onBlindSchedulesTab(tab); onNetworkTab(tab); onSecurityTab(tab); onCamerasTab(tab); onWakeAlarmsTab(tab); onRemindersTab(tab); onSettingsTab(tab); onBlindTimingTab(tab);
   });
 
   // AC units only matter on Home and AC (their rows), so poll them

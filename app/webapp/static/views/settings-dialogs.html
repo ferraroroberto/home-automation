@@ -281,3 +281,38 @@
       </div>
     </div>
   </dialog>
+
+  <dialog data-track-view="blind-timing-sheet" data-surface="settings.blind-timing-sheet" id="blindTimingSheet" class="detail-dialog settings-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus>Blind timing</h2>
+        <button data-track="settings.blind-timing-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="settings-sheet-body">
+        <p class="muted small settings-sheet-note">Seconds each blind takes from end to end. Blinds with the same group name share one calibration.</p>
+        <div id="blindTimingList"></div>
+        <datalist id="blindTimingGroups"></datalist>
+        <p id="blindTimingNote" class="muted small settings-sheet-note" role="status" hidden></p>
+      </div>
+      <div class="detail-actions">
+        <div class="sheet-toast" role="status" aria-live="polite" hidden></div>
+        <button data-track="settings.blind-timing-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Guided calibration of one blind, down then up: Start sends the move and
+       the server times it until the reached-the-end tap (blind-timing.js). -->
+  <dialog data-track-view="blind-calibrate-dialog" data-surface="settings.blind-calibrate-dialog" id="blindCalibrateDialog" class="detail-dialog">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus id="blindCalibrateName">Calibrate</h2>
+        <button data-track="settings.blind-calibrate-close" id="blindCalibrateClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <p id="blindCalibrateText" role="status"></p>
+      <div class="detail-actions">
+        <div class="sheet-toast" role="status" aria-live="polite" hidden></div>
+        <button data-track="settings.blind-calibrate-step" id="blindCalibrateStep" type="button" class="button-primary detail-save-btn">Start down</button>
+      </div>
+    </div>
+  </dialog>

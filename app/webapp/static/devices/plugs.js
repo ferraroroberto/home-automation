@@ -60,12 +60,12 @@ function markPlugsFailure() {
 }
 
 // --------------------------------------------------------------- formatting
-function deviceById(id) {
+export function deviceById(id) {
   return state.plugs.find(function (d) { return d.device_id === id; });
 }
 
 // Custom override (PUT /api/tuya/{id}/display_name) wins over the Tuya name.
-function plugLabel(device) {
+export function plugLabel(device) {
   return device.display_name || device.name || '';
 }
 
@@ -125,9 +125,11 @@ export async function setTuyaBrightness(device, pct) {
   }
 }
 
-async function coverAction(device, action) {
+// `say` is where the outcome shows: the page's toast, or an open sheet's.
+export async function coverAction(device, action, say) {
+  const tell = say || toast;
   try {
-    toast('Sending…', 'pending');
+    tell('Sending…', 'pending');
     await jsonApi(
       '/api/tuya/' + encodeURIComponent(device.device_id) + '/cover',
       {
@@ -136,9 +138,9 @@ async function coverAction(device, action) {
         body: JSON.stringify({ action: action }),
       },
     );
-    toast(plugLabel(device) + ' ' + BLIND_WORDS[action], 'success');
+    tell(plugLabel(device) + ' ' + BLIND_WORDS[action], 'success');
   } catch (exc) {
-    reportActionFailure(exc, 'Failed');
+    if (!isAuthRequired(exc)) tell(friendlyError(exc, 'Failed'), 'error');
   }
 }
 
@@ -285,7 +287,7 @@ const BLIND_VERBS = [
 ];
 const BLIND_WORDS = { open: 'up', stop: 'stopped', close: 'down' };
 
-function blindVerbs(name, act) {
+export function blindVerbs(name, act) {
   const group = document.createElement('div');
   group.className = 'icon-button-group';
   group.dataset.track = 'blind.move';
@@ -315,7 +317,13 @@ function blindRow(device) {
     badge: device.reachable ? null : 'down',
     title: name,
     chip: device.reachable ? hiddenChip(device) : chipEl('Offline', 'attention', 'blind-offline'),
-    onOpen: function (btn) { openPlugDetail(device.device_id, btn); },
+    // The blind sheet (blind-sheet.js) listens: an event, so it can import
+    // from here and not the reverse.
+    onOpen: function (btn) {
+      document.dispatchEvent(new CustomEvent('blind:open', {
+        detail: { id: device.device_id, trigger: btn },
+      }));
+    },
     // Offline-looking blinds keep their controls: a blind slow to answer
     // mid-move reads as unreachable, and Stop must stay pressable then.
     trail: blindVerbs(name, function (action) { coverAction(device, action); }),

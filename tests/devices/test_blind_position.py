@@ -1,0 +1,285 @@
+"""Timed blind presets, position estimate and calibration.
+
+No real blind is touched: the Tuya LAN is a fake ``set_cover``/``list_devices``
+and every travel time runs on a fake clock the test advances.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+from typing import Callable, List, Optional, Tuple
+
+import pytest
+
+from src.devices.tuya import blind_automation as B
+from src.devices.tuya import blind_position as P
+from src.devices.tuya import blind_timing as T
+from src.devices.tuya.tuya_client import TuyaCommandError, TuyaDeviceInfo
+
+DOWN_S = 20.0
+UP_S = 24.0
+
+
+class FakeClock:
+    """``sleep`` only returns once :meth:`advance` passes its deadline."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self._waiting: List[Tuple[float, "asyncio.Future[None]"]] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    async def sleep(self, delay: float) -> None:
+        future: "asyncio.Future[None]" = asyncio.get_running_loop().create_future()
+        self._waiting.append((self.now + delay, future))
+        await future
+
+    async def advance(self, seconds: float) -> None:
+        end = self.now + seconds
+        await settle()
+        while True:
+            due = sorted(
+                (w for w in self._waiting if w[0] <= end and not w[1].done()),
+                key=lambda w: w[0],
+            )
+            if not due:
+                break
+            self.now = max(self.now, due[0][0])
+            due[0][1].set_result(None)
+            await settle()
+        self.now = end
+
+
+async def settle() -> None:
+    """Let the sends, which run in worker threads, finish."""
+    for _ in range(5):
+        await asyncio.sleep(0.01)
+
+
+class FakeLan:
+    def __init__(self, clock: FakeClock) -> None:
+        self.clock = clock
+        self.sent: List[Tuple[float, str, str]] = []
+        self.fail: List[str] = []
+        self.hang: Optional[Callable[[], None]] = None
+
+    def set_cover(self, device_id: str, action: str) -> dict:
+        self.sent.append((self.clock.now - 1000.0, device_id, action))
+        if self.hang is not None and action != "stop":
+            hang, self.hang = self.hang, None
+            hang()
+        if action in self.fail:
+            raise TuyaCommandError("no answer")
+        return {}
+
+    @property
+    def actions(self) -> List[str]:
+        return [action for _, _, action in self.sent]
+
+
+def _info(device_id: str) -> TuyaDeviceInfo:
+    return TuyaDeviceInfo(
+        device_id=device_id, name=device_id, ip="192.0.2.1", version=3.4,
+        has_local_key=True, category="qt", cover_control_dps="1",
+    )
+
+
+@pytest.fixture
+def rig(monkeypatch: pytest.MonkeyPatch):
+    clock = FakeClock()
+    lan = FakeLan(clock)
+    monkeypatch.setattr(B, "set_cover", lan.set_cover)
+    monkeypatch.setattr(B, "list_devices", lambda: [_info("a"), _info("b")])
+    monkeypatch.setattr(P.presets, "sleep", clock.sleep)
+    monkeypatch.setattr(P.presets.tracker, "clock", clock)
+    T.update_blind_timing("a", {"down_s": DOWN_S, "up_s": UP_S})
+    return clock, lan
+
+
+def _position(device_id: str = "a") -> Optional[float]:
+    return P.presets.tracker.estimate(device_id).position
+
+
+@pytest.mark.parametrize("fraction", P.PRESETS)
+def test_preset_from_the_top_stops_at_its_share_of_the_travel(rig, fraction: float) -> None:
+    clock, lan = rig
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.0)
+        start = await P.presets.go_to("a", fraction)
+        assert start.status == "moving" and not start.goes_up_first
+        await clock.advance(DOWN_S)
+
+    asyncio.run(scenario())
+    assert lan.actions == ["close", "stop"]
+    stopped_at = lan.sent[1][0]
+    assert stopped_at == pytest.approx(fraction * DOWN_S, abs=0.05 * DOWN_S)
+    assert _position() == pytest.approx(fraction, abs=0.05)
+
+
+def test_preset_above_the_current_position_goes_up_on_the_up_time(rig) -> None:
+    clock, lan = rig
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.75)
+        await P.presets.go_to("a", 0.25)
+        await clock.advance(UP_S)
+
+    asyncio.run(scenario())
+    assert lan.actions == ["open", "stop"]
+    assert lan.sent[1][0] == pytest.approx(0.5 * UP_S, abs=0.05 * UP_S)
+    assert _position() == pytest.approx(0.25, abs=0.05)
+
+
+def test_unknown_position_goes_fully_up_first(rig) -> None:
+    clock, lan = rig
+
+    async def scenario() -> None:
+        start = await P.presets.go_to("a", 0.5)
+        assert start.goes_up_first
+        await clock.advance(UP_S + DOWN_S + 10)
+
+    asyncio.run(scenario())
+    assert lan.actions == ["open", "close", "stop"]
+    assert lan.sent[1][0] >= UP_S
+    assert lan.sent[2][0] - lan.sent[1][0] == pytest.approx(0.5 * DOWN_S, abs=0.05 * DOWN_S)
+    assert _position() == pytest.approx(0.5, abs=0.05)
+
+
+@pytest.mark.parametrize("tap", ["open", "close", "stop"])
+def test_a_newer_tap_cancels_the_pending_timed_stop(rig, tap: str) -> None:
+    clock, lan = rig
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.0)
+        await P.presets.go_to("a", 0.5)
+        await clock.advance(4)
+        await B.move_blinds(tap, ["a"])
+        await clock.advance(DOWN_S)
+
+    asyncio.run(scenario())
+    assert lan.actions == ["close", tap]
+
+
+def test_a_newer_preset_replaces_the_pending_one(rig) -> None:
+    clock, lan = rig
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.0)
+        await P.presets.go_to("a", 0.25)
+        await clock.advance(2)
+        await P.presets.go_to("a", 0.75)
+        await clock.advance(DOWN_S)
+
+    asyncio.run(scenario())
+    assert lan.actions == ["close", "close", "stop"]
+    assert lan.sent[2][0] == pytest.approx(0.75 * DOWN_S, abs=0.05 * DOWN_S)
+
+
+def test_a_move_send_that_hangs_does_not_hold_the_stop_back(rig) -> None:
+    clock, lan = rig
+    release = threading.Event()
+    lan.hang = release.wait
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.0)
+        go = asyncio.create_task(P.presets.go_to("a", 0.25))
+        await clock.advance(0.25 * DOWN_S)
+        assert "stop" in lan.actions
+        release.set()
+        await go
+
+    asyncio.run(scenario())
+
+
+def test_a_move_the_blind_refuses_is_stopped_and_reported(rig) -> None:
+    clock, lan = rig
+    lan.fail = ["close"]
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.0)
+        with pytest.raises(P.BlindSendError):
+            await P.presets.go_to("a", 0.5)
+        await clock.advance(DOWN_S)
+
+    asyncio.run(scenario())
+    # No 30 s retry of the move: a late retry would run the blind to the end.
+    assert lan.actions == ["close", "stop"]
+
+
+def test_a_failed_timed_stop_is_retried(rig) -> None:
+    clock, lan = rig
+    lan.fail = ["stop"]
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.0)
+        await P.presets.go_to("a", 0.25)
+        await clock.advance(0.25 * DOWN_S + sum(B.STOP_RETRY_DELAYS_S))
+
+    asyncio.run(scenario())
+    assert lan.actions == ["close"] + ["stop"] * 4
+    assert _position() is None
+
+
+def test_preset_needs_both_travel_times(rig) -> None:
+    with pytest.raises(P.NotCalibratedError):
+        asyncio.run(P.presets.go_to("b", 0.5))
+    assert rig[1].sent == []
+
+
+def test_a_full_move_resets_the_estimate_after_its_travel_time(rig) -> None:
+    clock, _ = rig
+
+    async def scenario() -> None:
+        await B.move_blinds("close", ["a"])
+        await clock.advance(DOWN_S - 1)
+        assert _position() is None
+        await clock.advance(1)
+        assert _position() == 1.0
+
+    asyncio.run(scenario())
+
+
+def test_calibration_times_each_direction_and_fills_the_group(rig) -> None:
+    clock, lan = rig
+    T.update_blind_timing("a", {"group": "living"})
+    T.update_blind_timing("b", {"group": "living"})
+
+    async def scenario() -> None:
+        await P.presets.start_calibration("a", "down")
+        await clock.advance(31.0)
+        P.presets.finish_calibration("a", "down")
+        await P.presets.start_calibration("a", "up")
+        await clock.advance(33.5)
+        P.presets.finish_calibration("a", "up")
+
+    asyncio.run(scenario())
+    assert lan.actions == ["close", "open"]
+    assert T.load_blind_timing("a") == T.BlindTiming(31.0, 33.5, "living")
+    assert T.load_blind_timing("b") == T.BlindTiming(31.0, 33.5, "living")
+    assert _position() == 0.0
+
+
+def test_another_command_voids_a_calibration(rig) -> None:
+    clock, _ = rig
+
+    async def scenario() -> None:
+        await P.presets.start_calibration("a", "down")
+        await clock.advance(5)
+        await B.move_blinds("stop", ["a"])
+        with pytest.raises(P.CalibrationError):
+            P.presets.finish_calibration("a", "down")
+
+    asyncio.run(scenario())
+    assert T.load_blind_timing("a").down_s == DOWN_S
+
+
+def test_editing_one_blind_leaves_its_group_alone_and_a_joiner_copies_it(rig) -> None:
+    T.update_blind_timing("a", {"group": "living"})
+    assert T.update_blind_timing("b", {"group": "living"}) == T.BlindTiming(DOWN_S, UP_S, "living")
+    T.update_blind_timing("b", {"down_s": 12})
+    assert T.load_blind_timing("a").down_s == DOWN_S
+    with pytest.raises(ValueError):
+        T.update_blind_timing("b", {"up_s": 1})

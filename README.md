@@ -96,6 +96,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | Activity log and usage log | [`docs/platform/activity-usage-logs.md`](docs/platform/activity-usage-logs.md) |
 | Data structure: Settings shows each database's tables, links diagram and Copy Mermaid, structure only | [`docs/platform/data-structure.md`](docs/platform/data-structure.md) |
 | Remote access, HTTPS (tailnet or self-signed cert), PWA install, token + password auth, restart from the build readout | [`docs/platform/webapp-access.md`](docs/platform/webapp-access.md) |
+| Blind ¼ / ½ / ¾ presets from calibrated travel time | [`docs/devices/tuya.md`](docs/devices/tuya.md) |
 | Home scenes: one-tap Leave / Arrive / Night (blinds, AC, alarm) | [`docs/platform/home-scenes.md`](docs/platform/home-scenes.md) |
 | Generalized action alias (Stream Deck and similar callers) | [`docs/voice/action-alias.md`](docs/voice/action-alias.md) |
 | Tests: backend suite, browser e2e, runtime budgets | [`docs/platform/testing.md`](docs/platform/testing.md) · [`docs/platform/playwright-ui-testing.md`](docs/platform/playwright-ui-testing.md) |
