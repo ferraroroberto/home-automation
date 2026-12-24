@@ -130,7 +130,7 @@ function chargeRow(c) {
   const day = new Date(c.start_ts * 1000);
   const when = c.place === 'odometer'
     ? day.toLocaleDateString([], { month: 'long', year: 'numeric' }) + ' · ' + Math.round(c.km) + ' km'
-    : day.toLocaleDateString([], { day: 'numeric', month: 'short', year: '2-digit' }) + ', ' + fmtClock(c.start_ts);
+    : day.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + fmtClock(c.start_ts);
   const parts = [when, kwh, fmtRate(c.rate_eur_kwh)];
   if (c.solar_kwh > 0) {
     if (c.grid_kwh > 0) parts.push('grid ' + c.grid_kwh.toFixed(1) + ' kWh at ' + fmtRate(c.grid_rate_eur_kwh));
