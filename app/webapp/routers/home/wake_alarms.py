@@ -24,6 +24,7 @@ from app.webapp.wake_alarm_automation import (
     test_fire_alarm,
 )
 from src.local_time import HOME_TZ
+from src.safe_files.safe_redact import redact
 from src.wake_alarms import (
     describe_alarm,
     load_wake_alarms,
@@ -68,7 +69,7 @@ async def get_wake_alarms() -> Dict[str, Any]:
         return _alarms_payload(load_wake_alarms())
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️ Failed to load wake alarms: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to load wake alarms: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to load wake alarms: {redact(exc)}")
 
 
 @router.put("/api/wake-alarms")
@@ -81,7 +82,7 @@ async def update_wake_alarms(request: Request) -> Dict[str, Any]:
         return _alarms_payload(set_wake_alarms(entries))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️ Failed to save wake alarms: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to save wake alarms: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save wake alarms: {redact(exc)}")
 
 
 class VoicePhrasePayload(BaseModel):
@@ -120,7 +121,7 @@ async def voice_set_wake_alarm(
         entries = set_wake_alarms([asdict(e) for e in current] + [parsed])
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️ Failed to save voice wake alarm: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to save wake alarm: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save wake alarm: {redact(exc)}")
     new_entry = next((e for e in entries if e.id == parsed["id"]), entries[-1])
     described = describe_alarm(new_entry, lang=lang)
     # Only a one-shot whose time has passed is stored switched off.
@@ -191,7 +192,7 @@ async def voice_cancel_wake_alarm(lang: str = "en") -> Dict[str, Any]:
         set_wake_alarms([asdict(e) for e in current if e.id != target.id])
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️ Failed to cancel voice wake alarm: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to cancel wake alarm: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to cancel wake alarm: {redact(exc)}")
     described = describe_alarm(target, lang=lang)
     speech = (
         f"He cancelado tu alarma de {described}."

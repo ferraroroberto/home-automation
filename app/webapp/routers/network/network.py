@@ -135,6 +135,7 @@ from src.network.speedtest_prefs import (
     save_speedtest_prefs,
 )
 from src.pools import HOT_POLL, ON_DEMAND, run_in
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -455,10 +456,10 @@ async def get_network(
             state, snapshot = await NETWORK_SNAPSHOT.read()
     except NetworkConfigError as exc:
         # Missing NETWORK_* env — surface the guidance, don't 500.
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except Exception as exc:  # noqa: BLE001 — surface any unexpected error
         logger.warning("⚠️  Failed to read network state: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to read network: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to read network: {redact(exc)}")
 
     overrides = load_network_display_names()
     hidden_macs = load_hidden_device_macs()
@@ -520,12 +521,12 @@ async def post_access_point_reboot() -> Dict[str, Any]:
     try:
         await run_in(ON_DEMAND, reboot_access_point)
     except NetworkConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except NetworkCommandError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Access-point reboot failed: %s", exc)
-        raise HTTPException(status_code=502, detail=f"reboot failed: {exc}")
+        raise HTTPException(status_code=502, detail=f"reboot failed: {redact(exc)}")
     return {"ok": True}
 
 
@@ -538,12 +539,12 @@ async def post_router_reboot() -> Dict[str, Any]:
     try:
         await run_in(ON_DEMAND, reboot_router)
     except NetworkConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except NetworkCommandError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Router reboot failed: %s", exc)
-        raise HTTPException(status_code=502, detail=f"reboot failed: {exc}")
+        raise HTTPException(status_code=502, detail=f"reboot failed: {redact(exc)}")
     return {"ok": True}
 
 
@@ -609,7 +610,7 @@ async def update_device_important(
         await run_in(ON_DEMAND, set_important, mac, payload.important)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to set important for %s: %s", mac, exc)
-        raise HTTPException(status_code=500, detail=f"failed to set important: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to set important: {redact(exc)}")
     return {"mac": normalize_mac(mac), "important": payload.important}
 
 
@@ -626,7 +627,7 @@ async def update_device_group(mac: str, payload: GroupPayload) -> Dict[str, Any]
         set_network_group(mac, group)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to set group for %s: %s", mac, exc)
-        raise HTTPException(status_code=500, detail=f"failed to set group: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to set group: {redact(exc)}")
     return {"mac": normalize_mac(mac), "group": group or None}
 
 
@@ -646,7 +647,7 @@ async def rename_device_group(payload: GroupRenamePayload) -> Dict[str, Any]:
         moved = rename_network_group(name, new_name)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to rename group %s: %s", name, exc)
-        raise HTTPException(status_code=500, detail=f"failed to rename group: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to rename group: {redact(exc)}")
     return {"name": name, "new_name": new_name, "moved": moved}
 
 
@@ -660,7 +661,7 @@ async def delete_device_group(payload: GroupDeletePayload) -> Dict[str, Any]:
         moved = delete_network_group(name)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to delete group %s: %s", name, exc)
-        raise HTTPException(status_code=500, detail=f"failed to delete group: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to delete group: {redact(exc)}")
     return {"name": name, "moved": moved}
 
 
@@ -673,7 +674,7 @@ async def update_wifi_display_name(payload: WifiDisplayNamePayload) -> Dict[str,
         set_network_wifi_display_name(wifi_id, name)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save Wi-Fi name for %s: %s", wifi_id, exc)
-        raise HTTPException(status_code=500, detail=f"failed to save display name: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save display name: {redact(exc)}")
     return {"wifi_id": wifi_id, "display_name": name or None}
 
 
@@ -685,7 +686,7 @@ async def update_wifi_hidden(payload: WifiHiddenPayload) -> Dict[str, Any]:
         set_wifi_hidden(wifi_id, payload.hidden)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to set Wi-Fi hidden for %s: %s", wifi_id, exc)
-        raise HTTPException(status_code=500, detail=f"failed to set hidden: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to set hidden: {redact(exc)}")
     return {"wifi_id": wifi_id, "hidden": payload.hidden}
 
 
@@ -738,7 +739,7 @@ async def get_survey() -> Dict[str, Any]:
         return await run_in(HOT_POLL, _survey_dict)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to read the Wi-Fi survey: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to read survey: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to read survey: {redact(exc)}")
 
 
 @router.post("/api/network/survey")
@@ -771,10 +772,10 @@ async def post_survey_sample(payload: SurveySamplePayload) -> Dict[str, Any]:
     try:
         device, sources_read = await resolve_wireless_client_by_mac(mac)
     except NetworkConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Survey telemetry lookup failed for %s: %s", mac, exc)
-        raise HTTPException(status_code=502, detail=f"failed to read telemetry: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to read telemetry: {redact(exc)}")
 
     if device is not None:
         source = device.source
@@ -806,7 +807,7 @@ async def post_survey_sample(payload: SurveySamplePayload) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to record survey sample: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to record sample: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to record sample: {redact(exc)}")
 
 
 @router.post("/api/network/survey/delete")
@@ -827,7 +828,7 @@ async def post_survey_delete(payload: SurveyDeletePayload) -> Dict[str, Any]:
             deleted = await run_in(ON_DEMAND, delete_room, room)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to delete survey sample(s): %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to delete: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to delete: {redact(exc)}")
     return {"deleted": deleted}
 
 

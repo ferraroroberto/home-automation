@@ -16,6 +16,7 @@ from src.login_lockout import LockoutAlert, LoginLockout, retry_after_header
 from src.notify import Notifier
 from src.notify_config import build_attention_notifier
 from src.runtime_files import log_path
+from src.safe_files.safe_body import limited_json
 from src.webapp_config import WebappConfig, load_webapp_config, save_webapp_config
 
 logger = logging.getLogger(__name__)
@@ -71,7 +72,7 @@ def build_login_lockout() -> LoginLockout:
 async def _maybe_json(request: Request) -> Dict[str, Any]:
     if request.headers.get("content-type", "").startswith("application/json"):
         try:
-            data = await request.json()
+            data = await limited_json(request, MAX_BODY_BYTES)
             return data if isinstance(data, dict) else {}
         except Exception:
             return {}

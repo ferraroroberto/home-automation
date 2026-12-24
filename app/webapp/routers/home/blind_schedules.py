@@ -24,6 +24,7 @@ from src.devices.tuya.blind_automation import (
     save_blind_alarm_prefs,
     set_blind_schedules,
 )
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ async def get_alarm_pairing() -> Dict[str, Any]:
         return asdict(load_blind_alarm_prefs())
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to load blind alarm pairing: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to load alarm pairing: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to load alarm pairing: {redact(exc)}")
 
 
 @router.put("/api/blinds/alarm-pairing")
@@ -59,5 +60,5 @@ async def update_alarm_pairing(payload: AlarmPairingPayload) -> Dict[str, Any]:
         save_blind_alarm_prefs(prefs)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save blind alarm pairing: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to save alarm pairing: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save alarm pairing: {redact(exc)}")
     return asdict(prefs)

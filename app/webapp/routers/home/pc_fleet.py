@@ -36,6 +36,7 @@ from src.devices.pc_fleet_prefs import (
     save_pc_fleet_prefs,
 )
 from src.hub import client_id
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +103,7 @@ async def update_pc_fleet_prefs(request: Request) -> Dict[str, Any]:
         save_pc_fleet_prefs(prefs)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save pc-fleet prefs: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to save pc-fleet prefs: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save pc-fleet prefs: {redact(exc)}")
 
     return _prefs_payload(load_pc_fleet_prefs())
 

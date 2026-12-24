@@ -27,6 +27,7 @@ from src.reminders import (
     set_reminders,
     soonest_pending,
 )
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ async def get_reminders() -> Dict[str, Any]:
         return _reminders_payload(load_reminders())
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️ Failed to load reminders: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to load reminders: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to load reminders: {redact(exc)}")
 
 
 @router.put("/api/reminders")
@@ -64,7 +65,7 @@ async def update_reminders(request: Request) -> Dict[str, Any]:
         return _reminders_payload(set_reminders(entries))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️ Failed to save reminders: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to save reminders: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save reminders: {redact(exc)}")
 
 
 class VoicePhrasePayload(BaseModel):
@@ -90,7 +91,7 @@ async def voice_add_reminder(payload: VoicePhrasePayload) -> Dict[str, Any]:
         entries = set_reminders([asdict(e) for e in current] + [parsed])
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️ Failed to save voice reminder: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to save reminder: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save reminder: {redact(exc)}")
     new_entry = next((e for e in entries if e.id == parsed["id"]), entries[-1])
     described = describe_reminder(new_entry)
     return {
@@ -134,6 +135,6 @@ async def voice_complete_reminder() -> Dict[str, Any]:
         set_reminders(updated)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️ Failed to complete voice reminder: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to complete reminder: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to complete reminder: {redact(exc)}")
     described = describe_reminder(target)
     return {"done": True, "id": target.id, "speech": f"Marked done: {described}."}

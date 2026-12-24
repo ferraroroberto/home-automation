@@ -38,6 +38,7 @@ from app.webapp.routers._helpers import (
 )
 from src import telemetry
 from src.pools import HOT_POLL, run_in
+from src.safe_files.safe_redact import redact
 from src.security.risco_client import (
     ACTIONS,
     RiscoCommandError,
@@ -236,7 +237,7 @@ async def update_zone_display_name(
         set_security_display_name(str(zone_id), name)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save detector name for %s: %s", zone_id, exc)
-        raise HTTPException(status_code=500, detail=f"failed to save display name: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save display name: {redact(exc)}")
     return {"zone_id": zone_id, "display_name": name or None}
 
 
@@ -264,5 +265,5 @@ async def update_zone_trouble_ignored(
         set_zone_trouble_ignored(str(zone_id), payload.ignored)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save detector trouble-ignore for %s: %s", zone_id, exc)
-        raise HTTPException(status_code=500, detail=f"failed to save trouble-ignore: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save trouble-ignore: {redact(exc)}")
     return {"zone_id": zone_id, "trouble_ignored": payload.ignored}

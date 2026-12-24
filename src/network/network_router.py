@@ -413,6 +413,7 @@ class RouterClient:
         token = _extract_token(page) or _extract_token(home)
         if not token or not pubkey:
             raise NetworkCommandError(f"{what}: missing session token or key")
+        # security-exempt: the router's own form body, sent as a POST to it on the LAN, not a URL
         full = f"{body}&_sessionTOKEN={token}"
         headers = {
             "Content-Type": "application/x-www-form-urlencoded",

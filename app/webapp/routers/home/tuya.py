@@ -54,6 +54,7 @@ from src.devices.tuya.tuya_display_names import (
 )
 from src.devices.tuya.tuya_hidden import load_hidden_tuya_ids, set_tuya_hidden
 from src.pools import HOT_POLL, ON_DEMAND, run_in
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -187,10 +188,10 @@ async def list_tuya() -> Dict[str, Any]:
         cards, snapshot = await TUYA_SNAPSHOT.read()
     except TuyaConfigError as exc:
         # Missing/empty devices.json — surface the guidance, don't 500.
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except Exception as exc:  # noqa: BLE001 — surface any unexpected error
         logger.warning("⚠️  Failed to list Tuya devices: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to list devices: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to list devices: {redact(exc)}")
 
     overrides = load_tuya_display_names()
     hidden_ids = load_hidden_tuya_ids()
@@ -251,10 +252,10 @@ async def pair_tuya() -> Dict[str, Any]:
         # Configuration/authorization problem, not a device being offline —
         # 503 with the actionable text, matching the missing-devices.json path.
         logger.warning("⚠️  Tuya cloud sync failed: %s", exc)
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except Exception as exc:  # noqa: BLE001 — surface any unexpected error
         logger.warning("⚠️  Tuya cloud sync failed unexpectedly: %s", exc)
-        raise HTTPException(status_code=502, detail=f"cloud sync failed: {exc}")
+        raise HTTPException(status_code=502, detail=f"cloud sync failed: {redact(exc)}")
 
     added = summary.get("added", [])
     updated = summary.get("updated", [])
@@ -302,7 +303,7 @@ async def control_cover_group(payload: CoverGroupPayload) -> Dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except TuyaConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     await _settle_cover_move(payload.action, outcomes)
     results = [
         {"device_id": o.device_id, "ok": o.ok, "error": o.error, "superseded": o.superseded}
@@ -336,7 +337,7 @@ async def control_switch(device_id: str, request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc))
     except (TuyaCommandError, TuyaConfigError) as exc:
         TUYA_SNAPSHOT.invalidate()  # the plug may have switched before the error
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
 
     # Best-effort: a telemetry failure must never break the control action.
     telemetry.record_event_quietly(
@@ -392,7 +393,7 @@ async def control_brightness(device_id: str, payload: BrightnessPayload) -> Dict
         raise HTTPException(status_code=404, detail=str(exc))
     except (TuyaCommandError, TuyaConfigError) as exc:
         TUYA_SNAPSHOT.invalidate()
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
     card = await _read_back(device_id)
     return card if card is not None else {
         "device_id": device_id, "reachable": False, "brightness_pct": payload.brightness,
@@ -410,7 +411,7 @@ async def control_cover(device_id: str, request: Request) -> Dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except TuyaConfigError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
     await _settle_cover_move(action, [outcome])
     if not outcome.ok and not outcome.superseded:
         raise HTTPException(status_code=502, detail=f"{outcome.error}; retrying")

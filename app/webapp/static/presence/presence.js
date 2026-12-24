@@ -728,7 +728,7 @@ function renderPresenceMap(entity) {
     return;
   }
   els.presenceMapLink.hidden = false;
-  els.presenceMapLink.href = href;
+  els.presenceMapLink.href = safeUrl(href);
   els.presenceMapFrame.hidden = false;
   els.presenceMapFrame.src = mapEmbedUrl(entity);
   ensurePlaceLabel(entity);

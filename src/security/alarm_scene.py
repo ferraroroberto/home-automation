@@ -172,6 +172,7 @@ async def _capture_one(
         except Exception as exc:  # noqa: BLE001 — still try to snapshot where it points
             logger.info(
                 "ℹ️ camera %s preset %s recall failed (%s); snapshotting anyway",
+                # security-exempt: the number of a camera preset position, not a credential
                 pairing.camera_id, pairing.preset_token, exc,
             )
     try:

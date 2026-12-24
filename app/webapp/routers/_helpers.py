@@ -17,7 +17,12 @@ from src.js_bundle import JsBundleHost
 from src.local_time import HOME_TZ
 from src.notify_config import is_notify_configured
 from src.runtime_data import runtime_data_dir
+from src.safe_files.safe_body import limited_json
+from src.safe_files.safe_redact import redact
 from src.static_versioning import BuildInfo
+
+#: The largest JSON body a page sends; a full schedule is a few kilobytes.
+MAX_JSON_BYTES = 1024 * 1024
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +82,7 @@ def make_display_name_endpoint(
             setter(item_id, name)
         except Exception as exc:  # noqa: BLE001
             logger.warning("⚠️  Failed to save %s for %s: %s", log_noun, item_id, exc)
-            raise HTTPException(status_code=500, detail=f"failed to save display name: {exc}")
+            raise HTTPException(status_code=500, detail=f"failed to save display name: {redact(exc)}")
         return {id_field: transform(item_id), "display_name": name or None}
 
     endpoint.__name__ = f"set_{id_field}_display_name"
@@ -120,7 +125,7 @@ def make_hidden_endpoint(
             setter(item_id, payload.hidden)
         except Exception as exc:  # noqa: BLE001
             logger.warning("⚠️  Failed to save %s for %s: %s", log_noun, item_id, exc)
-            raise HTTPException(status_code=500, detail=f"failed to save {log_noun}: {exc}")
+            raise HTTPException(status_code=500, detail=f"failed to save {log_noun}: {redact(exc)}")
         return {id_field: transform(item_id), "hidden": payload.hidden}
 
     endpoint.__name__ = f"set_{id_field}_hidden"
@@ -182,7 +187,7 @@ def make_list_crud_router(
             return _enabled_list_payload(load_fn())
         except Exception as exc:  # noqa: BLE001
             logger.warning("⚠️  Failed to load %s: %s", log_phrase, exc)
-            raise HTTPException(status_code=500, detail=f"failed to load {noun}: {exc}")
+            raise HTTPException(status_code=500, detail=f"failed to load {noun}: {redact(exc)}")
 
     async def update_entries(request: Request) -> Dict[str, Any]:
         body = await _json_body(request)
@@ -193,7 +198,7 @@ def make_list_crud_router(
             return _enabled_list_payload(set_fn(entries))
         except Exception as exc:  # noqa: BLE001
             logger.warning("⚠️  Failed to save %s: %s", log_phrase, exc)
-            raise HTTPException(status_code=500, detail=f"failed to save {noun}: {exc}")
+            raise HTTPException(status_code=500, detail=f"failed to save {noun}: {redact(exc)}")
 
     get_entries.__name__ = f"get_{handler_slug}"
     update_entries.__name__ = f"update_{handler_slug}"
@@ -244,7 +249,7 @@ def make_bool_prefs_router(
             return payload(load_fn())
         except Exception as exc:  # noqa: BLE001
             logger.warning("⚠️  Failed to load %s: %s", log_phrase, exc)
-            raise HTTPException(status_code=500, detail=f"failed to load {noun}: {exc}")
+            raise HTTPException(status_code=500, detail=f"failed to load {noun}: {redact(exc)}")
 
     async def update_prefs(request: Request) -> Dict[str, Any]:
         body = await _json_body(request)
@@ -256,7 +261,7 @@ def make_bool_prefs_router(
             return payload(prefs)
         except Exception as exc:  # noqa: BLE001
             logger.warning("⚠️  Failed to save %s: %s", log_phrase, exc)
-            raise HTTPException(status_code=500, detail=f"failed to save {noun}: {exc}")
+            raise HTTPException(status_code=500, detail=f"failed to save {noun}: {redact(exc)}")
 
     get_prefs.__name__ = f"get_{handler_slug}"
     update_prefs.__name__ = f"update_{handler_slug}"
@@ -300,8 +305,8 @@ def make_http_error_mapper(
 async def _json_body(request: Request) -> Dict[str, Any]:
     """Parse the request body as a JSON object, or raise 400."""
     try:
-        body = await request.json()
-    except Exception:
+        body = await limited_json(request, MAX_JSON_BYTES)
+    except ValueError:
         raise HTTPException(status_code=400, detail="expected a JSON body")
     if not isinstance(body, dict):
         raise HTTPException(status_code=400, detail="expected a JSON object")
