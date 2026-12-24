@@ -26,6 +26,21 @@ from tests.e2e._geometry import (
 from tests.e2e._surface import surface
 
 
+_QUIET_READS: Dict[str, Dict] = {
+    "lights": {"lights": []},
+    "hyperv": {"hyperv": {"available": False, "state": "not_found", "phase": "not_found"}},
+    "security": {
+        "reachable": True, "label": "Disarmed", "mode": "disarmed", "supported_actions": [],
+        "ac_lost": False, "assumed_control_panel_state": False, "zones": [],
+    },
+    "security/events?*": {"events": []},
+}
+
+
+def _answer(body: Dict) -> Callable:
+    return lambda route: route.fulfill(json=body)
+
+
 def _boot_plugs(
     page: Page, base_url: str, sample_units: List[Dict], sample_plugs: List[Dict],
     mock_api: Callable, mock_energy: Callable, mock_tuya: Callable,
@@ -35,12 +50,10 @@ def _boot_plugs(
     mock_api(sample_units)
     mock_energy()
     mock_tuya(sample_plugs)
-    # Unstubbed, the real light answers whenever it can, and its failure toast
-    # replaces the one a step is reading.
-    page.route(
-        "**/api/lights",
-        lambda route: route.fulfill(json={"lights": []}),
-    )
+    # The tab's other live reads fail in the test instance whenever they get
+    # round to it, and a failure toast replaces the one a step is reading.
+    for path, body in _QUIET_READS.items():
+        page.route(f"**/api/{path}", _answer(body))
     page.goto(f"{base_url}/", wait_until="load")
     page.wait_for_selector("#paneHome", state="visible")
     page.locator("#tabIot").click()
