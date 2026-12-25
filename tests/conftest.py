@@ -117,7 +117,8 @@ def _isolate_device_files(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(blind_automation, "SCHEDULES_PATH", tmp_path / "blind_schedules.json")
     monkeypatch.setattr(blind_automation, "ALARM_PREFS_PATH", tmp_path / "blind_alarm.json")
     monkeypatch.setattr(blind_timing, "TIMING_PATH", tmp_path / "blind_timing.json")
-    # Estimated positions and pending timed Stops are process memory.
+    monkeypatch.setattr(blind_position, "POSITIONS_PATH", tmp_path / "blind_positions.json")
+    # Pending timed Stops, and the positions read from the store, are process memory.
     blind_position.presets.reset()
 
 

@@ -1,5 +1,5 @@
 /* The blind sheet, opened from a blind row: Up · Stop · Down, the ¼ ½ ¾ down
- * presets and the estimated position.
+ * presets and the last recorded position.
  *
  * A blind reports no position, so the estimate is the server's, worked out
  * from the commands it sent and the calibrated travel time
@@ -30,12 +30,35 @@ function note(message, kind) {
   });
 }
 
+const UNKNOWN_WHY = {
+  no_full_move: 'No full move recorded yet.',
+  from_unknown: 'A move began from an unknown position.',
+  unconfirmed: 'The last command was not confirmed.',
+};
+
+// "set 10:32", with the day in front once it is not today's.
+function setAt(seconds) {
+  const at = new Date(seconds * 1000);
+  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (at.toDateString() === new Date().toDateString()) return 'set ' + time;
+  return 'set ' + at.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + time;
+}
+
 function positionText(card) {
   if (card.moving) return card.moving === 'close' ? 'Moving down' : 'Moving up';
   if (card.position === null) return 'Position unknown';
-  if (card.position <= 0) return 'Fully up';
-  if (card.position >= 1) return 'Fully down';
-  return 'About ' + Math.round(card.position * 100) + '% down';
+  const where = card.position <= 0 ? 'Fully up'
+    : card.position >= 1 ? 'Fully down'
+    : 'About ' + Math.round(card.position * 100) + '% down';
+  return card.position_at ? where + ' \u00b7 ' + setAt(card.position_at) : where;
+}
+
+function hintText(card, timed) {
+  if (!timed) return 'Calibrate this blind in Blind timing to use the presets.';
+  if (card.position === null && !card.moving) {
+    return (UNKNOWN_WHY[card.unknown_reason] || UNKNOWN_WHY.no_full_move) + ' A preset goes fully up first.';
+  }
+  return 'Wall switch and vendor app moves are not seen. A full Up or Down resets this.';
 }
 
 function render(card) {
@@ -48,11 +71,7 @@ function render(card) {
     btn.disabled = !timed;
   });
   const hint = byId('blindSheetNote');
-  hint.textContent = !timed
-    ? 'Calibrate this blind in Blind timing to use the presets.'
-    : card.position === null && !card.moving
-      ? 'A preset goes fully up first. A wall switch or the vendor app is not seen here.'
-      : '';
+  hint.textContent = card ? hintText(card, timed) : '';
   hint.hidden = !hint.textContent;
 }
 
@@ -65,7 +84,8 @@ async function refresh() {
     if (id !== blindId) return;
     const card = body.blinds.find(function (b) { return b.device_id === id; });
     render(card);
-    if (card && card.moving) {
+    // An untimed blind has no arrival to wait for.
+    if (card && card.moving && card.remaining_s > 0) {
       timer = setTimeout(refresh, card.remaining_s * 1000 + 600);
     }
   } catch (exc) {

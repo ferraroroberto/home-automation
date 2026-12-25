@@ -35,6 +35,10 @@
 /* The All blinds row and the blind rows are two lists: one hairline between. */
 .blinds-all-row { border-bottom: 1px solid var(--line-muted); }
 
+/* The position takes its own line, so it never wraps beside the verbs. */
+.blind-sheet .row { flex-wrap: wrap; }
+#blindSheetPosition { flex-basis: 100%; }
+#blindSheetVerbs { flex-basis: 100%; display: flex; justify-content: center; }
 /* The blind sheet's three timed presets, equal thirds. */
 .blind-presets { display: flex; gap: 8px; padding: 8px 0; }
 .blind-presets > button { flex: 1; min-height: 44px; }

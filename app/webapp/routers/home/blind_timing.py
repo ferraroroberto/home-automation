@@ -54,6 +54,8 @@ def _card(device_id: str, name: str, timing: BlindTiming) -> Dict[str, Any]:
         "position": None if estimate.position is None else round(estimate.position, 2),
         "moving": estimate.moving,
         "remaining_s": round(estimate.remaining_s, 1),
+        "position_at": estimate.recorded_at,
+        "unknown_reason": estimate.unknown_reason,
         "calibrating": presets.calibrating(device_id),
     }
 
