@@ -32,6 +32,7 @@ from src.devices.hyperv_client import (
     stop_vm,
 )
 from src.pools import HOT_POLL, ON_DEMAND, run_in
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ async def get_hyperv() -> Dict[str, Any]:
     try:
         state, snapshot = await HYPERV_SNAPSHOT.read()
     except HyperVConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     return {"hyperv": state.to_dict(), "snapshot": snapshot}
 
 
@@ -69,7 +70,7 @@ async def control_hyperv(action: str) -> Dict[str, Any]:
     try:
         state = await run_in(ON_DEMAND, func)
     except HyperVConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except HyperVNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except HyperVPermissionError as exc:
@@ -80,6 +81,6 @@ async def control_hyperv(action: str) -> Dict[str, Any]:
         # The command may have moved the VM before failing: refetch next read.
         HYPERV_SNAPSHOT.invalidate()
         logger.warning("⚠️  Hyper-V %s failed: %s", action, exc)
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
     HYPERV_SNAPSHOT.update(lambda _old: state)
     return {"hyperv": state.to_dict()}

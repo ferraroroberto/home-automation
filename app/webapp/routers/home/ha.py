@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from app.webapp.read_snapshot import ReadSnapshot
 from src import telemetry
 from src.pools import HOT_POLL, ON_DEMAND, run_in
+from src.safe_files.safe_body import limited_body
 from src.voice.ha_client import HaClientError, HomeAssistantClient
 from src.voice.voice_client import (
     VoiceTranscriberClient,
@@ -190,7 +191,7 @@ async def transcribe_create(request: Request) -> Dict[str, Any]:
 @router.post("/api/ha/transcribe/sessions/{session_id}/chunk")
 async def transcribe_chunk(session_id: str, request: Request) -> Dict[str, Any]:
     session_id = _safe_session_id(session_id)
-    content = await request.body()
+    content = await limited_body(request, _MAX_CHUNK_BYTES)
     if len(content) > _MAX_CHUNK_BYTES:
         raise HTTPException(status_code=413, detail="audio chunk exceeds 2 MB limit")
     if not content:

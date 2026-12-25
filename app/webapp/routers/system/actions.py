@@ -36,8 +36,12 @@ from src.devices.tuya.tuya_client import (
     TuyaDeviceNotFoundError,
 )
 from src.quick_action_config import QuickActionConfigError
+from src.safe_files.safe_body import limited_body
 from src.security.risco_client import RiscoCommandError, RiscoConfigError
 from src.voice.ha_client import HaClientError
+
+#: An action names itself and a few settings.
+MAX_BODY_BYTES = 64 * 1024
 
 router = APIRouter()
 
@@ -67,7 +71,7 @@ _NO_ARGS_SCHEMA: Dict[str, Any] = {"type": "object", "properties": {}, "addition
 
 async def _args_from_request(request: Request) -> Dict[str, Any]:
     """The request's JSON object body; ``{}`` when it sent none."""
-    raw = await request.body()
+    raw = await limited_body(request, MAX_BODY_BYTES)
     if not raw.strip():
         return {}
     try:

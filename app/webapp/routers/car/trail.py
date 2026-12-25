@@ -38,7 +38,11 @@ from fastapi import APIRouter, HTTPException, Request
 from src.devices.car import tesla_history, trail
 from src.local_caller import forwarded_by_proxy
 from src.pools import ON_DEMAND, run_in
+from src.safe_files.safe_body import limited_body
 from src.secret_compare import secrets_match
+
+#: A phone that was offline sends its queued locations in one body.
+MAX_FIX_BYTES = 1024 * 1024
 
 logger = logging.getLogger(__name__)
 
@@ -129,7 +133,7 @@ async def post_owntracks(request: Request) -> List[Any]:
         raise HTTPException(status_code=403, detail="the car trail is reachable over the tailnet only")
     device_id = await run_in(ON_DEMAND, _authenticated_device, request)
     try:
-        body = json.loads(await request.body() or b"null")
+        body = json.loads(await limited_body(request, MAX_FIX_BYTES) or b"null")
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise HTTPException(status_code=400, detail="body is not JSON") from exc
     messages = body if isinstance(body, list) else [body]

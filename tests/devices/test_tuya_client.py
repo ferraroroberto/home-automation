@@ -434,6 +434,7 @@ def _write_blind(
     _write_devices(
         path,
         [{
+            # security-exempt: a made-up device key
             "id": "blind-x", "name": "Test Blind", "key": "0123456789abcdef",
             "ip": "10.9.9.9", "version": "3.3",
             "product_id": product_id,

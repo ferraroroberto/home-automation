@@ -57,6 +57,11 @@ from src.devices.hvac.melcloud_client import (
     set_device_state,
 )
 from src.local_time import HOME_TZ
+from src.safe_files.safe_body import limited_json
+from src.safe_files.safe_redact import redact
+
+#: A week of schedule entries is a few kilobytes.
+MAX_SCHEDULE_BYTES = 256 * 1024
 
 logger = logging.getLogger(__name__)
 
@@ -186,10 +191,10 @@ async def list_units() -> Dict[str, Any]:
     try:
         devices, snapshot = await UNITS_SNAPSHOT.read()
     except MelCloudConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except Exception as exc:  # noqa: BLE001 — surface any API/network error
         logger.warning("⚠️  Failed to fetch units: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to fetch units: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to fetch units: {redact(exc)}")
     display_names = load_display_names()
     rules = _decoration(load_rules, "config/hvac_rules.json", {})
     schedules = _decoration(load_schedules, "config/hvac_schedules.json", {})
@@ -271,14 +276,14 @@ async def control_unit(unit_id: str, payload: ControlPayload) -> Dict[str, Any]:
     try:
         updated = await set_device_state(unit_id, **kwargs)
     except MelCloudConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except DeviceNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:  # noqa: BLE001 — surface any API/network error
         # The write may have half-applied: don't serve the pre-write state.
         UNITS_SNAPSHOT.invalidate()
         logger.warning("⚠️  Failed to control unit %s: %s", unit_id, exc)
-        raise HTTPException(status_code=502, detail=f"failed to apply: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to apply: {redact(exc)}")
     UNITS_SNAPSHOT.update(
         lambda devices: [updated if d.unit_id == unit_id else d for d in devices]
     )
@@ -373,7 +378,7 @@ async def update_rule(unit_id: str, payload: RulePayload) -> Dict[str, Any]:
             set_rule(unit_id, rule)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save rule for %s: %s", unit_id, exc)
-        raise HTTPException(status_code=500, detail=f"failed to save rule: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save rule: {redact(exc)}")
     return asdict(rule)
 
 
@@ -462,7 +467,7 @@ async def update_boost_coordinator(payload: BoostCoordinatorPayload) -> Dict[str
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save boost coordinator: %s", exc)
-        raise HTTPException(status_code=500, detail=f"failed to save: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save: {redact(exc)}")
     return _boost_coordinator_payload(config)
 
 
@@ -480,7 +485,7 @@ async def get_schedule(unit_id: str) -> Dict[str, Any]:
 @router.put("/api/units/{unit_id}/schedule")
 async def update_schedule(unit_id: str, request: Request) -> Dict[str, Any]:
     try:
-        body = await request.json()
+        body = await limited_json(request, MAX_SCHEDULE_BYTES)
         coerced = _coerce_schedule_entries(body)
         with recorded_edit("schedule", unit_id):
             entries = set_schedules(unit_id, coerced)
@@ -488,6 +493,6 @@ async def update_schedule(unit_id: str, request: Request) -> Dict[str, Any]:
         raise
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save schedule for %s: %s", unit_id, exc)
-        raise HTTPException(status_code=500, detail=f"failed to save schedule: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save schedule: {redact(exc)}")
 
     return _schedule_payload(entries)

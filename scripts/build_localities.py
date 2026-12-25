@@ -45,6 +45,7 @@ def main() -> int:
     response = pooled_request("GET", SOURCE_URL, timeout=120)
     response.raise_for_status()
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        # security-exempt: the public place list the person who runs this script downloads
         data = build(archive.read("cities500.txt").decode("utf-8"))
     # runtime-write-exempt: a developer tool regenerating a committed asset, never run by the app
     LOCALITIES_PATH.write_bytes(data)

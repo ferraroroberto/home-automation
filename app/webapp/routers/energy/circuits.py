@@ -46,6 +46,7 @@ from src.energy.meters.circuit_prefs import (
     set_circuit_hidden,
     set_circuit_inverted,
 )
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -154,7 +155,7 @@ async def get_circuits() -> Dict[str, Any]:
         state, snapshot = await CIRCUITS_SNAPSHOT.read()
     except Exception as exc:  # noqa: BLE001 — surface any unexpected error
         logger.warning("⚠️  Failed to read circuits: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to read circuits: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to read circuits: {redact(exc)}")
     return {**_circuits_dict(state), "snapshot": snapshot}
 
 
@@ -175,7 +176,7 @@ async def refresh_circuits() -> Dict[str, Any]:
         state = await fetch_circuits_state(force=True)
     except Exception as exc:  # noqa: BLE001 — surface any unexpected error
         logger.warning("⚠️  Failed to refresh circuits: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to refresh circuits: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to refresh circuits: {redact(exc)}")
     body = _circuits_dict(state)
     meters = body.get("meters") or []
     live = sum(1 for m in meters if m.get("reachable"))
@@ -217,7 +218,7 @@ async def update_invert(key: str, payload: InvertPayload) -> Dict[str, Any]:
         set_circuit_inverted(key, payload.invert)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save invert flag for %s: %s", key, exc)
-        raise HTTPException(status_code=500, detail=f"failed to save invert flag: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save invert flag: {redact(exc)}")
     # The cached read still holds the old sign, so drop it: the card re-renders
     # from the next read and must not show a stale, uncorrected figure. Only the
     # *read* cache — re-running discovery here can come back empty and blank the

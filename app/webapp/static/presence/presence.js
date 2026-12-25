@@ -38,6 +38,7 @@ import { friendlyError } from '../shared/format.js';
 import { rowEl } from '../widgets/row.js';
 import { chipEl } from '../widgets/chip.js';
 import { showTab } from '../tabs.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 // Re-export so callers (security.js, main.js) keep a single import surface —
 // same convention security.js itself uses for its own sub-modules.
@@ -728,7 +729,7 @@ function renderPresenceMap(entity) {
     return;
   }
   els.presenceMapLink.hidden = false;
-  els.presenceMapLink.href = href;
+  els.presenceMapLink.href = safeUrl(href);
   els.presenceMapFrame.hidden = false;
   els.presenceMapFrame.src = mapEmbedUrl(entity);
   ensurePlaceLabel(entity);

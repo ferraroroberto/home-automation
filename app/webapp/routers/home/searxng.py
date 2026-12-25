@@ -18,6 +18,7 @@ from typing import Any, Dict
 from fastapi import APIRouter, HTTPException
 
 from src.pools import HOT_POLL, ON_DEMAND, run_in
+from src.safe_files.safe_redact import redact
 from src.voice.searxng_client import (
     SearxngCommandError,
     SearxngConfigError,
@@ -37,7 +38,7 @@ async def get_searxng() -> Dict[str, Any]:
         state = await run_in(HOT_POLL, fetch_searxng_state)
     except SearxngCommandError as exc:
         logger.warning("⚠️  SearXNG status read failed: %s", exc)
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
     return {"searxng": state.to_dict()}
 
 
@@ -47,8 +48,8 @@ async def control_searxng_start() -> Dict[str, Any]:
     try:
         state = await run_in(ON_DEMAND, start_searxng)
     except SearxngConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except SearxngCommandError as exc:
         logger.warning("⚠️  SearXNG start failed: %s", exc)
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
     return {"searxng": state.to_dict()}

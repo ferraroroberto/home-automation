@@ -61,7 +61,11 @@ from src.presence.presence_skip_away_arm import (
     load_skip_away_arm_status,
     set_skip_away_arm_override,
 )
+from src.safe_files.safe_body import limited_json
 from src.secret_compare import secrets_match
+
+#: The largest body a page or a phone sends here.
+MAX_BODY_BYTES = 1024 * 1024
 
 logger = logging.getLogger(__name__)
 
@@ -328,7 +332,7 @@ async def get_presence_places() -> Dict[str, Any]:
 async def update_presence_places(request: Request) -> Dict[str, Any]:
     """Replace the whole named-place list (browser-managed dense collection)."""
 
-    body = await request.json()
+    body = await limited_json(request, MAX_BODY_BYTES)
     entries = body.get("places") if isinstance(body, dict) else None
     if not isinstance(entries, list):
         raise HTTPException(status_code=400, detail="places must be a list")

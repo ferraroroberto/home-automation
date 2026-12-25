@@ -56,6 +56,7 @@ from src.energy.solar.pv_system_config import (
 )
 from src.energy.solar.sun_position import sun_position
 from src.location_config import load_location_config
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +109,7 @@ async def get_energy() -> Dict[str, Any]:
         state, snapshot = await ENERGY_SNAPSHOT.read()
     except Exception as exc:  # noqa: BLE001 — surface any unexpected error
         logger.warning("⚠️  Failed to read energy flow: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to read energy: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to read energy: {redact(exc)}")
     return {**_energy_dict(state), "snapshot": snapshot}
 
 
@@ -125,7 +126,7 @@ async def get_energy_history(
         samples: List[Dict[str, Any]] = recent_samples(minutes)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to read energy history: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to read history: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to read history: {redact(exc)}")
     return {"minutes": minutes, "samples": samples}
 
 
@@ -147,7 +148,7 @@ async def get_energy_today() -> Dict[str, Any]:
         gap_hours = _feed_gap_hours(hourly_day(0))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to read today's energy: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to read today: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to read today: {redact(exc)}")
     return {"bucket": buckets[-1] if buckets else None, "gap_hours": gap_hours}
 
 
@@ -168,7 +169,7 @@ async def get_energy_aggregate(
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to build energy history: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to aggregate: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to aggregate: {redact(exc)}")
     return {"range": range, "buckets": buckets}
 
 
@@ -226,7 +227,7 @@ async def get_energy_cost(
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to build energy cost breakdown: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to build cost: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to build cost: {redact(exc)}")
     result["range"] = range
     return result
 
@@ -239,10 +240,10 @@ async def get_energy_bill() -> Dict[str, Any]:
         tariff = load_tariff()
         result = billing_periods(tariff, load_invoices(), hourly_between)
     except StoreUnreadableError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to build the billing estimate: %s", exc)
-        raise HTTPException(status_code=502, detail=f"failed to build bill: {exc}")
+        raise HTTPException(status_code=502, detail=f"failed to build bill: {redact(exc)}")
     result["currency"] = tariff.currency
     result["configured"] = tariff.configured
     return result

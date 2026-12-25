@@ -55,6 +55,7 @@ from src.network.network_client import (
 )
 from src.network.network_display_names import load_network_display_names, normalize_mac
 from src.pools import ON_DEMAND, run_in
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -290,7 +291,7 @@ async def update_dhcp_override(mac: str, payload: DhcpOverridePayload) -> Dict[s
         await run_in(ON_DEMAND, set_dhcp_override, mac, category)
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️  Failed to save DHCP override for %s: %s", mac, exc)
-        raise HTTPException(status_code=500, detail=f"failed to save override: {exc}")
+        raise HTTPException(status_code=500, detail=f"failed to save override: {redact(exc)}")
     return {"mac": normalize_mac(mac), "category": category or None}
 
 

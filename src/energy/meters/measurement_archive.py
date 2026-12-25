@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
 from src._atomic_json import atomic_write_bytes
+from src.safe_files.safe_export import safe_csv_writer
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ def day_file(folder: Path, source: ArchiveSource, day_start: int) -> Path:
 
 def _encode(source: ArchiveSource, rows: Sequence[sqlite3.Row]) -> bytes:
     buffer = io.StringIO()
-    writer = csv.writer(buffer, lineterminator="\n")
+    writer = safe_csv_writer(buffer, lineterminator="\n")
     writer.writerow(source.columns)
     writer.writerows(tuple(row) for row in rows)
     return buffer.getvalue().encode("utf-8")
@@ -103,6 +104,7 @@ def _encode(source: ArchiveSource, rows: Sequence[sqlite3.Row]) -> bytes:
 def _write_day(path: Path, content: bytes) -> None:
     """Write one file and read it back; a file that does not match is removed."""
     atomic_write_bytes(path, lzma.compress(content))
+    # security-exempt: the archive this app wrote itself
     if lzma.decompress(path.read_bytes()) != content:
         path.unlink()
         raise OSError(f"{path.name} did not read back as written")

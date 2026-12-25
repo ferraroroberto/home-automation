@@ -28,6 +28,7 @@ from src.devices.tuya.blind_timing import (
     update_blind_timing,
 )
 from src.devices.tuya.tuya_client import TuyaConfigError
+from src.safe_files.safe_redact import redact
 
 router = APIRouter()
 
@@ -36,7 +37,7 @@ def _names() -> Dict[str, str]:
     try:
         return blind_names()
     except TuyaConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
 
 
 def _require_blind(device_id: str) -> None:
@@ -102,7 +103,7 @@ async def calibrate_blind(device_id: str, payload: CalibratePayload) -> Dict[str
         else:
             await presets.cancel_calibration(device_id)
     except BlindSendError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
     except CalibrationError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:
@@ -126,7 +127,7 @@ async def move_to_preset(device_id: str, payload: PresetPayload) -> Dict[str, An
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except TuyaConfigError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=redact(exc))
     except BlindSendError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))
     return {"device_id": device_id, **asdict(start)}
