@@ -42,6 +42,7 @@
 /* The blind sheet's three timed presets, equal thirds. */
 .blind-presets { display: flex; gap: 8px; padding: 8px 0; }
 .blind-presets > button { flex: 1; min-height: 44px; }
+#blindSheetNote { margin-bottom: var(--space-sm); }
 
 /* Settings › Blind timing: one block per blind, a hairline between. */
 .blind-timing-item { padding: 12px 0; border-top: 1px solid var(--line-muted); }
