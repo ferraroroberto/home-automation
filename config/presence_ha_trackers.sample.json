@@ -1,0 +1,6 @@
+[
+  {
+    "tracker_entity_id": "device_tracker.example_watch_location",
+    "battery_entity_id": "sensor.example_watch_battery"
+  }
+]

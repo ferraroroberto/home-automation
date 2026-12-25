@@ -95,6 +95,7 @@ from app.webapp.middleware import (
 from app.webapp.observability import SlowRequestLogMiddleware, ensure_slow_log_handler
 from app.webapp.power_monitor import start_power_monitor
 from app.webapp.presence_automation import start_presence_automation
+from app.webapp.presence_ha_refresher import start_presence_ha_refresher
 from app.webapp.presence_refresher import start_presence_refresher
 from app.webapp.process_stats import start_process_stats
 from app.webapp.routers import misc
@@ -290,6 +291,7 @@ def _start_engines() -> List["asyncio.Task"]:
         start_charger_sampler(),
         start_automation(),
         start_presence_refresher(),
+        start_presence_ha_refresher(),
         start_presence_automation(),
         start_security_schedules(),
         start_blind_schedules(),

@@ -47,6 +47,38 @@ With no `--account`, the CLI lists every configured account in turn. A single ac
 
 **Renewing iCloud browser trust from the app.** Once the ~30-day browser trust lapses every *fresh* session build (tray restart, the 4h self-heal) costs a full password sign-in Apple refuses at times (HTTP 503, or HTTP 400 with service error `-900007` before the password is even checked; both accounts can be refused in the same second and accepted minutes later, so wait 15 minutes rather than repeating the attempt), so re-trust each account about monthly. Renewal has to happen inside **one live pyicloud session** — the 2FA push and the code entry belong to the same Apple auth session — which is why the tray's own webapp process does it: open Security → People → **Accounts** (the row's value flags an account that needs you) → the sheet lists every configured Apple ID with its trust state (`trusted` / `untrusted — password login on each fresh sign-in` / `broken: <reason>`) → **Renew trust** on the account's row → confirm → Apple pushes a 6-digit code to that account's trusted devices → type it in the dialog → **Verify**. The row flips to `trusted`, `GET /api/presence` reports `diagnostics.accounts[].trusted: true` for it, the untrusted `WARNING` latch clears, and the account's `webapp/icloud_session*/*.session` carries the new `trust_token` — no tray restart, no CLI. Under the hood: `POST /api/presence/icloud/{account}/trust/begin` (→ `code_sent` / `already_trusted` / `terms_required` / `failed` with a plain sentence from `src/presence/icloud_errors.py`; the raw exception goes to the webapp log) then `POST …/trust/complete` `{"code":"123456"}` (→ `trusted` / `invalid_code` — one retry on the same SMS code, then start again / `expired` after 10 min, or at once when a rejected code used up a trusted-device push / `failed`); both share every `/api/*` route's auth, the code is never logged, and the tray's unattended refresher is untouched (still never pushes). CLI fallback, one attended run per account: `& .\.venv\Scripts\python.exe -m src.list_presence --account <N> --renew-trust`.
 
+## GPS watch from Home Assistant (display-only)
+
+A GPS watch that already reports into Home Assistant shows as a person in Security → People, with the same sheet as the others (display name, role, Hidden, map, place, last seen) and the source line **Watch · display only**. The voice locator and ETA answer for it by name or role.
+
+It never arms or disarms the alarm and never drives the HVAC or the blinds: its position is minutes old and comes from a vendor cloud. It is never written to the presence state that automation reads.
+
+Name the entities in the gitignored `config/presence_ha_trackers.json` (copy `config/presence_ha_trackers.sample.json`). The entity ids can hold a person's name, so they stay out of tracked files.
+
+```json
+[
+  {
+    "tracker_entity_id": "device_tracker.example_watch_location",
+    "battery_entity_id": "sensor.example_watch_battery"
+  }
+]
+```
+
+`battery_entity_id` is optional. With the file absent or empty the feature is off and Home Assistant is not asked. Home Assistant is read with the existing `HA_URL` / `HA_TOKEN`, state only, every 60 s, where the automation engines run.
+
+The tracker must carry `latitude` and `longitude`; `gps_accuracy` and `position_timestamp` are used when present, and the latter is the **last seen** time. Home or away uses `PRESENCE_HOME_RADIUS_M`. A fix is stale after `PRESENCE_HA_STALE_AFTER_S` (default 1800 s), or as soon as a read fails. A failed read keeps the last fix and never turns the watch Away. `GET /api/presence` says which failure it was in the watch's `source_status`:
+
+| `source_status` | Meaning |
+|-----------------|---------|
+| `ok` | The last read gave a position. |
+| `not_configured` | `HA_URL` or `HA_TOKEN` is missing. |
+| `unreachable` | Home Assistant did not answer. |
+| `missing` | Home Assistant has no such entity. |
+| `unavailable` | The entity is `unavailable` or `unknown`. |
+| `no_coordinates` | The entity has no latitude or longitude. |
+
+The last fix is held in memory, so after a restart the watch reads Unknown until the first successful read.
+
 ## Presence webhooks, home location, and alarm automation
 
 Presence automation uses iOS Shortcuts webhooks as the write path. Find My/iCloud is only a bounded server-side diagnostic refresh for distance/status enrichment, so opening the Security tab every few seconds does not perform a fresh Apple locate call.

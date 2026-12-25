@@ -25,6 +25,7 @@ _STARTERS = (
     "start_charger_sampler",
     "start_automation",
     "start_presence_refresher",
+    "start_presence_ha_refresher",
     "start_presence_automation",
     "start_security_schedules",
     "start_blind_schedules",

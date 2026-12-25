@@ -530,6 +530,43 @@ def _presence_open_map_pill_has_chip_horizontal_padding(
     surface(page, "security.presence-dialog")
 
 
+def _presence_watch_sheet_says_it_is_display_only(
+    page: Page, base_url: str, sample_units: List[Dict],
+    mock_api: Callable, mock_energy: Callable, mock_security: Callable,
+    mock_presence: Callable,
+) -> None:
+    """A GPS watch uses the ordinary person sheet and names its source."""
+    mock_api(sample_units)
+    mock_energy()
+    mock_security()
+    mock_presence({
+        "available": True,
+        "entities": [{
+            "entity_id": "device_tracker.example_watch_location",
+            "name": "Example Watch",
+            "latitude": 0.1,
+            "longitude": 0.0,
+            "last_seen": "2026-06-22T09:45:00+00:00",
+            "distance_from_home_m": 1100.0,
+            "at_home": False,
+            "display_name": None,
+            "hidden": False,
+            "source": "home_assistant",
+            "stale": False,
+        }],
+        "diagnostics": {"available": True, "reason": "ok", "detail": "", "refreshed_at": None},
+    })
+    boot_home(page, base_url)
+    page.locator("#tabSecurity").click()
+    page.locator(".presence-row .action-row-main").click()
+
+    expect(page.locator("#presenceDetailSource")).to_have_text("Watch · display only")
+    expect(page.locator("#presenceDetailPlace")).to_have_text("Fixture Place")
+    expect(page.locator("#presenceDetailLastSeen")).not_to_have_text("—")
+    expect(page.locator("#presenceMapFrame")).to_be_visible()
+    surface(page, "security.presence-dialog")
+
+
 def test_presence(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
@@ -548,6 +585,7 @@ def test_presence(
         _this_device_presence_is_diagnostic_only,
         _presence_icloud_account_rows_offer_trust_renewal,
         _presence_icloud_account_needing_terms_offers_no_trust_renewal,
+        _presence_watch_sheet_says_it_is_display_only,
         (_presence_open_map_pill_has_chip_horizontal_padding, {'theme': 'light'}),
         (_presence_open_map_pill_has_chip_horizontal_padding, {'theme': 'dark'}),
     )
