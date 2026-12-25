@@ -21,7 +21,7 @@ from tests.e2e._ac_day_plan import (
     day_plan_draws_each_room_and_overlays_a_second_preset,
     day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset,
 )
-from tests.e2e._app import boot_ac, boot_home, hold_reads
+from tests.e2e._app import boot_ac, boot_home, hide_toast, hold_reads
 from tests.e2e._flow import run_flow
 from tests.e2e._geometry import (
     apply_matrix_leg,
@@ -50,6 +50,7 @@ def _ac_tab_distinguishes_loading_from_true_empty(
     expect(page.locator("#acFeedback .empty-state-message")).to_have_text(
         "Reading AC units…"
     )
+    hide_toast(page)
     surface(page, "ac.loading")
     release()
     expect(page.locator("#paneAc")).to_have_attribute("data-state", "empty")
