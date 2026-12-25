@@ -31,10 +31,10 @@ home-automation/
 │   └── pools/                 # the named thread pools blocking work runs on (shared by every domain)
 ├── tests/                     # backend suite (cross-cutting tests at the top, the rest in domain subpackages) and the browser suite
 │   ├── api/                   # API smoke tests through FastAPI's TestClient; car/, hvac/, network/, presence/ and security/ hold those domains' routes
-│   ├── unit/                 # unit tests by domain: core, energy, gate, harness, network, presence, repo, schedules, security, voice, webapp
-│   ├── devices/               # HVAC, Tuya plugs, cameras, Elgato, Hyper-V, PC fleet, blinds
-│   ├── hub/                   # the hub caller id and served-model check
-│   ├── ratchets/              # tests of every ratchet gate wrapper and of the gate's verdict line
+│   ├── unit/                 # unit tests by domain: core, devices, energy, gate, harness, hub, network, presence, ratchets, repo, schedules, security, voice, webapp
+│   │   ├── devices/           # HVAC, Tuya plugs, cameras, Elgato, Hyper-V, PC fleet, blinds
+│   │   ├── hub/               # the hub caller id and served-model check
+│   │   └── ratchets/          # tests of every ratchet gate wrapper and of the gate's verdict line
 │   └── e2e/                   # Playwright suite and its fixtures
 ├── docs/                      # durable reference, one topic per file
 ├── scripts/                   # gate, ratchets, cert and auth helpers, ops tools, the Streamlit spike launchers (launch_app.bat, launch_app.sh) and webapp.bat (headless server)

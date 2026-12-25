@@ -76,7 +76,7 @@ def test_client_exposes_read_methods_only() -> None:
 
 
 
-_ROOT = Path(__file__).resolve().parents[2]
+_ROOT = Path(__file__).resolve().parents[3]
 # Every Fleet API path the app may name, with path parameters as ``{}``. The two
 # scopes would let a token command the car, so a new path has to be argued here.
 _READ_PATHS = {"/api/1/vehicles", "/api/1/vehicles/{}", "/api/1/vehicles/{}/vehicle_data",

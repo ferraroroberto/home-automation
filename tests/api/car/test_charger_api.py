@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.devices import _fake_charger
-from tests.devices._fake_charger import FakeCharger
+from tests.unit.devices import _fake_charger
+from tests.unit.devices._fake_charger import FakeCharger
 
 _CONTROL = "/api/charger/control"
 

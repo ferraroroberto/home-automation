@@ -151,5 +151,5 @@ def test_a_saved_value_out_of_range_is_ignored(tmp_path: Path) -> None:
 
 
 def test_the_committed_sample_shows_the_defaults() -> None:
-    sample = Path(__file__).resolve().parents[2] / "config" / "tesla_settings.sample.json"
+    sample = Path(__file__).resolve().parents[3] / "config" / "tesla_settings.sample.json"
     assert load_tesla_settings(sample) == TeslaSettings()

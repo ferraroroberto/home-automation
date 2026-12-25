@@ -15,8 +15,8 @@ from src.devices.car import tesla_history
 from src.devices.car.charger_client import ChargerReading, parse_reading
 from src.devices.car.charger_sessions import SessionTracker, record_reading
 from src.devices.car.tesla_client import TeslaSample
-from tests.devices import _fake_charger
-from tests.devices._fake_charger import IDLE
+from tests.unit.devices import _fake_charger
+from tests.unit.devices._fake_charger import IDLE
 
 _T0 = 1_760_000_000
 

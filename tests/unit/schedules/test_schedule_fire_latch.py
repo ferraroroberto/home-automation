@@ -89,7 +89,7 @@ def hvac_world(monkeypatch: pytest.MonkeyPatch):
 
 def _hvac_tick(state: Any, now: datetime) -> None:
     _Clock.current = now
-    # Verification is its own suite (tests/devices/test_hvac_verify.py); off here.
+    # Verification is its own suite (tests/unit/devices/test_hvac_verify.py); off here.
     config = hvac.AutomationConfig(verify=VerifyConfig(enabled=False))
     asyncio.run(hvac._tick(config, state))
 

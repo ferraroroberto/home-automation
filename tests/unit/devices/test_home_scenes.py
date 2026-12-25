@@ -53,5 +53,5 @@ def test_unknown_scene_is_none(tmp_path: Path) -> None:
 
 
 def test_sample_config_spells_out_the_defaults() -> None:
-    sample = Path(__file__).resolve().parents[2] / "config" / "home_scenes.sample.json"
+    sample = Path(__file__).resolve().parents[3] / "config" / "home_scenes.sample.json"
     assert load_scenes(sample) == [DEFAULT_SCENES[i] for i in SCENE_IDS]

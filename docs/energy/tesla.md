@@ -17,7 +17,7 @@ Streaming (Fleet Telemetry) would cost less per signal, but the car has to reach
 
 - Fleet API base (Europe, including Spain): `https://fleet-api.prd.eu.vn.cloud.tesla.com` (`TESLA_FLEET_BASE_URL` overrides it).
 - Login: `https://auth.tesla.com/oauth2/v3/authorize`; tokens: `https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token`.
-- Scopes: `openid offline_access vehicle_device_data vehicle_location vehicle_charging_cmds`. Location is requested so the sampler can tell home from away and the car card can show the last known position; see [Privacy](#privacy). `vehicle_charging_cmds` is held only because Tesla bundles charging history with it: without it `GET /api/1/dx/charging/history` answers `403 missing scope`. The app sends no charging command; the guard test in `tests/devices/test_tesla_client.py` allows only the Fleet API paths it reads.
+- Scopes: `openid offline_access vehicle_device_data vehicle_location vehicle_charging_cmds`. Location is requested so the sampler can tell home from away and the car card can show the last known position; see [Privacy](#privacy). `vehicle_charging_cmds` is held only because Tesla bundles charging history with it: without it `GET /api/1/dx/charging/history` answers `403 missing scope`. The app sends no charging command; the guard test in `tests/unit/devices/test_tesla_client.py` allows only the Fleet API paths it reads.
 
 ## Cost
 
