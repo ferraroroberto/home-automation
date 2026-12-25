@@ -276,6 +276,9 @@ verification run leaves no rewritten PNG behind. Exit 3 is NOT CONFIRMED and fai
   (`_MACHINE_STATE`: build version, weather, cameras, reminders, wake alarms, UPS, presence
   automation); a screen that adds such a read adds its stub, or its shot would carry
   this machine's state into the public repo.
+- Every screen waits for the build readout's restart underline before it leaves home
+  (`_open_app`): the underline arrives with the `/api/restart` answer, and one that lands
+  just after a tab switch is anti-aliased differently.
 - The baseline is this machine's rasteriser, so the gate skips the comparison on CI.
 - A drift is either an intended UI change (re-baseline) or something unpinned on screen
   (fix the capture). Never widen a band or allowlist a shot to get green.

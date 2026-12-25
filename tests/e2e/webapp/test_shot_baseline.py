@@ -99,6 +99,19 @@ def page(_shared_contexts: SharedContexts, base_url: str, variant: Variant) -> I
         yield pinned
 
 
+def _open_app(page: Page, base_url: str) -> None:
+    """Load the app and wait until the build readout has finished painting.
+
+    The readout gains its restart underline, and moves down, only when
+    ``/api/restart`` answers. If that lands just after a tab switch, Chromium
+    anti-aliases the dotted underline differently and the shot drifts, so no
+    screen is left before the underline is there.
+    """
+    page.goto(f"{base_url}/", wait_until="load")
+    page.wait_for_selector("#paneHome", state="visible")
+    expect(page.locator("#buildReadout.page-foot-restart")).to_be_visible()
+
+
 @pytest.mark.parametrize("screen", _SCREENS)
 def test_screen_shots(
     screen: str, variant: Variant, page: Page, base_url: str, sample_units: List[Dict],
@@ -109,9 +122,8 @@ def test_screen_shots(
     mock_security()
     mock_presence()
     _stub_machine_state(page)
-    page.goto(f"{base_url}/", wait_until="load")
+    _open_app(page, base_url)
     tab, ready = _SCREENS[screen]
-    page.wait_for_selector("#paneHome", state="visible")
     if tab:
         page.locator(tab).click()
     expect(page.locator(ready).first).to_be_visible()
@@ -130,8 +142,7 @@ def test_day_plan_shots(
     mock_presence()
     mock_day_plan()
     _stub_machine_state(page)
-    page.goto(f"{base_url}/", wait_until="load")
-    page.wait_for_selector("#paneHome", state="visible")
+    _open_app(page, base_url)
     page.locator("#tabAc").click()
     expect(page.locator("#acUnits .ac-row").first).to_be_visible()
     page.locator("#acDayPlanRow").click()
