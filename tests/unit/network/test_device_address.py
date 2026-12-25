@@ -9,8 +9,8 @@ import asyncio
 
 import pytest
 
-from src import device_address
-from src.device_address import (
+from src.network import device_address
+from src.network.device_address import (
     DeviceAddressError,
     is_mac,
     resolve_device_host,

@@ -39,8 +39,8 @@ import aiohttp
 from dotenv import load_dotenv
 
 from src._numbers import optional_float
-from src.device_address import is_mac
 from src.devices.actuation_guard import refuse_if_blocked
+from src.network.device_address import is_mac
 from src.network.network_client import resolve_ip_by_mac
 
 logger = logging.getLogger(__name__)
