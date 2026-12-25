@@ -139,7 +139,7 @@ def load_config() -> HaConfig:
     # script — preflight, deploy, probe — sees one already-resolved address.
     ssh_host = os.getenv("HA_SSH_HOST", "").strip()
     try:
-        from src.device_address import resolve_device_host_sync
+        from src.network.device_address import resolve_device_host_sync
 
         ssh_host = resolve_device_host_sync(ssh_host) or ssh_host
     except Exception as exc:  # noqa: BLE001 — pinning is best-effort

@@ -106,7 +106,7 @@ class HomeAssistantClient:
             url = self.config.base_url
             if self.config.host_mac:
                 try:
-                    from src.device_address import resolve_url_host
+                    from src.network.device_address import resolve_url_host
 
                     url = await resolve_url_host(url, self.config.host_mac) or url
                     logger.info(
