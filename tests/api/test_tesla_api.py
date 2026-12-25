@@ -19,7 +19,7 @@ from src.devices.car import charger_client, tesla_budget, tesla_client, tesla_hi
 from src.devices.car.tesla_client import TeslaPosition, TeslaSample
 from src.local_time import HOME_TZ
 from src.presence.presence_places import PresencePlace
-from tests.devices._fake_charger import CHARGER_BODY
+from tests.unit.devices._fake_charger import CHARGER_BODY
 
 
 def _sample(ts: int, **over) -> TeslaSample:

@@ -26,7 +26,7 @@ def test_the_secret_key_is_the_device_id_in_capitals() -> None:
 
 
 def test_the_committed_sample_declares_only_placeholder_devices() -> None:
-    sample = Path(__file__).resolve().parents[2] / "config" / "car_trail.sample.json"
+    sample = Path(__file__).resolve().parents[3] / "config" / "car_trail.sample.json"
     assert set(trail.load_devices(sample)) == {"phone-a", "phone-b"}
 
 

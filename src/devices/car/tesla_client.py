@@ -11,7 +11,7 @@ Three reads, all plain HTTP GETs:
   sessions. It reaches Tesla's servers only, never the car.
 
 There is deliberately no wake-up and no command call: the client can read and
-nothing else, and ``tests/devices/test_tesla_client.py`` holds it to
+nothing else, and ``tests/unit/devices/test_tesla_client.py`` holds it to
 that. A sleeping car is a state, not an error.
 
 Never raises: every failure becomes a :class:`TeslaReading` with

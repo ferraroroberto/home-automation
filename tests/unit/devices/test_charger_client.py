@@ -15,8 +15,8 @@ from src.devices.car.charger_client import (
     ChargeState,
     parse_reading,
 )
-from tests.devices import _fake_charger
-from tests.devices._fake_charger import IDLE, FakeCharger
+from tests.unit.devices import _fake_charger
+from tests.unit.devices._fake_charger import IDLE, FakeCharger
 
 
 @pytest.fixture

@@ -8,6 +8,6 @@
     {"key": "docs/platform/testing.md", "counts": {"avoided-word": 1}},
     {"key": "scripts/verify-before-ship.ps1", "counts": {"avoided-word": 1}},
     {"key": "tests/_progress_log.py", "counts": {"avoided-word": 1}},
-    {"key": "tests/ratchets/test_gate_result.py", "counts": {"avoided-word": 1}}
+    {"key": "tests/unit/ratchets/test_gate_result.py", "counts": {"avoided-word": 1}}
   ]
 }

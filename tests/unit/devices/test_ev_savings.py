@@ -295,7 +295,7 @@ def test_a_refused_value_saves_nothing(tmp_path: Path, changes: Dict[str, Any]) 
 
 
 def test_the_committed_sample_is_valid() -> None:
-    sample = Path(__file__).resolve().parents[2] / "config" / "ev_savings.sample.json"
+    sample = Path(__file__).resolve().parents[3] / "config" / "ev_savings.sample.json"
     settings = load_ev_savings_settings(sample)
     assert settings.purchase_date is not None and settings.dated("old_fuel_eur_l")
 

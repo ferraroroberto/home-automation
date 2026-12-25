@@ -136,7 +136,7 @@ def test_default_interval_per_state(tmp_path, monkeypatch, reading, interval_s) 
 
 
 def test_env_example_shows_the_default_cadence(monkeypatch) -> None:
-    text = (Path(__file__).resolve().parents[2] / ".env.example").read_text(encoding="utf-8")
+    text = (Path(__file__).resolve().parents[3] / ".env.example").read_text(encoding="utf-8")
     shown = {k: int(v) for k, v in re.findall(r"^# TESLA_(\w+_S)=(\d+)$", text, re.MULTILINE)}
     config = _default_config(monkeypatch)
     assert shown == {

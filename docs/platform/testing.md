@@ -21,7 +21,7 @@ Chromium-only smoke check, and any real UI/behaviour change (including a
 change to the e2e harness itself) gets the full Chromium + WebKit run. Any
 mixed, unmatched, or ambiguous diff fails safe to the full suite — routing
 never narrows coverage on uncertainty. On CI the full suite always runs, on Chromium only.
-The gate's last stdout line is `GATE-RESULT: PASS` or `GATE-RESULT: FAIL` on every path, so a caller that must pipe it asserts on that line instead of the pipe's exit code (`tests/ratchets/test_gate_result.py`).
+The gate's last stdout line is `GATE-RESULT: PASS` or `GATE-RESULT: FAIL` on every path, so a caller that must pipe it asserts on that line instead of the pipe's exit code (`tests/unit/ratchets/test_gate_result.py`).
 
 The static ratchet (`fleet_ratchets.static_ratchet`, vendored byte-identical from
 `project-scaffolding`; `.fleet.toml` `[static_ratchet]`) compares the tree with
@@ -93,7 +93,7 @@ test that forgets to fake a device raises `ActuationBlocked` instead of opening
 the blinds or disarming the alarm. An autouse fixture also points the Tuya
 `devices.json` and the blind alarm and schedule stores at temp paths. A test
 that hands a write function its own fake device, session or client lifts the
-guard with the `device_writes_allowed` fixture; `tests/devices/test_actuation_guard.py`
+guard with the `device_writes_allowed` fixture; `tests/unit/devices/test_actuation_guard.py`
 proves each write function refuses before any socket or subprocess call.
 
 No test can read one either, from inside its own process. `tests/conftest.py`

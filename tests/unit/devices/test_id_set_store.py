@@ -8,7 +8,7 @@ from pathlib import Path
 
 from src.devices.id_set_store import load_id_set, set_id_member
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_missing_file_is_an_empty_set(tmp_path: Path) -> None:
