@@ -167,6 +167,20 @@ def _isolate_presence_state(tmp_path, monkeypatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _isolate_watch_trackers(tmp_path, monkeypatch) -> None:
+    """Start every test with no watch configured and an empty watch cache.
+
+    The checkout's ``config/`` can name a real watch, which a test would then
+    list, or read from the owner's Home Assistant.
+    """
+    import app.webapp.presence_ha_refresher as ha_refresher
+    import src.presence.ha_watch as ha_watch
+
+    monkeypatch.setattr(ha_watch, "TRACKERS_PATH", tmp_path / "presence_ha_trackers.json")
+    monkeypatch.setattr(ha_refresher, "_CACHE", ha_refresher.HaWatchCache())
+
+
+@pytest.fixture(autouse=True)
 def _no_live_google(monkeypatch) -> None:
     """No test may load a Google library through ``src.google_oauth``.
 

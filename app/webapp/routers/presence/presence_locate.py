@@ -30,6 +30,7 @@ from typing import Any, Dict, Optional, Tuple
 from fastapi import APIRouter
 
 from app.webapp._env import _env_int
+from app.webapp.presence_ha_refresher import get_ha_cache
 from app.webapp.presence_refresher import (
     PresenceDiagnosticsCache,
     get_cache,
@@ -38,6 +39,7 @@ from app.webapp.presence_refresher import (
 from app.webapp.routers.presence import presence as _presence_router
 from src.activity_log import append_activity
 from src.location_config import load_location_config
+from src.presence.ha_watch import load_ha_trackers
 from src.presence.presence_client import PresenceEntity
 from src.presence.presence_display_names import load_presence_display_names
 from src.presence.presence_engine import load_people, now_utc
@@ -147,6 +149,38 @@ def _broken_source_speech(
     return f"I can't find {display_name}'s location right now."
 
 
+def _watch_without_fix_speech(
+    entity_id: str, display_name: str, entities: Dict[str, PresenceEntity], *, lang: str = "en"
+) -> Optional[str]:
+    """Speech for a GPS watch there is no position for, ``None`` otherwise.
+
+    Its source is Home Assistant, so the iCloud wording would send the listener
+    to the wrong fix.
+    """
+
+    entity = entities.get(entity_id)
+    watch_ids = {reading.entity.entity_id for reading in get_ha_cache().readings}
+    watch_ids.update(tracker.tracker_entity_id for tracker in load_ha_trackers())
+    if entity_id not in watch_ids or (entity is not None and entity.has_location):
+        return None
+    if lang == "es":
+        return f"Ahora mismo no tengo la ubicación del reloj de {display_name}."
+    return f"I can't get a position from {display_name}'s watch right now."
+
+
+def _no_origin_speech(
+    entity_id: str, display_name: str, entities: Dict[str, PresenceEntity], *, lang: str = "en"
+) -> str:
+    """Speech for an ETA with no position to start the trip from."""
+
+    watch_speech = _watch_without_fix_speech(entity_id, display_name, entities, lang=lang)
+    if watch_speech is not None:
+        return watch_speech
+    if lang == "es":
+        return f"No sé exactamente dónde está {display_name}, así que no puedo calcular el trayecto."
+    return f"I don't know exactly where {display_name} is, so I can't work out the trip."
+
+
 async def _resolved_away_place(entity: PresenceEntity, place: str) -> str:
     """Reverse-geocode a located-but-unmatched-place entity instead of a bare
     "Away" — e.g. "Gran Via, Barcelona", mirroring the reverse-geocoded
@@ -164,7 +198,9 @@ async def _resolved_away_place(entity: PresenceEntity, place: str) -> str:
 def _resolve_presence_target(
     who: str, cache: PresenceDiagnosticsCache
 ) -> Tuple[Optional[str], Optional[str], Dict[str, PresenceEntity], Dict[str, Any]]:
-    """Resolve a spoken name/role to ``(entity_id, display_name, icloud, people)``.
+    """Resolve a spoken name/role to ``(entity_id, display_name, located, people)``.
+
+    ``located`` holds the Find My entities and the GPS watches.
 
     Shared by the locate and ETA voice bridges — both fold the
     spoken ``who`` through role aliases / display names / raw names identically.
@@ -174,10 +210,13 @@ def _resolve_presence_target(
 
     roles = load_presence_roles()
     names = load_presence_display_names()
-    icloud_entities = {entity.entity_id: entity for entity in cache.entities}
+    located = {entity.entity_id: entity for entity in cache.entities}
+    located.update(
+        (reading.entity.entity_id, reading.entity) for reading in get_ha_cache().readings
+    )
     people = load_people()
-    known_ids = list(people) + list(icloud_entities)
-    known_names = {eid: entity.name for eid, entity in icloud_entities.items()}
+    known_ids = list(people) + list(located)
+    known_names = {eid: entity.name for eid, entity in located.items()}
     entity_id = resolve_person(
         who,
         roles=roles,
@@ -190,7 +229,7 @@ def _resolve_presence_target(
         if entity_id is not None
         else None
     )
-    return entity_id, display_name, icloud_entities, people
+    return entity_id, display_name, located, people
 
 
 @router.get("/api/presence/locate")
@@ -208,7 +247,7 @@ async def get_presence_locate(who: str, lang: str = "en") -> Dict[str, Any]:
     cache = await _cache_for_locate(now=now)
     places = load_presence_places()
 
-    entity_id, display_name, icloud_entities, people = _resolve_presence_target(who, cache)
+    entity_id, display_name, located, people = _resolve_presence_target(who, cache)
     if entity_id is None:
         not_found_speech = (
             f"No sé quién es {who.strip()}."
@@ -227,8 +266,12 @@ async def get_presence_locate(who: str, lang: str = "en") -> Dict[str, Any]:
         return result
 
     last_seen: Optional[datetime] = None
-    if entity_id in icloud_entities:
-        entity = icloud_entities[entity_id]
+    watch_speech = _watch_without_fix_speech(entity_id, display_name, located, lang=lang)
+    if watch_speech is not None:
+        place = UNKNOWN_PLACE
+        speech = watch_speech
+    elif entity_id in located:
+        entity = located[entity_id]
         place = resolve_place(
             latitude=entity.latitude,
             longitude=entity.longitude,
@@ -358,7 +401,7 @@ async def get_presence_eta(who: str, lang: str = "en") -> Dict[str, Any]:
     lang = _locate_lang(lang)
     now = now_utc()
     cache = await _cache_for_locate(now=now)
-    entity_id, display_name, icloud_entities, people = _resolve_presence_target(who, cache)
+    entity_id, display_name, located, people = _resolve_presence_target(who, cache)
 
     def _reply(speech: str, *, found: bool = True, eta_minutes: Optional[int] = None) -> Dict[str, Any]:
         result = {
@@ -384,8 +427,8 @@ async def get_presence_eta(who: str, lang: str = "en") -> Dict[str, Any]:
     # carries only a home/away state (no coordinates, so no routable origin).
     origin: Optional[Tuple[float, float]] = None
     at_home = False
-    if entity_id in icloud_entities:
-        entity = icloud_entities[entity_id]
+    if entity_id in located:
+        entity = located[entity_id]
         at_home = entity.at_home is True
         if entity.has_location and entity.latitude is not None and entity.longitude is not None:
             origin = (entity.latitude, entity.longitude)
@@ -404,12 +447,7 @@ async def get_presence_eta(who: str, lang: str = "en") -> Dict[str, Any]:
         return _reply(speech)
 
     if origin is None:
-        speech = (
-            f"No sé exactamente dónde está {display_name}, así que no puedo calcular el trayecto."
-            if lang == "es"
-            else f"I don't know exactly where {display_name} is, so I can't work out the trip."
-        )
-        return _reply(speech)
+        return _reply(_no_origin_speech(entity_id, display_name, located, lang=lang))
 
     home = load_location_config()
     if home is None:

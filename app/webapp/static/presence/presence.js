@@ -130,6 +130,7 @@ export function presenceById(entityId) {
 function sourceLabel(entity) {
   if (entity.source === 'webhook') return 'Shortcut';
   if (entity.source === 'icloud') return 'Find My';
+  if (entity.source === 'home_assistant') return 'Watch · display only';
   if (entity.source === 'browser') return 'Browser GPS · diagnostic only';
   return entity.source || 'Unknown';
 }

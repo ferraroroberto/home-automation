@@ -72,7 +72,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | --- | --- |
 | HVAC automation (temperature rules, schedules, presets) and custom unit names | [`docs/climate/hvac.md`](docs/climate/hvac.md) |
 | RISCO alarm, Security tab, alarm scene capture + AI verdict, auto-bypass override | [`docs/devices/security-alarm.md`](docs/devices/security-alarm.md) |
-| Presence (iCloud Find My, webhooks, home location), alarm automation, family locator, Web Push | [`docs/devices/presence.md`](docs/devices/presence.md) |
+| Presence (iCloud Find My, display-only GPS watch, webhooks, home location), alarm automation, family locator, Web Push | [`docs/devices/presence.md`](docs/devices/presence.md) |
 | Home network: devices, MAC pinning, Wi-Fi walk test, DHCP reservation plan | [`docs/devices/network.md`](docs/devices/network.md) · [`docs/devices/network-spike.md`](docs/devices/network-spike.md) |
 | Huawei solar / energy flow (Modbus first, FusionSolar cloud fallback) | [`docs/energy/huawei-energy.md`](docs/energy/huawei-energy.md) |
 | Contracted power and the warning before the meter trips (Telegram + voice) | [`docs/energy/contracted-power.md`](docs/energy/contracted-power.md) |

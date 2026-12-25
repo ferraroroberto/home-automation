@@ -26,12 +26,14 @@ from pydantic import BaseModel
 
 from app.webapp import read_snapshot
 from app.webapp._env import _env_int
+from app.webapp.presence_ha_refresher import get_ha_cache
 from app.webapp.presence_refresher import get_cache, refresh_interval_s, refresh_once
 from src.location_config import (
     LocationConfig,
     load_location_config,
     save_location_config,
 )
+from src.presence.ha_watch import STATUS_OK, HaReading
 from src.presence.presence_blocks import load_arm_block
 from src.presence.presence_client import PresenceEntity
 from src.presence.presence_display_names import (
@@ -110,6 +112,23 @@ def _icloud_entity_stale(entity: PresenceEntity, *, now: datetime) -> bool:
     return (now - entity.last_seen).total_seconds() > stale_after_s
 
 
+_HA_STALE_AFTER_S_DEFAULT = 1800
+
+
+def _ha_reading_stale(reading: HaReading, *, now: datetime) -> bool:
+    """A watch fix is stale when its last read failed or it is too old.
+
+    The threshold is its own: the watch reports every 10 minutes, so a healthy
+    fix is routinely older than the Find My one allows.
+    """
+
+    last_seen = reading.entity.last_seen
+    if reading.status != STATUS_OK or last_seen is None:
+        return True
+    stale_after_s = max(0, _env_int("PRESENCE_HA_STALE_AFTER_S", _HA_STALE_AFTER_S_DEFAULT))
+    return (now - last_seen).total_seconds() > stale_after_s
+
+
 def _person_payload(
     person_id: str, *, now: datetime, places: list[PresencePlace] | None = None
 ) -> Dict[str, Any]:
@@ -156,17 +175,28 @@ def _presence_payload(entities: list[PresenceEntity]) -> Dict[str, Any]:
     hidden = load_hidden_presence_ids()
     roles = load_presence_roles()
     places = load_presence_places()
-    diagnostic_entities = []
-    for entity in entities:
-        item = _entity_payload(entity, source="icloud", places=places)
+    def located_item(entity: PresenceEntity, *, source: str, stale: bool) -> Dict[str, Any]:
+        item = _entity_payload(entity, source=source, places=places)
         item["display_name"] = names.get(entity.entity_id) or None
         item["role"] = roles.get(entity.entity_id) or None
         item["hidden"] = entity.entity_id in hidden
-        item["stale"] = _icloud_entity_stale(entity, now=now)
-        diagnostic_entities.append(item)
+        item["stale"] = stale
+        return item
+
+    diagnostic_entities = [
+        located_item(entity, source="icloud", stale=_icloud_entity_stale(entity, now=now))
+        for entity in entities
+    ]
+    watch_entities = []
+    for reading in get_ha_cache().readings:
+        item = located_item(
+            reading.entity, source="home_assistant", stale=_ha_reading_stale(reading, now=now)
+        )
+        item["source_status"] = reading.status
+        watch_entities.append(item)
 
     local_people = [_person_payload(pid, now=now, places=places) for pid in sorted(load_people())]
-    all_entities = local_people + diagnostic_entities
+    all_entities = local_people + diagnostic_entities + watch_entities
     visible = [e for e in all_entities if not e.get("hidden")]
     located = [entity for entity in visible if entity.get("latitude") is not None and entity.get("longitude") is not None]
     at_home = [entity for entity in located if entity.get("at_home") is True]
