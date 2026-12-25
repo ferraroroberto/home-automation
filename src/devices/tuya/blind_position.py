@@ -6,6 +6,10 @@ travel time (:mod:`src.devices.tuya.blind_timing`), so it is unknown until a
 move has run a full travel time, and a move made outside the app (wall switch,
 vendor app) goes unseen until the next full move.
 
+It is kept in the gitignored ``config/blind_positions.json``, so a restart does
+not forget it. A move under way is stored with its start time: with the timed
+Stop gone along with the process, the blind runs to its end.
+
 Every time counts from when the blind got a command, not from when the send
 returned: the client waits a fixed second for the answer after the frame is out.
 
@@ -21,10 +25,11 @@ import asyncio
 import logging
 import threading
 import time
-from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, Optional, Set
+from dataclasses import asdict, dataclass, replace
+from typing import Any, Awaitable, Callable, Dict, Literal, Optional, Set
 
-from src._schedule_store import StoreUnreadableError
+from src._atomic_json import write_json_atomic
+from src._schedule_store import StoreUnreadableError, read_json
 from src.devices.tuya import blind_automation as blinds
 from src.devices.tuya.blind_timing import (
     BlindTiming,
@@ -32,8 +37,16 @@ from src.devices.tuya.blind_timing import (
     record_calibration,
 )
 from src.devices.tuya.tuya_client import COVER_SEND_WAIT_S
+from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
+
+POSITIONS_PATH = CONFIG_DIR / "blind_positions.json"
+
+# Why a still blind has no position: nothing has run a full travel yet, a move
+# that began from an unknown position was cut short, or a command may or may not
+# have reached the blind.
+UnknownReason = Literal["no_full_move", "from_unknown", "unconfirmed"]
 
 PRESETS: tuple[float, ...] = (0.25, 0.5, 0.75)
 # Closer to the target than this is already there: a shorter run than the
@@ -66,7 +79,11 @@ class _Track:
     position: Optional[float] = None
     # "open" / "close" while the blind is estimated to be travelling.
     moving: Optional[str] = None
+    # When the move started, on the tracker's monotonic clock.
     started: float = 0.0
+    # Wall time (epoch seconds) the position of a still blind was recorded.
+    at: Optional[float] = None
+    reason: Optional[UnknownReason] = None
 
 
 @dataclass(frozen=True)
@@ -75,38 +92,111 @@ class Estimate:
     moving: Optional[str]
     # Seconds until a moving blind reaches its end; 0 when it is still.
     remaining_s: float = 0.0
+    recorded_at: Optional[float] = None
+    unknown_reason: Optional[UnknownReason] = None
+
+
+def _number(value: Any) -> Optional[float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
 
 
 class PositionTracker:
     """Where each blind probably is, from the commands delivered to it."""
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.monotonic,
+        wall: Callable[[], float] = time.time,
+    ) -> None:
         self.clock = clock
-        self._tracks: Dict[str, _Track] = {}
+        self.wall = wall
+        # None until the stored positions are read, on first use.
+        self._loaded: Optional[Dict[str, _Track]] = None
         # Commands are delivered from worker threads.
         self._guard = threading.Lock()
 
     def reset(self) -> None:
+        """Forget what is in memory; the next use reads the stored positions."""
         with self._guard:
-            self._tracks.clear()
+            self._loaded = None
+
+    # The methods below run with the guard held.
+
+    def _tracks(self) -> Dict[str, _Track]:
+        if self._loaded is None:
+            self._loaded = self._load()
+        return self._loaded
+
+    def _load(self) -> Dict[str, _Track]:
+        try:
+            raw = read_json(POSITIONS_PATH, {"blinds": {}})
+            entries = dict(raw["blinds"])
+        except (StoreUnreadableError, KeyError, TypeError, ValueError) as exc:
+            logger.warning("⚠️ Blind positions unreadable, all unknown: %s", exc)
+            return {}
+        now, wall = self.clock(), self.wall()
+        tracks: Dict[str, _Track] = {}
+        for device_id, entry in entries.items():
+            if not isinstance(entry, dict):
+                logger.warning("⚠️ Blind %s: stored position unreadable, unknown", device_id)
+                continue
+            position = _number(entry.get("position"))
+            if position is not None and not 0.0 <= position <= 1.0:
+                position = None
+            track = _Track(position=position, at=_number(entry.get("at")))
+            if entry.get("reason") in ("from_unknown", "unconfirmed"):
+                track.reason = entry["reason"]
+            began = _number(entry.get("started"))
+            if entry.get("moving") in ("open", "close") and began is not None:
+                track.moving = entry["moving"]
+                track.started = now - max(0.0, wall - began)
+            tracks[str(device_id)] = track
+        logger.info("ℹ️ Read the positions of %d blind(s)", len(tracks))
+        return tracks
+
+    def _wall_at(self, moment: float) -> float:
+        """The wall time of a moment on the monotonic clock."""
+        return self.wall() - (self.clock() - moment)
+
+    def _save(self) -> None:
+        entries: Dict[str, Dict[str, Any]] = {}
+        for device_id, track in self._tracks().items():
+            entry = asdict(track)
+            entry["started"] = self._wall_at(track.started) if track.moving else None
+            entries[device_id] = entry
+        try:
+            write_json_atomic(POSITIONS_PATH, {"blinds": entries})
+        except OSError as exc:
+            # Runs inside the send path: the record is lost, never the command.
+            logger.warning("⚠️ Blind positions not saved: %s", exc)
 
     def _read(self, device_id: str, timing: BlindTiming, now: float) -> Estimate:
-        track = self._tracks.setdefault(device_id, _Track())
+        track = self._tracks().setdefault(device_id, _Track())
+        travel = timing.travel_s(_direction(track.moving)) if track.moving else None
+        if track.moving and travel is not None and now - track.started >= travel:
+            track.position = 1.0 if track.moving == "close" else 0.0
+            track.moving, track.reason = None, None
+            track.at = self._wall_at(track.started + travel)
+            logger.info(
+                "ℹ️ Blind %s: full travel done, %.0f%% down", device_id, track.position * 100
+            )
+            self._save()
         if track.moving is None:
-            return Estimate(track.position, None)
-        travel = timing.travel_s(_direction(track.moving))
+            if track.position is not None:
+                return Estimate(track.position, None, recorded_at=track.at)
+            return Estimate(None, None, unknown_reason=track.reason or "no_full_move")
         if travel is None:
             return Estimate(None, track.moving)
         elapsed = max(0.0, now - track.started)
-        end = 1.0 if track.moving == "close" else 0.0
-        if elapsed >= travel:
-            track.position, track.moving = end, None
-            return Estimate(end, None)
         position = track.position
         if position is not None:
-            step = elapsed / travel * (1 if end else -1)
+            step = elapsed / travel * (1 if track.moving == "close" else -1)
             position = min(1.0, max(0.0, position + step))
         return Estimate(position, track.moving, travel - elapsed)
+
+    # End of the guarded methods.
 
     def estimate(self, device_id: str, timing: Optional[BlindTiming] = None) -> Estimate:
         timing = timing or load_blind_timing(device_id)
@@ -126,16 +216,40 @@ class PositionTracker:
             timing, ok = BlindTiming(), False
         with self._guard:
             position = self._read(device_id, timing, at).position
-            track = self._tracks[device_id]
-            track.moving = None
-            # A failed send may still have reached the blind.
-            track.position = position if ok else None
-            if ok and action != "stop":
-                track.moving, track.started = action, at
+            track = self._tracks()[device_id]
+            if not ok:
+                # A failed send may still have reached the blind.
+                self._tracks()[device_id] = _Track(reason="unconfirmed")
+            elif action != "stop":
+                self._tracks()[device_id] = _Track(
+                    position=position,
+                    moving=action,
+                    started=at,
+                    reason=None if position is not None else "from_unknown",
+                )
+            elif track.moving:
+                self._tracks()[device_id] = _Track(
+                    position=position,
+                    at=None if position is None else self._wall_at(at),
+                    reason=None if position is not None else "from_unknown",
+                )
+                logger.info(
+                    "ℹ️ Blind %s: stopped, %s", device_id,
+                    "position unknown" if position is None else f"{position * 100:.0f}% down",
+                )
+            else:
+                # A Stop to a still blind changes nothing.
+                return
+            self._save()
 
     def set_position(self, device_id: str, position: Optional[float]) -> None:
         with self._guard:
-            self._tracks[device_id] = _Track(position=position)
+            self._tracks()[device_id] = (
+                _Track(reason="unconfirmed")
+                if position is None
+                else _Track(position=position, at=self.wall())
+            )
+            self._save()
 
 
 @dataclass(frozen=True)
@@ -205,9 +319,7 @@ class BlindPresets:
         stop_at = self._stop_at.get(device_id)
         run = self._runs.get(device_id)
         if estimate.moving and stop_at and run and not run.done():
-            return Estimate(
-                estimate.position, estimate.moving, max(0.0, stop_at - self.clock())
-            )
+            return replace(estimate, remaining_s=max(0.0, stop_at - self.clock()))
         return estimate
 
     async def _stop(self, device_id: str) -> Optional[float]:

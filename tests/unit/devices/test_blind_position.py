@@ -132,6 +132,7 @@ def rig(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(B, "list_devices", lambda: [_info("a"), _info("b")])
     monkeypatch.setattr(P.presets, "sleep", clock.sleep)
     monkeypatch.setattr(P.presets.tracker, "clock", clock)
+    monkeypatch.setattr(P.presets.tracker, "wall", clock)
     monkeypatch.setattr(B, "clock", clock)
     T.update_blind_timing("a", {"down_s": DOWN_S, "up_s": UP_S})
     return clock, lan
@@ -400,3 +401,79 @@ def test_editing_one_blind_leaves_its_group_alone_and_a_joiner_copies_it(rig) ->
     assert T.load_blind_timing("a").down_s == DOWN_S
     with pytest.raises(ValueError):
         T.update_blind_timing("b", {"up_s": 1})
+
+
+def _restart(clock: FakeClock, down_for: float = 0.0) -> P.PositionTracker:
+    """A new process: empty memory, a monotonic clock that starts over."""
+    return P.PositionTracker(clock=lambda: clock.now - 900.0, wall=lambda: clock.now + down_for)
+
+
+def test_a_stop_mid_travel_is_saved_and_read_back(rig) -> None:
+    clock, _ = rig
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.0)
+        await B.move_blinds("close", ["a"])
+        await clock.advance(0.4 * DOWN_S)
+        await B.move_blinds("stop", ["a"])
+
+    asyncio.run(scenario())
+    saved = _restart(clock).estimate("a")
+    assert saved.position == pytest.approx(0.4, abs=0.02)
+    assert saved.recorded_at == pytest.approx(clock.now, abs=1.5)
+    assert saved.unknown_reason is None
+
+
+@pytest.mark.parametrize("action, end", [("open", 0.0), ("close", 1.0)])
+def test_a_full_move_nobody_read_still_ends_after_a_restart(rig, action, end) -> None:
+    clock, _ = rig
+    asyncio.run(B.move_blinds(action, ["a"]))
+    started = clock.now - COVER_SEND_WAIT_S
+
+    saved = _restart(clock, down_for=3600).estimate("a")
+    travel = DOWN_S if action == "close" else UP_S
+    assert saved.position == end and saved.moving is None
+    assert saved.recorded_at == pytest.approx(started + travel, abs=1.5)
+
+
+def test_a_preset_after_a_restart_starts_from_the_saved_position(rig, monkeypatch) -> None:
+    clock, lan = rig
+    P.presets.tracker.set_position("a", 0.25)
+    P.presets.reset()
+
+    async def scenario() -> None:
+        start = await P.presets.go_to("a", 0.75)
+        assert not start.goes_up_first
+        await clock.advance(DOWN_S)
+
+    asyncio.run(scenario())
+    assert lan.actions == ["close", "stop"]
+    assert _position() == pytest.approx(0.75, abs=0.05)
+
+
+def test_an_unknown_position_says_why(rig) -> None:
+    clock, lan = rig
+    assert P.presets.tracker.estimate("a").unknown_reason == "no_full_move"
+
+    async def scenario() -> None:
+        await B.move_blinds("close", ["a"])
+        await clock.advance(5)
+        await B.move_blinds("stop", ["a"])
+        assert _restart(clock).estimate("a").unknown_reason == "from_unknown"
+        lan.fail = ["open"]
+        command = B.note_blind_command(["a"])
+        await B.send_blind("a", "open", command)
+
+    asyncio.run(scenario())
+    assert _restart(clock).estimate("a").unknown_reason == "unconfirmed"
+
+
+@pytest.mark.parametrize(
+    "content", ["not json", "[]", '{"blinds": {"a": 3}}', '{"blinds": {"a": {"position": 7}}}']
+)
+def test_unreadable_positions_count_as_unknown(rig, caplog, content: str) -> None:
+    P.POSITIONS_PATH.write_text(content, encoding="utf-8")
+    P.presets.reset()
+    assert _position() is None
+    P.presets.tracker.set_position("a", 0.5)
+    assert _restart(rig[0]).estimate("a").position == 0.5

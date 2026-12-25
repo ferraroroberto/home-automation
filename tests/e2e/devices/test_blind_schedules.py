@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+import time
 from typing import Callable, Dict, List
 
 import pytest
@@ -290,7 +292,7 @@ def _blind_sheet_presets_and_timing(
     _boot(page, base_url, sample_units, mock_api, mock_energy, mock_tuya, [])
     card = {"device_id": "blind-a", "name": "Test Blind A", "down_s": 20.0, "up_s": 24.0,
             "group": "", "position": None, "moving": None, "remaining_s": 0,
-            "calibrating": None}
+            "calibrating": None, "position_at": None, "unknown_reason": "no_full_move"}
     untimed = {**card, "device_id": "blind-b", "name": "Test Blind B",
                "down_s": None, "up_s": None}
     sent: List[tuple] = []
@@ -311,12 +313,22 @@ def _blind_sheet_presets_and_timing(
     expect(sheet).to_be_visible()
     expect(page.locator("#blindSheetPosition")).to_have_text("Position unknown")
     expect(page.locator("#blindSheetNote")).to_contain_text("goes fully up first")
+    expect(page.locator("#blindSheetNote")).to_contain_text("No full move recorded yet")
     expect(sheet.locator(".blind-btn")).to_have_count(3)
     assert_no_horizontal_overflow(page)
     surface(page, "iot.blind-sheet")
     sheet.locator('[data-preset="0.5"]').click()
     expect(sheet.locator(".sheet-toast")).to_contain_text("Going fully up first")
     assert sent == [("POST", "tuya/blind-a/preset", {"preset": 0.5})]
+    page.locator("#blindSheetDone").click()
+
+    # A recorded position shows with when it was set.
+    card.update(position=0.4, position_at=time.time())
+    page.locator('[data-device-id="blind-a"] .action-row-main').click()
+    expect(page.locator("#blindSheetPosition")).to_have_text(
+        re.compile(r"^About 40% down · set \d{1,2}:\d{2}"))
+    expect(page.locator("#blindSheetNote")).to_contain_text("are not seen")
+    assert_no_horizontal_overflow(page)
     page.locator("#blindSheetDone").click()
 
     page.locator('[data-device-id="blind-b"] .action-row-main').click()

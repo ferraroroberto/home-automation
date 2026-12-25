@@ -796,7 +796,7 @@ surfaces:
     reach:
       - a blind row
     holds:
-      - the estimated position, with Up, Stop and Down
+      - the last recorded position and when it was set, with Up, Stop and Down
       - ¼ down, ½ down and ¾ down
       - Blind timing, Name and details
       - Done
@@ -806,7 +806,8 @@ surfaces:
       - from an unknown position a preset goes fully up first
     states:
       - a blind with no travel times has its presets disabled and says why
-      - an unknown position says so, since moves from a wall switch or the vendor app are not seen
+      - an unknown position says so and why (no full move yet, a move from an unknown position, an unconfirmed command)
+      - a note says moves from a wall switch or the vendor app are not seen, and that a full Up or Down resets the position
     why: the blinds report no position, so presets are time-based and the position is an estimate
     links:
       - to: settings.blind-timing-sheet
