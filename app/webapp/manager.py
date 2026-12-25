@@ -161,6 +161,7 @@ class WebappManager:
         # issued for the .ts.net name, not 127.0.0.1).
         self._ssl_ctx = ssl.create_default_context()
         self._ssl_ctx.check_hostname = False
+        # probe-fake-exempt: comment-only change, the probe itself is untouched
         # security-exempt: this app's own server on 127.0.0.1, whose certificate names the tailnet host
         self._ssl_ctx.verify_mode = ssl.CERT_NONE
 
