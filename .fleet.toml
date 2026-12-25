@@ -5,8 +5,8 @@
 layer       = "working-web"
 icon        = "🌡️"
 port        = 8447
-description = "Home automation: AC, solar, per-circuit energy, alarm, network health, Home Assistant, Tesla and its trip trail, home charger."
-chips       = ["FastAPI", "PWA", "MELCloud", "Modbus", "FusionSolar", "Athom", "Tuya", "HA", "Tesla", "Telegram"]
+description = "Home automation: AC, solar, energy, alarm, network health, Home Assistant, Tesla, home charger."
+chips       = ["FastAPI", "PWA", "MELCloud", "Modbus", "FusionSolar", "Athom", "Per-circuit", "Tuya", "HA", "Tesla", "Trip trail", "Telegram"]
 depends_on  = ["local-llm-hub", "project-scaffolding", "voice-transcriber"]
 shape       = "webapp-tray"
 extra_roots = []
