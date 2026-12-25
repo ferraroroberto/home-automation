@@ -168,6 +168,19 @@ def _watch_without_fix_speech(
     return f"I can't get a position from {display_name}'s watch right now."
 
 
+def _no_origin_speech(
+    entity_id: str, display_name: str, entities: Dict[str, PresenceEntity], *, lang: str = "en"
+) -> str:
+    """Speech for an ETA with no position to start the trip from."""
+
+    watch_speech = _watch_without_fix_speech(entity_id, display_name, entities, lang=lang)
+    if watch_speech is not None:
+        return watch_speech
+    if lang == "es":
+        return f"No sé exactamente dónde está {display_name}, así que no puedo calcular el trayecto."
+    return f"I don't know exactly where {display_name} is, so I can't work out the trip."
+
+
 async def _resolved_away_place(entity: PresenceEntity, place: str) -> str:
     """Reverse-geocode a located-but-unmatched-place entity instead of a bare
     "Away" — e.g. "Gran Via, Barcelona", mirroring the reverse-geocoded
@@ -434,15 +447,7 @@ async def get_presence_eta(who: str, lang: str = "en") -> Dict[str, Any]:
         return _reply(speech)
 
     if origin is None:
-        watch_speech = _watch_without_fix_speech(entity_id, display_name, located, lang=lang)
-        if watch_speech is not None:
-            return _reply(watch_speech)
-        speech = (
-            f"No sé exactamente dónde está {display_name}, así que no puedo calcular el trayecto."
-            if lang == "es"
-            else f"I don't know exactly where {display_name} is, so I can't work out the trip."
-        )
-        return _reply(speech)
+        return _reply(_no_origin_speech(entity_id, display_name, located, lang=lang))
 
     home = load_location_config()
     if home is None:
