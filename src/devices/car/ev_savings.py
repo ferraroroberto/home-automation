@@ -40,10 +40,8 @@ from src.devices.car.charge_costs import (
     price_charge,
 )
 from src.devices.car.ev_savings_settings import (
-    DatedValue,
     EvSavingsSettings,
     load_ev_savings_settings,
-    value_on,
 )
 from src.devices.car.tesla_client import BilledSession
 from src.devices.car.tesla_settings import load_tesla_settings
@@ -200,11 +198,9 @@ def _gap_rows(gap: Optional[_Gap], efficiency: Optional[float], rate: Optional[f
     return rows
 
 
-def _yearly_cost(records: Sequence[DatedValue], days: Iterable[date]) -> Optional[float]:
-    """A yearly cost over ``days``, each at the value in force then; ``None`` when never entered."""
-    if not records:
-        return None
-    return sum((value_on(records, day) or 0.0) / _DAYS_PER_YEAR for day in days)
+def _yearly_cost(per_year: Optional[float], days: Sequence[date]) -> Optional[float]:
+    """A yearly cost over ``days``; ``None`` when never entered."""
+    return None if per_year is None else per_year / _DAYS_PER_YEAR * len(days)
 
 
 def _days_by_month(first: date, last: date) -> Dict[str, List[date]]:
@@ -226,10 +222,10 @@ def _km_by_day(drives: Iterable[Mapping[str, Any]], gap: Optional[_Gap], since: 
 
 def _fuel_cost(settings: EvSavingsSettings, km_by_day: Mapping[date, float], days: Iterable[date]) -> Optional[float]:
     """What the old car would have burned over the same distance."""
-    litres, prices = settings.number("old_l_per_100km"), settings.dated("old_fuel_eur_l")
-    if litres is None or not prices:
+    litres, price = settings.number("old_l_per_100km"), settings.number("old_fuel_eur_l")
+    if litres is None or price is None:
         return None
-    return sum(km_by_day.get(day, 0.0) * litres / 100 * (value_on(prices, day) or 0.0) for day in days)
+    return sum(km_by_day.get(day, 0.0) for day in days) * litres / 100 * price
 
 
 def _monthly(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], km_by_day: Mapping[date, float],
@@ -247,8 +243,8 @@ def _monthly(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], km_
         ev: Dict[str, Optional[float]] = {"energy": ev_energy}
         old: Dict[str, Optional[float]] = {"energy": _fuel_cost(settings, km_by_day, days)}
         for name in FIXED_CATEGORIES:
-            ev[name] = _yearly_cost(settings.dated(f"ev_{name}_eur_year"), days)
-            old[name] = _yearly_cost(settings.dated(f"old_{name}_eur_year"), days)
+            ev[name] = _yearly_cost(settings.number(f"ev_{name}_eur_year"), days)
+            old[name] = _yearly_cost(settings.number(f"old_{name}_eur_year"), days)
         months.append({"month": month, "km": sum(km_by_day.get(day, 0.0) for day in days), "ev": ev, "old": old})
     return months
 
@@ -256,11 +252,11 @@ def _monthly(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], km_
 def _missing(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], gap_known: bool,
              efficiency: Optional[float], foreign_bill: bool) -> List[str]:
     """The inputs whose absence leaves something out, by name."""
-    missing = [name for name in ("ev_price_eur", "old_value_eur", "old_repair_eur", "old_l_per_100km")
-               if settings.number(name) is None]
-    missing += [name for name in ("old_fuel_eur_l", *(
-        f"{car}_{kind}_eur_year" for kind in FIXED_CATEGORIES for car in ("ev", "old")
-    )) if not settings.dated(name)]
+    missing = [name for name in (
+        "ev_price_eur", "incentives_eur", "charger_eur", "old_value_eur", "old_repair_eur",
+        "old_l_per_100km", "old_fuel_eur_l",
+        *(f"{car}_{kind}_eur_year" for kind in FIXED_CATEGORIES for car in ("ev", "old")),
+    ) if settings.number(name) is None]
     if settings.purchase_date is None:
         missing.append("purchase_date")
     if not gap_known:
@@ -301,11 +297,18 @@ def _totals(months: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
 
 
 def _up_front(settings: EvSavingsSettings) -> Optional[float]:
-    """The extra money the switch took: the EV, less the old car's value and the repair it avoided."""
-    price, value = settings.number("ev_price_eur"), settings.number("old_value_eur")
-    if price is None or value is None:
+    """The extra money the switch took: the EV after incentives and its charger, less what the old car gave back.
+
+    The old car gave back its sale price and the repair it no longer needed.
+    The two prices must be known. An unknown incentive, charger or repair adds
+    nothing and is named in ``missing``.
+    """
+    price, sale = settings.number("ev_price_eur"), settings.number("old_value_eur")
+    if price is None or sale is None:
         return None
-    return price - value - (settings.number("old_repair_eur") or 0.0)
+    incentives, charger, repair = (settings.number(name) or 0.0
+                                   for name in ("incentives_eur", "charger_eur", "old_repair_eur"))
+    return price - incentives + charger - sale - repair
 
 
 def _break_even(up_front: Optional[float], saved: Optional[float], days: int, today: date) -> Dict[str, Any]:

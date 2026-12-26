@@ -1,9 +1,9 @@
-/* The Savings sheet (#evSavingsSheet), opened from the car history sheet.
+/* The Savings sheet (#evSavingsSheet), opened from the Car card.
  *
- * Reads GET /api/tesla/savings when it opens and after an input changes, never
- * on a timer: the money saved so far, the break-even date, both cars' cost by
- * category and by month, and every charge with its place, energy, rate and
- * cost. The server does all the arithmetic.
+ * Reads GET /api/tesla/savings when it opens, never on a timer: the money
+ * saved so far, the break-even date, both cars' cost by category and by month,
+ * and every charge with its place, energy, rate and cost. The server does all
+ * the arithmetic.
  *
  * An unknown figure shows "Unknown" and the note names the inputs behind it.
  * A charge worked out from the odometer, or priced without a meter reading,
@@ -20,7 +20,6 @@ import { emptyStateEl } from '../widgets/empty-state.js';
 import { fmtClock } from '../shared/format.js';
 import { sheet } from '../widgets/sheet.js';
 import { rowEl } from '../widgets/row.js';
-import { openSettingsSheet } from '../settings/settings.js';
 import { savingsInputLabel } from './ev-savings-settings.js';
 import { createSavingsChart, loadChartJs, restyleSavingsChart, setSavingsData } from '../energy/charts.js';
 
@@ -199,10 +198,6 @@ async function render() {
   setSavingsData(chart, data.months.slice(-CHART_MONTHS), data.counted);
 }
 
-function openInputs(trigger) {
-  openSettingsSheet('evSavingsInputsSheet', trigger);
-}
-
 async function loadSavings() {
   const seq = ++loadSeq;
   if (!data) {
@@ -225,16 +220,11 @@ async function loadSavings() {
   if (!body.configured || !body.since) {
     data = null;
     setState('empty');
-    showNote(emptyStateEl('euro', body.configured ? 'Enter the purchase date to see the savings' : 'The car is not set up'));
+    showNote(emptyStateEl('euro', body.configured ? 'Enter the purchase date in Savings inputs' : 'The car is not set up'));
     return;
   }
   data = body;
   await render();
-}
-
-// An input changed: the figures on screen are out of date only while the sheet is open.
-export function refreshEvSavings() {
-  if (savingsSheet.isOpen()) loadSavings();
 }
 
 export function restyleEvSavingsChart() {
@@ -249,7 +239,6 @@ export function wireEvSavings() {
     savingsSheet.open(opener);
     loadSavings();
   });
-  $('evSavingsInputsOpen').addEventListener('click', function () { openInputs($('evSavingsInputsOpen')); });
   $('evChargesAll').addEventListener('click', function () {
     showAll = true;
     renderCharges();

@@ -66,10 +66,9 @@ def _car_card_shows_battery_range_charging_and_last_seen(
     )
     assert abs(bar["right"] - value["right"]) <= 1
     assert bar["top"] >= value["bottom"] - 1
-    # Read-only: no control, only the link that opens the history sheet.
+    # Read-only: no control, only the links that each open a sheet.
     expect(card.locator("input, [role=switch]")).to_have_count(0)
-    expect(card.locator("button")).to_have_count(1)
-    expect(card.locator("button")).to_have_id("teslaHistoryOpen")
+    expect(card.locator("button .action-row-title")).to_have_text(["History", "Savings", "Savings inputs"])
     assert_no_horizontal_overflow(page)
 
 

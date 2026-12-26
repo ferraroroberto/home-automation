@@ -85,7 +85,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | Tuya / Smart Life plugs, covers and the Devices tab | [`docs/devices/tuya.md`](docs/devices/tuya.md) |
 | Elgato lights | [`docs/devices/elgato-lights.md`](docs/devices/elgato-lights.md) |
 | Tesla (read-only Fleet API ingestion, drives and charging sessions, the Devices car card and its history sheet, its settings and request budget) | [`docs/energy/tesla.md`](docs/energy/tesla.md) |
-| EV savings (every charge priced, the car's cost against the previous one, the break-even date, its inputs in Settings) | [`docs/energy/ev-savings.md`](docs/energy/ev-savings.md) |
+| EV savings (every charge priced, the car's cost against the previous one, the break-even date, its inputs on the Car card) | [`docs/energy/ev-savings.md`](docs/energy/ev-savings.md) |
 | Car trip trail (each drive's route, stops and speed from the car's reads and the household's phones over OwnTracks, tailnet only; per-phone setup) | [`docs/energy/car-trail.md`](docs/energy/car-trail.md) |
 | Home charger (V2C Trydan: live reading, start/pause, current, dynamic mode, charging sessions) | [`docs/energy/charger.md`](docs/energy/charger.md) |
 | Declared state machines (tab view state, SearXNG, Hyper-V VM, Tesla, home charger, daily fire latch) | [`docs/platform/state-machines.md`](docs/platform/state-machines.md) |

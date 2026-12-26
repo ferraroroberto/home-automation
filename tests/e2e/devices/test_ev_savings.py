@@ -1,9 +1,9 @@
-"""The Savings sheet of the car history, and the inputs it is computed from.
+"""The Car card's Savings and Savings inputs sheets.
 
-Opened from the Car card's history at phone and desktop widths in light and
-dark: the totals, what is unknown, both cars by category, the monthly chart and
-every charge with its place, energy, rate and cost. The inputs flow saves a
-value, a cleared value and a dated record.
+Savings at phone and desktop widths in light and dark: the totals, what is
+unknown, both cars by category, the monthly chart and every charge with its
+place, energy, rate and cost. Savings inputs at the same widths and themes: one
+value per row on the right edge, saved and cleared one at a time.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, List
 import pytest
 from playwright.sync_api import Page, Route, expect
 
-from tests.e2e._app import boot_home, open_settings
+from tests.e2e._app import boot_home
 from tests.e2e._flow import run_flow
 from tests.e2e._geometry import assert_no_horizontal_overflow
 from tests.e2e._surface import surface
@@ -31,9 +31,9 @@ def _open_savings(page: Page, base_url: str, body: Dict) -> None:
         status=200, content_type="application/json", body=json.dumps(body)))
     boot_home(page, base_url)
     page.locator("#tabIot").click()
-    page.locator("#teslaHistoryOpen").click()
     page.locator("#evSavingsOpen").click()
     expect(page.get_by_test_id("ev-savings-sheet")).to_be_visible()
+    expect(page.locator("dialog[open]")).to_have_count(1)
 
 
 def _sheet_shows_totals_gaps_and_every_charge(
@@ -92,6 +92,38 @@ def _unknown_energy_leaves_the_totals_unknown(
     expect(page.locator("#evStatBreakEven")).to_have_text("Unknown")
 
 
+def _inputs_are_one_value_per_row(leg, page: Page, base_url: str) -> None:
+    width, theme = leg
+    page.set_viewport_size({"width": width, "height": 900})
+    page.add_init_script(f"localStorage.setItem({json.dumps(_THEME_KEY)}, {json.dumps(theme)})")
+    boot_home(page, base_url)
+    page.locator("#tabIot").click()
+    page.locator("#evSavingsInputsOpen").click()
+    expect(page.locator("dialog[open]")).to_have_count(1)
+    expect(page.locator("[data-input=ev_price_eur]")).to_have_value("30000")
+    assert page.evaluate("document.documentElement.dataset.theme") == theme
+
+    body = page.locator("#evSavingsInputs")
+    expect(body.locator("button, p, li")).to_have_count(0)
+    # The purchase day is the one date: the comparison starts on it.
+    expect(body.locator("input[type=date]")).to_have_count(1)
+    expect(body.locator(".row", has_text="Sale price (EUR)")).to_have_count(1)
+    expect(body.locator(".row", has_text="Tax incentives (EUR)")).to_have_count(1)
+    expect(body.locator(".row", has_text="Home charger (EUR)")).to_have_count(1)
+    rows = body.evaluate("""(el) => [...el.querySelectorAll('.row')].map((row) => {
+      const [title, input] = [...row.children].map((n) => n.getBoundingClientRect());
+      const value = row.lastElementChild;
+      return { count: row.children.length, right: input.right, width: input.width, type: value.type,
+               align: getComputedStyle(value).textAlign,
+               offset: Math.abs((title.top + title.bottom) / 2 - (input.top + input.bottom) / 2) };
+    })""")
+    assert all(r["count"] == 2 and r["align"] == "right" and r["offset"] <= 1 for r in rows), rows
+    assert len({round(r["right"]) for r in rows}) == 1, rows
+    assert all(r["width"] <= 100 for r in rows if r["type"] == "number"), rows
+    assert_no_horizontal_overflow(page)
+    surface(page, "iot.ev-savings-inputs-sheet")
+
+
 def _inputs_save_one_field_at_a_time(page: Page, base_url: str) -> None:
     stored = ev_savings_settings_body()
     puts: List[Dict[str, Any]] = []
@@ -105,14 +137,12 @@ def _inputs_save_one_field_at_a_time(page: Page, base_url: str) -> None:
     page.set_viewport_size({"width": 390, "height": 844})
     page.route("**/api/settings/ev-savings", _answer)
     boot_home(page, base_url)
-    open_settings(page)
-    expect(page.locator("#evSavingsInputsValue")).to_have_text("7 unknown")
-    page.locator("[data-settings-sheet=evSavingsInputsSheet]").click()
+    page.locator("#tabIot").click()
+    page.locator("#evSavingsInputsOpen").click()
 
-    # Only an input a total waits for reads Unknown, as the row counts it.
+    # Only an input a total waits for reads Unknown.
     expect(page.locator("[data-input=old_repair_eur]")).to_have_attribute("placeholder", "Unknown")
     expect(page.locator("[data-input=old_price_eur]")).to_have_attribute("placeholder", "Not set")
-    expect(page.locator("[data-input=other_eur_kwh] li")).to_have_text("Not set")
     price = page.locator("[data-input=ev_price_eur]")
     expect(price).to_have_value("30000")
     price.fill("28000")
@@ -122,15 +152,10 @@ def _inputs_save_one_field_at_a_time(page: Page, base_url: str) -> None:
     with page.expect_response("**/api/settings/ev-savings"):
         price.blur()
     fuel = page.locator("[data-input=old_fuel_eur_l]")
-    fuel.get_by_role("button", name="Add a fuel price record").click()
-    fuel.locator("input[type=date]").last.fill("2020-06-01")
-    fuel.locator("input[type=number]").last.fill("1.4")
+    fuel.fill("1.4")
     with page.expect_response("**/api/settings/ev-savings"):
-        fuel.locator("input[type=number]").last.blur()
-    assert puts == [
-        {"ev_price_eur": 28000}, {"ev_price_eur": None},
-        {"old_fuel_eur_l": [{"from": "2020-01-15", "value": 1.5}, {"from": "2020-06-01", "value": 1.4}]},
-    ]
+        fuel.blur()
+    assert puts == [{"ev_price_eur": 28000}, {"ev_price_eur": None}, {"old_fuel_eur_l": 1.4}]
     assert_no_horizontal_overflow(page)
 
 
@@ -149,6 +174,7 @@ def test_ev_savings(
         request, page, base_url,
         *[(_sheet_shows_totals_gaps_and_every_charge, {"leg": leg}) for leg in _LEGS],
         _unknown_energy_leaves_the_totals_unknown,
+        *[(_inputs_are_one_value_per_row, {"leg": leg}) for leg in _LEGS],
         _inputs_save_one_field_at_a_time,
         per_step=_set_up,
     )
