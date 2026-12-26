@@ -16,7 +16,12 @@ from typing import Callable, Dict, List, NamedTuple
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e._app import LAYOUT_10_MAX_GROWTH_PX, hold_reads
+from tests.e2e._app import (
+    LAYOUT_10_MAX_GROWTH_PX,
+    hide_toast,
+    hold_reads,
+    wait_reads_settled,
+)
 from tests.e2e._flow import run_flow
 from tests.e2e._geometry import (
     assert_no_horizontal_overflow,
@@ -139,6 +144,8 @@ def _panel_distinguishes_loading_from_true_empty(
     release()
     expect(feedback).to_have_attribute("data-state", "empty")
     expect(message).to_have_text(panel.empty_message)
+    wait_reads_settled(page, "#paneIot")
+    hide_toast(page)
     surface(page, "iot.plugs-empty" if panel.endpoint == "/api/tuya" else "iot.ups-empty")
 
 
@@ -162,6 +169,8 @@ def _panel_shows_contextual_unavailable_state(
     expect(page.locator(panel.feedback)).to_have_attribute("data-state", "error")
     expect(page.locator(f"{panel.feedback} {panel.message}")).to_have_text(panel.error_message)
     expect(page.locator("#toast")).not_to_contain_text(panel.leaked_host)
+    wait_reads_settled(page, "#paneIot")
+    hide_toast(page)
     surface(page, "iot.plugs-unavailable" if panel.endpoint == "/api/tuya" else "iot.ups-unavailable")
 
 
