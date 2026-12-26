@@ -28,6 +28,8 @@ const LAST_MINUTE = 24 * 60 - STEP_MIN;
 let base = null;      // { id, name } of the preset the draft started from
 let original = null;  // the export as read, to tell what changed
 let settings = null;  // the draft, in the export form
+let draftSeq = 0;     // moves when the draft ends: what was asked for it is stale
+let planSeq = 0;      // moves with every planning asked, so only the newest counts
 
 function copy(value) {
   return JSON.parse(JSON.stringify(value));
@@ -53,15 +55,22 @@ export function draftBase() {
   return base;
 }
 
+/* Resolves to false when the draft was closed, or started meanwhile, during the read. */
 export async function startDraft(preset) {
+  const seq = draftSeq;
   const exported = await jsonApi(PRESETS + '/' + encodeURIComponent(preset.id));
   const form = { rules: exported.rules, schedules: exported.schedules, boost_coordinator: exported.boost_coordinator };
+  if (seq !== draftSeq) return false;
+  draftSeq += 1;
   base = { id: preset.id, name: preset.name };
   original = copy(form);
   settings = copy(form);
+  return true;
 }
 
 export function endDraft() {
+  draftSeq += 1;
+  planSeq += 1;
   base = null;
   original = null;
   settings = null;
@@ -109,13 +118,23 @@ export function changeCount() {
   return n;
 }
 
-/* The draft's plan for `date`, in the shape of one entry of the day plan's `plans`. */
+/* The draft's plan for `date`, in the shape of one entry of the day plan's `plans`.
+   Resolves to null, failed or not, once the draft has ended or a newer planning
+   was asked: that answer must not reach the screen. */
 export async function planDraft(date) {
-  const reply = await jsonApi(DRAFT_PLAN, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ date: date, settings: settings }),
-  });
+  const seq = ++planSeq;
+  let reply;
+  try {
+    reply = await jsonApi(DRAFT_PLAN, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: date, settings: settings }),
+    });
+  } catch (exc) {
+    if (seq !== planSeq) return null;
+    throw exc;
+  }
+  if (seq !== planSeq) return null;
   return { id: 'draft', name: 'Draft', units: reply.units, points: reply.points };
 }
 
