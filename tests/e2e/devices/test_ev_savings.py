@@ -92,6 +92,22 @@ def _unknown_energy_leaves_the_totals_unknown(
     expect(page.locator("#evStatBreakEven")).to_have_text("Unknown")
 
 
+def _free_before_recording_lists_no_such_row(
+    leg, page: Page, base_url: str, mock_tesla_history: Callable,
+    sample_tesla_history: Callable, sample_tesla_sessions: Dict,
+) -> None:
+    width, theme = leg
+    mock_tesla_history(sample_tesla_history, sample_tesla_sessions)
+    page.set_viewport_size({"width": width, "height": 900})
+    page.add_init_script(f"localStorage.setItem({json.dumps(_THEME_KEY)}, {json.dumps(theme)})")
+    _open_savings(page, base_url, ev_savings_body(free_before_recording=True))
+    expect(page.locator("#evSavingsBody")).to_have_attribute("data-state", "ready")
+    titles = page.get_by_test_id("ev-charge-list").locator(".action-row .action-row-title")
+    expect(titles).to_have_text(["Home", "Supercharger"])
+    expect(page.locator("#evSavingsCaption")).not_to_contain_text("partly estimated")
+    assert_no_horizontal_overflow(page)
+
+
 def _inputs_are_one_value_per_row(leg, page: Page, base_url: str) -> None:
     width, theme = leg
     page.set_viewport_size({"width": width, "height": 900})
@@ -110,6 +126,7 @@ def _inputs_are_one_value_per_row(leg, page: Page, base_url: str) -> None:
     expect(body.locator(".row", has_text="Sale price (EUR)")).to_have_count(1)
     expect(body.locator(".row", has_text="Tax incentives (EUR)")).to_have_count(1)
     expect(body.locator(".row", has_text="Home charger (EUR)")).to_have_count(1)
+    expect(body.locator(".row", has_text="Charging before recording (EUR/kWh)")).to_have_count(1)
     rows = body.evaluate("""(el) => [...el.querySelectorAll('.row')].map((row) => {
       const [title, input] = [...row.children].map((n) => n.getBoundingClientRect());
       const value = row.lastElementChild;
@@ -156,6 +173,20 @@ def _inputs_save_one_field_at_a_time(page: Page, base_url: str) -> None:
     with page.expect_response("**/api/settings/ev-savings"):
         fuel.blur()
     assert puts == [{"ev_price_eur": 28000}, {"ev_price_eur": None}, {"old_fuel_eur_l": 1.4}]
+
+    # 0 is a price, not an empty input: it is stored, read back on reopening, and cleared to null.
+    free = page.locator("[data-input=before_recording_eur_kwh]")
+    free.fill("0")
+    with page.expect_response("**/api/settings/ev-savings"):
+        free.blur()
+    page.keyboard.press("Escape")
+    expect(page.locator("dialog[open]")).to_have_count(0)
+    page.locator("#evSavingsInputsOpen").click()
+    expect(free).to_have_value("0")
+    free.fill("")
+    with page.expect_response("**/api/settings/ev-savings"):
+        free.blur()
+    assert puts[3:] == [{"before_recording_eur_kwh": 0}, {"before_recording_eur_kwh": None}]
     assert_no_horizontal_overflow(page)
 
 
@@ -174,6 +205,7 @@ def test_ev_savings(
         request, page, base_url,
         *[(_sheet_shows_totals_gaps_and_every_charge, {"leg": leg}) for leg in _LEGS],
         _unknown_energy_leaves_the_totals_unknown,
+        *[(_free_before_recording_lists_no_such_row, {"leg": leg}) for leg in _LEGS],
         *[(_inputs_are_one_value_per_row, {"leg": leg}) for leg in _LEGS],
         _inputs_save_one_field_at_a_time,
         per_step=_set_up,

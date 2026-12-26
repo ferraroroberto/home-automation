@@ -45,6 +45,8 @@ The sheet says where the import stands: the number of bills and when they were c
 
 Only Supercharger bills reach back before recording began. The distance between the odometer on the purchase day and the first stored read is known, so the rest of its charging is estimated: distance × efficiency, less the energy billed in that stretch, spread evenly over the days and priced at the average price of the recorded home charges, or at **Price of estimated charges** when one is entered. These rows read *Before recording* and *estimated*.
 
+**Charging before recording** prices that stretch on its own. Empty leaves the estimate above. A price above 0 replaces the rate, and the rows stay *estimated* because their energy is. At 0 the charging was free: there are no *Before recording* rows, the stretch adds nothing to the energy cost whether or not the efficiency is known, and its kilometres stay in the comparison. Charges at an unknown place keep the estimated price, and Supercharger bills from that stretch still count.
+
 Efficiency is the recorded drives' energy over their distance, once they cover 50 km, unless one is entered. It comes from the battery drop, so it leaves out charging losses.
 
 ## Savings and break-even

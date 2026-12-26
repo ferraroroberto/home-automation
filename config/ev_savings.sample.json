@@ -17,5 +17,6 @@
   "old_maintenance_eur_year": 300,
   "old_road_tax_eur_year": 150,
   "other_eur_kwh": null,
-  "estimated_eur_kwh": null
+  "estimated_eur_kwh": null,
+  "before_recording_eur_kwh": null
 }
