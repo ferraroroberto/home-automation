@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from typing import Callable
 
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 # The fleet design review's LAYOUT-10 budget (fleet-config#1354): px a tab's
 # first card may grow between its first paint and its settled height.
@@ -59,6 +59,23 @@ def open_settings(page: Page) -> None:
     """
     page.locator("main.app > section.pane:not([hidden]) .settings-open-btn").click()
     page.wait_for_selector("#paneSettings", state="visible")
+    # Rows fill from their own reads; a surface captured before they land
+    # differs from one captured after.
+    wait_reads_settled(page, "#paneSettings")
+
+
+def wait_reads_settled(page: Page, pane: str) -> None:
+    """Wait until nothing visible in ``pane`` still says it is reading."""
+    expect(page.locator(pane)).not_to_contain_text("Reading", use_inner_text=True)
+
+
+def hide_toast(page: Page) -> None:
+    """Keep the toast out of a surface it is not part of.
+
+    A failed background read raises one that is on screen or gone depending on
+    when the capture runs.
+    """
+    page.add_style_tag(content="#toast { display: none !important; }")
 
 
 def open_settings_sheet(page: Page, sheet_id: str) -> None:

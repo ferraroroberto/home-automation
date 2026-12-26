@@ -150,8 +150,10 @@ pass. Both suites' own test process is held to the same files by
 every store's default path without a browser. A new store takes its default path
 from `src.runtime_files.CONFIG_DIR`. mDNS discovery needs no configuration, so the
 same wrapper switches it off (`block_lan_discovery`): the instance finds no Elgato
-light or circuit meter on the LAN and reads none. Public weather and services on
-this host still answer for real.
+light or circuit meter on the LAN and reads none. The UPS, the search engine
+(Docker) and the PC-fleet hub answer invented readings (`pin_host_reads`), and
+every database is created empty at boot (`seed_databases`), so a screen reads the
+same on every run. Public weather still answers for real.
 
 **Parallel workers.** The gate runs every tier but the static smoke on 4
 pytest-xdist workers (`-n 4 --dist loadgroup`; `E2E_WORKERS` overrides the count,
@@ -255,9 +257,11 @@ themes. Call it directly in the test body, after the assertions and any `shot()`
 in the first test that opens each dialog, sheet or state; the name is unique per
 app. In capture mode the vendored hook deselects every test without a `surface(`
 call. The walk runs on `scripts/design_review_synthetic.py`, a disposable webapp
-with the suite's isolated environment (above), mDNS discovery off and the UPS read
-pinned to one fixed hour-long reading (`pin_ups_reading`), so the host's battery
-never shows and the runtime label is identical on every run, never the tray. `pytest tests/e2e --e2e-autoboot` boots the suite's own
+with the suite's isolated environment and pinned reads (above), never the tray;
+it also answers each unconfigured device source empty (`SETTLED_READS`), so no
+failure toast is caught mid-flight. A surface captured while a background read is
+still out waits for it (`wait_reads_settled`), and one the toast is not part of
+hides it (`hide_toast`). `pytest tests/e2e --e2e-autoboot` boots the suite's own
 disposable instance even while the tray owns this checkout's port, which the
 live-instance guard would otherwise refuse.
 

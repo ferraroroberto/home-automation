@@ -7,7 +7,9 @@ module then serves the app under an audit hook that writes every open, rename,
 create or delete of a live file to ``<report>``, which the harness reads once the
 server has stopped. The server also runs with mDNS discovery switched off
 (:func:`block_lan_discovery`): lights and circuit meters are found with no
-configuration at all. A test process itself reads the checkout's config (its port),
+configuration at all. The reads that would still reach the host are pinned
+(:func:`pin_host_reads`) and every database is created up front
+(:func:`seed_databases`), so a screen reads the same on every run. A test process itself reads the checkout's config (its port),
 so ``tests/conftest.py`` holds it with :func:`watch_writes` to changing none of
 those files, and with :func:`watch_off_host` to reaching nothing off this machine.
 
@@ -24,6 +26,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from types import ModuleType
 from typing import Callable, List, Optional
 
 from dotenv import dotenv_values
@@ -204,18 +207,22 @@ def block_lan_discovery() -> None:
 SYNTHETIC_UPS_RUNTIME_S = 3600
 
 
+def _rebind(module: ModuleType, name: str, replacement: object) -> None:
+    """Replace ``module.name`` in every loaded module that bound it, so the order of imports does not matter."""
+    original = getattr(module, name)
+    for loaded in list(sys.modules.values()):
+        if getattr(loaded, name, None) is original:
+            setattr(loaded, name, replacement)
+
+
 def pin_ups_reading() -> None:
     """Make this process's UPS read return one fixed, healthy reading.
 
     The host's own battery or NUT UPS would otherwise be read, and its runtime
     drifts: a label reading ``1 h 05 min`` in one run and ``59 min`` in the next
-    changes a screen's control inventory on an unchanged tree. Every module that
-    bound ``fetch_ups_state`` by name is rebound, so the order of imports does
-    not matter.
+    changes a screen's control inventory on an unchanged tree.
     """
     from src.energy.meters import ups_client
-
-    original = ups_client.fetch_ups_state
 
     def fixed_reading() -> ups_client.UpsState:
         return ups_client.UpsState(
@@ -230,9 +237,73 @@ def pin_ups_reading() -> None:
             updated_at="2000-01-01T00:00:00+00:00",
         )
 
-    for module in list(sys.modules.values()):
-        if getattr(module, "fetch_ups_state", None) is original:
-            module.fetch_ups_state = fixed_reading
+    _rebind(ups_client, "fetch_ups_state", fixed_reading)
+
+
+def pin_searxng_reading() -> None:
+    """Make this process's search-engine read return one running container, without asking Docker."""
+    from src.voice import searxng_client
+
+    def fixed_reading() -> searxng_client.SearxngState:
+        return searxng_client.SearxngState(
+            available=True,
+            container_status="running",
+            reachable=True,
+            url="http://127.0.0.1:8085",
+            updated_at="2000-01-01T00:00:00+00:00",
+        )
+
+    _rebind(searxng_client, "fetch_searxng_state", fixed_reading)
+
+
+SYNTHETIC_PC_FLEET = {
+    "active_id": "synthetic-desktop",
+    "machines": [
+        {"id": "synthetic-desktop", "display_name": "Desktop", "is_host": True, "state": "up", "actions": {}},
+        {"id": "synthetic-laptop", "display_name": "Laptop", "state": "down", "actions": {"wake": True}},
+    ],
+}
+
+
+def pin_pc_fleet_hub() -> None:
+    """Make this process's PC-fleet hub reads answer an invented machine list, without calling the hub."""
+    import httpx
+
+    from app.webapp.routers.home import pc_fleet
+
+    async def fixed_reading(url: str) -> httpx.Response:
+        return httpx.Response(200, json=SYNTHETIC_PC_FLEET)
+
+    _rebind(pc_fleet, "_hub_get", fixed_reading)
+
+
+def pin_host_reads() -> None:
+    """Pin every read a disposable instance would otherwise take from the machine it runs on."""
+    pin_ups_reading()
+    pin_searxng_reading()
+    pin_pc_fleet_hub()
+
+
+def seed_databases() -> None:
+    """Create every store Settings > Data structure lists, empty.
+
+    Each is otherwise created by the first request that writes it, so the row read
+    ``Unknown`` or a table count depending on what had run before.
+    """
+    from src import telemetry
+    from src.data_structure import usage_db_path
+    from src.devices.car import tesla_history
+    from src.energy.meters import energy_history
+    from src.network import network_history, network_survey
+    from src.usage_log import UsageLog
+
+    energy_history.init_db()
+    telemetry.init_db()
+    network_history.init_db()
+    network_history.init_internet_samples()
+    network_survey.init_db()
+    tesla_history.init_db()
+    UsageLog(usage_db_path()).insert_rows([])
 
 
 def read_breaches(report: Path) -> List[str]:
@@ -247,6 +318,8 @@ def main(argv: List[str]) -> int:
     report, *serve_args = argv
     watch(Path(report))
     block_lan_discovery()
+    pin_host_reads()
+    seed_databases()
     from app.webapp.serve import main as serve
 
     return serve(serve_args)
