@@ -257,9 +257,9 @@ def pin_searxng_reading() -> None:
 
 
 SYNTHETIC_PC_FLEET = {
-    "active_id": "synthetic-tower",
+    "active_id": "synthetic-desktop",
     "machines": [
-        {"id": "synthetic-tower", "display_name": "Tower", "is_host": True, "state": "up", "actions": {}},
+        {"id": "synthetic-desktop", "display_name": "Desktop", "is_host": True, "state": "up", "actions": {}},
         {"id": "synthetic-laptop", "display_name": "Laptop", "state": "down", "actions": {"wake": True}},
     ],
 }

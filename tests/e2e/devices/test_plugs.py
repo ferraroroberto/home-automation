@@ -16,7 +16,12 @@ from typing import Callable, Dict, List, NamedTuple
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e._app import LAYOUT_10_MAX_GROWTH_PX, hide_toast, hold_reads, wait_reads_settled
+from tests.e2e._app import (
+    LAYOUT_10_MAX_GROWTH_PX,
+    hide_toast,
+    hold_reads,
+    wait_reads_settled,
+)
 from tests.e2e._flow import run_flow
 from tests.e2e._geometry import (
     assert_no_horizontal_overflow,

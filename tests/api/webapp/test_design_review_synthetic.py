@@ -12,7 +12,8 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from app.webapp.routers.home import pc_fleet, searxng as searxng_router
+from app.webapp.routers.home import pc_fleet
+from app.webapp.routers.home import searxng as searxng_router
 from scripts import design_review_synthetic
 from src.energy.meters import ups_client
 from src.voice import searxng_client
@@ -41,7 +42,7 @@ def test_serve_pins_the_searxng_and_pc_fleet_reads(client: TestClient, monkeypat
 
     assert client.get("/api/searxng").json()["searxng"]["phase"] == "serving"
     machines = client.get("/api/pc-fleet/machines").json()["machines"]
-    assert [m["id"] for m in machines] == ["synthetic-tower", "synthetic-laptop"]
+    assert [m["id"] for m in machines] == ["synthetic-desktop", "synthetic-laptop"]
 
 
 def test_serve_pins_the_ups_reading_and_the_route_reports_it(
