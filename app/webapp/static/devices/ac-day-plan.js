@@ -460,7 +460,9 @@ async function replan(unitId, entryId) {
   editNote = '';
   const from = document.activeElement;
   try {
-    draftPlan = await planDraft(choice.date);
+    const planned = await planDraft(choice.date);
+    if (!planned) return;
+    draftPlan = planned;
   } catch (exc) {
     if (!isAuthRequired(exc)) editNote = 'The draft could not be planned: ' + friendlyError(exc);
   }
@@ -505,8 +507,10 @@ async function beginEdit() {
   if (!preset) return;
   editNote = '';
   try {
-    await startDraft(preset);
-    draftPlan = await planDraft(choice.date);
+    if (!await startDraft(preset)) return;
+    const planned = await planDraft(choice.date);
+    if (!isDrafting()) return;
+    if (planned) draftPlan = planned;
   } catch (exc) {
     endDraft();
     draftPlan = null;
@@ -764,7 +768,8 @@ async function load() {
   if (!data.plans[1]) choice.compare = '';
   if (isDrafting()) {
     try {
-      draftPlan = await planDraft(choice.date);
+      const planned = await planDraft(choice.date);
+      if (planned) draftPlan = planned;
     } catch (exc) {
       if (seq !== loadSeq) return;
       if (!isAuthRequired(exc)) editNote = 'The draft could not be planned: ' + friendlyError(exc);
