@@ -181,6 +181,8 @@ def _inputs_save_one_field_at_a_time(page: Page, base_url: str) -> None:
         free.blur()
     page.keyboard.press("Escape")
     expect(page.locator("dialog[open]")).to_have_count(0)
+    # Emptied first, so only the reopened sheet's own read can satisfy the check below.
+    page.evaluate("document.getElementById('evSavingsInputs').replaceChildren()")
     page.locator("#evSavingsInputsOpen").click()
     expect(free).to_have_value("0")
     free.fill("")
