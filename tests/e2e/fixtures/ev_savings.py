@@ -6,19 +6,17 @@ import time
 from datetime import date, timedelta
 from typing import Any, Dict
 
-from src.devices.car.ev_savings_settings import SCALARS, SERIES
+from src.devices.car.ev_savings_settings import NUMBERS
 
 
 def ev_savings_settings_body() -> Dict[str, Any]:
     """The inputs: some set, the previous car's insurance unknown."""
-    inputs: Dict[str, Any] = {name: None for name in ("purchase_date", *SCALARS)}
-    inputs.update({name: [] for name in SERIES})
+    inputs: Dict[str, Any] = {name: None for name in ("purchase_date", *NUMBERS)}
     inputs.update({
         "purchase_date": "2020-01-15", "ev_price_eur": 30000.0, "old_value_eur": 5000.0, "old_l_per_100km": 7.0,
-        "old_fuel_eur_l": [{"from": "2020-01-15", "value": 1.5}],
-        "ev_insurance_eur_year": [{"from": "2020-01-15", "value": 500.0}],
+        "old_fuel_eur_l": 1.5, "ev_insurance_eur_year": 500.0,
     })
-    limits = {name: {"min": low, "max": high} for name, (low, high) in {**SCALARS, **SERIES}.items()}
+    limits = {name: {"min": low, "max": high} for name, (low, high) in NUMBERS.items()}
     return {"inputs": inputs, "limits": limits, "measured_kwh_per_100km": 16.4}
 
 

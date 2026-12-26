@@ -1,6 +1,6 @@
 # EV savings
 
-Whether the electric car pays off against the car it replaced, at this household's own prices. **Car history › Savings** shows the money saved so far, the projected break-even month, both cars' cost by category and by month, and every charge with its place, energy, rate and cost. Everything it rests on is an input in **Settings › Tesla and charger › Savings inputs**, or is measured; no figure is in the code.
+Whether the electric car pays off against the car it replaced, at this household's own prices. **Devices › Car › Savings** shows the money saved so far, the projected break-even month, both cars' cost by category and by month, and every charge with its place, energy, rate and cost. Everything it rests on is an input in **Devices › Car › Savings inputs**, or is measured; no figure is in the code.
 
 It is an estimate from household monitoring, computed on each read from the local stores. It never calls Tesla.
 
@@ -14,8 +14,8 @@ The car app's Charge Stats is the starting model. What Tesla documents about it 
 | Home price | The utility rate plan entered in the app | The household's dated tariff, for each hour of the charge, taxes included |
 | Own solar | Not described | Split from the grid energy for each hour and priced at the export rate |
 | Supercharger cost | The account's billing data | The same billing data; see [Superchargers](#superchargers) |
-| Other places | The region's average price, which the owner can change | A price entered in Settings |
-| Savings | Estimated fuel cost of a comparable car, less the charging cost | The same, from the previous car's own consumption and dated fuel prices |
+| Other places | The region's average price, which the owner can change | A price entered in Savings inputs |
+| Savings | Estimated fuel cost of a comparable car, less the charging cost | The same, from the previous car's own consumption and the fuel price |
 | Cost of ownership | Not included | Insurance, maintenance and road tax of both cars, and the money paid up front |
 | Break-even | Not included | Projected from the average saving so far |
 
@@ -23,7 +23,7 @@ The car app's Charge Stats is the starting model. What Tesla documents about it 
 
 - **Home.** The charge's energy is laid over the clock hours it ran in, from the charger's counter readings, or the car's when the charger has none. In each hour the grid supplied it up to the hour's net import, the way the bill nets the meter ([tariff model](tariff-model.md)); the rest is own solar that would otherwise have been exported. Grid energy costs the hour's tariff period price with electricity tax and VAT, before any discount. Own solar costs the export rate, the money given up by not selling it.
 - **Supercharger.** What the account was billed; see [Superchargers](#superchargers).
-- **Other places.** The energy times the price entered in Settings for that date.
+- **Other places.** The energy times the price entered in Savings inputs.
 - **Place unknown.** The estimated price below, marked estimated.
 
 A home hour with no meter reading is priced as grid energy, and the charge is marked estimated. A charge with no energy figure takes it from the battery % at each end, also marked estimated.
@@ -49,20 +49,21 @@ Efficiency is the recorded drives' energy over their distance, once they cover 5
 
 ## Savings and break-even
 
-Four categories are compared for each day since the purchase: energy, insurance, maintenance and road tax. The previous car's energy is the same distance at its consumption and the fuel price of the day. Yearly costs count by the day.
+Four categories are compared for each day since the purchase: energy, insurance, maintenance and road tax. The previous car's energy is the same distance at its consumption and the fuel price entered. Yearly costs count by the day.
 
 **Unknown is never zero.** A category counts only when both cars' figures are known. Otherwise it is left out for both, and the sheet names the missing input. Without energy there is no total. To say that a cost is nil, enter 0.
 
-- **Extra paid up front**: the electric car's price, less the previous car's value at the switch and the repair it needed to stay on the road. The previous car's own purchase price is kept for the record only: it was spent either way.
+- **Extra paid up front**: the electric car's price less the tax incentives, plus the home charger, less the previous car's sale price and the repair it needed to stay on the road. An incentive, charger or repair not entered adds nothing, and the sheet names it. The previous car's own purchase price is kept for the record only: it was spent either way.
 - **Break-even**: the day the savings reach that amount if they go on at their average so far. It moves a lot in the first months, and says *Not at this rate* when it is more than a century away.
 
 ## Inputs
 
-`config/ev_savings.json` (gitignored; `config/ev_savings.sample.json` shows the shape with synthetic values) through `GET`/`PUT /api/settings/ev-savings`. A dated input is a list of `{"from", "value"}` records: each applies from its date until the next, and the first also covers earlier days. `null` or an empty list means unknown.
+`config/ev_savings.json` (gitignored; `config/ev_savings.sample.json` shows the shape with synthetic values) through `GET`/`PUT /api/settings/ev-savings`. Each input is one value, applied to the whole period since the purchase; `null` means unknown. The previous car's sale price is `old_value_eur`. A file that still holds a list of `{"from", "value"}` records for an input reads as the record in force today, and the next save writes that one number.
 
 `GET /api/tesla/savings` serves the view. Code: `src/devices/car/ev_savings.py` (the model), `charge_costs.py` (one charge's price), `ev_savings_settings.py` (the inputs).
 
 ## Limits
 
 - The own-solar split needs the hour's meter reading, which the energy history keeps for about three years by default ([`energy-history.md`](energy-history.md)). An older charge is priced as grid energy and marked estimated.
-- The value of either car today, the cost of the money and purchase aid received later are not counted. Aid can be entered by lowering the purchase price.
+- The value of either car today and the cost of the money are not counted.
+- A price that changed since the purchase counts at the one value entered, for every day.

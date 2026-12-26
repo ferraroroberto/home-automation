@@ -104,7 +104,7 @@
 }
 .tesla-settings-body output { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 
-/* ------------------------------------------- Car › History › Savings
+/* ------------------------------------------- Car › Savings
    Both cars' cost by category in a plain table, then the monthly chart and
    every charge on the shared action rows with its cost at the row's end. */
 .ev-savings-table {
@@ -123,19 +123,7 @@
 .ev-savings-table .ev-savings-total td { font-weight: 700; }
 .ev-charge-cost { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Settings › Savings inputs: the single inputs use the rows above; a dated
-   input is its label and Add button over one line per record. */
-.ev-input-label { display: flex; flex-direction: column; }
-.ev-input-label > .muted { font-weight: 400; }
-.detail-card .tesla-settings-body > .row > .input-native[data-input] { width: 9.5rem; }
-.ev-dated { padding: 12px 0; border-top: 1px solid var(--line-muted); }
-.ev-dated-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); font-weight: 600; }
-.ev-records { margin: var(--space-sm) 0 0; padding: 0; list-style: none; }
-.ev-record {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-sm);
-}
-.ev-record + .ev-record { margin-top: var(--space-sm); }
-.ev-record .input-native { box-sizing: border-box; width: 100%; min-width: 0; }
+/* Car › Savings inputs: the rows above, their values on the right edge. The
+   native date field needs more room than a number for its own mask. */
+#evSavingsInputs > .row > .input-native { text-align: right; }
+.detail-card #evSavingsInputs > .row > .input-native[type="date"] { width: 10rem; }

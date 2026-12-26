@@ -1,52 +1,50 @@
-/* Settings › Tesla and charger › Savings inputs (#evSavingsInputsSheet).
+/* The Savings inputs sheet (#evSavingsInputsSheet), opened from the Car card.
  *
  * Every figure the savings view uses, from GET/PUT /api/settings/ev-savings,
- * read when Settings or the sheet opens. A single input saves on change; a
- * dated one (a price or yearly cost that changes over time) is a short list of
- * "from this date, this value" records, and saves once a record has both.
- * An empty input means unknown, never zero: clearing one sends null.
+ * read when the sheet opens. Each input is one row, its title with the unit
+ * and one value, and saves on change. An empty input means unknown, never
+ * zero: clearing one sends null.
  *
- * The rows are built here from FIELDS, so an input is one line in one list.
+ * The rows are built here from GROUPS, so an input is one line in one list.
  */
 
 'use strict';
 
 import { toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
-import { localIsoDate, trimNum } from '../shared/format.js';
-import { onSettingsSheetOpen } from '../settings/settings.js';
-import { icon } from '../_vendored/shell/icons/icons.js';
+import { trimNum } from '../shared/format.js';
+import { onSettingsSheetOpen, openSettingsSheet } from '../settings/settings.js';
 
 const ENDPOINT = '/api/settings/ev-savings';
 
-const YEARLY = { unit: '€/year', step: '1' };
+const YEARLY = { unit: 'EUR/year', step: '1' };
 const GROUPS = [
   { title: 'Purchase', fields: [
     { key: 'purchase_date', label: 'Purchase date', type: 'date' },
     { key: 'purchase_odometer_km', label: 'Odometer that day', unit: 'km', step: '1' },
   ] },
   { title: 'Electric car', fields: [
-    { key: 'ev_price_eur', label: 'Purchase price', unit: '€', step: '1' },
+    { key: 'ev_price_eur', label: 'Purchase price', unit: 'EUR', step: '1' },
+    { key: 'incentives_eur', label: 'Tax incentives', unit: 'EUR', step: '1' },
+    { key: 'charger_eur', label: 'Home charger', unit: 'EUR', step: '1' },
     { key: 'ev_kwh_per_100km', label: 'Efficiency', unit: 'kWh/100 km', step: '0.1' },
-    { key: 'ev_insurance_eur_year', label: 'Insurance', dated: true, ...YEARLY },
-    { key: 'ev_maintenance_eur_year', label: 'Maintenance', dated: true, ...YEARLY },
-    { key: 'ev_road_tax_eur_year', label: 'Road tax', dated: true, ...YEARLY },
+    { key: 'ev_insurance_eur_year', label: 'Insurance', ...YEARLY },
+    { key: 'ev_maintenance_eur_year', label: 'Maintenance', ...YEARLY },
+    { key: 'ev_road_tax_eur_year', label: 'Road tax', ...YEARLY },
   ] },
   { title: 'Previous car', fields: [
-    { key: 'old_price_eur', label: 'Purchase price', unit: '€', step: '1',
-      hint: 'For the record. Already spent, so it is in no total.' },
-    { key: 'old_value_eur', label: 'Value at the switch', unit: '€', step: '1' },
-    { key: 'old_repair_eur', label: 'Repair needed to keep it', unit: '€', step: '1' },
+    { key: 'old_price_eur', label: 'Purchase price', unit: 'EUR', step: '1' },
+    { key: 'old_value_eur', label: 'Sale price', unit: 'EUR', step: '1' },
+    { key: 'old_repair_eur', label: 'Repair needed to keep it', unit: 'EUR', step: '1' },
     { key: 'old_l_per_100km', label: 'Fuel consumption', unit: 'L/100 km', step: '0.1' },
-    { key: 'old_fuel_eur_l', label: 'Fuel price', dated: true, unit: '€/L', step: '0.001' },
-    { key: 'old_insurance_eur_year', label: 'Insurance', dated: true, ...YEARLY },
-    { key: 'old_maintenance_eur_year', label: 'Maintenance', dated: true, ...YEARLY },
-    { key: 'old_road_tax_eur_year', label: 'Road tax', dated: true, ...YEARLY },
+    { key: 'old_fuel_eur_l', label: 'Fuel price', unit: 'EUR/L', step: '0.001' },
+    { key: 'old_insurance_eur_year', label: 'Insurance', ...YEARLY },
+    { key: 'old_maintenance_eur_year', label: 'Maintenance', ...YEARLY },
+    { key: 'old_road_tax_eur_year', label: 'Road tax', ...YEARLY },
   ] },
   { title: 'Charging away and estimates', fields: [
-    { key: 'other_eur_kwh', label: 'Other chargers', dated: true, unit: '€/kWh', step: '0.001' },
-    { key: 'estimated_eur_kwh', label: 'Price of estimated charges', unit: '€/kWh', step: '0.001',
-      hint: 'Empty uses the average price of a home charge.' },
+    { key: 'other_eur_kwh', label: 'Other chargers', unit: 'EUR/kWh', step: '0.001' },
+    { key: 'estimated_eur_kwh', label: 'Price of estimated charges', unit: 'EUR/kWh', step: '0.001' },
   ] },
 ];
 const FIELDS = GROUPS.flatMap(function (group) { return group.fields; });
@@ -56,7 +54,6 @@ const OPTIONAL = new Set(['ev_kwh_per_100km', 'old_price_eur', 'estimated_eur_kw
 const $ = (id) => document.getElementById(id);
 
 let current = null;
-let onChanged = function () {};
 
 // The label an input's name reads as elsewhere, such as in the savings sheet's gaps.
 export function savingsInputLabel(key) {
@@ -68,29 +65,16 @@ export function savingsInputLabel(key) {
   return label;
 }
 
-function isUnknown(field) {
-  const value = current.inputs[field.key];
-  return field.dated ? !value.length : value == null;
+// The title of an input's row: its name and the unit.
+function titleOf(field) {
+  return field.unit ? field.label + ' (' + field.unit + ')' : field.label;
 }
 
-function renderRowValue() {
-  const value = $('evSavingsInputsValue');
-  if (!current) {
-    value.textContent = 'Unknown';
-    value.dataset.tone = 'attention';
-    return;
-  }
-  const unknown = FIELDS.filter(function (f) { return !OPTIONAL.has(f.key) && isUnknown(f); }).length;
-  value.textContent = unknown ? unknown + ' unknown' : 'All set';
-  delete value.dataset.tone;
-}
-
-function inputEl(field, type, value, label) {
+function inputEl(field) {
   const input = document.createElement('input');
-  input.type = type;
+  input.type = field.type || 'number';
   input.className = 'input-native';
-  input.setAttribute('aria-label', label);
-  if (type === 'number') {
+  if (input.type === 'number') {
     const limit = current.limits[field.key];
     input.inputMode = 'decimal';
     input.step = field.step;
@@ -98,19 +82,22 @@ function inputEl(field, type, value, label) {
     input.max = limit.max;
     input.placeholder = placeholderFor(field);
   }
-  input.value = value == null ? '' : type === 'number' ? trimNum(value) : value;
+  input.value = shownValue(field);
   return input;
 }
 
-// "Unknown" is a gap the row in Settings counts; an input nothing waits for is only "Not set".
-function emptyWord(field) {
-  return OPTIONAL.has(field.key) ? 'Not set' : 'Unknown';
+function shownValue(field) {
+  const stored = current.inputs[field.key];
+  if (stored == null) return '';
+  return field.type === 'date' ? stored : trimNum(stored);
 }
 
+// "Unknown" is a gap the savings name; an input nothing waits for is only "Not set".
 function placeholderFor(field) {
   const measured = current.measured_kwh_per_100km;
-  if (field.key === 'ev_kwh_per_100km' && measured != null) return trimNum(measured) + ' measured';
-  return field.key === 'estimated_eur_kwh' ? 'Average' : emptyWord(field);
+  if (field.key === 'ev_kwh_per_100km' && measured != null) return '~' + trimNum(measured);
+  if (field.key === 'estimated_eur_kwh') return 'Average';
+  return OPTIONAL.has(field.key) ? 'Not set' : 'Unknown';
 }
 
 // The number typed; null when empty, undefined when out of range (and says so).
@@ -130,9 +117,7 @@ async function save(field, value) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ [field.key]: value }),
     });
-    renderRowValue();
     toast('Savings input saved', 'success');
-    onChanged();
     return true;
   } catch (exc) {
     if (!isAuthRequired(exc)) toast(field.label + ' was not saved', 'error');
@@ -140,136 +125,32 @@ async function save(field, value) {
   }
 }
 
-function labelEl(field) {
-  const text = document.createElement('span');
-  text.className = 'ev-input-label';
-  text.textContent = field.label;
-  if (field.unit) {
-    const unit = document.createElement('span');
-    unit.className = 'muted small';
-    unit.textContent = field.unit;
-    text.appendChild(unit);
-  }
-  if (field.hint) {
-    const hint = document.createElement('span');
-    hint.className = 'muted small';
-    hint.textContent = field.hint;
-    text.appendChild(hint);
-  }
-  return text;
-}
-
-function singleRow(field) {
-  const row = document.createElement('div');
+function inputRow(field) {
+  const row = document.createElement('label');
   row.className = 'row';
-  const input = inputEl(field, field.type || 'number', current.inputs[field.key], field.label);
+  const title = document.createElement('span');
+  title.textContent = titleOf(field);
+  const input = inputEl(field);
   input.dataset.input = field.key;
-  input.dataset.track = 'settings.ev-savings-input';
+  input.dataset.track = 'devices.ev-savings-input';
   input.addEventListener('change', async function () {
     const value = field.type === 'date' ? input.value || null : typedNumber(field, input);
-    if (value === undefined || !(await save(field, value))) {
-      const stored = current.inputs[field.key];
-      input.value = stored == null ? '' : field.type === 'date' ? stored : trimNum(stored);
-    }
+    if (value === undefined || !(await save(field, value))) input.value = shownValue(field);
   });
-  row.append(labelEl(field), input);
+  row.append(title, input);
   return row;
 }
 
-// One dated record: its date, its value, and a button that removes it.
-function recordEl(field, record, onEdit, onRemove) {
-  const li = document.createElement('li');
-  li.className = 'ev-record';
-  const day = inputEl(field, 'date', record.from, field.label + ' from');
-  const value = inputEl(field, 'number', record.value, field.label + ' value');
-  day.dataset.track = 'settings.ev-savings-record-date';
-  value.dataset.track = 'settings.ev-savings-record-value';
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.className = 'icon-button';
-  remove.dataset.track = 'settings.ev-savings-record-remove';
-  remove.setAttribute('aria-label', 'Remove this ' + field.label.toLowerCase() + ' record');
-  remove.innerHTML = icon('trash-2');
-  day.addEventListener('change', function () { record.from = day.value; onEdit(); });
-  value.addEventListener('change', function () {
-    const typed = typedNumber(field, value);
-    if (typed === undefined) {
-      value.value = record.value == null ? '' : trimNum(record.value);
-      return;
-    }
-    record.value = typed;
-    onEdit();
-  });
-  remove.addEventListener('click', onRemove);
-  li.append(day, value, remove);
-  return li;
-}
-
-function datedBlock(field) {
-  const block = document.createElement('div');
-  block.className = 'ev-dated';
-  block.dataset.input = field.key;
-  const head = document.createElement('div');
-  head.className = 'ev-dated-head';
-  const add = document.createElement('button');
-  add.type = 'button';
-  add.className = 'button-tint';
-  add.dataset.track = 'settings.ev-savings-record-add';
-  add.textContent = 'Add';
-  add.setAttribute('aria-label', 'Add a ' + field.label.toLowerCase() + ' record');
-  head.append(labelEl(field), add);
-  const list = document.createElement('ul');
-  list.className = 'ev-records';
-  block.append(head, list);
-
-  let records = current.inputs[field.key].map(function (r) { return { ...r }; });
-
-  async function store() {
-    // A record still missing its date or value waits on the page.
-    const complete = records.filter(function (r) { return r.from && r.value != null; });
-    if (JSON.stringify(complete) === JSON.stringify(current.inputs[field.key])) return;
-    if (!(await save(field, complete))) {
-      records = current.inputs[field.key].map(function (r) { return { ...r }; });
-      render();
-    }
-  }
-
-  function render() {
-    list.replaceChildren(...records.map(function (record) {
-      return recordEl(field, record, store, function () {
-        records = records.filter(function (r) { return r !== record; });
-        render();
-        store();
-        add.focus();
-      });
-    }));
-    if (records.length) return;
-    const none = document.createElement('li');
-    none.className = 'muted small';
-    none.textContent = emptyWord(field);
-    list.appendChild(none);
-  }
-
-  add.addEventListener('click', function () {
-    records.push({ from: records.length ? localIsoDate() : current.inputs.purchase_date || localIsoDate(), value: null });
-    render();
-    list.lastElementChild.querySelector('input[type=number]').focus();
-  });
-  render();
-  return block;
-}
-
 function render() {
-  renderRowValue();
   $('evSavingsInputs').replaceChildren(...GROUPS.flatMap(function (group) {
     const head = document.createElement('h3');
     head.className = 'sheet-section-head';
     head.textContent = group.title;
-    return [head, ...group.fields.map(function (f) { return f.dated ? datedBlock(f) : singleRow(f); })];
+    return [head, ...group.fields.map(inputRow)];
   }));
 }
 
-export async function loadEvSavingsSettings() {
+async function loadInputs() {
   try {
     current = await jsonApi(ENDPOINT);
     render();
@@ -277,7 +158,6 @@ export async function loadEvSavingsSettings() {
     if (isAuthRequired(exc)) return;
     console.warn('EV savings inputs unavailable', exc);
     current = null;
-    renderRowValue();
     const note = document.createElement('p');
     note.className = 'muted small';
     note.textContent = 'The inputs could not be read.';
@@ -285,12 +165,9 @@ export async function loadEvSavingsSettings() {
   }
 }
 
-export function onEvSavingsSettingsTab(tab) {
-  if (tab === 'settings') loadEvSavingsSettings();
-}
-
-// `changed` runs after each save, so an open savings view re-reads its figures.
-export function wireEvSavingsSettings(changed) {
-  onChanged = changed;
-  onSettingsSheetOpen('evSavingsInputsSheet', loadEvSavingsSettings);
+export function wireEvSavingsSettings() {
+  const opener = $('evSavingsInputsOpen');
+  if (!opener) return;
+  onSettingsSheetOpen('evSavingsInputsSheet', loadInputs);
+  opener.addEventListener('click', function () { openSettingsSheet('evSavingsInputsSheet', opener); });
 }
