@@ -45,11 +45,14 @@ const GROUPS = [
   { title: 'Charging away and estimates', fields: [
     { key: 'other_eur_kwh', label: 'Other chargers', unit: 'EUR/kWh', step: '0.001' },
     { key: 'estimated_eur_kwh', label: 'Price of estimated charges', unit: 'EUR/kWh', step: '0.001' },
+    { key: 'before_recording_eur_kwh', label: 'Charging before recording', unit: 'EUR/kWh', step: '0.001' },
   ] },
 ];
 const FIELDS = GROUPS.flatMap(function (group) { return group.fields; });
 // These have a default when empty, or are in no total: empty is not a gap.
-const OPTIONAL = new Set(['ev_kwh_per_100km', 'old_price_eur', 'estimated_eur_kwh', 'other_eur_kwh']);
+const OPTIONAL = new Set([
+  'ev_kwh_per_100km', 'old_price_eur', 'estimated_eur_kwh', 'other_eur_kwh', 'before_recording_eur_kwh',
+]);
 
 const $ = (id) => document.getElementById(id);
 

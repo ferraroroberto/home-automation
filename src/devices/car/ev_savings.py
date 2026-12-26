@@ -12,7 +12,8 @@ unknown never passes for zero. Energy must be known for there to be a total.
 
 The kilometres driven before recording began come from the odometer. Their
 charging is an estimate (distance times efficiency, at the average price of a
-home charge) and is marked so.
+home charge) and is marked so. The owner can price that stretch instead; at 0
+it has no charging row and its distance still counts.
 
 A Supercharger charge is what the account was billed. Each stored bill is one
 charge, in place of whatever the car recorded for the same stop, and the billed
@@ -348,7 +349,11 @@ def build(settings: EvSavingsSettings, records: Records, meter: MeterHours, tari
     rows = [{**c.to_dict(), "place": c.place.value, "month": _month(_day_of(c.start_ts)), "km": None}
             for c in _with_estimates(priced, rate)]
     first_read = records.first_odometer[0] if records.first_odometer else 0
-    rows += _gap_rows(gap, efficiency, rate, sum(c.kwh or 0.0 for c in billed if c.start_ts < first_read))
+    before = settings.number("before_recording_eur_kwh")
+    # Free charging is a known zero: no row, so neither its energy nor its price is asked for.
+    if before != 0:
+        billed_before = sum(c.kwh or 0.0 for c in billed if c.start_ts < first_read)
+        rows += _gap_rows(gap, efficiency, rate if before is None else before, billed_before)
     foreign_bill = any(
         b.cost and b.currency != tariff.currency and (since is None or _day_of(b.start_ts) >= since)
         for b in records.bills

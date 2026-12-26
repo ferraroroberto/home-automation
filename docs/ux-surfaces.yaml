@@ -892,7 +892,7 @@ surfaces:
       - Show all lists every charge; the newest ten show first
     states:
       - Unknown in place of any figure an input is missing for
-      - a charge from before recording reads Before recording and estimated, with its distance and a cost marked ~
+      - a charge from before recording reads Before recording and estimated, with its distance and a cost marked ~; when that stretch is priced at 0 there is no such charge
       - Break-even reads Reached, or Not at this rate when the savings do not lead there
       - asks for the purchase date when none is set
     why: a cost missing for one car is left out for both, so an unknown never passes for a saving
@@ -907,7 +907,7 @@ surfaces:
       - the purchase date and the odometer that day
       - the electric car's price, tax incentives, home charger, efficiency, insurance, maintenance and road tax
       - the previous car's purchase price, sale price, repair needed to keep it, fuel consumption, fuel price, insurance, maintenance and road tax
-      - the price of other chargers and of estimated charges
+      - the price of other chargers, of estimated charges and of charging before recording
       - Done
     does:
       - each value applies as it is changed, and Savings uses it the next time it opens

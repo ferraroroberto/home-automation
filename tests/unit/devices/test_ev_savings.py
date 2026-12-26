@@ -270,6 +270,39 @@ def test_the_gap_is_split_over_its_months_and_needs_the_odometer() -> None:
     assert "purchase_odometer_km" in unknown["missing"]
 
 
+def test_free_charging_before_recording_keeps_the_distance_and_costs_nothing() -> None:
+    estimated, free = _build(), _build(_with(before_recording_eur_kwh=0.0))
+    assert not [r for r in free["charges"] if r["place"] == "odometer"]
+    assert free["km"] == estimated["km"]
+    assert [m["km"] for m in free["months"]] == [m["km"] for m in estimated["months"]]
+    assert free["categories"]["energy"]["old"] == estimated["categories"]["energy"]["old"]
+    # Only the measured home charge is left.
+    assert free["categories"]["energy"]["ev"] == pytest.approx(4.0)
+    assert free["estimated"] is False and free["missing"] == []
+
+
+def test_free_charging_before_recording_needs_no_efficiency() -> None:
+    no_drives = ev_savings.Records(_RECORDS.charges, [], _RECORDS.first_odometer)
+    out = _build(_with(ev_kwh_per_100km=None, before_recording_eur_kwh=0.0), no_drives)
+    assert out["categories"]["energy"]["ev"] == pytest.approx(4.0)
+    assert "ev_kwh_per_100km" not in out["missing"] and "estimated_eur_kwh" not in out["missing"]
+
+
+def test_a_price_for_charging_before_recording_prices_only_that_stretch() -> None:
+    out = _build(_with(before_recording_eur_kwh=0.1))
+    [gap] = [r for r in out["charges"] if r["place"] == "odometer"]
+    assert (gap["rate_eur_kwh"], gap["cost_eur"], gap["estimated"]) == (0.1, pytest.approx(20.0), True)
+
+
+@pytest.mark.parametrize(("entered", "rate"), [(None, 0.4), (0.25, 0.25)])
+def test_free_charging_before_recording_leaves_an_unknown_place_priced(entered: float | None, rate: float) -> None:
+    somewhere = _charge(_noon(date(2020, 1, 16)), 1, 10.0, "unknown")
+    records = ev_savings.Records([*_RECORDS.charges, somewhere], _RECORDS.drives, _RECORDS.first_odometer)
+    out = _build(_with(before_recording_eur_kwh=0.0, estimated_eur_kwh=entered), records)
+    [priced] = [r for r in out["charges"] if r["place"] == "unknown"]
+    assert priced["rate_eur_kwh"] == pytest.approx(rate) and priced["estimated"]
+
+
 def test_efficiency_defaults_to_the_recorded_drives() -> None:
     out = _build(_with(ev_kwh_per_100km=None))
     assert out["efficiency"] == {"kwh_per_100km": 15.0, "source": "measured"}

@@ -47,6 +47,7 @@ NUMBERS: Dict[str, Tuple[float, float]] = {
     "old_road_tax_eur_year": (0, 20_000),
     "other_eur_kwh": (0, 5),
     "estimated_eur_kwh": (0, 5),
+    "before_recording_eur_kwh": (0, 5),
 }
 # Inputs a saved file may still hold that nothing reads: a Supercharger charge is what was billed.
 _RETIRED = frozenset({"supercharger_eur_kwh"})
