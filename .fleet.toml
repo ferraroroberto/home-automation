@@ -82,6 +82,8 @@ structure_ratchet_doc = { src = "docs/ratchets/code/structure-ratchet.md", sha =
 usage_track_ratchet_doc = { src = "docs/ratchets/web/usage-track-ratchet.md", sha = "8720322", dest = "docs/ratchets/web/usage-track-ratchet.md" }
 ux_surface_ratchet_doc = { src = "docs/ratchets/web/ux-surface-ratchet.md", sha = "8720322", dest = "docs/ratchets/web/ux-surface-ratchet.md" }
 windows_only_ratchet_doc = { src = "docs/ratchets/testing/windows-only-ratchet.md", sha = "8720322", dest = "docs/ratchets/testing/windows-only-ratchet.md" }
+clean_tree_ratchet_doc = { src = "docs/ratchets/machine/clean-tree-ratchet.md", sha = "8720322", dest = "docs/ratchets/machine/clean-tree-ratchet.md" }
+port_host_ratchet_doc = { src = "docs/ratchets/machine/port-host-ratchet.md", sha = "8720322", dest = "docs/ratchets/machine/port-host-ratchet.md" }
 
 [static_ratchet]
 enabled  = true
@@ -274,6 +276,25 @@ baseline = ".ratchets/windows-only.json"
 enabled  = true
 baseline = ".ratchets/probe-fake.json"
 probes   = ["app/webapp/manager.py", "app/webapp/process_stats.py"]
+
+# [port_host_ratchet] -- fleet_ratchets.port_host_ratchet fails when a script or code file
+# gains a port or machine-local host literal outside the config resolver and the samples.
+# Procedure + limits: docs/ratchets/machine/port-host-ratchet.md.
+[port_host_ratchet]
+enabled   = true
+baseline  = ".ratchets/port-host.json"
+resolvers = ["src/webapp_config.py"]
+
+# [clean_tree_ratchet] -- fleet_ratchets.clean_tree_ratchet fails when a start of the app
+# changes `git status`. The smoke boots a disposable instance: sample config, a free port,
+# a scratch data dir, no engine, no device write, no connection off this machine.
+# Procedure + limits: docs/ratchets/machine/clean-tree-ratchet.md.
+[clean_tree_ratchet]
+enabled    = true
+baseline   = ".ratchets/clean-tree.json"
+smoke      = ["{python}", "-m", "tests.clean_tree_smoke", "--port", "{port}", "--data-dir", "{data_dir}"]
+ready_path = "/healthz"
+timeout_s  = 90
 
 # [ux_surface_ratchet] -- fleet_ratchets.ux_surface_ratchet fails when the web app's HTML or JS
 # gains a surface root (a <dialog>, a dialog/menu/tabpanel role, a popover) with no constant
