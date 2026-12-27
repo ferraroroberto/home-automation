@@ -710,6 +710,10 @@ surfaces:
         via: All figures
       - to: energy.export-rate-sheet
         via: Export rate
+      - to: energy.solar-savings-sheet
+        via: Solar savings
+      - to: energy.solar-savings-inputs-sheet
+        via: Savings inputs
   - id: energy.chart-tooltip
     area: energy
     title: Chart tooltip
@@ -755,6 +759,50 @@ surfaces:
       - Done
     does:
       - only reads; Done closes
+  - id: energy.solar-savings-sheet
+    area: energy
+    title: Solar savings sheet
+    root: data-surface
+    walk:
+      from: energy.history-filters-sheet
+      trigger: ["#historyView [data-view='money']", "#energyHistoryFiltersDone", "#solarSavingsOpen"]
+    reach:
+      - Solar savings in Energy › History › Money
+    holds:
+      - a Confirmed or Expected switch for the tax breaks counted
+      - Saved so far, the Break-even month and the tax breaks counted
+      - the panel count, the start date and the money paid up front
+      - what is not known yet, the breaks requested and not counted, and the hours with no monitoring
+      - cost so far with and without solar for electricity, heating and, with a rate, the opportunity cost of the money paid up front
+      - a chart of the cost per month, electricity and heating
+      - a note on what electricity and heating compare, and Done
+    does:
+      - Expected adds the requested tax breaks and says so; Confirmed takes them out again
+    states:
+      - Unknown in place of any figure an input is missing for
+      - Break-even reads Reached, or Not at this rate when the savings do not lead there
+      - asks for the start date when the solar configuration has none
+    why: an expected tax break is never mixed into the confirmed figures
+  - id: energy.solar-savings-inputs-sheet
+    area: energy
+    title: Solar savings inputs sheet
+    root: data-surface
+    walk:
+      from: energy.history-filters-sheet
+      trigger: ["#historyView [data-view='money']", "#energyHistoryFiltersDone", "#solarSavingsInputsOpen"]
+    reach:
+      - Savings inputs in Energy › History › Money
+    holds:
+      - one row per input, its title with the unit and one value
+      - the cost of the solar installation, the heat pump, the building-works tax and a permit fee
+      - for the income-tax deduction, the property-tax bonus and the works-tax refund, a status and an amount
+      - the yearly gas bills before the heat pump
+      - the return the money would have earned if invested
+      - Done
+    does:
+      - each value applies as it is changed, and Solar savings uses it the next time it opens
+    states:
+      - an input reads Unknown until it is entered, and clearing it makes it so again
   # ---------------------------------------------------------------- devices
   - id: iot.devices
     area: devices

@@ -128,4 +128,5 @@
    native date field needs more room than a number for its own mask. */
 .savings-inputs > .row > .input-native { text-align: right; }
 .detail-card .savings-inputs > .row > .input-native[type="date"] { width: 10rem; }
-.detail-card .savings-inputs > .row > .savings-rate { width: 13rem; }
+.detail-card .savings-inputs > .row > .savings-rate,
+.detail-card .savings-inputs > .row > .savings-choice { width: 13rem; }

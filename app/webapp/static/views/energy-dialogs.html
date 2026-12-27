@@ -325,3 +325,48 @@
       </div>
     </div>
   </dialog>
+
+  <!-- Energy › History › Money › Solar savings: the panels and the heat pump
+       against their cost (GET /api/energy/solar-savings,
+       energy/solar-savings.js over the shared card in
+       widgets/savings-view.js). -->
+  <dialog data-track-view="solar-savings-sheet" data-surface="energy.solar-savings-sheet" id="solarSavingsSheet" class="detail-dialog tesla-history-sheet" data-testid="solar-savings-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus>Solar savings</h2>
+        <button data-track="energy.solar-savings-close" id="solarSavingsClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="segmented" id="solarSavingsCase" role="group" aria-label="Tax breaks counted" data-track="energy.solar-savings-case">
+        <button type="button" class="segmented-item" aria-pressed="true" data-expected="false">Confirmed</button>
+        <button type="button" class="segmented-item" aria-pressed="false" data-expected="true">Expected</button>
+      </div>
+      <div id="solarSavingsBody" class="tesla-history-body" data-state="loading" aria-live="polite">
+        <div id="solarSavingsNote" class="tesla-history-note" role="status"></div>
+        <div id="solarSavingsData" hidden>
+          <!-- The shared savings card is built here by widgets/savings-view.js. -->
+        </div>
+      </div>
+      <p class="muted small detail-hint">Electricity compares each month's bill with the same month without solar. Heating is the whole gas baseline: the heat pump's own electricity is in the bills and is not taken off it. The break-even date assumes the average saving so far.</p>
+      <div class="detail-actions">
+        <button data-track="energy.solar-savings-done" id="solarSavingsDone" type="button" class="button-primary detail-save-btn">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Solar savings › Savings inputs: the rows are built by
+       widgets/savings-inputs.js from the field list in
+       energy/solar-savings-settings.js; an empty input means unknown. -->
+  <dialog data-track-view="solar-savings-inputs-sheet" data-surface="energy.solar-savings-inputs-sheet" id="solarSavingsInputsSheet" class="detail-dialog settings-sheet">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 tabindex="-1" autofocus>Savings inputs</h2>
+        <button data-track="energy.solar-savings-inputs-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="settings-sheet-body">
+        <div id="solarSavingsInputs" class="tesla-settings-body savings-inputs"></div>
+      </div>
+      <div class="detail-actions">
+        <button data-track="energy.solar-savings-inputs-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
+      </div>
+    </div>
+  </dialog>
