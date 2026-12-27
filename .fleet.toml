@@ -85,6 +85,11 @@ ux_surface_ratchet_doc = { src = "docs/ratchets/web/ux-surface-ratchet.md", sha 
 windows_only_ratchet_doc = { src = "docs/ratchets/testing/windows-only-ratchet.md", sha = "8720322", dest = "docs/ratchets/testing/windows-only-ratchet.md" }
 clean_tree_ratchet_doc = { src = "docs/ratchets/machine/clean-tree-ratchet.md", sha = "8720322", dest = "docs/ratchets/machine/clean-tree-ratchet.md" }
 port_host_ratchet_doc = { src = "docs/ratchets/machine/port-host-ratchet.md", sha = "8720322", dest = "docs/ratchets/machine/port-host-ratchet.md" }
+unit_ledger = { src = "scripts/ledger/unit_ledger.py", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "scripts/unit_ledger.py" }
+spawn_probe = { src = "scripts/ledger/spawn_probe", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "scripts/spawn_probe" }
+unit_ledger_pytest = { src = "scripts/ledger/unit_ledger_pytest.py", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "scripts/unit_ledger_pytest.py" }
+weekly_burst = { src = "scripts/ledger/weekly_burst.py", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "scripts/weekly_burst.py" }
+test_value_ratchet_doc = { src = "docs/ratchets/testing/test-value-ratchet.md", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "docs/ratchets/testing/test-value-ratchet.md" }
 
 [static_ratchet]
 enabled  = true
@@ -621,6 +626,24 @@ enabled  = true
 baseline = ".ratchets/security.json"
 tools    = ["ruff", "semgrep", "pip-audit", "gitleaks"]
 require_contract = true
+
+# [test_value_ratchet] + [test_value_burst] -- a test module new in the diff has to show
+# its value before it merges. The gate records the non-e2e pytest run in a machine-local
+# ledger (scripts/unit_ledger.py) and runs fleet_ratchets.test_value_ratchet on it with
+# `--rules new-test-value` alone: spawn and flake counts measure cost and noise, so the
+# weekly job only reports the open flakes. The browser suite is diff-routed, so it stays
+# out of the ledger. Ledger, coverage map and burst results sit in
+# the app's runtime-data folder under test-value/, never in the tree. A new test module
+# records its baseline entry in the same change
+# (tests/unit/gate/test_test_value_adoption.py fails until it does).
+# Keys and steps: docs/ratchets/testing/test-value-ratchet.md.
+[test_value_ratchet]
+enabled     = true
+unit_runner = ["-m", "pytest", "-q", "-p", "scripts.unit_ledger_pytest"]
+
+[test_value_burst]
+enabled = true
+gate    = ["-m", "pytest", "-q", "-p", "scripts.unit_ledger_pytest", "-p", "no:cacheprovider", "tests", "--ignore=tests/e2e"]
 
 # The voice connector's domain (the capability-manifest contract): app-launcher
 # discovers this table, reads GET /api/capabilities on `port` and exposes the

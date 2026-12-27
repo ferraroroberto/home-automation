@@ -23,6 +23,8 @@ mixed, unmatched, or ambiguous diff fails safe to the full suite — routing
 never narrows coverage on uncertainty. On CI the full suite always runs, on Chromium only.
 The gate's last stdout line is `GATE-RESULT: PASS` or `GATE-RESULT: FAIL` on every path, so a caller that must pipe it asserts on that line instead of the pipe's exit code (`tests/unit/ratchets/test_gate_result.py`).
 
+The gate records the backend suite's run in a machine-local ledger (`scripts/unit_ledger.py`) and then runs the test value ratchet (`fleet_ratchets.test_value_ratchet`, `.fleet.toml` `[test_value_ratchet]`) with `--rules new-test-value`: a test module new in the diff has to show its value, for example by covering a line no other module covers. A new module also records its entry in `.ratchets/test-value.json` in the same change, with `--update-baseline --allow-additions`. The weekly burst (`scripts/run-weekly-burst.bat`, a scheduled job) runs the suite in a fresh clone and rebuilds the coverage map the ratchet reads; the ledger, map and burst results sit in the `test-value` folder of this app's runtime-data directory. Rules and exit codes: [`test-value-ratchet.md`](../ratchets/testing/test-value-ratchet.md).
+
 The static ratchet (`fleet_ratchets.static_ratchet`, vendored byte-identical from
 `project-scaffolding`; `.fleet.toml` `[static_ratchet]`) compares the tree with
 the committed `.static-ratchet-baseline.json` and fails on any duplicate block

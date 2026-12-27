@@ -44,4 +44,8 @@ def test_the_declarations_only_this_repo_knows_still_hold() -> None:
 
 def test_the_gate_runs_the_runner_around_the_unit_suite() -> None:
     gate = (REPO_ROOT / "scripts" / "verify-before-ship.ps1").read_text(encoding="utf-8")
-    assert "& $py -m fleet_ratchets.run_ratchets --tests $py -m pytest tests " in gate
+    assert '& $py -m fleet_ratchets.run_ratchets --tests $py "scripts/unit_ledger.py" run ' in gate
+    assert "$py -m pytest -p scripts.unit_ledger_pytest tests " in gate
+    # The test value ratchet reads the recorded run, so it follows the tests, on one rule.
+    after = gate.index("fleet_ratchets.test_value_ratchet --rules new-test-value ")
+    assert gate.index("run_ratchets --tests") < after
