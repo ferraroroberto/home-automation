@@ -1031,7 +1031,7 @@ surfaces:
       - the electric car's price, tax incentives, home charger, efficiency, insurance, maintenance and road tax
       - the previous car's purchase price, sale price, repair needed to keep it, fuel consumption, fuel price, insurance, maintenance and road tax
       - the price of other chargers, of estimated charges and of charging before recording
-        - the return the money would have earned if invested, a choice of the 20-year or 10-year median, an own rate or Off, with what it is and where it comes from
+      - the return the money would have earned if invested, a choice of the 20-year or 10-year median, an own rate or Off, with what it is and where it comes from
       - Done
     does:
       - each value applies as it is changed, and Savings uses it the next time it opens
