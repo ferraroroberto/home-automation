@@ -73,7 +73,7 @@ function ringingRow(iconName, text, onDismiss) {
   row.appendChild(words);
   const dismiss = document.createElement('button');
   dismiss.type = 'button';
-  dismiss.className = 'wake-ringing-dismiss';
+  dismiss.className = 'button-tint';
   dismiss.dataset.track = 'alarms.ringing-dismiss';
   dismiss.textContent = 'Dismiss';
   dismiss.addEventListener('click', onDismiss);

@@ -167,11 +167,9 @@ function sortDevices(list) {
 function renderSortControls() {
   const isSignal = state.networkDeviceSort === 'signal';
   if (els.netSortAlpha) {
-    els.netSortAlpha.classList.toggle('active', !isSignal);
     els.netSortAlpha.setAttribute('aria-pressed', isSignal ? 'false' : 'true');
   }
   if (els.netSortSignal) {
-    els.netSortSignal.classList.toggle('active', isSignal);
     els.netSortSignal.setAttribute('aria-pressed', isSignal ? 'true' : 'false');
   }
 }
@@ -211,11 +209,9 @@ export function hasLiveLink(d) {
 function renderGroupingControls() {
   const byGroup = state.networkDeviceGrouping === 'group';
   if (els.netGroupByBand) {
-    els.netGroupByBand.classList.toggle('active', !byGroup);
     els.netGroupByBand.setAttribute('aria-pressed', byGroup ? 'false' : 'true');
   }
   if (els.netGroupByGroup) {
-    els.netGroupByGroup.classList.toggle('active', byGroup);
     els.netGroupByGroup.setAttribute('aria-pressed', byGroup ? 'true' : 'false');
   }
 }

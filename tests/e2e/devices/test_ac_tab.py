@@ -769,7 +769,7 @@ def _presets_save_then_confirm_what_a_load_switches(
     page.locator("#acPresetsRow").click()
     surface(page, "ac.presets")
     row = page.locator('#acPresetList [data-preset-id="p1"]')
-    expect(row.locator(".chip")).to_have_text("Edited")
+    expect(row.locator(".status-chip")).to_have_text("Edited")
     assert row.locator(".action-row-meta-text").evaluate("e => e.scrollWidth <= e.clientWidth")
 
     # Saving what is in use makes a new preset, and marks it as the loaded one.
@@ -777,7 +777,7 @@ def _presets_save_then_confirm_what_a_load_switches(
     surface(page, "ac.presets-new")
     page.locator("#acPresetNewName").fill("Weekend")
     page.locator("#acPresetNewSave").click()
-    expect(page.locator('#acPresetList [data-preset-id="p2"] .chip')).to_have_text("Loaded")
+    expect(page.locator('#acPresetList [data-preset-id="p2"] .status-chip')).to_have_text("Loaded")
     assert sent == [("POST", "", {"name": "Weekend"})]
 
     # Asking to load sends nothing: it lists what switches now.

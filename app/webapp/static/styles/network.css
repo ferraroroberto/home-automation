@@ -479,6 +479,10 @@ button.net-device-name:hover .net-device-name-text { text-decoration: underline;
    Bottom margin matches the 10px .net-stats uses above the Order row. */
 .net-devices-head {
   display: flex;
+  /* A toggle that does not fit beside the Order track takes its own line, so
+     the track keeps the Group track's width. */
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-sm);
   min-height: var(--control-h);
@@ -508,38 +512,10 @@ button.net-device-name:hover .net-device-name-text { text-decoration: underline;
   font-size: var(--font-caption);
   color: var(--muted);
 }
-.net-sort-label { font-weight: 600; margin-right: 2px; }
-/* Sort chip, snapped to the 36px control height. The
-   ::before extends the tap target to the 44px floor on both axes — a short
-   label like "A-Z" renders only ~43px wide, so the pseudo nudges width too
-   (measured live: -4px 0 left "A-Z" at 43px, one short). */
-.net-sort-btn {
-  position: relative;
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--control-h);
-  /* Shared min-width so the Order row's A-Z/Signal pills line up with
-     the Group row's My groups/Band pills instead of sizing to their own text
-     — sized to fit "My groups", the longest label, so all four render equal. */
-  min-width: 96px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--card-off);
-  color: var(--muted);
-  font: inherit;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-}
-.net-sort-btn::before { content: ""; position: absolute; inset: -4px -2px; }
-.net-sort-btn.active {
-  background: var(--accent-soft);
-  border-color: var(--accent-border-strong);
-  color: var(--accent-text);
-}
+.net-sort-label { font-weight: 600; margin-right: 2px; min-width: 3.25em; }
+/* One width for both pairs, so the Order and Group tracks line up however
+   long their labels are. */
+.net-sort > .segmented { flex: 0 1 auto; width: 198px; margin-bottom: 0; }
 
 /* Offline (known-but-absent) devices render dimmed; the signal slot carries the
    "last seen Xh ago" text instead of a live bar. A no-link device — in

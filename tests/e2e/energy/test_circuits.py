@@ -148,7 +148,7 @@ def _an_offline_meter_keeps_its_channel_rows(
 
     expect(page.locator("#circuitsList .circuit-row")).to_have_count(6)
     meter_row = page.locator("#circuitsList .circuit-meter")
-    expect(meter_row.locator(".chip")).to_have_text("Offline")
+    expect(meter_row.locator(".status-chip")).to_have_text("Offline")
     expect(meter_row.locator(".row-avatar")).to_have_attribute("data-badge", "down")
     # The channels carry no readings while the meter is unreachable (never 0 W).
     expect(

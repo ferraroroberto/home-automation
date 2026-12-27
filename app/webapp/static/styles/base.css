@@ -432,9 +432,9 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
 }
 
 /* ------------------------------------------------- status chip
-   The one status chip (design.md "status chip": the `chip` geometry in one
+   The one status chip (design.md "status chip": the chip geometry in one
    tone map, for exceptions only). A normal state gets no chip at all.
-   Markup is `<span class="chip" data-tone="…">`, built by chip.js's
+   Markup is `<span class="status-chip" data-tone="…">`, built by chip.js's
    chipEl() / chipHtml();
    a component class next to it carries only layout, never a colour.
      neutral   (no data-tone) a plain fact: bypassed, hidden, stale
@@ -444,7 +444,7 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
    `success` is never a chip (it is the avatar badge only). Status text sits on
    its own 16% tint; neutral sets its text in --ink, because --muted drops
    under AA on the neutral-soft fill. */
-.chip {
+.status-chip {
   --tone: var(--muted);
   --tone-text: var(--ink);
   display: inline-flex;
@@ -460,9 +460,9 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
   white-space: nowrap;
   flex: none;
 }
-.chip[data-tone="accent"] { --tone: var(--accent); --tone-text: var(--accent-text); }
-.chip[data-tone="attention"] { --tone: var(--attention); --tone-text: var(--attention-text); }
-.chip[data-tone="danger"] { --tone: var(--deficit); --tone-text: var(--danger-text); }
+.status-chip[data-tone="accent"] { --tone: var(--accent); --tone-text: var(--accent-text); }
+.status-chip[data-tone="attention"] { --tone: var(--attention); --tone-text: var(--attention-text); }
+.status-chip[data-tone="danger"] { --tone: var(--deficit); --tone-text: var(--danger-text); }
 
 
 /* ----------------------------------------------- segmented control

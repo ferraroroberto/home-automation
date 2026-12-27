@@ -98,7 +98,7 @@ const FIELDS_MARKUP =
     '<input data-part="Date" type="date" class="input-native"></label>' +
   '<div data-part="DaysBlock" class="schedule-editor-days-block">' +
     '<span class="schedule-editor-days-label">Days</span>' +
-    '<div data-part="Days" class="alarm-schedule-days"></div></div>' +
+    '<div data-part="Days" class="chip-group alarm-schedule-days"></div></div>' +
   '<p data-part="Next" class="muted small detail-hint schedule-editor-next" hidden></p>';
 
 export function scheduleFields(config) {

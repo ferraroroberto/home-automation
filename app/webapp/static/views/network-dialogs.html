@@ -154,10 +154,12 @@
             <div id="netStats" class="net-stats" aria-label="Device counts" hidden></div>
 
             <div class="net-devices-head">
-              <div class="net-sort" role="group" aria-label="Sort attached devices">
+              <div class="net-sort">
                 <span class="net-sort-label">Order</span>
-                <button data-track="network.sort-alpha" id="netSortAlpha" type="button" class="net-sort-btn active" data-sort="az">A-Z</button>
-                <button data-track="network.sort-signal" id="netSortSignal" type="button" class="net-sort-btn" data-sort="signal">Signal</button>
+                <div class="segmented" role="group" aria-label="Sort attached devices">
+                  <button data-track="network.sort-alpha" id="netSortAlpha" type="button" class="segmented-item" aria-pressed="true" data-sort="az">A-Z</button>
+                  <button data-track="network.sort-signal" id="netSortSignal" type="button" class="segmented-item" aria-pressed="false" data-sort="signal">Signal</button>
+                </div>
               </div>
               <button data-track="network.offline-toggle" id="netOfflineToggle" type="button" class="button-surface utility-btn" data-testid="net-show-offline" hidden>Offline hidden</button>
               <button data-track="network.hidden-toggle" id="netHiddenToggle" type="button" class="button-surface utility-btn" data-testid="net-show-hidden" hidden>Show hidden</button>
@@ -166,10 +168,12 @@
             <!-- Group by: the user's own device groups (issue #513, the default —
                  #519) or the original radio-band view. Persisted in localStorage. -->
             <div class="net-devices-groupby">
-              <div class="net-sort" role="group" aria-label="Group attached devices">
+              <div class="net-sort">
                 <span class="net-sort-label">Group</span>
-                <button data-track="network.group-by-group" id="netGroupByGroup" type="button" class="net-sort-btn active" data-grouping="group" data-testid="net-group-custom">My groups</button>
-                <button data-track="network.group-by-band" id="netGroupByBand" type="button" class="net-sort-btn" data-grouping="band" data-testid="net-group-band">Band</button>
+                <div class="segmented" role="group" aria-label="Group attached devices">
+                  <button data-track="network.group-by-group" id="netGroupByGroup" type="button" class="segmented-item" aria-pressed="true" data-grouping="group" data-testid="net-group-custom">My groups</button>
+                  <button data-track="network.group-by-band" id="netGroupByBand" type="button" class="segmented-item" aria-pressed="false" data-grouping="band" data-testid="net-group-band">Band</button>
+                </div>
               </div>
             </div>
 

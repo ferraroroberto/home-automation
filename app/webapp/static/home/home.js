@@ -41,7 +41,7 @@ export function setHousePart(source, exceptions) {
     // (design.md reference pill), a real button grown to 44px (.chip-button).
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'chip chip-button house-chip';
+    btn.className = 'status-chip chip-button house-chip';
     btn.dataset.track = 'home.house-chip';
     if (x.tone) btn.dataset.tone = x.tone;
     btn.textContent = x.text;
