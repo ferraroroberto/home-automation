@@ -6,19 +6,17 @@ import time
 from datetime import date, timedelta
 from typing import Any, Dict
 
-from src.devices.car.ev_savings_settings import SCALARS, SERIES
+from src.devices.car.ev_savings_settings import NUMBERS
 
 
 def ev_savings_settings_body() -> Dict[str, Any]:
     """The inputs: some set, the previous car's insurance unknown."""
-    inputs: Dict[str, Any] = {name: None for name in ("purchase_date", *SCALARS)}
-    inputs.update({name: [] for name in SERIES})
+    inputs: Dict[str, Any] = {name: None for name in ("purchase_date", *NUMBERS)}
     inputs.update({
         "purchase_date": "2020-01-15", "ev_price_eur": 30000.0, "old_value_eur": 5000.0, "old_l_per_100km": 7.0,
-        "old_fuel_eur_l": [{"from": "2020-01-15", "value": 1.5}],
-        "ev_insurance_eur_year": [{"from": "2020-01-15", "value": 500.0}],
+        "old_fuel_eur_l": 1.5, "ev_insurance_eur_year": 500.0,
     })
-    limits = {name: {"min": low, "max": high} for name, (low, high) in {**SCALARS, **SERIES}.items()}
+    limits = {name: {"min": low, "max": high} for name, (low, high) in NUMBERS.items()}
     return {"inputs": inputs, "limits": limits, "measured_kwh_per_100km": 16.4}
 
 
@@ -32,11 +30,15 @@ def _charge(days_ago: int, place: str, **over: Any) -> Dict[str, Any]:
     return {**base, **over}
 
 
-def ev_savings_body() -> Dict[str, Any]:
-    """Two months of savings: solar, Supercharger and odometer charges, one category unknown."""
+def ev_savings_body(free_before_recording: bool = False) -> Dict[str, Any]:
+    """Two months of savings: solar, Supercharger and odometer charges, one category unknown.
+
+    ``free_before_recording`` drops the odometer charge, as the server does when
+    that stretch is priced at 0.
+    """
     month_ev = {"energy": 40.0, "insurance": 41.0, "maintenance": 8.0, "road_tax": 4.0}
     month_old = {"energy": 105.0, "insurance": None, "maintenance": 25.0, "road_tax": 12.0}
-    return {
+    body: Dict[str, Any] = {
         "configured": True, "currency": "EUR", "since": "2020-01-15", "recorded_since": "2020-02-01",
         "km": 2000.0, "efficiency": {"kwh_per_100km": 16.4, "source": "measured"}, "estimated": True,
         "unpriced_charges": 0, "missing": ["old_insurance_eur_year", "supercharger_bill"], "up_front_eur": 25000.0,
@@ -58,3 +60,7 @@ def ev_savings_body() -> Dict[str, Any]:
             _charge(40, "odometer", kwh=164.0, cost_eur=21.3, km=1000.0, rate_eur_kwh=0.13, estimated=True),
         ],
     }
+    if free_before_recording:
+        body["charges"] = [c for c in body["charges"] if c["place"] != "odometer"]
+        body["estimated"] = False
+    return body

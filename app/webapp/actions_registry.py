@@ -22,13 +22,14 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 import aiohttp
 
-from app.webapp import read_snapshot
+from app.webapp import automation, read_snapshot
 from app.webapp.alarm_notify import perform_manual_alarm_action
 from app.webapp.blind_schedules import settle_manual_move
 from src.devices.hvac.ac_targets import (
     POWER_OFF,
     POWER_ON,
     TARGET_ALL,
+    AcChange,
     AcTargetError,
     parse_power,
     plan_ac_changes,
@@ -221,6 +222,14 @@ def _ac_arguments(args: Dict[str, Any]) -> Dict[str, Any]:
     return {**args, "power": parse_power(args.get("power"))}
 
 
+async def _write_ac_change(change: AcChange) -> DeviceInfo:
+    settings = {
+        "operation_mode": change.operation_mode, "set_temperature": change.set_temperature
+    }
+    async with automation.manual_change(change.unit_id, **settings):
+        return await set_device_state(change.unit_id, power=change.power, **settings)
+
+
 async def _ac(
     _actor: str, _session: Optional[aiohttp.ClientSession], args: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -239,15 +248,7 @@ async def _ac(
     )
     try:
         results = await asyncio.gather(
-            *(
-                set_device_state(
-                    c.unit_id,
-                    power=c.power,
-                    operation_mode=c.operation_mode,
-                    set_temperature=c.set_temperature,
-                )
-                for c in changes
-            ),
+            *(_write_ac_change(c) for c in changes),
             return_exceptions=True,
         )
     finally:

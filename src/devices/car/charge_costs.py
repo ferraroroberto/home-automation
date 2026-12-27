@@ -23,7 +23,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
-from src.devices.car.ev_savings_settings import EvSavingsSettings, value_on
+from src.devices.car.ev_savings_settings import EvSavingsSettings
 from src.devices.car.tesla_client import BilledSession
 from src.energy.billing.tariff import Tariff, period_for, rate_for
 from src.local_time import HOME_TZ
@@ -182,10 +182,7 @@ def price_charge(charge: Mapping[str, Any], points: Sequence[CounterPoint], mete
     if kwh is not None and place is ChargePlace.HOME:
         priced = _price_home(charge, kwh, points, meter, tariff)
         return PricedCharge(**{**priced.__dict__, "estimated": priced.estimated or estimated})
-    day = datetime.fromtimestamp(charge["start_ts"], HOME_TZ).date()
-    rate = None
-    if place is ChargePlace.OTHER:
-        rate = value_on(settings.dated("other_eur_kwh"), day)
+    rate = settings.number("other_eur_kwh") if place is ChargePlace.OTHER else None
     cost = kwh * rate if kwh is not None and rate is not None else None
     return PricedCharge(start_ts=charge["start_ts"], end_ts=charge["end_ts"], place=place, kwh=kwh,
                         cost_eur=cost, rate_eur_kwh=rate, estimated=estimated)

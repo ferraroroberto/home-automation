@@ -1,11 +1,10 @@
 """EV savings API: what the car costs against the one it replaced.
 
-``GET /api/tesla/savings`` backs the Savings sheet of the car history: totals,
+``GET /api/tesla/savings`` backs the Savings sheet of the Car card: totals,
 the break-even date, each month and every priced charge, computed on each read
 so an edited input shows at once. It reads the local stores and never calls
 Tesla. ``GET`` and ``PUT /api/settings/ev-savings`` read and save the owner's
-inputs; an input never entered is ``null`` or an empty list, which means
-unknown.
+inputs; an input never entered is ``null``, which means unknown.
 """
 
 from __future__ import annotations
@@ -16,8 +15,7 @@ from fastapi import APIRouter, Body, HTTPException
 
 from src.devices.car import ev_savings, tesla_auth, tesla_history
 from src.devices.car.ev_savings_settings import (
-    SCALARS,
-    SERIES,
+    NUMBERS,
     EvSavingsSettings,
     load_ev_savings_settings,
     save_ev_savings_settings,
@@ -44,7 +42,7 @@ def _savings() -> Dict[str, Any]:
 def _body(settings: EvSavingsSettings) -> Dict[str, Any]:
     return {
         "inputs": settings.to_dict(),
-        "limits": {name: {"min": low, "max": high} for name, (low, high) in {**SCALARS, **SERIES}.items()},
+        "limits": {name: {"min": low, "max": high} for name, (low, high) in NUMBERS.items()},
         "measured_kwh_per_100km": ev_savings.measured_efficiency() if _configured() else None,
     }
 

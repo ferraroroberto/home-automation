@@ -221,25 +221,6 @@
     </div>
   </dialog>
 
-  <!-- Tesla and charger › Savings inputs: every figure the car history's
-       Savings sheet uses. The rows are built by devices/ev-savings-settings.js
-       from its field list; an empty input means unknown. -->
-  <dialog data-track-view="ev-savings-inputs-sheet" data-surface="settings.ev-savings-inputs-sheet" id="evSavingsInputsSheet" class="detail-dialog settings-sheet">
-    <div class="detail-card">
-      <div class="detail-header">
-        <h2 tabindex="-1" autofocus>Savings inputs</h2>
-        <button data-track="settings.ev-savings-inputs-sheet-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
-      </div>
-      <div class="settings-sheet-body">
-        <p class="muted small settings-sheet-note">Used by Savings in the car history. An empty value is unknown and is never counted as zero. A dated value applies from its date; the first one also covers earlier days.</p>
-        <div id="evSavingsInputs" class="tesla-settings-body"></div>
-      </div>
-      <div class="detail-actions">
-        <button data-track="settings.ev-savings-inputs-sheet-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>
-      </div>
-    </div>
-  </dialog>
-
   <!-- Search engine for the voice assistant's web-search answers (issue
        #321): SearXNG in a Docker container on the hub PC (GET /api/searxng),
        with Start while it is down. Read on entering Settings, then slowly. -->

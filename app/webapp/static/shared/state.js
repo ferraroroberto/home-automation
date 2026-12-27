@@ -881,6 +881,7 @@ export const els = {
   detailTempUp: document.getElementById('detailTempUp'),
   detailSetTemp: document.getElementById('detailSetTemp'),
   detailRoomLine: document.getElementById('detailRoomLine'),
+  detailOverride: document.getElementById('detailOverride'),
   detailPower: document.getElementById('detailPower'),
   detailPin: document.getElementById('detailPin'),
   detailMode: document.getElementById('detailMode'),

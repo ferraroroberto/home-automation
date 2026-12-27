@@ -146,6 +146,17 @@ API: `GET`/`POST /api/hvac/presets` (a `POST` with `settings` imports an export)
 
 API: `GET /api/hvac/day-plan?date=YYYY-MM-DD&preset=<id>&compare=<id>`; with no `preset` it uses the loaded one. Each plan carries `units` (the stretches) and `points` (the entries that run that day, with the field that sets each one's aim). `POST /api/hvac/day-plan/draft` with `{date, settings}` (the export form) returns the same `units` and `points` for a draft; it writes nothing, and a bad draft is a 400 naming the field.
 
+### Manual override
+
+A setpoint or mode changed by hand is an override: the engine leaves the unit's setpoint alone, and starts no solar boost or early start on it, until the unit's next schedule entry fires or someone presses **Resume**. There is no fixed duration. It works the same for every unit that a rule or an enabled schedule drives; any other unit has nothing to override. The unit's row and its sheet show a line, *Overridden · until 22:00 · Resume* (*until next schedule* when no entry is ahead), and its icon carries an accent dot.
+
+- **From the app** (`POST /api/units/{id}`, so Home Assistant too, and the voice `ac` action): any setpoint, or a mode the unit is not already in. The override is in force before the write goes out, so a tick already running cannot undo it. Power, fan and vane changes override nothing.
+- **From outside** (the unit's remote, the vendor app): found on the engine's minute read, when a running unit's setpoint or mode is not what the engine last wrote. A read counts only two minutes after the last write, and never while a schedule check or an idle recovery may be power-cycling the unit. A command the unit did not take, or rounded to its own step, is not an outside change.
+- **While it holds**, a stuck unit is still power-cycled, but with the person's mode and setpoint. Changing it again by hand keeps the same end.
+- **The end** is worked out from the current entries, so editing the schedule moves it. An entry that came due while the app was down ends it too. **Resume** (`POST /api/units/{id}/resume`) lets the rule steer again from the next tick; it does not itself write a mode or setpoint.
+
+`GET /api/units` carries `override` per unit: `null`, or `source` (`app` / `remote`), `since` and `until`. The record lives in `logs/hvac_overrides.json`, so a restart keeps it. Each start and end is an Activity log row (`domain=hvac`, `override_start` / `override_end` with the reason).
+
 ### Schedule verification
 
 MELCloud's `Power` readback echoes the cloud-side request, so a unit that never received a scheduled power-on still reads as on. The unit's own `ActualFanSpeed` does not echo: it reads `Off` on a stopped unit and can differ from the requested `SetFanSpeed` on a running one. After every schedule fire a background task (the tick never waits on it) reads the unit at each `HVAC_VERIFY_READS_S` offset and judges that field:

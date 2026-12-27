@@ -181,3 +181,72 @@ def day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset(
     expect(page.locator("#acPresetsTitle")).to_have_text("Load Winter v3")
     expect(page.locator("#acPresetLoad")).to_be_enabled()
     assert calls.writes == []
+
+
+def _release(page: Page, route: Route) -> None:
+    """Let a held draft planning answer, and wait until the page has had its say on it."""
+    with page.expect_response("**/api/hvac/day-plan/draft") as reply:
+        route.fallback()
+    reply.value.finished()
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
+def day_plan_drops_a_replan_reply_the_draft_has_moved_past(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable, mock_day_plan: Callable
+) -> None:
+    """A late re-plan never brings back a saved or discarded draft, nor an older plan."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    mock_api(sample_units)
+    calls = mock_day_plan()
+    boot_ac(page, base_url)
+    page.locator("#acDayPlanRow").click()
+    handles = page.locator("#acDayPlanRows .dp-handle")
+    off = page.locator('#acDayPlanRows .dp-handle[data-unit-id="unit-2"][data-entry-id="u2-off"]')
+    held: List[Route] = []
+    draft = "**/api/hvac/day-plan/draft"
+    hold = lambda route: held.append(route)  # noqa: E731 - unroute needs the same object
+
+    def edit_then_hold_a_replan(ask: Callable[[], None]) -> None:
+        page.locator("#acDayPlanEditStart").click()
+        off.focus()
+        with page.expect_response(draft) as first:
+            page.keyboard.press("ArrowLeft")
+        first.value.finished()
+        held.clear()
+        page.route(draft, hold)
+        with page.expect_request(draft):
+            ask()
+
+    def nudge() -> None:
+        off.focus()
+        page.keyboard.press("ArrowLeft")
+
+    def change_day() -> None:
+        page.locator('#acDayPlanKind [data-kind="weekend"]').click()
+
+    for ask in (nudge, change_day):
+        edit_then_hold_a_replan(ask)
+        page.locator("#acDayPlanDiscard").click()
+        _release(page, held[0])
+        expect(handles).to_have_count(0)
+        page.unroute(draft, hold)
+
+    # Two replies out of order: the newer plan stays on screen.
+    edit_then_hold_a_replan(nudge)
+    with page.expect_request(draft):
+        nudge()
+    _release(page, held[1])
+    newest = off.get_attribute("aria-label")
+    _release(page, held[0])
+    expect(off).to_have_attribute("aria-label", newest)
+    page.unroute(draft, hold)
+    page.locator("#acDayPlanDiscard").click()
+
+    edit_then_hold_a_replan(nudge)
+    page.locator("#acDayPlanSaveName").fill("Winter v3")
+    page.locator("#acDayPlanSave").click()
+    expect(page.locator("#acDayPlanEditNote")).to_contain_text("Saved as Winter v3")
+    _release(page, held[0])
+    expect(handles).to_have_count(0)
+    page.unroute(draft, hold)
+    assert calls.writes == []

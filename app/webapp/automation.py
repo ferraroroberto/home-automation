@@ -32,6 +32,10 @@ live state once and, per unit:
   own fan stays off while the room does not close in on the setpoint is
   flagged and power-cycled once, with the owner told both ends; the rule stops
   steering it while flagged (:mod:`src.devices.hvac.hvac_idle`).
+* **Manual override** — a setpoint or mode a person changed, in the app or on
+  the unit's remote, is left alone until the unit's next schedule entry or
+  Resume (:mod:`src.devices.hvac.hvac_override`). Every engine write goes
+  through :func:`_engine_write`, which enforces it.
 
 The pure decision lives in :mod:`src.devices.hvac.hvac_automation`; this module only owns the
 loop, the timing/edge state, and the MELCloud reads/writes. Gated by
@@ -48,15 +52,28 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
-from typing import Any, AsyncIterator, Collection, Dict, List, Optional, Set, Tuple
-
-from dotenv import load_dotenv
+from typing import (
+    Any,
+    AsyncContextManager,
+    AsyncIterator,
+    Collection,
+    Dict,
+    List,
+    Optional,
+    Set,
+    Tuple,
+)
 
 from app.webapp import read_snapshot
-from app.webapp._env import _env_bool, _env_float, _env_int
 from app.webapp._task_loop import run_loop, spawn_background_task
 from app.webapp.boost_transitions import Steerable, log_boost_hold, set_boost
 from app.webapp.early_start import EarlyStart, early_start_for, start_early
+from app.webapp.manual_override import (
+    end_override,
+    hold_manual_change,
+    overridden_now,
+    override_payload,
+)
 from src import telemetry
 from src._schedule_store import (
     DailyFireLatch,
@@ -67,6 +84,7 @@ from src._schedule_store import (
 from src.devices.hvac.display_names import load_display_names
 from src.devices.hvac.hvac_automation import (
     ScheduleEntry,
+    TempRule,
     boosted_target,
     load_boost_config,
     load_rules,
@@ -82,17 +100,15 @@ from src.devices.hvac.hvac_early_start import (
     EARLY_START_LATCH_POLICY,
     SurplusAverage,
 )
+from src.devices.hvac.hvac_engine_config import AutomationConfig, load_automation_config
 from src.devices.hvac.hvac_idle import (
-    IdleConfig,
     IdleTracker,
-    load_idle_config,
     recover_idle_unit,
 )
+from src.devices.hvac.hvac_override import OverrideTracker
 from src.devices.hvac.hvac_verify import (
     PendingVerifications,
     Request,
-    VerifyConfig,
-    load_verify_config,
     verify_schedule_fire,
 )
 from src.devices.hvac.melcloud_client import DeviceInfo, fetch_devices, set_device_state
@@ -127,54 +143,6 @@ async def _write_unit(unit_id: str, **kwargs: Any) -> DeviceInfo:
         read_snapshot.invalidate("units")
 
 
-@dataclass(frozen=True)
-class AutomationConfig:
-    """Engine knobs, loaded from ``.env`` (all optional)."""
-
-    enabled: bool = True
-    poll_interval_s: int = 60
-    adjust_interval_s: int = 900  # 15 min between setpoint nudges per unit
-    buffer_c: float = 0.5
-    # Solar-surplus boost — hysteresis band + debounce, see
-    # src.devices.hvac.hvac_automation.next_boost_state.
-    boost_surplus_on_w: float = 1500.0
-    boost_surplus_off_w: float = 500.0
-    boost_min_duration_s: int = 1800  # 30 min
-    # A shed unit waits this long before it can be admitted again, so a unit
-    # whose own draw causes the deficit is not swung 22 → 18 → 22 °C every few
-    # minutes. Six settle intervals: long enough for the sun to settle.
-    boost_readmit_dwell_s: int = 1800
-    verify: VerifyConfig = field(default_factory=VerifyConfig)
-    idle: IdleConfig = field(default_factory=IdleConfig)
-
-    @property
-    def fire_grace_s(self) -> int:
-        """How long after a schedule's HH:MM it may still fire (catch-up window).
-
-        Two poll cycles or two minutes, whichever is larger — long enough that a
-        tick landing just past the minute still fires, short enough that a
-        restart hours later does not replay a stale morning schedule.
-        """
-        return max(120, self.poll_interval_s * 2)
-
-
-def load_automation_config() -> AutomationConfig:
-    """Read the automation knobs from ``.env`` (graceful defaults)."""
-    load_dotenv(override=True)
-    return AutomationConfig(
-        enabled=_env_bool("HVAC_AUTOMATION_ENABLED", True),
-        poll_interval_s=max(10, _env_int("HVAC_POLL_INTERVAL_S", 60)),
-        adjust_interval_s=max(60, _env_int("HVAC_ADJUST_INTERVAL_S", 900)),
-        buffer_c=max(0.0, _env_float("HVAC_BUFFER_C", 0.5)),
-        boost_surplus_on_w=max(0.0, _env_float("HVAC_BOOST_SURPLUS_ON_W", 1500.0)),
-        boost_surplus_off_w=max(0.0, _env_float("HVAC_BOOST_SURPLUS_OFF_W", 500.0)),
-        boost_min_duration_s=max(0, _env_int("HVAC_BOOST_MIN_DURATION_S", 1800)),
-        boost_readmit_dwell_s=max(0, _env_int("HVAC_BOOST_READMIT_DWELL_S", 1800)),
-        verify=load_verify_config(),
-        idle=load_idle_config(),
-    )
-
-
 def _mode_range(unit: DeviceInfo) -> tuple[float, float]:
     """The (min, max) setpoint range for the unit's current mode."""
     rng = unit.temp_ranges.get(unit.operation_mode or "")
@@ -197,14 +165,37 @@ def _schedule_profile(sched) -> Dict[str, Any]:
     }
 
 
-async def _write_profile(uid: str, sched: ScheduleEntry) -> None:
-    await _write_unit(uid, **_schedule_profile(sched))
+async def _engine_write(
+    state: "_EngineState", uid: str, *, steering: bool = False, **kwargs: Any
+) -> None:
+    """Every write the engine makes: never undoes a manual override.
+
+    A ``steering`` write is dropped while one holds; any other (restarting a
+    stuck unit) goes out with the person's own mode and setpoint.
+    """
+    async with state.overrides.lock(uid):
+        held = state.overrides.active(uid)
+        if held is not None:
+            if steering:
+                logger.info("✋ Setpoint write to %s dropped: overridden meanwhile", uid)
+                return
+            kwargs = held.applied_to(kwargs)
+        state.overrides.engine_wrote(uid, kwargs, time.time())
+        try:
+            await _write_unit(uid, **kwargs)
+        finally:
+            state.overrides.settle_from(uid, time.time())
 
 
-async def _apply_schedule(unit: DeviceInfo, sched) -> None:
-    """Write one schedule entry to one unit."""
+async def _write_profile(state: "_EngineState", uid: str, sched: ScheduleEntry) -> None:
+    await _engine_write(state, uid, **_schedule_profile(sched))
+
+
+async def _apply_schedule(state: "_EngineState", unit: DeviceInfo, sched) -> None:
+    """Write one schedule entry to one unit; it ends any manual override."""
+    end_override(state, unit.unit_id, "schedule")
     logger.info("⏰ Applying schedule to '%s' (%s, %s)", unit.name, sched.time, sched.id)
-    await _write_profile(unit.unit_id, sched)
+    await _write_profile(state, unit.unit_id, sched)
 
 
 def _owner_name(unit: DeviceInfo) -> str:
@@ -273,7 +264,7 @@ async def _verify_then_clear(
             request,
             config.verify,
             fetch=fetch_units,
-            write=_write_unit,
+            write=partial(_engine_write, state),
             sleep=asyncio.sleep,
             notify=_notify_verify,
             record=telemetry.record_event,
@@ -292,6 +283,11 @@ def _verify_running(state: "_EngineState", uid: str) -> bool:
     return task is not None and not task.done()
 
 
+def _idle_recovery_running(state: "_EngineState", uid: str) -> bool:
+    task = state.idle_tasks.get(uid)
+    return task is not None and not task.done()
+
+
 def _watch_idle(
     config: AutomationConfig, state: "_EngineState", unit: DeviceInfo, monotonic: float
 ) -> None:
@@ -306,25 +302,27 @@ def _watch_idle(
     if _verify_running(state, uid):
         state.idle.reset(uid)
         return
-    recovery = state.idle_tasks.get(uid)
-    if recovery is not None and not recovery.done():
+    if _idle_recovery_running(state, uid):
         # Its own power cycle reads as off for a moment; judging that read
         # would drop the flag and let the same stuck unit be cycled again.
         return
     if not state.idle.observe(unit, monotonic, config.idle):
         return
     state.idle_tasks[uid] = spawn_background_task(
-        _recover_idle(config, replace(unit, name=_owner_name(unit))), name=f"hvac-idle-{uid}"
+        _recover_idle(config, state, replace(unit, name=_owner_name(unit))),
+        name=f"hvac-idle-{uid}",
     )
 
 
-async def _recover_idle(config: AutomationConfig, unit: DeviceInfo) -> None:
+async def _recover_idle(
+    config: AutomationConfig, state: "_EngineState", unit: DeviceInfo
+) -> None:
     try:
         await recover_idle_unit(
             unit,
             config.verify,
             fetch=fetch_units,
-            write=_write_unit,
+            write=partial(_engine_write, state),
             sleep=asyncio.sleep,
             notify=_notify_idle_unit,
             record=telemetry.record_event,
@@ -403,7 +401,7 @@ async def _write_transition_setpoint(
             unit.name, "boost admitted" if boosted else "boost shed",
             unit.set_temperature, new, target,
         )
-        await _write_unit(unit.unit_id, set_temperature=new)
+        await _engine_write(state, unit.unit_id, steering=True, set_temperature=new)
     except Exception as exc:  # noqa: BLE001 — never kill the loop
         logger.warning("⚠️ Boost transition write failed for %s: %s", unit.unit_id, exc)
 
@@ -487,7 +485,7 @@ async def _coordinate_boost(
     if decision.admit in early:
         await start_early(
             state, early[decision.admit],
-            write_profile=_write_profile,
+            write_profile=partial(_write_profile, state),
             write_transition=partial(
                 _write_transition_setpoint, config, state, boosted=True, monotonic=monotonic
             ),
@@ -532,7 +530,7 @@ async def _fire_due_schedules(
         now,
         state.latch,
         config.fire_grace_s,
-        fire=lambda sched: _apply_schedule(unit, sched),
+        fire=lambda sched: _apply_schedule(state, unit, sched),
         spend=lambda sched: spend_unit_one_off(uid, sched),
         key=lambda sched: _latch_key(uid, sched),
     )
@@ -540,6 +538,25 @@ async def _fire_due_schedules(
         state.last_adjust[uid] = monotonic
         _start_verification(config, state, unit, sched)
     return bool(fired)
+
+
+def _not_steerable(
+    state: "_EngineState",
+    unit: DeviceInfo,
+    rule: Optional[TempRule],
+    target: Optional[float],
+    overridden: bool,
+) -> Optional[str]:
+    """Why the rule leaves this unit alone this tick, ``None`` when it steers it."""
+    if rule is None or not rule.enabled or unit.power is not True:
+        return "rule_inactive"
+    if overridden:
+        return "override"
+    if state.idle.is_flagged(unit.unit_id):
+        # Raising the setpoint of a unit that is not running only widens
+        # the jump once it starts; it is left alone until it runs again.
+        return "idle"
+    return "no_target" if target is None else None
 
 
 async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
@@ -552,6 +569,7 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
     if not any(rule.enabled for rule in rules.values()) and not any(
         entry.enabled for entries in schedules.values() for entry in entries
     ):
+        state.overrides.forget_all()
         return
 
     devices = await fetch_units()
@@ -573,51 +591,34 @@ async def _tick(config: AutomationConfig, state: "_EngineState") -> None:
     for unit in devices:
         uid = unit.unit_id
 
-        if await _fire_due_schedules(
-            config, state, unit, schedules.get(uid, []), now, monotonic
-        ):
+        entries = schedules.get(uid, [])
+        if await _fire_due_schedules(config, state, unit, entries, now, monotonic):
             state.idle.reset(uid)
             continue  # a schedule just changed power/profile; skip a same-tick nudge
 
+        rule = rules.get(uid)
+        overridden = overridden_now(
+            state, unit, rule, entries, now,
+            judge=not _verify_running(state, uid) and not _idle_recovery_running(state, uid),
+        )
         _watch_idle(config, state, unit, monotonic)
 
-        rule = rules.get(uid)
-        start = early_start_for(
-            state, unit, rule, schedules.get(uid, []), now, monotonic,
+        start = None if overridden else early_start_for(
+            state, unit, rule, entries, now, monotonic,
             surplus_on_w=config.boost_surplus_on_w,
         )
         if start is not None:
             early[uid] = start
-        if rule is None or not rule.enabled or unit.power is not True:
-            if state.boost_active.get(uid):
-                set_boost(
-                    state, uid, unit.name, False, monotonic,
-                    surplus_w=surplus, reason="rule_inactive", as_of=as_of,
-                )
-            continue
-        if state.idle.is_flagged(uid):
-            # Raising the setpoint of a unit that is not running only widens
-            # the jump once it starts; it is left alone until it runs again.
-            if state.boost_active.get(uid):
-                set_boost(
-                    state, uid, unit.name, False, monotonic,
-                    surplus_w=surplus, reason="idle", as_of=as_of,
-                )
-            continue
-        target = target_for_mode(rule, unit.operation_mode)
-        if target is None:
-            if state.boost_active.get(uid):
-                set_boost(
-                    state, uid, unit.name, False, monotonic,
-                    surplus_w=surplus, reason="no_target", as_of=as_of,
-                )
-            continue
-        if not rule.boost_enabled and state.boost_active.get(uid):
+        target = target_for_mode(rule, unit.operation_mode) if rule is not None else None
+        left_alone = _not_steerable(state, unit, rule, target, overridden)
+        stop_boost = left_alone or (None if rule.boost_enabled else "boost_disabled")
+        if stop_boost is not None and state.boost_active.get(uid):
             set_boost(
                 state, uid, unit.name, False, monotonic,
-                surplus_w=surplus, reason="boost_disabled", as_of=as_of,
+                surplus_w=surplus, reason=stop_boost, as_of=as_of,
             )
-        steerable.append(Steerable(unit=unit, rule=rule, target=target))
+        if left_alone is None:
+            steerable.append(Steerable(unit=unit, rule=rule, target=target))
 
     # --- Pass 2: one fleet-wide boost decision. Evaluated every tick,
     # deliberately not gated by the adjust throttle below, so hysteresis,
@@ -671,7 +672,7 @@ async def _nudge_setpoint(
             unit.name, unit.room_temperature, effective_target,
             " (boosted)" if is_boosting else "", unit.set_temperature, new,
         )
-        await _write_unit(uid, set_temperature=new)
+        await _engine_write(state, uid, steering=True, set_temperature=new)
     except Exception as exc:  # noqa: BLE001 — never kill the loop
         logger.warning("⚠️ Setpoint nudge failed for %s: %s", uid, exc)
 
@@ -709,6 +710,8 @@ class _EngineState:
     # Units reading on while not running, and the one recovery running per unit.
     idle: IdleTracker = field(default_factory=IdleTracker)
     idle_tasks: Dict[str, asyncio.Task] = field(default_factory=dict)
+    # Units a person changed by hand, and what each unit is expected to read.
+    overrides: OverrideTracker = field(default_factory=OverrideTracker)
 
 
 # The running engine's state, for the API layer to read live "is this unit
@@ -725,6 +728,26 @@ def get_boost_active(unit_id: str) -> bool:
 def get_idle_flagged(unit_id: str) -> bool:
     """True if the running engine has flagged this unit as on but not running."""
     return bool(_ENGINE_STATE and _ENGINE_STATE.idle.is_flagged(unit_id))
+
+
+# --------------------------------------------------------- manual overrides
+def get_override(unit_id: str, entries: Collection[ScheduleEntry]) -> Optional[Dict[str, Any]]:
+    """The unit's manual override for the API, ``None`` when none is in force."""
+    return override_payload(_ENGINE_STATE, unit_id, entries) if _ENGINE_STATE else None
+
+
+def manual_change(unit_id: str, **change: Any) -> AsyncContextManager[None]:
+    """Wrap a person's write to a unit, and hold the engine off the result."""
+    return hold_manual_change(_ENGINE_STATE, unit_id, **change)
+
+
+def resume_unit(unit_id: str) -> bool:
+    """End a unit's override so the next tick steers it; False when it had none."""
+    state = _ENGINE_STATE
+    if state is None or not end_override(state, unit_id, "resume"):
+        return False
+    state.last_adjust[unit_id] = float("-inf")
+    return True
 
 
 # ------------------------------------------------------------- preset loads
@@ -748,7 +771,7 @@ async def engine_paused() -> AsyncIterator[Optional[_EngineState]]:
 
 async def switch_unit(state: _EngineState, unit: DeviceInfo, sched: ScheduleEntry) -> None:
     """Apply one entry outside its own time and verify it like a schedule fire."""
-    await _apply_schedule(unit, sched)
+    await _apply_schedule(state, unit, sched)
     state.last_adjust[unit.unit_id] = time.monotonic()
     state.idle.reset(unit.unit_id)
     _start_verification(state.config, state, unit, sched)

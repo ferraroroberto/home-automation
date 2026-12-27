@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "entries": [
+    {"key": "app/webapp/manager.py", "counts": {"port-literal": 1}},
+    {"key": "app/webapp/power_notify.py", "counts": {"port-literal": 1, "hub-literal": 1}},
+    {"key": "app/webapp/routers/home/pc_fleet.py", "counts": {"port-literal": 1, "hub-literal": 1}},
+    {"key": "scripts/gen_tailscale_cert.py", "counts": {"port-literal": 3}},
+    {"key": "scripts/launch_app.bat", "counts": {"port-literal": 1}},
+    {"key": "scripts/voice_bench/hub.py", "counts": {"port-literal": 1}},
+    {"key": "src/devices/cameras/camera_client.py", "counts": {"port-literal": 2}},
+    {"key": "src/devices/elgato_client.py", "counts": {"port-literal": 1}},
+    {"key": "src/energy/meters/athom_client.py", "counts": {"port-literal": 1}},
+    {"key": "src/energy/solar/huawei_modbus.py", "counts": {"port-literal": 1}},
+    {"key": "src/network/network_ap.py", "counts": {"port-literal": 2}},
+    {"key": "src/security/alarm_scene.py", "counts": {"port-literal": 1, "hub-literal": 1}},
+    {"key": "src/voice/searxng_client.py", "counts": {"port-literal": 1}},
+    {"key": "src/voice/voice_client.py", "counts": {"port-literal": 1}},
+    {"key": "src/voice/web_search.py", "counts": {"port-literal": 1, "hub-literal": 1}}
+  ]
+}
