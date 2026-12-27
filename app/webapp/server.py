@@ -106,11 +106,13 @@ from app.webapp.routers.energy import (
     circuits,
     contracted_power,
     energy,
-    savings as energy_savings,
     solar_ceiling,
     tesla,
     ups,
     weather,
+)
+from app.webapp.routers.energy import (
+    savings as energy_savings,
 )
 from app.webapp.routers.home import (
     blind_schedules,

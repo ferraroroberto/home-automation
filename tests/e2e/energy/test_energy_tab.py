@@ -16,9 +16,16 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e._app import boot_home, hold_reads, open_settings, open_settings_sheet
 from tests.e2e._flow import run_flow
-from tests.e2e._geometry import assert_no_horizontal_overflow, chart_dataset_cues, chart_tick_budget
+from tests.e2e._geometry import (
+    assert_no_horizontal_overflow,
+    chart_dataset_cues,
+    chart_tick_budget,
+)
 from tests.e2e._surface import surface
-from tests.e2e.fixtures.solar_savings import solar_savings_body, solar_savings_settings_body
+from tests.e2e.fixtures.solar_savings import (
+    solar_savings_body,
+    solar_savings_settings_body,
+)
 
 # A 503's raw backend detail. The UI shows its own copy ("live data
 # unavailable") and must never surface this text (#778: the leak checks had
