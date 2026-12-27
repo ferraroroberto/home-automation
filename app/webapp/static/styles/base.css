@@ -571,6 +571,19 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
   box-shadow: 0 0 0 2px var(--card);
 }
 .row-avatar[data-badge="down"]::after { background: var(--deficit); }
+/* The override dot: the opposite corner and the accent, so it never reads as
+   the connected badge. */
+.row-avatar[data-mark]::before {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--card);
+}
 .action-row .action-row-meta {
   display: flex;
   align-items: center;
@@ -583,5 +596,31 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
   white-space: nowrap;
 }
 .action-row-trail { flex: none; margin-right: 10px; }
+/* A note takes its own line, under the text column: the main button's 10px,
+   the 36px avatar and its gap. */
+.action-row.has-note { flex-wrap: wrap; }
+.action-row-note { flex: 0 0 100%; padding-left: calc(46px + var(--gap)); }
+/* The manual-override line (unit-override.js), on a unit's row and its sheet. */
+.unit-override {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--font-body-sm);
+}
+.unit-override-text { min-width: 0; }
+.unit-override-resume {
+  flex: none;
+  min-width: var(--hit-min);
+  min-height: var(--hit-min);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.unit-override-resume:disabled { opacity: 0.5; cursor: default; }
 .row-meta-arrow { width: var(--icon-inline); height: var(--icon-inline); margin: 0 2px; vertical-align: -3px; }
 

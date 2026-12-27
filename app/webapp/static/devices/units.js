@@ -48,6 +48,7 @@ import {
   isOffline,
   displayLabel,
 } from './unit-format.js';
+import { overrideLine } from './unit-override.js';
 import { unitById, fillSelect, numOrNull } from './unit-fields.js';
 import {
   scheduleSummary,
@@ -158,12 +159,40 @@ async function applyControl(unitId, patch) {
   }
 }
 
+// End a unit's manual override: its rule steers it again within a minute.
+// Only the engine is told, so an offline unit can be resumed too.
+async function resumeUnit(unitId) {
+  try {
+    toast('Sending…', 'pending');
+    await jsonApi('/api/units/' + encodeURIComponent(unitId) + '/resume', { method: 'POST' });
+    state.units = state.units.map(function (u) {
+      return u.unit_id === unitId ? Object.assign({}, u, { override: null }) : u;
+    });
+    renderUnits();
+    if (state.selectedId === unitId) {
+      renderSheet(unitById(unitId));
+      els.detailName.focus();  // the button that had the focus is gone
+    }
+    toast('Resumed', 'success');
+  } catch (exc) {
+    reportActionFailure(exc, 'Failed to resume');
+  }
+}
+
+function unitOverrideLine(unit) {
+  return overrideLine(unit, displayLabel(unit) || 'Unit', {
+    disabled: acView.state === ViewState.STALE,
+    onResume: function () { resumeUnit(unit.unit_id); },
+  });
+}
+
 // ------------------------------------------------------------- the row
 // The shared row (row.js): the mode glyph in the avatar, badged while
 // the unit runs and when it is offline; the name; one meta line with the room
 // and set temperatures (and the rule's room target while it steers); the power
 // switch as the one trailing item. An exception closes the meta line as a
 // chip: Offline (attention), or Boost while the solar boost runs (accent).
+// A unit changed by hand carries the override dot and line (unit-override.js).
 // Home and the AC tab draw the same row, and both open the same sheet.
 function acRow(u) {
   const on = u.power === true;
@@ -204,7 +233,7 @@ function acRow(u) {
     } else if (rule.boost_active) {
       chip = chipEl(rule.boost_delta_c == null ? 'Boost' : 'Boost ' + fmtBoostDelta(rule.boost_delta_c),
         'accent', 'ac-line-boost');
-    } else if (ruleTarget != null) {
+    } else if (ruleTarget != null && !u.override) {
       meta.appendChild(document.createTextNode(' · rule ' + fmtTemp(ruleTarget)));
     }
   }
@@ -213,6 +242,8 @@ function acRow(u) {
     track: 'ac.row',
     glyph: modeIcon(u.operation_mode),
     badge: offline ? 'down' : (on ? 'up' : null),
+    mark: Boolean(u.override),
+    note: unitOverrideLine(u),
     title: label,
     meta: meta,
     chip: chip,
@@ -406,6 +437,18 @@ function renderSetpoint(unit) {
   else if (unit.idle === true) line = 'Room ' + room + ' · idle';
   else line = 'Room ' + room + ' · ' + (MODE_STATES[unit.operation_mode] || modeLabel(unit.operation_mode).toLowerCase());
   els.detailRoomLine.textContent = line;
+  renderSheetOverride(unit);
+}
+
+// Redrawn only when it reads differently, so a poll never takes the focus off
+// Resume.
+function renderSheetOverride(unit) {
+  const line = unitOverrideLine(unit);
+  const shown = els.detailOverride.firstElementChild;
+  els.detailOverride.hidden = !line;
+  if (line && shown && shown.isEqualNode(line) && els.detailOverride.dataset.unitId === unit.unit_id) return;
+  els.detailOverride.replaceChildren(...(line ? [line] : []));
+  els.detailOverride.dataset.unitId = unit.unit_id;
 }
 
 function ruleSummary(unit) {

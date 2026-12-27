@@ -20,6 +20,8 @@
  *
  * rowEl(opts):
  *   glyph, badge     the avatar's icon name and 'up' | 'down' | null
+ *   mark             optional: an accent dot on the avatar's top corner, for a
+ *                    unit someone took off its automation; `note` says it
  *   time             optional tabular time leading the row in place of the
  *                    avatar (design.md: a leading slot may be a time value),
  *                    inside the tap target: Recent events, Next up
@@ -39,6 +41,8 @@
  *                    place of the avatar, for a lead with its own action (a
  *                    camera's last-frame thumbnail zooms)
  *   trail            optional trailing element (a switch, a value)
+ *   note             optional element on its own line under the row, outside
+ *                    the tap target, for a state with its own action
  *   className        extra class on the row
  *   track            optional usage-log control id (`data-track`) on the
  *                    tap target: a developer-chosen constant, never the title
@@ -50,12 +54,13 @@
 
 import { icon } from '../_vendored/shell/icons/icons.js';
 
-export function avatarEl(glyph, badge) {
+export function avatarEl(glyph, badge, mark) {
   const av = document.createElement('span');
   av.className = 'row-avatar';
   av.setAttribute('aria-hidden', 'true');
   av.innerHTML = icon(glyph);
   if (badge === 'up' || badge === 'down') av.dataset.badge = badge;
+  if (mark) av.dataset.mark = 'override';
   return av;
 }
 
@@ -79,7 +84,7 @@ export function rowEl(opts) {
     main.appendChild(time);
   } else if (opts.glyph) {
     main.classList.add('has-avatar');
-    main.appendChild(avatarEl(opts.glyph, opts.badge));
+    main.appendChild(avatarEl(opts.glyph, opts.badge, opts.mark));
   }
 
   const text = document.createElement('span');
@@ -123,6 +128,11 @@ export function rowEl(opts) {
   if (opts.trail) {
     opts.trail.classList.add('action-row-trail');
     li.appendChild(opts.trail);
+  }
+  if (opts.note) {
+    li.classList.add('has-note');
+    opts.note.classList.add('action-row-note');
+    li.appendChild(opts.note);
   }
   return li;
 }

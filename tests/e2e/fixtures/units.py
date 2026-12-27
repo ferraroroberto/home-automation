@@ -122,6 +122,12 @@ def mock_api(page: Page) -> Callable[[List[Dict]], List[Dict]]:
                               body=json_body({"enabled": bool(enabled), "count": len(enabled), "next_time": enabled[0].get("time") if enabled else None, "time": enabled[0].get("time") if enabled else None, "entries": entries}))
                 return
 
+            if len(parts) > 1 and parts[1] == "resume":
+                store[uid]["override"] = None
+                route.fulfill(status=200, content_type="application/json",
+                              body=json_body({"resumed": True, "override": None}))
+                return
+
             # POST control → merge + echo back the updated snapshot.
             patch = req.post_data_json or {}
             for k, v in patch.items():

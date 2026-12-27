@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import json
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, List
 
 import pytest
@@ -351,6 +352,46 @@ def _row_meta_carries_the_rule_and_the_boost_chip(
     boost = _row(page, "unit-3").locator(".ac-line-boost")
     expect(boost).to_have_text("Boost -2")
     expect(boost).to_have_attribute("data-tone", "accent")
+
+
+def _overridden_unit_shows_the_dot_and_line_until_resumed(
+    page: Page, base_url: str, sample_units: List[Dict], mock_api: Callable
+) -> None:
+    """A unit changed by hand is marked on its row and in its sheet; Resume ends it."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    soon = (datetime.now(timezone.utc) + timedelta(hours=2)).replace(second=0, microsecond=0)
+    sample_units[0]["override"] = {
+        "source": "app", "since": soon.isoformat(), "until": soon.isoformat(),
+    }
+    sample_units[1]["override"] = {
+        "source": "remote", "since": soon.isoformat(), "until": None,
+    }
+    mock_api(sample_units)
+    boot_ac(page, base_url)
+
+    row = _row(page, "unit-1")
+    line = row.locator(".unit-override")
+    expect(row.locator(".row-avatar")).to_have_attribute("data-mark", "override")
+    expect(line).to_have_text(f"Overridden · until {soon:%H:%M} ·Resume")
+    expect(_row(page, "unit-2").locator(".unit-override")).to_contain_text("until next schedule")
+    expect(_row(page, "unit-3").locator(".unit-override")).to_have_count(0)
+    expect(_row(page, "unit-3").locator(".row-avatar[data-mark]")).to_have_count(0)
+    resume = effective_rect(line.locator("button"))
+    assert resume.effective.height >= 44 and resume.effective.width >= 44
+    assert effective_rect(row.locator(".action-row-main")).effective.bottom <= resume.effective.top + 1
+    assert_no_horizontal_overflow(page)
+    surface(page, "ac.overridden")
+
+    row.locator(".action-row-main").click()
+    in_sheet = page.locator("#detailOverride")
+    expect(in_sheet).to_contain_text("Overridden · until")
+    with page.expect_request(
+        lambda r: r.url.endswith("/api/units/unit-1/resume") and r.method == "POST"
+    ):
+        in_sheet.get_by_role("button").click()
+    expect(in_sheet).to_be_hidden()
+    expect(line).to_have_count(0)
+    expect(row.locator(".row-avatar[data-mark]")).to_have_count(0)
 
 
 def _unit_row_target_is_44px_and_clear_of_its_switch(
@@ -864,6 +905,7 @@ def test_ac_tab(
         _offline_unit_row_is_marked_and_inert,
         _offline_unit_row_marked_on_home_summary,
         _row_meta_carries_the_rule_and_the_boost_chip,
+        _overridden_unit_shows_the_dot_and_line_until_resumed,
         _unit_row_target_is_44px_and_clear_of_its_switch,
         (_on_switch_track_is_the_accent_not_green, {'theme': 'light'}),
         (_on_switch_track_is_the_accent_not_green, {'theme': 'dark'}),
