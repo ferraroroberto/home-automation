@@ -812,6 +812,11 @@ export function createSavingsChart(canvas, sides, primaryLabel, restLabel = 'fix
   const colors = savingsColors(pal);
   const main = primaryLabel.toLowerCase();
   const labels = [sides.after, sides.before].flatMap(function (side) { return [side + ' ' + main, side + ' ' + restLabel]; });
+  const options = teslaBarOptions(pal, '€', true);
+  // A series with no figure in any month draws no bar, so it gets no legend entry.
+  options.plugins.legend.labels.filter = function (item, data) {
+    return data.datasets[item.datasetIndex].data.some(function (value) { return value != null; });
+  };
   return new Chart(canvas.getContext('2d'), {
     type: 'bar',
     data: {
@@ -822,7 +827,7 @@ export function createSavingsChart(canvas, sides, primaryLabel, restLabel = 'fix
         }, colors[i]);
       }),
     },
-    options: teslaBarOptions(pal, '€', true),
+    options: options,
   });
 }
 

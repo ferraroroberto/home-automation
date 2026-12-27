@@ -64,14 +64,19 @@ def _break_amount(settings: SolarSavingsSettings, names: Sequence[str]) -> Optio
     return total
 
 
-def _tax_breaks(settings: SolarSavingsSettings, expected: bool) -> Tuple[float, List[str], List[str]]:
-    """The breaks counted, the requested ones left out, and the unknown inputs."""
+def _tax_breaks(settings: SolarSavingsSettings, expected: bool) -> Tuple[Optional[float], List[str], List[str]]:
+    """The breaks counted, the requested ones left out, and the unknown inputs.
+
+    Nothing counted while a break is unknown is ``None``, not zero.
+    """
     counted_statuses = {GRANTED, RECEIVED, REQUESTED} if expected else {GRANTED, RECEIVED}
     total, pending, missing = 0.0, [], []
+    unknown = False
     for key, status_name, amounts in _BREAKS:
         status = settings.status(status_name)
         if status is None:
             missing.append(status_name)
+            unknown = True
             continue
         if status == NOT_CLAIMED:
             continue
@@ -79,8 +84,10 @@ def _tax_breaks(settings: SolarSavingsSettings, expected: bool) -> Tuple[float, 
         if status not in counted_statuses:
             pending.append(key)
             continue
-        total += _break_amount(settings, amounts) or 0.0
-    return total, pending, missing
+        amount = _break_amount(settings, amounts)
+        unknown = unknown or amount is None
+        total += amount or 0.0
+    return (None if unknown and not total else total), pending, missing
 
 
 def _up_front(settings: SolarSavingsSettings, breaks: float) -> Optional[float]:
@@ -136,7 +143,7 @@ def build(settings: SolarSavingsSettings, buckets: Sequence[Dict[str, Any]], tar
     elif any(month["before"]["electricity"] is None for month in months):
         missing.append("energy_history")
     rate = settings.number("opportunity_rate_pct")
-    summary = summarize(months, CATEGORIES, "electricity", _up_front(settings, breaks),
+    summary = summarize(months, CATEGORIES, "electricity", _up_front(settings, breaks or 0.0),
                         DEFAULT_OPPORTUNITY_PCT if rate is None else rate,
                         since if started else None, now.date())
     return rounded({

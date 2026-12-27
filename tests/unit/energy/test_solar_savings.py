@@ -73,6 +73,8 @@ def test_an_unknown_cost_or_break_is_named_and_never_counted_as_zero() -> None:
     out = _build(_settings(heat_pump_cost_eur=None, income_tax_status=None, works_tax_refund_eur=None), _buckets())
     assert out["up_front_eur"] is None and out["break_even"]["state"] == "unknown"
     assert {"heat_pump_cost_eur", "permit_fee_eur", "income_tax_status", "works_tax_refund_eur"} <= set(out["missing"])
+    # Nothing counted while a break is unknown is unknown, never zero.
+    assert out["tax_breaks_eur"] is None
 
 
 def test_a_month_without_readings_leaves_the_totals_unknown() -> None:

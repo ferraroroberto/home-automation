@@ -7,7 +7,7 @@
 
 'use strict';
 
-import { savingsView } from '../widgets/savings-view.js';
+import { fmtMoney, savingsView } from '../widgets/savings-view.js';
 import { savingsInputLabel } from './solar-savings-settings.js';
 
 // What the totals miss that is not an input of the sheet.
@@ -38,7 +38,7 @@ function extraGaps(d) {
 const view = savingsView({
   prefix: 'solar',
   endpoint: function () { return '/api/energy/solar-savings?expected=' + expected; },
-  sides: { after: 'With solar', before: 'Without' },
+  sides: { after: 'With solar', before: 'Without solar' },
   categories: { electricity: 'Electricity', heating: 'Heating' },
   restLabel: 'heating',
   upFrontLabel: 'paid up front',
@@ -49,7 +49,7 @@ const view = savingsView({
   bothSides: 'both sides',
   stats: [{
     id: 'Breaks', label: 'Tax breaks counted',
-    text: function (d) { return new Intl.NumberFormat('en-GB', { style: 'currency', currency: d.currency, maximumFractionDigits: 0 }).format(d.tax_breaks_eur); },
+    text: function (d) { return fmtMoney(d.tax_breaks_eur, d.currency, 0); },
   }],
   notes: [],
   gapLabel: function (key) { return GAP_LABELS[key] || savingsInputLabel(key); },
