@@ -13,9 +13,9 @@ app: home-automation
 notes: |
   The checklist of everything a person can see and do in the Home Automation webapp: every tab, sheet, editor, dialog and Settings row, with how it is reached, what is on it, what each control does and the decision behind it where one exists. It is a single-page app served at `/`: six panes in `main.app` and about fifty `<dialog>` sheets appended to the page. This page is the exhaustive index, so a layout change can check every surface and not only the ones a reviewer happens to open. The behaviour a surface only links to lives in its own doc under `docs/`.
 
-  **Keeping it true.** A change that adds, removes, renames or reshapes a user-visible surface updates its entry in `docs/ux-surfaces.yaml` in the same change, with the entry's *why* when the choice was deliberate. This page is generated from that file with `python scripts/ux_surface_map.py`: it is never edited by hand and never committed. The rule is in `CLAUDE.md`.
+  **Keeping it true.** A change that adds, removes, renames or reshapes a user-visible surface updates its entry in `docs/ux-surfaces.yaml` in the same change, with the entry's *why* when the choice was deliberate. This page is generated from that file with `python -m fleet_ratchets.ux_surface_map`: it is never edited by hand and never committed. The rule is in `CLAUDE.md`.
 
-  **Ids.** `<area>.<surface>`, lowercase words joined by `.` or `-`, the same form the e2e `surface(page, "<id>")` hook takes. An id never changes when a title is reworded, and one id names one surface. The surface's root element carries the same id as `data-surface`; `scripts/ux_surface_ratchet.py` fails a surface root without an id, an id without an entry, an entry no element carries, an id on two roots, a link to an id with no entry, a map the page cannot be generated from and a committed page. It reads markup and JS, so the entries marked `none` and every state with no root of its own are held by this map and the e2e walk alone.
+  **Ids.** `<area>.<surface>`, lowercase words joined by `.` or `-`, the same form the e2e `surface(page, "<id>")` hook takes. An id never changes when a title is reworded, and one id names one surface. The surface's root element carries the same id as `data-surface`; `fleet_ratchets.ux_surface_ratchet` fails a surface root without an id, an id (or an e2e `surface()` name) without an entry, an entry with no `walk` saying how the design review opens it, an entry no element carries, an id on two roots, a link to an id with no entry, a map the page cannot be generated from and a committed page. It reads markup, JS and those e2e names, so the entries marked `none` and every state with no root of its own are held by this map and the e2e walk alone.
 
   ## Ground rules
 
@@ -110,6 +110,8 @@ surfaces:
     area: app
     title: Section nav
     root: data-surface
+    walk:
+      state: initial
     reach:
       - always on screen except under an open sheet
     holds:
@@ -137,6 +139,8 @@ surfaces:
     title: Page head
     root:
       none: "drawn inside each tab's pane, not an element of its own"
+    walk:
+      state: initial
     reach:
       - the top card of every pane
     holds:
@@ -154,6 +158,10 @@ surfaces:
     area: app
     title: Toast
     root: data-surface
+    walk:
+      state: unit-write-failed
+      from: ac.units
+      trigger: "#acUnits .ac-line-toggle"
     reach:
       - "appears after an action: saved, failed, enabled, copied"
     holds:
@@ -166,6 +174,9 @@ surfaces:
     area: app
     title: Confirm dialog
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#scenesCard .scene-run"
     reach:
       - "a deliberate action asks once: running a scene, deleting an item from its editor or a camera preset, a router or access point reboot, applying the DHCP plan, shutting the Home Assistant VM down, pairing Tuya devices, removing an export rate or a network group"
     holds:
@@ -178,6 +189,8 @@ surfaces:
     area: app
     title: Update banner
     root: data-surface
+    walk:
+      state: update-available
     reach:
       - appears when the served build differs from the running one
     holds:
@@ -188,8 +201,9 @@ surfaces:
   - id: shared.login
     area: app
     title: Sign-in sheet
-    root:
-      none: "built inside the vendored sign-in component, which stamps no id"
+    root: data-surface
+    walk:
+      state: signed-out
     reach:
       - any request that answers 401 on a remote device
     holds:
@@ -204,6 +218,8 @@ surfaces:
     title: Closing a sheet
     root:
       none: "a behaviour of every sheet, not an element"
+    walk:
+      none: "a behaviour of every sheet, it draws nothing of its own"
     reach:
       - the × in a sheet's head, Esc, a tap on the backdrop
     does:
@@ -215,6 +231,8 @@ surfaces:
     area: app
     title: Build readout
     root: data-surface
+    walk:
+      state: initial
     reach:
       - the foot of every pane
     holds:
@@ -224,6 +242,9 @@ surfaces:
     area: app
     title: Restart sheet
     root: data-surface
+    walk:
+      from: app.build-readout
+      trigger: "#buildReadout.page-foot-restart"
     reach:
       - tap the build readout (shown only when the app offers a restart)
     does:
@@ -236,6 +257,8 @@ surfaces:
     area: app
     title: Startup update toast
     root: data-surface
+    walk:
+      state: checkout-behind
     reach:
       - shown once when the page opens and the server's check at its own start found the checkout behind
     holds:
@@ -253,6 +276,8 @@ surfaces:
     title: Installed app
     root:
       none: "the manifest, icons and standalone display, with no element of their own"
+    walk:
+      none: "the operating system draws the installed app, outside the page"
     reach:
       - Add to Home Screen on a phone
       - a token in the address (`?token=`) signs a remote browser in once, then is removed from the address
@@ -264,6 +289,8 @@ surfaces:
     title: Push notification
     root:
       none: "an operating-system notification shown by the service worker, not an element"
+    walk:
+      none: "an operating-system notification, outside the page"
     reach:
       - Enable notifications in Presence automation, then a presence event
     holds:
@@ -278,6 +305,8 @@ surfaces:
     area: home
     title: Home
     root: data-surface
+    walk:
+      state: initial
     reach:
       - the Home tab
       - the first visit
@@ -320,6 +349,8 @@ surfaces:
     area: home
     title: Ringing banner
     root: data-surface
+    walk:
+      state: wake-ringing
     reach:
       - a wake alarm is ringing or a timer finished
     holds:
@@ -331,6 +362,9 @@ surfaces:
     area: home
     title: Wake alarm editor
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#wakeAlarmAdd"
     reach:
       - Add alarm
       - a wake alarm row
@@ -350,6 +384,9 @@ surfaces:
     area: home
     title: Timer sheet
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#wakeTimerOpen"
     reach:
       - Start timer
     holds:
@@ -363,6 +400,9 @@ surfaces:
     area: home
     title: Reminder editor
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#reminderAdd"
     reach:
       - Add reminder
       - a reminder row
@@ -378,6 +418,8 @@ surfaces:
     area: ac
     title: AC
     root: data-surface
+    walk:
+      trigger: "#tabAc"
     reach:
       - the AC tab
       - All AC units on Home
@@ -403,6 +445,9 @@ surfaces:
     area: ac
     title: Presets sheet
     root: data-surface
+    walk:
+      from: ac.units
+      trigger: "#acPresetsRow"
     reach:
       - Presets on AC
     holds:
@@ -426,6 +471,10 @@ surfaces:
     area: ac
     title: Preset page
     root: data-surface
+    walk:
+      state: preset-saved
+      from: ac.presets
+      trigger: "#acPresetsDialog [data-track='ac.preset-row']"
     reach:
       - a preset row in the Presets sheet
     holds:
@@ -447,6 +496,9 @@ surfaces:
     area: ac
     title: New preset page
     root: data-surface
+    walk:
+      from: ac.presets
+      trigger: "#acPresetAdd"
     reach:
       - Save the settings in use in the Presets sheet
     holds:
@@ -457,6 +509,9 @@ surfaces:
     area: ac
     title: Load preset page
     root: data-surface
+    walk:
+      from: ac.presets-item
+      trigger: "#acPresetAskLoad"
     reach:
       - Load in a preset's page
     holds:
@@ -474,6 +529,9 @@ surfaces:
     area: ac
     title: Day plan page
     root: data-surface
+    walk:
+      from: ac.units
+      trigger: "#acDayPlanRow"
     reach:
       - Day plan on AC
     holds:
@@ -500,6 +558,9 @@ surfaces:
     area: ac
     title: Unit sheet
     root: data-surface
+    walk:
+      from: ac.units
+      trigger: "#acUnits [data-track='ac.row']"
     reach:
       - a unit row on AC or Home
     holds:
@@ -529,6 +590,9 @@ surfaces:
     area: ac
     title: Vanes page
     root: data-surface
+    walk:
+      from: ac.unit-sheet
+      trigger: "[data-page-to='vanes']"
     reach:
       - Vanes in the unit sheet
     holds:
@@ -540,6 +604,9 @@ surfaces:
     area: ac
     title: Temperature rule page
     root: data-surface
+    walk:
+      from: ac.unit-sheet
+      trigger: "[data-page-to='rule']"
     reach:
       - Temperature rule in the unit sheet
     holds:
@@ -554,6 +621,9 @@ surfaces:
     area: ac
     title: Schedules page
     root: data-surface
+    walk:
+      from: ac.unit-sheet
+      trigger: "[data-page-to='schedules']"
     reach:
       - Schedules in the unit sheet
     holds:
@@ -573,6 +643,9 @@ surfaces:
     area: ac
     title: Name page
     root: data-surface
+    walk:
+      from: ac.unit-sheet
+      trigger: "[data-page-to='name']"
     reach:
       - Name in the unit sheet
     holds:
@@ -583,6 +656,9 @@ surfaces:
     area: ac
     title: AC schedule editor
     root: data-surface
+    walk:
+      from: ac.unit-sheet-schedules
+      trigger: "#schedAdd"
     reach:
       - Add schedule
       - a schedule row
@@ -602,6 +678,8 @@ surfaces:
     area: energy
     title: Energy
     root: data-surface
+    walk:
+      trigger: "#tabEnergy"
     reach:
       - the Energy tab
     holds:
@@ -637,6 +715,8 @@ surfaces:
     title: Chart tooltip
     root:
       none: "drawn by the charting library on its canvas, not an element"
+    walk:
+      none: "a hover on the chart's canvas, which a click selector cannot aim"
     reach:
       - hovering or tapping a point on the Live, History, forecast or sun-position chart
     holds:
@@ -647,6 +727,9 @@ surfaces:
     area: energy
     title: History filters sheet
     root: data-surface
+    walk:
+      from: energy.overview
+      trigger: "#historyFiltersOpen"
     reach:
       - Filters & sort in Energy › History
     holds:
@@ -662,6 +745,9 @@ surfaces:
     area: energy
     title: All figures sheet
     root: data-surface
+    walk:
+      from: energy.history-filters-sheet
+      trigger: ["#historyView [data-view='money']", "#energyHistoryFiltersDone", "#energyFiguresOpen"]
     reach:
       - All figures in Energy › History › Money
     holds:
@@ -674,6 +760,8 @@ surfaces:
     area: devices
     title: Devices
     root: data-surface
+    walk:
+      trigger: "#tabIot"
     reach:
       - the Devices tab
       - an exception chip on Home
@@ -728,6 +816,9 @@ surfaces:
     area: devices
     title: UPS sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#upsRows .action-row-main"
     reach:
       - the UPS row in Devices › Power
     holds:
@@ -740,6 +831,9 @@ surfaces:
     area: devices
     title: Light sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#lightsList [data-track='light.row']"
     reach:
       - a light row
     holds:
@@ -760,6 +854,9 @@ surfaces:
     area: devices
     title: Light editor
     root: data-surface
+    walk:
+      from: iot.light-sheet
+      trigger: "#lightSheetEdit"
     reach:
       - Name and details in the light sheet
     holds:
@@ -771,6 +868,9 @@ surfaces:
     area: devices
     title: Plug editor
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#plugsList [data-track='device.row']"
     reach:
       - a plug row
       - Name and details for a Tuya light or a blind
@@ -785,6 +885,9 @@ surfaces:
     area: devices
     title: Circuit editor
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#circuitsList .circuit-row .action-row-main"
     reach:
       - a circuit row
     holds:
@@ -799,6 +902,9 @@ surfaces:
     area: devices
     title: Blind sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#blindsList [data-track='blind.row']"
     reach:
       - a blind row
     holds:
@@ -824,6 +930,9 @@ surfaces:
     area: devices
     title: Blind schedule sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#blindSchedulesOpen"
     reach:
       - Schedule in Devices › Blinds
     holds:
@@ -841,6 +950,9 @@ surfaces:
     area: devices
     title: Blind schedule editor
     root: data-surface
+    walk:
+      from: iot.blind-schedules-sheet
+      trigger: "#blindScheduleAdd"
     reach:
       - Add schedule
       - a schedule row
@@ -857,6 +969,9 @@ surfaces:
     area: devices
     title: Car history sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#teslaHistoryOpen"
     reach:
       - History in Devices › Car
     holds:
@@ -881,6 +996,9 @@ surfaces:
     area: devices
     title: Savings sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#evSavingsOpen"
     reach:
       - Savings in Devices › Car
     holds:
@@ -902,6 +1020,9 @@ surfaces:
     area: devices
     title: Savings inputs sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#evSavingsInputsOpen"
     reach:
       - Savings inputs in Devices › Car
     holds:
@@ -921,6 +1042,9 @@ surfaces:
     area: devices
     title: Drive route sheet
     root: data-surface
+    walk:
+      from: iot.tesla-history-sheet
+      trigger: ["#teslaHistoryPeriod [data-period='day']", "[data-track='devices.tesla-drive-route']"]
     reach:
       - a drive row with a route in the Car history sheet
     holds:
@@ -939,6 +1063,9 @@ surfaces:
     area: devices
     title: Charger sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#chargerOpen"
     reach:
       - Controls in Devices › Charger
     holds:
@@ -956,6 +1083,9 @@ surfaces:
     area: devices
     title: Voice satellites sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#haSatellitesOpen"
     reach:
       - Voice satellites in Devices › Home Assistant
     holds:
@@ -970,6 +1100,9 @@ surfaces:
     area: devices
     title: Recent interactions sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#haInteractionsOpen"
     reach:
       - Recent interactions in Devices › Home Assistant
     holds:
@@ -982,6 +1115,9 @@ surfaces:
     area: network
     title: Network sheet
     root: data-surface
+    walk:
+      from: iot.devices
+      trigger: "#networkInternetOpen"
     reach:
       - Internet in Devices › Network
       - Attached devices in Devices › Network, opened at that card
@@ -1011,6 +1147,9 @@ surfaces:
     area: network
     title: Wi-Fi diagnostics card
     root: data-surface
+    walk:
+      from: iot.network-sheet
+      trigger: ".net-wifi-card > summary"
     reach:
       - the Wi-Fi diagnostics card in the network sheet
     holds:
@@ -1025,6 +1164,9 @@ surfaces:
     area: network
     title: Walk test card
     root: data-surface
+    walk:
+      from: iot.network-sheet
+      trigger: "#netSurveyCard > summary"
     reach:
       - the Walk test card in the network sheet
     holds:
@@ -1042,6 +1184,9 @@ surfaces:
     area: network
     title: Attached devices card
     root: data-surface
+    walk:
+      from: iot.network-sheet
+      trigger: ".net-devices-card > summary"
     reach:
       - the Attached devices card in the network sheet
       - Attached devices in Devices › Network
@@ -1060,6 +1205,9 @@ surfaces:
     area: network
     title: DHCP reservation plan card
     root: data-surface
+    walk:
+      from: iot.network-sheet
+      trigger: "#netDhcpCard > summary"
     reach:
       - the DHCP reservation plan card in the network sheet
     holds:
@@ -1076,6 +1224,9 @@ surfaces:
     area: network
     title: Network device editor
     root: data-surface
+    walk:
+      from: iot.network-attached-devices
+      trigger: "[data-track='network.device-open']"
     reach:
       - a device row in the Attached devices card
     holds:
@@ -1087,6 +1238,10 @@ surfaces:
     area: network
     title: Network group editor
     root: data-surface
+    walk:
+      state: custom-network-group
+      from: iot.network-attached-devices
+      trigger: "[data-track='network.group-edit']"
     reach:
       - My groups in the Attached devices card
     holds:
@@ -1097,6 +1252,9 @@ surfaces:
     area: network
     title: Wi-Fi radio sheet
     root: data-surface
+    walk:
+      from: iot.network-wifi-diagnostics
+      trigger: "#netWifiList [data-track='network.wifi-open']"
     reach:
       - a radio row in the Wi-Fi diagnostics card
     holds:
@@ -1108,6 +1266,9 @@ surfaces:
     area: network
     title: Which device is this
     root: data-surface
+    walk:
+      from: iot.network-walk-test
+      trigger: "#netSurveyDevicePick"
     reach:
       - Pick device in the Walk test card
     holds:
@@ -1120,6 +1281,8 @@ surfaces:
     area: security
     title: Security
     root: data-surface
+    walk:
+      trigger: "#tabSecurity"
     reach:
       - the Security tab
       - an alarm chip on Home
@@ -1170,6 +1333,10 @@ surfaces:
     area: security
     title: Detectors filters sheet
     root: data-surface
+    walk:
+      state: hidden-detector
+      from: security.pane
+      trigger: "#securityFiltersOpen"
     reach:
       - Filters & sort beside the detector filter in Security › Detectors
     holds:
@@ -1184,6 +1351,9 @@ surfaces:
     area: security
     title: Detector sheet
     root: data-surface
+    walk:
+      from: security.pane
+      trigger: "#securityZones .action-row-main"
     reach:
       - a detector row
     holds:
@@ -1198,6 +1368,9 @@ surfaces:
     area: security
     title: Alarm schedules sheet
     root: data-surface
+    walk:
+      from: security.pane
+      trigger: "#securitySchedulesOpen"
     reach:
       - Schedules in Security › Automations
     holds:
@@ -1214,6 +1387,9 @@ surfaces:
     area: security
     title: Alarm schedule editor
     root: data-surface
+    walk:
+      from: security.schedules-sheet
+      trigger: "#securityScheduleAdd"
     reach:
       - Add schedule
       - a schedule row
@@ -1228,6 +1404,9 @@ surfaces:
     area: security
     title: Scene capture sheet
     root: data-surface
+    walk:
+      from: security.pane
+      trigger: "#scenePairingsOpen"
     reach:
       - Scene capture in Security › Automations
     holds:
@@ -1242,6 +1421,9 @@ surfaces:
     area: security
     title: Scene pairing editor
     root: data-surface
+    walk:
+      from: security.scene-pairings-sheet
+      trigger: "#scenePairingAdd"
     reach:
       - Add pairing
       - a pairing row
@@ -1253,6 +1435,9 @@ surfaces:
     area: security
     title: Override sheet
     root: data-surface
+    walk:
+      from: security.pane
+      trigger: "#securityOverridesOpen"
     reach:
       - Override in Security › Automations
     holds:
@@ -1267,6 +1452,9 @@ surfaces:
     area: security
     title: Override editor
     root: data-surface
+    walk:
+      from: security.overrides-sheet
+      trigger: "#securityOverrideAdd"
     reach:
       - Add override
       - an override row
@@ -1279,6 +1467,9 @@ surfaces:
     area: cameras
     title: Camera sheet
     root: data-surface
+    walk:
+      from: security.pane
+      trigger: "#camerasList [data-track='camera.row']"
     reach:
       - a camera row in Security › Cameras
     holds:
@@ -1298,6 +1489,9 @@ surfaces:
     area: cameras
     title: Live view
     root: data-surface
+    walk:
+      from: security.pane
+      trigger: "#camerasList [data-track='camera.live']"
     reach:
       - Open live view in the camera sheet
       - the video button on a camera row
@@ -1323,6 +1517,10 @@ surfaces:
     area: cameras
     title: Camera zoom view
     root: data-surface
+    walk:
+      state: camera-snapshot
+      from: security.pane
+      trigger: "#camerasList [data-track='camera.thumb']"
     reach:
       - the thumbnail on a camera row in Security › Cameras
     holds:
@@ -1335,6 +1533,10 @@ surfaces:
     area: cameras
     title: Preset name
     root: data-surface
+    walk:
+      state: camera-presets
+      from: security.camera-live-dialog
+      trigger: "#cameraPresetSave"
     reach:
       - Save under Presets in the live view
       - rename on a preset
@@ -1348,6 +1550,8 @@ surfaces:
     title: Hold to move the camera
     root:
       none: "a gesture on the live view's pad, not an element"
+    walk:
+      none: "a pointer held down on the pad, a click releases it at once"
     reach:
       - pointer down on a pad arrow in Hold mode
     does:
@@ -1358,6 +1562,9 @@ surfaces:
     area: presence
     title: Person sheet
     root: data-surface
+    walk:
+      from: security.pane
+      trigger: "#presenceList .action-row-main"
     reach:
       - a person row in Security › People
     holds:
@@ -1371,6 +1578,9 @@ surfaces:
     area: presence
     title: Accounts sheet
     root: data-surface
+    walk:
+      from: security.pane
+      trigger: "#presenceAccountsOpen"
     reach:
       - Accounts in Security › People
     holds:
@@ -1387,6 +1597,10 @@ surfaces:
     area: presence
     title: Renew iCloud trust
     root: data-surface
+    walk:
+      state: account-untrusted
+      from: security.presence-accounts-sheet
+      trigger: "[data-track='presence.renew-trust']"
     reach:
       - Renew trust in the Accounts sheet
     holds:
@@ -1400,6 +1614,9 @@ surfaces:
     area: presence
     title: Places sheet
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='presencePlacesSheet']"
     reach:
       - Places in Settings › Home & people
     holds:
@@ -1414,6 +1631,9 @@ surfaces:
     area: presence
     title: Place editor
     root: data-surface
+    walk:
+      from: settings.presence-places-sheet
+      trigger: "#presencePlaceAdd"
     reach:
       - Add place
       - a place row
@@ -1430,6 +1650,9 @@ surfaces:
     area: presence
     title: Map picker
     root: data-surface
+    walk:
+      from: settings.presence-place-dialog
+      trigger: "#presencePlacePickMap"
     reach:
       - Pick on map in the place editor
     holds:
@@ -1444,6 +1667,9 @@ surfaces:
     area: presence
     title: Presence automation sheet
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='presenceAutomationSheet']"
     reach:
       - Presence automation in Settings › Home & people
     holds:
@@ -1458,6 +1684,9 @@ surfaces:
     area: settings
     title: Settings
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#paneHome .settings-open-btn"
     reach:
       - the gear in any page head
       - Export rate on the Energy tab
@@ -1526,6 +1755,9 @@ surfaces:
     area: settings
     title: Security group
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#paneHome .settings-open-btn"
     reach:
       - Security in Settings
     holds:
@@ -1541,6 +1773,9 @@ surfaces:
     area: settings
     title: Set password sheet
     root: data-surface
+    walk:
+      from: shared.security
+      trigger: "#securityPasswordRow"
     reach:
       - Password in Settings › Security
     holds:
@@ -1559,6 +1794,9 @@ surfaces:
     area: settings
     title: Blind timing
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='blindTimingSheet']"
     reach:
       - Blind timing in Settings › Home & people
       - Blind timing in a blind sheet
@@ -1576,6 +1814,9 @@ surfaces:
     area: settings
     title: Blind calibration
     root: data-surface
+    walk:
+      from: settings.blind-timing-sheet
+      trigger: "[data-track='settings.blind-recalibrate']"
     reach:
       - Calibrate or Re-calibrate in Blind timing
     holds:
@@ -1589,6 +1830,9 @@ surfaces:
     area: settings
     title: Alarm notifications
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='notifyAlarmSheet']"
     reach:
       - Alarm in Settings › Notifications
     holds:
@@ -1600,6 +1844,9 @@ surfaces:
     area: settings
     title: UPS notifications
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='notifyUpsSheet']"
     reach:
       - UPS power in Settings › Notifications
     holds:
@@ -1611,6 +1858,9 @@ surfaces:
     area: settings
     title: Home location
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='homeLocationSheet']"
     reach:
       - Home location in Settings › Home & people
     holds:
@@ -1622,6 +1872,9 @@ surfaces:
     area: settings
     title: PV system sheet
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='pvSystemSheet']"
     reach:
       - PV system in Settings › Energy
     holds:
@@ -1642,6 +1895,9 @@ surfaces:
     area: settings
     title: Panel row editor
     root: data-surface
+    walk:
+      from: energy.pv-system-sheet
+      trigger: "#pvArrayAdd"
     reach:
       - Add panel row
       - a panel row
@@ -1654,6 +1910,9 @@ surfaces:
     area: settings
     title: Horizon point editor
     root: data-surface
+    walk:
+      from: energy.pv-system-sheet
+      trigger: "#pvHorizonAdd"
     reach:
       - Add horizon point
       - a horizon row
@@ -1666,6 +1925,9 @@ surfaces:
     area: settings
     title: Export compensation sheet
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='exportRateSheet']"
     reach:
       - Export compensation in Settings › Energy
       - Export rate on the Energy tab
@@ -1679,6 +1941,9 @@ surfaces:
     area: settings
     title: Contracted power sheet
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='contractedPowerSheet']"
     reach:
       - Contracted power in Settings › Energy
     holds:
@@ -1693,6 +1958,9 @@ surfaces:
     area: settings
     title: Solar boost sheet
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='boostCoordSheet']"
     reach:
       - Solar boost in Settings › Energy
     holds:
@@ -1704,6 +1972,9 @@ surfaces:
     area: settings
     title: Sun-position check
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='sunOverlaySheet']"
     reach:
       - Sun-position check in Settings › Energy
     holds:
@@ -1716,6 +1987,9 @@ surfaces:
     area: settings
     title: Car data collection sheet
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='teslaCollectionSheet']"
     reach:
       - Car data collection in Settings › Tesla and charger
     holds:
@@ -1731,6 +2005,9 @@ surfaces:
     area: settings
     title: Request budget sheet
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='teslaBudgetSheet']"
     reach:
       - Request budget in Settings › Tesla and charger
     holds:
@@ -1748,6 +2025,9 @@ surfaces:
     area: settings
     title: Home charger row
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#paneHome .settings-open-btn"
     reach:
       - Settings › Tesla and charger
     holds:
@@ -1763,6 +2043,9 @@ surfaces:
     area: settings
     title: Search engine sheet
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='searxngSheet']"
     reach:
       - Search engine in Settings › Voice
     holds:
@@ -1776,6 +2059,9 @@ surfaces:
     area: settings
     title: What can I say
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "[data-settings-sheet='voiceSheet']"
     reach:
       - What can I say? in Settings › Voice
     holds:
@@ -1790,6 +2076,9 @@ surfaces:
     area: settings
     title: Google connection group
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#paneHome .settings-open-btn"
     reach:
       - Settings › Google
     holds:
@@ -1808,6 +2097,9 @@ surfaces:
     area: settings
     title: Google connection sheet
     root: data-surface
+    walk:
+      from: settings.google
+      trigger: "#googleConnection [data-track='settings.google']"
     reach:
       - Google Calendar in Settings › Google
     holds:
@@ -1820,6 +2112,9 @@ surfaces:
     area: settings
     title: Data structure group
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#paneHome .settings-open-btn"
     reach:
       - Settings › Data structure
     holds:
@@ -1837,6 +2132,9 @@ surfaces:
     area: settings
     title: Measurements saved row
     root: data-surface
+    walk:
+      from: home.cards
+      trigger: "#paneHome .settings-open-btn"
     reach:
       - Settings › Diagnostics
     holds:
@@ -1852,6 +2150,9 @@ surfaces:
     area: settings
     title: Data structure sheet
     root: data-surface
+    walk:
+      from: settings.data-structure
+      trigger: "#dataStructure .data-structure-row"
     reach:
       - Settings › Data structure › a database
     holds:
@@ -1868,6 +2169,9 @@ surfaces:
     area: settings
     title: Activity log
     root: data-surface
+    walk:
+      from: settings.root
+      trigger: "#activityOpen"
     reach:
       - Activity log in Settings › Diagnostics
       - All events in Security › Recent events
@@ -1885,6 +2189,9 @@ surfaces:
     title: AC loading
     root:
       none: "a state drawn inside the AC pane, with no root of its own"
+    walk:
+      state: ac-loading
+      from: ac.units
     reach:
       - "the AC tab before its first read lands"
     holds:
@@ -1894,6 +2201,9 @@ surfaces:
     title: AC empty
     root:
       none: "a state drawn inside the AC pane, with no root of its own"
+    walk:
+      state: ac-empty
+      from: ac.units
     reach:
       - "the account has no air conditioners"
     holds:
@@ -1903,6 +2213,9 @@ surfaces:
     title: AC unavailable
     root:
       none: "a state drawn inside the AC pane, with no root of its own"
+    walk:
+      state: ac-unavailable
+      from: ac.units
     reach:
       - "the read failed and no earlier figures exist"
     holds:
@@ -1913,6 +2226,9 @@ surfaces:
     title: AC stale
     root:
       none: "a state drawn inside the AC pane, with no root of its own"
+    walk:
+      state: ac-stale
+      from: ac.units
     reach:
       - "the read failed but a saved copy exists"
     holds:
@@ -1923,6 +2239,9 @@ surfaces:
     title: Offline unit row
     root:
       none: "a state drawn inside a unit row, with no root of its own"
+    walk:
+      state: unit-offline
+      from: ac.units
     reach:
       - "a unit the cloud reports as not connected"
     holds:
@@ -1933,6 +2252,9 @@ surfaces:
     title: Overridden unit row
     root:
       none: "a state drawn inside a unit row, with no root of its own"
+    walk:
+      state: unit-overridden
+      from: ac.units
     reach:
       - "a unit whose setpoint or mode was changed by hand, in the app, on its remote or in the vendor app"
     holds:
@@ -1943,6 +2265,9 @@ surfaces:
     title: Offline unit sheet
     root:
       none: "a state drawn inside the unit sheet, with no root of its own"
+    walk:
+      state: unit-offline
+      from: ac.unit-sheet
     reach:
       - "the sheet opened on an offline unit"
     holds:
@@ -1954,6 +2279,9 @@ surfaces:
     title: Energy loading
     root:
       none: "a state drawn inside the Energy pane, with no root of its own"
+    walk:
+      state: energy-loading
+      from: energy.overview
     reach:
       - "the Energy tab before its first read lands"
     holds:
@@ -1963,6 +2291,9 @@ surfaces:
     title: Energy stale
     root:
       none: "a state drawn inside the Energy pane, with no root of its own"
+    walk:
+      state: energy-stale
+      from: energy.overview
     reach:
       - "the live read failed but a saved copy exists"
     holds:
@@ -1972,6 +2303,9 @@ surfaces:
     title: Energy unavailable
     root:
       none: "a state drawn inside the Energy pane, with no root of its own"
+    walk:
+      state: energy-unavailable
+      from: energy.overview
     reach:
       - "the live read failed and no earlier figures exist"
     holds:
@@ -1982,6 +2316,9 @@ surfaces:
     title: PV system empty
     root:
       none: "a state drawn inside the PV system sheet, with no root of its own"
+    walk:
+      state: pv-system-empty
+      from: energy.pv-system-sheet
     reach:
       - "the PV system sheet before any panel row exists"
     holds:
@@ -1993,6 +2330,9 @@ surfaces:
     title: Sun-position check empty
     root:
       none: "a state drawn inside the sun-position sheet, with no root of its own"
+    walk:
+      state: sun-day-empty
+      from: energy.sun-overlay-sheet
     reach:
       - "a day with no measured hours"
     holds:
@@ -2002,6 +2342,9 @@ surfaces:
     title: Lights empty
     root:
       none: "a state drawn inside the Lights group, with no root of its own"
+    walk:
+      state: lights-empty
+      from: iot.devices
     reach:
       - "no light is configured"
     holds:
@@ -2011,6 +2354,9 @@ surfaces:
     title: Lights stale
     root:
       none: "a state drawn inside the Lights group, with no root of its own"
+    walk:
+      state: lights-stale
+      from: iot.devices
     reach:
       - "the light read failed but a saved copy exists"
     holds:
@@ -2020,6 +2366,9 @@ surfaces:
     title: Lights unavailable
     root:
       none: "a state drawn inside the Lights group, with no root of its own"
+    walk:
+      state: lights-unavailable
+      from: iot.devices
     reach:
       - "the light read failed and no earlier figures exist"
     holds:
@@ -2029,6 +2378,9 @@ surfaces:
     title: Plugs stale
     root:
       none: "a state drawn inside the Plugs group, with no root of its own"
+    walk:
+      state: plugs-stale
+      from: iot.devices
     reach:
       - "the Tuya read failed but a saved copy exists"
     holds:
@@ -2038,6 +2390,9 @@ surfaces:
     title: Circuits offline
     root:
       none: "a state drawn inside the Circuits group, with no root of its own"
+    walk:
+      state: circuits-unavailable
+      from: iot.devices
     reach:
       - "the circuits read failed"
     holds:
@@ -2047,6 +2402,9 @@ surfaces:
     title: Circuit sheet for a meter
     root:
       none: "a state drawn inside the circuit sheet, with no root of its own"
+    walk:
+      from: iot.devices
+      trigger: "#circuitsList .circuit-meter .action-row-main"
     reach:
       - "a meter row in Devices › Circuits"
     holds:
@@ -2057,6 +2415,9 @@ surfaces:
     title: Network stale
     root:
       none: "a state drawn inside the Network group and sheet, with no root of its own"
+    walk:
+      state: network-stale
+      from: iot.network-sheet
     reach:
       - "the network read failed but a saved copy exists"
     holds:
@@ -2066,6 +2427,9 @@ surfaces:
     title: Network unavailable
     root:
       none: "a state drawn inside the Network group and sheet, with no root of its own"
+    walk:
+      state: network-unavailable
+      from: iot.network-sheet
     reach:
       - "the network read failed and no earlier figures exist"
     holds:
@@ -2075,6 +2439,9 @@ surfaces:
     title: Wi-Fi diagnostics unavailable
     root:
       none: "a state drawn inside the Wi-Fi diagnostics card, with no root of its own"
+    walk:
+      state: wifi-unavailable
+      from: iot.network-wifi-diagnostics
     reach:
       - "the access point cannot report its radios"
     holds:
@@ -2084,6 +2451,10 @@ surfaces:
     title: Device with no live link
     root:
       none: "a state drawn inside the network device editor, with no root of its own"
+    walk:
+      state: device-no-link
+      from: iot.network-attached-devices
+      trigger: "[data-track='network.device-open']"
     reach:
       - "a device leased by the router but not seen on any radio"
     holds:
@@ -2094,6 +2465,9 @@ surfaces:
     title: PC fleet machines
     root:
       none: "a state drawn inside the UPS sheet, with no root of its own"
+    walk:
+      state: fleet-hub-up
+      from: iot.ups-sheet
     reach:
       - "the fleet hub answers"
     holds:
@@ -2103,6 +2477,9 @@ surfaces:
     title: PC fleet unreachable
     root:
       none: "a state drawn inside the UPS sheet, with no root of its own"
+    walk:
+      state: fleet-hub-down
+      from: iot.ups-sheet
     reach:
       - "the fleet hub does not answer"
     holds:
@@ -2113,6 +2490,9 @@ surfaces:
     title: Home Assistant VM not found
     root:
       none: "a state drawn inside the Home Assistant group, with no root of its own"
+    walk:
+      state: vm-not-found
+      from: iot.devices
     reach:
       - "the virtual machine is not found"
     holds:
@@ -2122,6 +2502,9 @@ surfaces:
     title: Home Assistant VM loading
     root:
       none: "a state drawn inside the Home Assistant group, with no root of its own"
+    walk:
+      state: vm-loading
+      from: iot.devices
     reach:
       - "before the first VM status lands"
     holds:
@@ -2131,6 +2514,9 @@ surfaces:
     title: Home Assistant VM stale
     root:
       none: "a state drawn inside the Home Assistant group, with no root of its own"
+    walk:
+      state: vm-stale
+      from: iot.devices
     reach:
       - "the VM read failed but a saved copy exists"
     holds:
@@ -2140,6 +2526,9 @@ surfaces:
     title: Home Assistant VM unavailable
     root:
       none: "a state drawn inside the Home Assistant group, with no root of its own"
+    walk:
+      state: vm-unavailable
+      from: iot.devices
     reach:
       - "the VM read failed and no earlier state exists"
     holds:
@@ -2149,6 +2538,9 @@ surfaces:
     title: Security stale
     root:
       none: "a state drawn inside the Security pane, with no root of its own"
+    walk:
+      state: security-stale
+      from: security.pane
     reach:
       - "the panel read failed but a saved copy exists"
     holds:
@@ -2158,6 +2550,9 @@ surfaces:
     title: Security unavailable
     root:
       none: "a state drawn inside the Security pane, with no root of its own"
+    walk:
+      state: security-unavailable
+      from: security.pane
     reach:
       - "the panel read failed and no earlier state exists"
     holds:
@@ -2167,6 +2562,9 @@ surfaces:
     title: No detector matches
     root:
       none: "a state drawn inside the Detectors group, with no root of its own"
+    walk:
+      state: detector-filter-no-match
+      from: security.pane
     reach:
       - "the detector filter matches nothing"
     holds:
@@ -2176,6 +2574,9 @@ surfaces:
     title: Cameras empty
     root:
       none: "a state drawn inside the Cameras group, with no root of its own"
+    walk:
+      state: cameras-empty
+      from: security.pane
     reach:
       - "no camera is configured"
     holds:
@@ -2185,6 +2586,9 @@ surfaces:
     title: Cameras stale
     root:
       none: "a state drawn inside the Cameras group, with no root of its own"
+    walk:
+      state: cameras-stale
+      from: security.pane
     reach:
       - "the camera read failed but a saved copy exists"
     holds:
@@ -2194,6 +2598,9 @@ surfaces:
     title: Cameras unavailable
     root:
       none: "a state drawn inside the Cameras group, with no root of its own"
+    walk:
+      state: cameras-unavailable
+      from: security.pane
     reach:
       - "the camera read failed and no earlier list exists"
     holds:
@@ -2203,6 +2610,9 @@ surfaces:
     title: People empty
     root:
       none: "a state drawn inside the People group, with no root of its own"
+    walk:
+      state: presence-empty
+      from: security.pane
     reach:
       - "no tracked person is configured"
     holds:
@@ -2212,6 +2622,9 @@ surfaces:
     title: People stale
     root:
       none: "a state drawn inside the People group, with no root of its own"
+    walk:
+      state: presence-stale
+      from: security.pane
     reach:
       - "the presence read failed but a saved copy exists"
     holds:
@@ -2221,6 +2634,9 @@ surfaces:
     title: People unavailable
     root:
       none: "a state drawn inside the People group, with no root of its own"
+    walk:
+      state: presence-unavailable
+      from: security.pane
     reach:
       - "the presence read failed and no earlier list exists"
     holds:
@@ -2230,6 +2646,9 @@ surfaces:
     title: Accounts sheet with a broken account
     root:
       none: "a state drawn inside the Accounts sheet, with no root of its own"
+    walk:
+      state: account-broken
+      from: security.presence-accounts-sheet
     reach:
       - "an Apple account whose sign-in is failing"
     holds:
@@ -2240,6 +2659,9 @@ surfaces:
     title: Sign-in error
     root:
       none: "a state drawn inside the sign-in sheet, with no root of its own"
+    walk:
+      state: wrong-password
+      from: shared.login
     reach:
       - "a wrong password in the sign-in sheet"
     holds:
@@ -2250,6 +2672,9 @@ surfaces:
     title: Plugs empty
     root:
       none: "a state drawn inside the Plugs group, with no root of its own"
+    walk:
+      state: plugs-empty
+      from: iot.devices
     reach:
       - "no Smart Life device is configured"
     holds:
@@ -2259,6 +2684,9 @@ surfaces:
     title: UPS empty
     root:
       none: "a state drawn in the UPS row of the Power group, with no root of its own"
+    walk:
+      state: ups-empty
+      from: iot.devices
     reach:
       - "no UPS is detected"
     holds:
@@ -2268,6 +2696,9 @@ surfaces:
     title: UPS unavailable
     root:
       none: "a state drawn in the UPS row of the Power group, with no root of its own"
+    walk:
+      state: ups-unavailable
+      from: iot.devices
     reach:
       - "the UPS read failed and no earlier figures exist"
     holds:
@@ -2277,6 +2708,9 @@ surfaces:
     title: Plugs unavailable
     root:
       none: "a state drawn inside the Plugs group, with no root of its own"
+    walk:
+      state: plugs-unavailable
+      from: iot.devices
     reach:
       - "the Tuya read failed and no earlier figures exist"
     holds:
