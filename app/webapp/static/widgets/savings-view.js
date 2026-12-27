@@ -52,6 +52,105 @@ function el(tag, attrs, text) {
   return node;
 }
 
+function categoryLabels(config, data) {
+  const labels = { ...config.categories };
+  if (data.categories[OPPORTUNITY]) labels[OPPORTUNITY] = 'Opportunity cost';
+  return labels;
+}
+
+function captionText(data) {
+  const out = ['Since ' + fmtDate(data.since)];
+  if (data.up_front_eur != null) out.push(fmtMoney(data.up_front_eur, data.currency, 0) + ' extra paid up front');
+  if (data.estimated) out.push('partly estimated');
+  return out.join(' · ');
+}
+
+// What the totals leave out, by what would complete them.
+function gapsText(config, data) {
+  const labels = categoryLabels(config, data);
+  const lines = [];
+  if (data.missing.length) lines.push('Not known yet: ' + data.missing.map(config.gapLabel).join(', ') + '.');
+  const left = Object.keys(labels).filter(function (c) { return !data.counted.includes(c); });
+  if (left.length && data.saved_eur != null) {
+    lines.push('Left out of the totals for ' + config.bothSides + ': ' +
+      left.map(function (c) { return labels[c].toLowerCase(); }).join(', ') + '.');
+  }
+  return lines.concat(config.extraGaps(data)).join(' ');
+}
+
+function tableRows(config, data) {
+  function row(label, figures, total) {
+    const tr = el('tr', total ? { class: 'savings-total' } : null);
+    tr.appendChild(el('th', { scope: 'row' }, label));
+    figures.forEach(function (figure) {
+      tr.appendChild(el('td', figure == null ? { class: 'muted' } : null, fmtMoney(figure, data.currency, 0)));
+    });
+    return tr;
+  }
+  const rows = Object.entries(categoryLabels(config, data)).map(function ([name, label]) {
+    const c = data.categories[name];
+    return row(label, [c.after, c.before, c.saved]);
+  });
+  rows.push(row('Total', [data.after_eur, data.before_eur, data.saved_eur], true));
+  return rows;
+}
+
+function statsList(config) {
+  const stats = el('dl', { class: 'tesla-history-stats', 'data-testid': config.prefix + '-savings-stats' });
+  [{ id: 'Saved', label: 'Saved so far' }, { id: 'BreakEven', label: 'Break-even' }, ...config.stats]
+    .forEach(function (stat) {
+      const box = el('div', { class: 'tesla-stat' });
+      box.append(el('dt', null, stat.label), el('dd', { id: config.prefix + 'Stat' + stat.id }, '—'));
+      stats.appendChild(box);
+    });
+  return stats;
+}
+
+function costTable(config) {
+  const table = el('table', { class: 'savings-table', 'data-testid': config.prefix + '-savings-table' });
+  const head = el('tr');
+  ['Cost so far', config.sides.after, config.sides.before, 'Saved']
+    .forEach(function (label) { head.appendChild(el('th', { scope: 'col' }, label)); });
+  const thead = el('thead');
+  thead.appendChild(head);
+  const tbody = el('tbody', { id: config.prefix + 'SavingsTable' });
+  table.append(thead, tbody);
+  return { table: table, tbody: tbody };
+}
+
+// The shared part of the sheet, put above what the card lists itself.
+function buildShared(config) {
+  const note = (name, attrs) => el('p', { id: config.prefix + name, class: 'muted small tesla-history-caption', ...attrs });
+  const cost = costTable(config);
+  const heading = el('h3', { class: 'sheet-section-head' });
+  heading.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-chart-line"></use></svg>Cost per month';
+  const wrap = el('div', { class: 'chart-wrap tesla-chart-wrap' });
+  const canvas = el('canvas', { id: config.prefix + 'SavingsChart', 'aria-label': config.chartLabel, role: 'img' });
+  wrap.appendChild(canvas);
+  const parts = {
+    caption: note('SavingsCaption'),
+    gaps: note('SavingsGaps', { 'data-testid': config.prefix + '-savings-gaps' }),
+    notes: config.notes.map(function (n) { return note(n.id, { 'data-testid': n.testId }); }),
+    tbody: cost.tbody,
+    canvas: canvas,
+  };
+  $(config.prefix + 'SavingsData')
+    .prepend(statsList(config), parts.caption, parts.gaps, ...parts.notes, cost.table, heading, wrap);
+  return parts;
+}
+
+function fillShared(config, parts, data) {
+  $(config.prefix + 'StatSaved').textContent = fmtMoney(data.saved_eur, data.currency, 0);
+  $(config.prefix + 'StatBreakEven').textContent = breakEvenText(data.break_even);
+  config.stats.forEach(function (stat) { $(config.prefix + 'Stat' + stat.id).textContent = stat.text(data); });
+  parts.caption.textContent = captionText(data);
+  const gaps = gapsText(config, data);
+  parts.gaps.textContent = gaps;
+  parts.gaps.hidden = !gaps;
+  config.notes.forEach(function (n, i) { parts.notes[i].textContent = n.text(data); });
+  parts.tbody.replaceChildren(...tableRows(config, data));
+}
+
 /* config:
  *   prefix        ids are <prefix>…, test ids <prefix>-savings-…
  *   endpoint      the savings view's URL
@@ -70,47 +169,11 @@ function el(tag, attrs, text) {
  */
 export function savingsView(config) {
   const id = (name) => config.prefix + name;
-  const testId = (name) => config.prefix + '-' + name;
   const primary = Object.keys(config.categories)[0];
   let chart = null;
   let data = null;
   let loadSeq = 0;
   let parts = null;
-
-  const money = (value, digits) => fmtMoney(value, data.currency, digits);
-
-  function build() {
-    const stats = el('dl', { class: 'tesla-history-stats', 'data-testid': testId('savings-stats') });
-    [{ id: 'Saved', label: 'Saved so far' }, { id: 'BreakEven', label: 'Break-even' }, ...config.stats]
-      .forEach(function (stat) {
-        const box = el('div', { class: 'tesla-stat' });
-        box.append(el('dt', null, stat.label), el('dd', { id: id('Stat' + stat.id) }, '—'));
-        stats.appendChild(box);
-      });
-    const note = (name, attrs) => el('p', { id: id(name), class: 'muted small tesla-history-caption', ...attrs });
-    const table = el('table', { class: 'savings-table', 'data-testid': testId('savings-table') });
-    const head = el('tr');
-    ['Cost so far', config.sides.after, config.sides.before, 'Saved']
-      .forEach(function (label) { head.appendChild(el('th', { scope: 'col' }, label)); });
-    const thead = el('thead');
-    thead.appendChild(head);
-    const tbody = el('tbody', { id: id('SavingsTable') });
-    table.append(thead, tbody);
-    const heading = el('h3', { class: 'sheet-section-head' });
-    heading.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-chart-line"></use></svg>Cost per month';
-    const wrap = el('div', { class: 'chart-wrap tesla-chart-wrap' });
-    const canvas = el('canvas', { id: id('SavingsChart'), 'aria-label': config.chartLabel, role: 'img' });
-    wrap.appendChild(canvas);
-    const built = {
-      caption: note('SavingsCaption'),
-      gaps: note('SavingsGaps', { 'data-testid': testId('savings-gaps') }),
-      notes: config.notes.map(function (n) { return note(n.id, { 'data-testid': n.testId }); }),
-      tbody: tbody,
-      canvas: canvas,
-    };
-    $(id('SavingsData')).prepend(stats, built.caption, built.gaps, ...built.notes, table, heading, wrap);
-    return built;
-  }
 
   function showNote(node) {
     $(id('SavingsNote')).replaceChildren(node);
@@ -122,61 +185,9 @@ export function savingsView(config) {
     $(id('SavingsBody')).dataset.state = state;
   }
 
-  function captionText() {
-    const out = ['Since ' + fmtDate(data.since)];
-    if (data.up_front_eur != null) out.push(money(data.up_front_eur, 0) + ' extra paid up front');
-    if (data.estimated) out.push('partly estimated');
-    return out.join(' · ');
-  }
-
-  function categoryLabels() {
-    const labels = { ...config.categories };
-    if (data.categories[OPPORTUNITY]) labels[OPPORTUNITY] = 'Opportunity cost';
-    return labels;
-  }
-
-  // What the totals leave out, by what would complete them.
-  function gapsText() {
-    const labels = categoryLabels();
-    const lines = [];
-    if (data.missing.length) lines.push('Not known yet: ' + data.missing.map(config.gapLabel).join(', ') + '.');
-    const left = Object.keys(labels).filter(function (c) { return !data.counted.includes(c); });
-    if (left.length && data.saved_eur != null) {
-      lines.push('Left out of the totals for ' + config.bothSides + ': ' +
-        left.map(function (c) { return labels[c].toLowerCase(); }).join(', ') + '.');
-    }
-    return lines.concat(config.extraGaps(data)).join(' ');
-  }
-
-  function tableRow(label, figures, total) {
-    const tr = el('tr', total ? { class: 'savings-total' } : null);
-    tr.appendChild(el('th', { scope: 'row' }, label));
-    figures.forEach(function (figure) {
-      tr.appendChild(el('td', figure == null ? { class: 'muted' } : null, money(figure, 0)));
-    });
-    return tr;
-  }
-
-  function renderTable() {
-    const rows = Object.entries(categoryLabels()).map(function ([name, label]) {
-      const c = data.categories[name];
-      return tableRow(label, [c.after, c.before, c.saved]);
-    });
-    rows.push(tableRow('Total', [data.after_eur, data.before_eur, data.saved_eur], true));
-    parts.tbody.replaceChildren(...rows);
-  }
-
   async function render() {
-    if (!parts) parts = build();
-    $(id('StatSaved')).textContent = money(data.saved_eur, 0);
-    $(id('StatBreakEven')).textContent = breakEvenText(data.break_even);
-    config.stats.forEach(function (stat) { $(id('Stat' + stat.id)).textContent = stat.text(data); });
-    parts.caption.textContent = captionText();
-    const gaps = gapsText();
-    parts.gaps.textContent = gaps;
-    parts.gaps.hidden = !gaps;
-    config.notes.forEach(function (n, i) { parts.notes[i].textContent = n.text(data); });
-    renderTable();
+    if (!parts) parts = buildShared(config);
+    fillShared(config, parts, data);
     config.renderDetails(data);
     $(id('SavingsNote')).hidden = true;
     $(id('SavingsData')).hidden = false;

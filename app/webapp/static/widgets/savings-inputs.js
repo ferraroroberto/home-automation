@@ -35,6 +35,131 @@ function rowOf(title, control) {
   return row;
 }
 
+// `panel`: {config, current: the settings last read, tracked: (control) => control}.
+function shownValue(panel, field) {
+  const stored = panel.current.inputs[field.key];
+  if (stored == null) return '';
+  return field.type === 'date' ? stored : trimNum(stored);
+}
+
+// "Unknown" is a gap the savings name; an input nothing waits for is only "Not set".
+function placeholderFor(panel, field) {
+  const own = panel.config.placeholder(field, panel.current);
+  if (own != null) return own;
+  return field.key === RATE.key || panel.config.optional.has(field.key) ? 'Not set' : 'Unknown';
+}
+
+// The number typed; null when empty, undefined when out of range (and says so).
+function typedNumber(panel, field, input) {
+  if (input.value === '' && !input.validity.badInput) return null;
+  const typed = Number(input.value);
+  const limit = panel.current.limits[field.key];
+  if (input.value !== '' && typed >= limit.min && typed <= limit.max) return typed;
+  toast(field.label + ' must be between ' + limit.min + ' and ' + limit.max, 'error');
+  return undefined;
+}
+
+async function save(panel, name, key, value) {
+  try {
+    panel.current = await jsonApi(panel.config.endpoint, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ [key]: value }),
+    });
+    toast('Savings input saved', 'success');
+    return true;
+  } catch (exc) {
+    if (!isAuthRequired(exc)) toast(name + ' was not saved', 'error');
+    return false;
+  }
+}
+
+function inputRow(panel, field) {
+  const input = document.createElement('input');
+  input.type = field.type || 'number';
+  input.className = 'input-native';
+  if (input.type === 'number') {
+    const limit = panel.current.limits[field.key];
+    input.inputMode = 'decimal';
+    input.step = field.step;
+    input.min = limit.min;
+    input.max = limit.max;
+    input.placeholder = placeholderFor(panel, field);
+  }
+  input.value = shownValue(panel, field);
+  input.dataset.input = field.key;
+  panel.tracked(input);
+  input.addEventListener('change', async function () {
+    const value = field.type === 'date' ? input.value || null : typedNumber(panel, field, input);
+    if (value === undefined || !(await save(panel, field.label, field.key, value))) {
+      input.value = shownValue(panel, field);
+    }
+  });
+  return rowOf(titleOf(field), input);
+}
+
+// Which choice the stored rate is: '' is the default, stored as nothing.
+function chosenRate(panel) {
+  const stored = panel.current.inputs[RATE.key];
+  const offer = panel.current.opportunity;
+  if (stored == null || stored === offer.default_pct) return '';
+  if (stored === 0) return '0';
+  return offer.presets.some(function (p) { return p.pct === stored; }) ? String(stored) : OWN;
+}
+
+function rateSelect(panel) {
+  const offer = panel.current.opportunity;
+  // untracked-control-exempt: panel.tracked() below ties the card's own literal id
+  const select = document.createElement('select');
+  select.className = 'input-native savings-rate';
+  select.dataset.input = 'opportunity_choice';
+  offer.presets.forEach(function (p) {
+    select.add(new Option(p.label + ', ' + trimNum(p.pct) + '%', p.pct === offer.default_pct ? '' : String(p.pct)));
+  });
+  select.add(new Option('Own rate', OWN));
+  select.add(new Option('Off', '0'));
+  select.value = chosenRate(panel);
+  return panel.tracked(select);
+}
+
+// The choice, the own rate's row while it is chosen, and the explanation.
+function rateRows(panel) {
+  const select = rateSelect(panel);
+  let ownRow = select.value === OWN ? inputRow(panel, RATE) : null;
+  select.addEventListener('change', async function () {
+    if (select.value === OWN) {
+      ownRow = inputRow(panel, RATE);
+      select.closest('.row').after(ownRow);
+      ownRow.lastElementChild.focus();
+      return;
+    }
+    const value = select.value === '' ? null : Number(select.value);
+    if (!(await save(panel, 'Return if invested', RATE.key, value))) select.value = chosenRate(panel);
+    if (select.value !== OWN && ownRow) {
+      ownRow.remove();
+      ownRow = null;
+    }
+  });
+  const help = document.createElement('p');
+  help.className = 'muted small detail-hint';
+  help.textContent = panel.current.opportunity.help;
+  return [rowOf('Return if invested', select), ownRow, help].filter(Boolean);
+}
+
+function heading(title) {
+  const head = document.createElement('h3');
+  head.className = 'sheet-section-head';
+  head.textContent = title;
+  return head;
+}
+
+function panelNodes(panel) {
+  const own = panel.config.groups.flatMap(function (group) {
+    return [heading(group.title), ...group.fields.map(function (field) { return inputRow(panel, field); })];
+  });
+  return [...own, heading('Opportunity cost'), ...rateRows(panel)];
+}
+
 /* config:
  *   prefix       ids are <prefix>SavingsInputs…
  *   endpoint     the card's settings URL (GET and PUT)
@@ -48,7 +173,14 @@ function rowOf(title, control) {
 export function savingsInputs(config) {
   const fields = config.groups.flatMap(function (group) { return group.fields; });
   const containerId = config.prefix + 'SavingsInputs';
-  let current = null;
+  const panel = {
+    config: config,
+    current: null,
+    tracked: function (control) {
+      control.dataset.track = config.track;
+      return control;
+    },
+  };
 
   // The label an input's name reads as elsewhere, such as in the savings sheet's gaps.
   function label(key) {
@@ -59,132 +191,14 @@ export function savingsInputs(config) {
     return owner ? config.keyPrefixes[owner] + text : text;
   }
 
-  function shownValue(field) {
-    const stored = current.inputs[field.key];
-    if (stored == null) return '';
-    return field.type === 'date' ? stored : trimNum(stored);
-  }
-
-  // "Unknown" is a gap the savings name; an input nothing waits for is only "Not set".
-  function placeholderFor(field) {
-    const own = config.placeholder(field, current);
-    if (own != null) return own;
-    return field.key === RATE.key || config.optional.has(field.key) ? 'Not set' : 'Unknown';
-  }
-
-  // The number typed; null when empty, undefined when out of range (and says so).
-  function typedNumber(field, input) {
-    if (input.value === '' && !input.validity.badInput) return null;
-    const typed = Number(input.value);
-    const limit = current.limits[field.key];
-    if (input.value !== '' && typed >= limit.min && typed <= limit.max) return typed;
-    toast(field.label + ' must be between ' + limit.min + ' and ' + limit.max, 'error');
-    return undefined;
-  }
-
-  async function save(name, key, value) {
-    try {
-      current = await jsonApi(config.endpoint, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [key]: value }),
-      });
-      toast('Savings input saved', 'success');
-      return true;
-    } catch (exc) {
-      if (!isAuthRequired(exc)) toast(name + ' was not saved', 'error');
-      return false;
-    }
-  }
-
-  function inputRow(field) {
-    const input = document.createElement('input');
-    input.type = field.type || 'number';
-    input.className = 'input-native';
-    if (input.type === 'number') {
-      const limit = current.limits[field.key];
-      input.inputMode = 'decimal';
-      input.step = field.step;
-      input.min = limit.min;
-      input.max = limit.max;
-      input.placeholder = placeholderFor(field);
-    }
-    input.value = shownValue(field);
-    input.dataset.input = field.key;
-    input.dataset.track = config.track;
-    input.addEventListener('change', async function () {
-      const value = field.type === 'date' ? input.value || null : typedNumber(field, input);
-      if (value === undefined || !(await save(field.label, field.key, value))) input.value = shownValue(field);
-    });
-    return rowOf(titleOf(field), input);
-  }
-
-  // Which choice the stored rate is: '' is the default, stored as nothing.
-  function chosenRate() {
-    const stored = current.inputs[RATE.key];
-    const offer = current.opportunity;
-    if (stored == null || stored === offer.default_pct) return '';
-    if (stored === 0) return '0';
-    return offer.presets.some(function (p) { return p.pct === stored; }) ? String(stored) : OWN;
-  }
-
-  function rateRows() {
-    const offer = current.opportunity;
-    const select = document.createElement('select');
-    select.className = 'input-native savings-rate';
-    select.dataset.input = 'opportunity_choice';
-    select.dataset.track = config.track;
-    offer.presets.forEach(function (p) {
-      select.add(new Option(p.label + ', ' + trimNum(p.pct) + '%', p.pct === offer.default_pct ? '' : String(p.pct)));
-    });
-    select.add(new Option('Own rate', OWN));
-    select.add(new Option('Off', '0'));
-    select.value = chosenRate();
-
-    let ownRow = select.value === OWN ? inputRow(RATE) : null;
-    select.addEventListener('change', async function () {
-      if (select.value === OWN) {
-        ownRow = inputRow(RATE);
-        select.closest('.row').after(ownRow);
-        ownRow.lastElementChild.focus();
-        return;
-      }
-      const value = select.value === '' ? null : Number(select.value);
-      if (!(await save('Return if invested', RATE.key, value))) select.value = chosenRate();
-      if (select.value !== OWN && ownRow) {
-        ownRow.remove();
-        ownRow = null;
-      }
-    });
-
-    const help = document.createElement('p');
-    help.className = 'muted small detail-hint';
-    help.textContent = offer.help;
-    return [rowOf('Return if invested', select), ownRow, help].filter(Boolean);
-  }
-
-  function heading(title) {
-    const head = document.createElement('h3');
-    head.className = 'sheet-section-head';
-    head.textContent = title;
-    return head;
-  }
-
-  function render() {
-    const own = config.groups.flatMap(function (group) {
-      return [heading(group.title), ...group.fields.map(inputRow)];
-    });
-    $(containerId).replaceChildren(...own, heading('Opportunity cost'), ...rateRows());
-  }
-
   async function load() {
     try {
-      current = await jsonApi(config.endpoint);
-      render();
+      panel.current = await jsonApi(config.endpoint);
+      $(containerId).replaceChildren(...panelNodes(panel));
     } catch (exc) {
       if (isAuthRequired(exc)) return;
       console.warn('Savings inputs unavailable', exc);
-      current = null;
+      panel.current = null;
       const note = document.createElement('p');
       note.className = 'muted small';
       note.textContent = 'The inputs could not be read.';
