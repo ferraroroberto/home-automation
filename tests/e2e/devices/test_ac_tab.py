@@ -22,6 +22,7 @@ from tests.e2e._ac_day_plan import (
     day_plan_drops_a_replan_reply_the_draft_has_moved_past,
     day_plan_edits_a_draft_by_dragging_and_saves_it_as_a_new_preset,
 )
+from tests.e2e._ac_override import overridden_unit_shows_the_dot_and_line_until_resumed
 from tests.e2e._app import boot_ac, boot_home, hide_toast, hold_reads
 from tests.e2e._flow import run_flow
 from tests.e2e._geometry import (
@@ -864,6 +865,7 @@ def test_ac_tab(
         _offline_unit_row_is_marked_and_inert,
         _offline_unit_row_marked_on_home_summary,
         _row_meta_carries_the_rule_and_the_boost_chip,
+        overridden_unit_shows_the_dot_and_line_until_resumed,
         _unit_row_target_is_44px_and_clear_of_its_switch,
         (_on_switch_track_is_the_accent_not_green, {'theme': 'light'}),
         (_on_switch_track_is_the_accent_not_green, {'theme': 'dark'}),

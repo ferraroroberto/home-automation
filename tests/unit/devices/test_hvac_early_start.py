@@ -32,6 +32,8 @@ from src.devices.hvac.hvac_early_start import (
     early_start_entry,
     upcoming_on_entry,
 )
+from src.devices.hvac.hvac_idle import IdleConfig
+from src.devices.hvac.hvac_verify import VerifyConfig
 from src.devices.hvac.melcloud_client import DeviceInfo
 from src.local_time import HOME_TZ
 
@@ -143,8 +145,8 @@ class _House:
         self.fail = False
         self.state = engine._EngineState()
         self.config = engine.AutomationConfig(
-            verify=replace(engine.VerifyConfig(), enabled=False),
-            idle=replace(engine.IdleConfig(), enabled=False),
+            verify=replace(VerifyConfig(), enabled=False),
+            idle=replace(IdleConfig(), enabled=False),
         )
         house = self
 

@@ -384,3 +384,30 @@ def test_control_unit_power_false_is_forwarded(
     resp = client.post("/api/units/unit-x", json={"power": False})
     assert resp.status_code == 200
     assert calls["kwargs"].get("power") is False
+
+
+def test_a_setpoint_from_the_app_overrides_and_resume_ends_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The control response carries the override; ``/resume`` ends it, twice harmlessly."""
+    import app.webapp.automation as automation
+    import app.webapp.manual_override as manual_override
+    from src.devices.hvac.hvac_automation import TempRule
+
+    async def fake_set_device_state(unit_id: str, **kwargs) -> DeviceInfo:
+        return DeviceInfo(
+            unit_id=unit_id, name="Office", building="Fixture", power=True,
+            operation_mode="Heat", room_temperature=20.0,
+            set_temperature=kwargs["set_temperature"], fan_speed="Auto",
+        )
+
+    monkeypatch.setattr("app.webapp.routers.home.units.set_device_state", fake_set_device_state)
+    monkeypatch.setattr("app.webapp.routers.home.units.load_schedules", lambda: {})
+    monkeypatch.setattr(manual_override, "load_rules", lambda: {"unit-x": TempRule(enabled=True)})
+    monkeypatch.setattr(manual_override, "load_schedules", lambda: {})
+    monkeypatch.setattr(automation, "_ENGINE_STATE", automation._EngineState())
+
+    body = client.post("/api/units/unit-x", json={"set_temperature": 24.0}).json()
+    assert body["override"]["source"] == "app" and body["override"]["until"] is None
+    assert client.post("/api/units/unit-x/resume").json() == {"resumed": True, "override": None}
+    assert client.post("/api/units/unit-x/resume").json() == {"resumed": False, "override": None}

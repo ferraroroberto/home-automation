@@ -164,6 +164,9 @@ def _unit_dict(
         # Live — the engine reads this unit as on but not running; the PWA
         # shows it idle instead of heating/cooling.
         "idle": automation.get_idle_flagged(d.unit_id),
+        # Live: a change made by hand that the engine leaves alone until
+        # ``until`` (null when no schedule entry is ahead) or a resume.
+        "override": automation.get_override(d.unit_id, schedule_entries),
     }
 
 
@@ -274,7 +277,8 @@ async def control_unit(unit_id: str, payload: ControlPayload) -> Dict[str, Any]:
     # FastAPI / Pydantic already rejected malformed types with 422 before we get here.
     kwargs = payload.model_dump(exclude_none=True)
     try:
-        updated = await set_device_state(unit_id, **kwargs)
+        async with automation.manual_change(unit_id, **kwargs):
+            updated = await set_device_state(unit_id, **kwargs)
     except MelCloudConfigError as exc:
         raise HTTPException(status_code=503, detail=redact(exc))
     except DeviceNotFoundError as exc:
@@ -291,6 +295,15 @@ async def control_unit(unit_id: str, payload: ControlPayload) -> Dict[str, Any]:
     rules = _decoration(load_rules, "config/hvac_rules.json", {})
     schedules = _decoration(load_schedules, "config/hvac_schedules.json", {})
     return _unit_dict(updated, display_names, rules, schedules)
+
+
+@router.post("/api/units/{unit_id}/resume")
+async def resume_unit(unit_id: str) -> Dict[str, Any]:
+    """End the unit's manual override; its rule steers it again from the next tick.
+
+    Asking again is harmless: ``resumed`` is false when nothing was overridden.
+    """
+    return {"resumed": automation.resume_unit(unit_id), "override": None}
 
 
 class RulePayload(BaseModel):

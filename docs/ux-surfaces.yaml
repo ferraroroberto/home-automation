@@ -390,6 +390,7 @@ surfaces:
       - a row opens the unit sheet
     states:
       - an offline unit's row says so and its changes cannot be sent
+      - a unit changed by hand carries a dot on its icon and the line Overridden, until when, with Resume
     why: power is on the row and everything else is one tap away, so the common action never needs the sheet
     links:
       - to: ac.unit-sheet
@@ -512,6 +513,7 @@ surfaces:
       - a settings row opens its page of the same sheet
     states:
       - an offline unit shows a line saying changes cannot be sent until it reconnects
+      - a unit changed by hand shows the Overridden line with Resume under the setpoint
       - Fan and Vanes appear only for a unit whose capabilities have them
     why: the main page holds the daily controls and the rarer settings sit one row deeper, so the sheet stays short on a phone
     links:
@@ -1926,6 +1928,16 @@ surfaces:
     holds:
       - "the row meta reading Last read instead of live figures"
       - "a disabled power switch"
+  - id: ac.overridden
+    area: ac
+    title: Overridden unit row
+    root:
+      none: "a state drawn inside a unit row, with no root of its own"
+    reach:
+      - "a unit whose setpoint or mode was changed by hand, in the app, on its remote or in the vendor app"
+    holds:
+      - "an accent dot on the unit's icon"
+      - "a line reading Overridden, until the next schedule entry, and Resume"
   - id: ac.unit-sheet-offline
     area: ac
     title: Offline unit sheet

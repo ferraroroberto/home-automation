@@ -64,13 +64,15 @@ class _Clock(datetime):
 @pytest.fixture
 def hvac_world(monkeypatch: pytest.MonkeyPatch):
     world = SimpleNamespace(applied=[], fail=False)
-    unit = SimpleNamespace(unit_id="u1", name="Unit", power=False, operation_mode=None)
+    unit = SimpleNamespace(
+        unit_id="u1", name="Unit", power=False, operation_mode=None, set_temperature=None, reachable=True
+    )
     sched = ScheduleEntry(id="s1", time="08:00")
 
     async def _devices():
         return [unit]
 
-    async def _apply(_unit, entry):
+    async def _apply(_state, _unit, entry):
         world.applied.append(entry.id)
         if world.fail:
             raise RuntimeError("unit offline")
