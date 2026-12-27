@@ -479,6 +479,10 @@ button.net-device-name:hover .net-device-name-text { text-decoration: underline;
    Bottom margin matches the 10px .net-stats uses above the Order row. */
 .net-devices-head {
   display: flex;
+  /* A toggle that does not fit beside the Order track takes its own line, so
+     the track keeps the Group track's width. */
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-sm);
   min-height: var(--control-h);
@@ -511,7 +515,7 @@ button.net-device-name:hover .net-device-name-text { text-decoration: underline;
 .net-sort-label { font-weight: 600; margin-right: 2px; min-width: 3.25em; }
 /* One width for both pairs, so the Order and Group tracks line up however
    long their labels are. */
-.net-sort > .segmented { flex: 0 1 198px; margin-bottom: 0; }
+.net-sort > .segmented { flex: 0 1 auto; width: 198px; margin-bottom: 0; }
 
 /* Offline (known-but-absent) devices render dimmed; the signal slot carries the
    "last seen Xh ago" text instead of a live bar. A no-link device — in
