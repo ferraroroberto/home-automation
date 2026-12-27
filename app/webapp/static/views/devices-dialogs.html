@@ -295,7 +295,8 @@
   </dialog>
 
   <!-- Car › Savings: what the car costs against the one it replaced
-       (GET /api/tesla/savings, devices/ev-savings.js). Read-only; its inputs
+       (GET /api/tesla/savings, devices/ev-savings.js over the shared card in
+       widgets/savings-view.js). Read-only; its inputs
        are the Savings inputs sheet below. -->
   <dialog data-track-view="ev-savings-sheet" data-surface="iot.ev-savings-sheet" id="evSavingsSheet" class="detail-dialog tesla-history-sheet" data-testid="ev-savings-sheet">
     <div class="detail-card">
@@ -306,20 +307,7 @@
       <div id="evSavingsBody" class="tesla-history-body" data-state="loading" aria-live="polite">
         <div id="evSavingsNote" class="tesla-history-note" role="status"></div>
         <div id="evSavingsData" hidden>
-          <dl class="tesla-history-stats" data-testid="ev-savings-stats">
-            <div class="tesla-stat"><dt>Saved so far</dt><dd id="evStatSaved">—</dd></div>
-            <div class="tesla-stat"><dt>Break-even</dt><dd id="evStatBreakEven">—</dd></div>
-            <div class="tesla-stat"><dt>Distance</dt><dd id="evStatKm">—</dd></div>
-          </dl>
-          <p id="evSavingsCaption" class="muted small tesla-history-caption"></p>
-          <p id="evSavingsGaps" class="muted small tesla-history-caption" data-testid="ev-savings-gaps" hidden></p>
-          <p id="evSavingsBills" class="muted small tesla-history-caption" data-testid="ev-savings-bills"></p>
-          <table class="ev-savings-table" data-testid="ev-savings-table">
-            <thead><tr><th scope="col">Cost so far</th><th scope="col">Electric</th><th scope="col">Previous</th><th scope="col">Saved</th></tr></thead>
-            <tbody id="evSavingsTable"></tbody>
-          </table>
-          <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-chart-line"></use></svg>Cost per month</h3>
-          <div class="chart-wrap tesla-chart-wrap"><canvas id="evSavingsChart" aria-label="Cost per month of the electric and the previous car, energy and fixed costs" role="img"></canvas></div>
+          <!-- The shared savings card is built here by widgets/savings-view.js. -->
           <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-plug-zap"></use></svg>Charges</h3>
           <ul id="evChargeList" class="action-rows tesla-session-list" data-testid="ev-charge-list"></ul>
           <button data-track="devices.ev-savings-all-charges" id="evChargesAll" type="button" class="button-tint" hidden></button>
@@ -333,7 +321,8 @@
   </dialog>
 
   <!-- Car › Savings inputs: every figure the Savings sheet uses. The rows are
-       built by devices/ev-savings-settings.js from its field list; an empty
+       built by widgets/savings-inputs.js from the field list in
+       devices/ev-savings-settings.js; an empty
        input means unknown. -->
   <dialog data-track-view="ev-savings-inputs-sheet" data-surface="iot.ev-savings-inputs-sheet" id="evSavingsInputsSheet" class="detail-dialog settings-sheet">
     <div class="detail-card">
@@ -342,7 +331,7 @@
         <button data-track="devices.ev-savings-inputs-close" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
       <div class="settings-sheet-body">
-        <div id="evSavingsInputs" class="tesla-settings-body"></div>
+        <div id="evSavingsInputs" class="tesla-settings-body savings-inputs"></div>
       </div>
       <div class="detail-actions">
         <button data-track="devices.ev-savings-inputs-done" type="button" class="button-primary detail-save-btn" data-sheet-done>Done</button>

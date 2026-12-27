@@ -30,6 +30,7 @@ from src.devices.car.tesla_client import BilledSession
 from src.energy.billing.rate_history import parse_rate_history
 from src.energy.billing.tariff import ExportRate, Period, Tariff
 from src.local_time import HOME_TZ
+from src.savings_model import DEFAULT_OPPORTUNITY_PCT
 
 _BOUGHT = date(2020, 1, 1)
 _NIGHT = int(datetime(2020, 2, 3, 6, tzinfo=HOME_TZ).timestamp())  # a Monday; P3 until 08:00, then P2
@@ -128,7 +129,9 @@ _FULL = EvSavingsSettings(
              "ev_kwh_per_100km": 20.0, "old_fuel_eur_l": 1.0,
              "ev_insurance_eur_year": 365.25, "old_insurance_eur_year": 730.5,
              "ev_maintenance_eur_year": 0.0, "old_maintenance_eur_year": 365.25,
-             "ev_road_tax_eur_year": 0.0, "old_road_tax_eur_year": 365.25},
+             "ev_road_tax_eur_year": 0.0, "old_road_tax_eur_year": 365.25,
+             # Off here, so each figure below is the running costs alone.
+             "opportunity_rate_pct": 0.0},
 )
 #: 1,000 km before recording began on day 10, then 100 km and one 10 kWh grid charge.
 _RECORDS = ev_savings.Records(
@@ -153,7 +156,7 @@ def _build(settings: EvSavingsSettings = _FULL, records: ev_savings.Records = _R
 def test_totals_months_and_break_even() -> None:
     out = _build()
     # Noon on a Wednesday is P1 (0.4): the charge cost 4, and the 200 kWh of the gap 80 at that average.
-    assert out["categories"]["energy"] == pytest.approx({"ev": 84.0, "old": 110.0, "saved": 26.0})
+    assert out["categories"]["energy"] == pytest.approx({"after": 84.0, "before": 110.0, "saved": 26.0})
     # Twenty days: insurance saves 1 a day, maintenance and road tax 1 each.
     assert out["saved_eur"] == pytest.approx(26 + 20 * 3)
     assert out["up_front_eur"] == pytest.approx(15_000)
@@ -163,6 +166,29 @@ def test_totals_months_and_break_even() -> None:
     [charge, gap] = out["charges"]
     assert (charge["place"], charge["estimated"]) == ("home", False)
     assert (gap["place"], gap["estimated"], gap["kwh"], gap["km"]) == ("odometer", True, 200.0, 1000.0)
+
+
+def test_a_rate_adds_the_forgone_return_and_moves_the_break_even() -> None:
+    off = _build()
+    out = _build(_with(opportunity_rate_pct=2.0))
+    forgone = 15_000 * (1.02 ** (20 / 365.25) - 1)
+    assert "opportunity" not in off["categories"]
+    assert out["categories"]["opportunity"] == pytest.approx({"after": forgone, "before": 0.0, "saved": -forgone},
+                                                             abs=1e-3)
+    assert out["saved_eur"] == pytest.approx(off["saved_eur"] - forgone, abs=1e-3)
+    assert sum(m["after"]["opportunity"] for m in out["months"]) == pytest.approx(forgone, abs=1e-3)
+    assert out["break_even"]["date"] > off["break_even"]["date"]
+
+
+def test_no_chosen_rate_takes_the_default() -> None:
+    chosen = _build(_with(opportunity_rate_pct=DEFAULT_OPPORTUNITY_PCT))
+    assert _build(_with(opportunity_rate_pct=None)) == chosen and "opportunity" in chosen["counted"]
+
+
+def test_an_unknown_price_leaves_the_opportunity_cost_unknown() -> None:
+    out = _build(_with(opportunity_rate_pct=10.0, ev_price_eur=None))
+    assert out["categories"]["opportunity"]["saved"] is None and "opportunity" not in out["counted"]
+    assert out["saved_eur"] is not None and out["missing"] == ["ev_price_eur"]
 
 
 def test_changing_an_input_changes_the_savings_and_the_date() -> None:
@@ -195,7 +221,7 @@ def test_an_unknown_incentive_or_charger_is_named(name: str) -> None:
 
 def test_an_unknown_fixed_cost_leaves_its_category_out_for_both_cars() -> None:
     out = _build(_with(old_insurance_eur_year=None))
-    assert out["categories"]["insurance"] == {"ev": 20.0, "old": None, "saved": None}
+    assert out["categories"]["insurance"] == {"after": 20.0, "before": None, "saved": None}
     assert out["missing"] == ["old_insurance_eur_year"] and "insurance" not in out["counted"]
     assert out["saved_eur"] == pytest.approx(26 + 20 * 2)
 
@@ -230,7 +256,7 @@ def test_a_bill_replaces_what_the_car_recorded_for_the_same_stop() -> None:
     out = _build(records=_with_bills(_bill(at, 30.0, 12.0), charges=(seen,)))
     [billed] = [r for r in out["charges"] if r["place"] == "supercharger"]
     assert (billed["kwh"], billed["cost_eur"], billed["rate_eur_kwh"], billed["estimated"]) == (30.0, 12.0, 0.4, False)
-    assert out["categories"]["energy"]["ev"] == pytest.approx(84 + 12) and out["missing"] == []
+    assert out["categories"]["energy"]["after"] == pytest.approx(84 + 12) and out["missing"] == []
 
 
 def test_a_bill_before_recording_comes_off_the_odometer_estimate() -> None:
@@ -238,12 +264,12 @@ def test_a_bill_before_recording_comes_off_the_odometer_estimate() -> None:
     [gap] = [r for r in out["charges"] if r["place"] == "odometer"]
     # 200 kWh were driven in the gap; 50 of them are on the bill, so 150 are estimated.
     assert (gap["kwh"], gap["km"]) == (pytest.approx(150.0), 1000.0)
-    assert out["categories"]["energy"]["ev"] == pytest.approx(4 + 30 + 150 * 0.4)
+    assert out["categories"]["energy"]["after"] == pytest.approx(4 + 30 + 150 * 0.4)
 
 
 def test_a_bill_by_the_minute_counts_its_money_without_an_energy_figure() -> None:
     out = _build(records=_with_bills(_bill(_noon(date(2020, 1, 16)), None, 7.0)))
-    assert out["categories"]["energy"]["ev"] == pytest.approx(84 + 7) and out["unpriced_charges"] == 0
+    assert out["categories"]["energy"]["after"] == pytest.approx(84 + 7) and out["unpriced_charges"] == 0
 
 
 @pytest.mark.parametrize(("cost", "currency", "missing"), [
@@ -275,16 +301,16 @@ def test_free_charging_before_recording_keeps_the_distance_and_costs_nothing() -
     assert not [r for r in free["charges"] if r["place"] == "odometer"]
     assert free["km"] == estimated["km"]
     assert [m["km"] for m in free["months"]] == [m["km"] for m in estimated["months"]]
-    assert free["categories"]["energy"]["old"] == estimated["categories"]["energy"]["old"]
+    assert free["categories"]["energy"]["before"] == estimated["categories"]["energy"]["before"]
     # Only the measured home charge is left.
-    assert free["categories"]["energy"]["ev"] == pytest.approx(4.0)
+    assert free["categories"]["energy"]["after"] == pytest.approx(4.0)
     assert free["estimated"] is False and free["missing"] == []
 
 
 def test_free_charging_before_recording_needs_no_efficiency() -> None:
     no_drives = ev_savings.Records(_RECORDS.charges, [], _RECORDS.first_odometer)
     out = _build(_with(ev_kwh_per_100km=None, before_recording_eur_kwh=0.0), no_drives)
-    assert out["categories"]["energy"]["ev"] == pytest.approx(4.0)
+    assert out["categories"]["energy"]["after"] == pytest.approx(4.0)
     assert "ev_kwh_per_100km" not in out["missing"] and "estimated_eur_kwh" not in out["missing"]
 
 
@@ -306,12 +332,6 @@ def test_free_charging_before_recording_leaves_an_unknown_place_priced(entered: 
 def test_efficiency_defaults_to_the_recorded_drives() -> None:
     out = _build(_with(ev_kwh_per_100km=None))
     assert out["efficiency"] == {"kwh_per_100km": 15.0, "source": "measured"}
-
-
-def test_break_even_states() -> None:
-    assert ev_savings._break_even(100, 100, 5, _TODAY)["state"] == "reached"
-    assert ev_savings._break_even(100, -1, 5, _TODAY)["state"] == "not_at_this_rate"
-    assert ev_savings._break_even(1e9, 0.01, 5, _TODAY)["state"] == "not_at_this_rate"
 
 
 def test_settings_round_trip_and_clear(tmp_path: Path) -> None:

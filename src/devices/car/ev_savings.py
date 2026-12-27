@@ -6,7 +6,9 @@ its own solar and the fixed costs of owning each car. The comparison with the
 car app's figures is in ``docs/energy/ev-savings.md``.
 
 Four categories are compared from the purchase day on: energy, insurance,
-maintenance and road tax. A category counts only when both cars' figures are
+maintenance and road tax. The return the extra money up front would have
+earned is a fifth, worked out with the totals and the break-even in
+:mod:`src.savings_model`. A category counts only when both cars' figures are
 known; otherwise it is left out on both sides and named in ``missing``, so an
 unknown never passes for zero. Energy must be known for there to be a total.
 
@@ -27,7 +29,6 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
-from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
@@ -49,28 +50,25 @@ from src.devices.car.tesla_settings import load_tesla_settings
 from src.energy.billing.tariff import Tariff, load_tariff
 from src.energy.meters import energy_history
 from src.local_time import HOME_TZ
+from src.savings_model import (
+    DEFAULT_OPPORTUNITY_PCT,
+    add,
+    days_by_month,
+    month_of,
+    rounded,
+    summarize,
+    yearly_cost,
+)
 
 _HOUR = 3600
-_DAYS_PER_YEAR = 365.25
 #: Less distance than this gives an efficiency that is mostly battery-% rounding.
 _MIN_EFFICIENCY_KM = 50.0
-#: A break-even further away than this is not a forecast anyone can use.
-_MAX_BREAK_EVEN_DAYS = 100 * 365
 #: How late the sampler can notice a charge, for matching a car-flagged Supercharger session to its bill.
 _BILL_MATCH_S = 30 * 60
 
 #: Fixed cost categories; each has an ``ev_…`` and an ``old_…`` yearly input.
 FIXED_CATEGORIES = ("insurance", "maintenance", "road_tax")
 CATEGORIES = ("energy", *FIXED_CATEGORIES)
-
-
-class BreakEvenState(str, Enum):
-    """What can be said about the break-even date."""
-
-    REACHED = "reached"
-    PROJECTED = "projected"
-    NOT_AT_THIS_RATE = "not_at_this_rate"
-    UNKNOWN = "unknown"
 
 
 @dataclass(frozen=True)
@@ -106,15 +104,6 @@ class _Gap:
 
 def _day_of(ts: int) -> date:
     return datetime.fromtimestamp(ts, HOME_TZ).date()
-
-
-def _month(day: date) -> str:
-    return day.strftime("%Y-%m")
-
-
-def _add(a: Optional[float], b: Optional[float]) -> Optional[float]:
-    """A sum that stays unknown once one part is."""
-    return None if a is None or b is None else a + b
 
 
 def _efficiency(settings: EvSavingsSettings, drives: Iterable[Mapping[str, Any]]) -> Tuple[Optional[float], str]:
@@ -183,8 +172,8 @@ def _gap_rows(gap: Optional[_Gap], efficiency: Optional[float], rate: Optional[f
     km_by_month: Dict[str, float] = {}
     first_day: Dict[str, date] = {}
     for day in gap.days() if gap else []:
-        km_by_month[_month(day)] = km_by_month.get(_month(day), 0.0) + (gap.km_per_day if gap else 0.0)
-        first_day.setdefault(_month(day), day)
+        km_by_month[month_of(day)] = km_by_month.get(month_of(day), 0.0) + (gap.km_per_day if gap else 0.0)
+        first_day.setdefault(month_of(day), day)
     rows = []
     total_kwh = gap.km * efficiency / 100 if gap and efficiency is not None else 0.0
     unbilled = max(0.0, total_kwh - billed_kwh) / total_kwh if total_kwh > 0 else 1.0
@@ -197,19 +186,6 @@ def _gap_rows(gap: Optional[_Gap], efficiency: Optional[float], rate: Optional[f
             "cost_eur": kwh * rate if kwh is not None and rate is not None else None, "estimated": True,
         })
     return rows
-
-
-def _yearly_cost(per_year: Optional[float], days: Sequence[date]) -> Optional[float]:
-    """A yearly cost over ``days``; ``None`` when never entered."""
-    return None if per_year is None else per_year / _DAYS_PER_YEAR * len(days)
-
-
-def _days_by_month(first: date, last: date) -> Dict[str, List[date]]:
-    months: Dict[str, List[date]] = {}
-    for offset in range((last - first).days + 1):
-        day = first + timedelta(days=offset)
-        months.setdefault(_month(day), []).append(day)
-    return months
 
 
 def _km_by_day(drives: Iterable[Mapping[str, Any]], gap: Optional[_Gap], since: date) -> Dict[date, float]:
@@ -233,20 +209,20 @@ def _monthly(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], km_
              since: date, today: date) -> List[Dict[str, Any]]:
     """Each month's cost of both cars by category, ``None`` where it is unknown."""
     months = []
-    for month, days in _days_by_month(since, today).items():
+    for month, days in days_by_month(since, today).items():
         ev_energy: Optional[float] = 0.0
         for row in rows:
             # A charge with no energy figure at all is listed, never priced; ``unpriced`` counts it.
             # A Supercharger charge is money paid: without its cost the month is unknown.
             if row["month"] == month and (row["kwh"] is not None or row["cost_eur"] is not None
                                           or row["place"] in ("odometer", "supercharger")):
-                ev_energy = _add(ev_energy, row["cost_eur"])
+                ev_energy = add(ev_energy, row["cost_eur"])
         ev: Dict[str, Optional[float]] = {"energy": ev_energy}
         old: Dict[str, Optional[float]] = {"energy": _fuel_cost(settings, km_by_day, days)}
         for name in FIXED_CATEGORIES:
-            ev[name] = _yearly_cost(settings.number(f"ev_{name}_eur_year"), days)
-            old[name] = _yearly_cost(settings.number(f"old_{name}_eur_year"), days)
-        months.append({"month": month, "km": sum(km_by_day.get(day, 0.0) for day in days), "ev": ev, "old": old})
+            ev[name] = yearly_cost(settings.number(f"ev_{name}_eur_year"), days)
+            old[name] = yearly_cost(settings.number(f"old_{name}_eur_year"), days)
+        months.append({"month": month, "km": sum(km_by_day.get(day, 0.0) for day in days), "after": ev, "before": old})
     return months
 
 
@@ -276,27 +252,6 @@ def _missing(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], gap
     return missing
 
 
-def _totals(months: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
-    """Each category over the whole window, and the total of the ones known for both cars."""
-    categories = {}
-    for name in CATEGORIES:
-        # No month at all is an unknown window, not a free one.
-        ev = old = 0.0 if months else None
-        for month in months:
-            ev, old = _add(ev, month["ev"][name]), _add(old, month["old"][name])
-        categories[name] = {"ev": ev, "old": old,
-                            "saved": old - ev if ev is not None and old is not None else None}
-    counted = [name for name in CATEGORIES if categories[name]["saved"] is not None]
-    saved = sum(categories[name]["saved"] for name in counted) if "energy" in counted else None
-    return {
-        "categories": categories,
-        "counted": counted,
-        "saved_eur": saved,
-        "ev_eur": sum(categories[n]["ev"] for n in counted) if saved is not None else None,
-        "old_eur": sum(categories[n]["old"] for n in counted) if saved is not None else None,
-    }
-
-
 def _up_front(settings: EvSavingsSettings) -> Optional[float]:
     """The extra money the switch took: the EV after incentives and its charger, less what the old car gave back.
 
@@ -312,29 +267,6 @@ def _up_front(settings: EvSavingsSettings) -> Optional[float]:
     return price - incentives + charger - sale - repair
 
 
-def _break_even(up_front: Optional[float], saved: Optional[float], days: int, today: date) -> Dict[str, Any]:
-    """When the savings, at their average so far, cover the extra money up front."""
-    if up_front is None or saved is None or days < 1:
-        return {"state": BreakEvenState.UNKNOWN.value, "date": None}
-    if saved >= up_front:
-        return {"state": BreakEvenState.REACHED.value, "date": None}
-    if saved <= 0:
-        return {"state": BreakEvenState.NOT_AT_THIS_RATE.value, "date": None}
-    left = (up_front - saved) / (saved / days)
-    if left > _MAX_BREAK_EVEN_DAYS:
-        return {"state": BreakEvenState.NOT_AT_THIS_RATE.value, "date": None}
-    return {"state": BreakEvenState.PROJECTED.value, "date": (today + timedelta(days=round(left))).isoformat()}
-
-
-def _rounded(value: Any) -> Any:
-    """Floats to four places, through dicts and lists: the wire needs no more."""
-    if isinstance(value, float):
-        return round(value, 4)
-    if isinstance(value, dict):
-        return {k: _rounded(v) for k, v in value.items()}
-    return [_rounded(v) for v in value] if isinstance(value, list) else value
-
-
 def build(settings: EvSavingsSettings, records: Records, meter: MeterHours, tariff: Tariff,
           usable_kwh: float, today: date) -> Dict[str, Any]:
     """The savings view: totals, months and every charge, newest first (pure)."""
@@ -346,7 +278,7 @@ def build(settings: EvSavingsSettings, records: Records, meter: MeterHours, tari
     rate = entered if entered is not None else _average_home_rate(priced)
     efficiency, source = _efficiency(settings, records.drives)
     gap = _gap(settings, records.first_odometer)
-    rows = [{**c.to_dict(), "place": c.place.value, "month": _month(_day_of(c.start_ts)), "km": None}
+    rows = [{**c.to_dict(), "place": c.place.value, "month": month_of(_day_of(c.start_ts)), "km": None}
             for c in _with_estimates(priced, rate)]
     first_read = records.first_odometer[0] if records.first_odometer else 0
     before = settings.number("before_recording_eur_kwh")
@@ -361,10 +293,10 @@ def build(settings: EvSavingsSettings, records: Records, meter: MeterHours, tari
     gap_known = settings.number("purchase_odometer_km") is not None
     km_by_day = _km_by_day(records.drives, gap, since) if since else {}
     months = _monthly(settings, rows, km_by_day, since, today) if since and since <= today else []
-    totals = _totals(months)
-    days = (today - since).days + 1 if since else 0
-    up_front = _up_front(settings)
-    return _rounded({
+    opportunity_pct = settings.number("opportunity_rate_pct")
+    if opportunity_pct is None:
+        opportunity_pct = DEFAULT_OPPORTUNITY_PCT
+    return rounded({
         "currency": tariff.currency,
         "since": since.isoformat() if since else None,
         "recorded_since": _day_of(records.first_odometer[0]).isoformat() if records.first_odometer else None,
@@ -375,10 +307,7 @@ def build(settings: EvSavingsSettings, records: Records, meter: MeterHours, tari
                                 and row["place"] not in ("odometer", "supercharger")),
         "missing": _missing(settings, rows, gap_known, efficiency, foreign_bill),
         "supercharger_import": asdict(records.bill_import) if records.bill_import else None,
-        "up_front_eur": up_front,
-        **totals,
-        "break_even": _break_even(up_front, totals["saved_eur"], days, today),
-        "months": months,
+        **summarize(months, CATEGORIES, "energy", _up_front(settings), opportunity_pct, since, today),
         "charges": sorted(rows, key=lambda row: row["start_ts"], reverse=True),
     })
 

@@ -791,30 +791,34 @@ export function restyleTeslaCharts(kmChart, chargeChart) {
   }
 }
 
-// ------------------------------------------------------------ EV savings
-// Each month's cost of both cars side by side, each split into energy and
-// fixed costs. The electric car's bars are green, the previous car's amber;
-// energy is a solid fill and fixed costs an outlined tint, so the two halves
-// of a bar are told apart by fill as well as colour.
+// ------------------------------------------------------------ savings cards
+// Each month's cost of both sides of a switch side by side, each split into its
+// main category and the fixed costs. The side after the switch is green, the
+// side before amber; the main category is a solid fill and fixed costs an
+// outlined tint, so the two halves of a bar are told apart by fill as well as
+// colour. The opportunity cost is a grey third part of the side after.
 function savingsColors(pal) {
-  return [pal.gen, pal.gen, pal.attention, pal.attention].map(function (color, i) {
+  const colors = [pal.gen, pal.gen, pal.attention, pal.attention].map(function (color, i) {
     return i % 2
       ? { borderColor: color, backgroundColor: alphaFill(color, 0.18), borderWidth: 2 }
       : { borderColor: color, backgroundColor: color, borderWidth: 0 };
   });
+  return colors.concat({ borderColor: pal.muted, backgroundColor: pal.muted, borderWidth: 0 });
 }
 
-export function createSavingsChart(canvas) {
+// `sides`: {after, before} names; `primaryLabel`: the main category's.
+export function createSavingsChart(canvas, sides, primaryLabel) {
   const pal = palette();
   const colors = savingsColors(pal);
-  const labels = ['Electric energy', 'Electric fixed', 'Previous energy', 'Previous fixed'];
+  const main = primaryLabel.toLowerCase();
+  const labels = [sides.after + ' ' + main, sides.after + ' fixed', sides.before + ' ' + main, sides.before + ' fixed'];
   return new Chart(canvas.getContext('2d'), {
     type: 'bar',
     data: {
       labels: [],
       datasets: labels.map(function (label, i) {
         return Object.assign({
-          label: label, data: [], stack: i < 2 ? 'ev' : 'old', pointStyle: i % 2 ? 'rectRot' : 'rect',
+          label: label, data: [], stack: i < 2 ? 'after' : 'before', pointStyle: i % 2 ? 'rectRot' : 'rect',
         }, colors[i]);
       }),
     },
@@ -822,20 +826,28 @@ export function createSavingsChart(canvas) {
   });
 }
 
-// `months`: oldest first, each {month: "YYYY-MM", ev, old} by category; only
-// the `counted` categories are drawn, and an unknown cost leaves a gap.
-export function setSavingsData(chart, months, counted) {
-  const fixed = counted.filter(function (name) { return name !== 'energy'; });
-  function fixedCost(car) {
-    return fixed.length ? fixed.reduce(function (sum, name) { return sum + car[name]; }, 0) : null;
+// `months`: oldest first, each {month: "YYYY-MM", after, before} by category;
+// only the `counted` categories are drawn, and an unknown cost leaves a gap.
+export function setSavingsData(chart, months, counted, primary) {
+  const fixed = counted.filter(function (name) { return name !== primary && name !== 'opportunity'; });
+  function fixedCost(side) {
+    return fixed.length ? fixed.reduce(function (sum, name) { return sum + side[name]; }, 0) : null;
   }
   chart.data.labels = months.map(function (m) {
     return new Date(m.month + '-01T00:00:00').toLocaleDateString([], { month: 'short', year: '2-digit' });
   });
-  chart.data.datasets[0].data = months.map(function (m) { return m.ev.energy; });
-  chart.data.datasets[1].data = months.map(function (m) { return fixedCost(m.ev); });
-  chart.data.datasets[2].data = months.map(function (m) { return m.old.energy; });
-  chart.data.datasets[3].data = months.map(function (m) { return fixedCost(m.old); });
+  chart.data.datasets[0].data = months.map(function (m) { return m.after[primary]; });
+  chart.data.datasets[1].data = months.map(function (m) { return fixedCost(m.after); });
+  chart.data.datasets[2].data = months.map(function (m) { return m.before[primary]; });
+  chart.data.datasets[3].data = months.map(function (m) { return fixedCost(m.before); });
+  // A card with no rate draws no fifth series and keeps no legend entry for it.
+  chart.data.datasets.splice(4);
+  if (counted.includes('opportunity')) {
+    chart.data.datasets.push(Object.assign({
+      label: 'Opportunity cost', stack: 'after', pointStyle: 'triangle',
+      data: months.map(function (m) { return m.after.opportunity; }),
+    }, savingsColors(palette())[4]));
+  }
   chart.update('none');
 }
 
@@ -843,7 +855,8 @@ export function restyleSavingsChart(chart) {
   if (!chart) return;
   const pal = palette();
   chart.options.plugins.legend.labels.color = pal.ink;
-  savingsColors(pal).forEach(function (c, i) { Object.assign(chart.data.datasets[i], c); });
+  const colors = savingsColors(pal);
+  chart.data.datasets.forEach(function (dataset, i) { Object.assign(dataset, colors[i]); });
   Object.assign(chart.options.scales, teslaBarOptions(pal, '€', true).scales);
   chart.update('none');
 }

@@ -16,7 +16,7 @@ The car app's Charge Stats is the starting model. What Tesla documents about it 
 | Supercharger cost | The account's billing data | The same billing data; see [Superchargers](#superchargers) |
 | Other places | The region's average price, which the owner can change | A price entered in Savings inputs |
 | Savings | Estimated fuel cost of a comparable car, less the charging cost | The same, from the previous car's own consumption and the fuel price |
-| Cost of ownership | Not included | Insurance, maintenance and road tax of both cars, and the money paid up front |
+| Cost of ownership | Not included | Insurance, maintenance and road tax of both cars, the money paid up front and what it would have earned |
 | Break-even | Not included | Projected from the average saving so far |
 
 ## What a charge costs
@@ -51,21 +51,41 @@ Efficiency is the recorded drives' energy over their distance, once they cover 5
 
 ## Savings and break-even
 
-Four categories are compared for each day since the purchase: energy, insurance, maintenance and road tax. The previous car's energy is the same distance at its consumption and the fuel price entered. Yearly costs count by the day.
+Four categories are compared for each day since the purchase: energy, insurance, maintenance and road tax, plus the [opportunity cost](#opportunity-cost) of the money paid up front. The previous car's energy is the same distance at its consumption and the fuel price entered. Yearly costs count by the day.
 
 **Unknown is never zero.** A category counts only when both cars' figures are known. Otherwise it is left out for both, and the sheet names the missing input. Without energy there is no total. To say that a cost is nil, enter 0.
 
 - **Extra paid up front**: the electric car's price less the tax incentives, plus the home charger, less the previous car's sale price and the repair it needed to stay on the road. An incentive, charger or repair not entered adds nothing, and the sheet names it. The previous car's own purchase price is kept for the record only: it was spent either way.
-- **Break-even**: the day the savings reach that amount if they go on at their average so far. It moves a lot in the first months, and says *Not at this rate* when it is more than a century away.
+- **Break-even**: the day the savings reach that amount, grown by the opportunity cost up to that day, if they go on at their average so far. It moves a lot in the first months, and says *Not at this rate* when it is more than a century away.
+
+## Opportunity cost
+
+The extra money paid up front could have been invested instead. From the purchase date it is compounded at a yearly return, `amount × ((1 + rate)^(days / 365.25) − 1)`, and the result is a cost of the electric car: its own row in the table, its own part of the monthly bars, and part of the totals. It moves the break-even later, and can push it to *Not at this rate*. Nothing paid up front (or less) forgoes nothing. While a price is unknown the row reads *Unknown* and is left out.
+
+**Return if invested** in Savings inputs offers the 20-year median (the default), the 10-year median, an own rate, or *Off*. At 0 the sheet has no opportunity row at all.
+
+The medians are of the calendar-year returns of the **MSCI World Index, net total return, in EUR**, in percent:
+
+| Years | Returns, oldest first |
+| --- | --- |
+| 2006–2015 | 7.40, −1.66, −37.64, 25.94, 19.53, −2.38, 14.05, 21.20, 19.50, 10.42 |
+| 2016–2025 | 10.73, 7.51, −4.11, 30.02, 6.33, 31.07, −12.78, 19.60, 26.60, 6.77 |
+
+The 20-year median (2006–2025) is **10.58%** and the 10-year median (2016–2025) **9.12%**. Read on 27 Dec 2026 from MSCI's [MSCI World Index (EUR) factsheet](https://www.msci.com/documents/10199/255599/msci-world-index-eur-net.pdf) of 30 Nov 2026 (2012–2025); the [September 2025 issue](https://web.archive.org/web/20251005050627/https://www.msci.com/documents/10199/255599/msci-world-index-eur-net.pdf) of the same factsheet (2011); and its [January 2014 issue](https://web.archive.org/web/20140211151836/http://www.msci.com/resources/factsheets/index_fact_sheet/msci-world-index-eur-net.pdf) (2006–2010). A median is not the compound return: the same 30 Nov 2026 factsheet gives 12.14% annualised over the last 10 years.
+
+## The shared card
+
+Every savings card is one design. `src/savings_model.py` holds the arithmetic (categories, monthly rows, totals, opportunity cost, break-even), `static/widgets/savings-view.js` the sheet and `static/widgets/savings-inputs.js` the inputs panel. A card adds only what is its own: its categories, where their figures come from, and its labels. The wire contract calls the two sides `after` the switch and `before` it.
 
 ## Inputs
 
 `config/ev_savings.json` (gitignored; `config/ev_savings.sample.json` shows the shape with synthetic values) through `GET`/`PUT /api/settings/ev-savings`. Each input is one value, applied to the whole period since the purchase; `null` means unknown. The previous car's sale price is `old_value_eur`. A file that still holds a list of `{"from", "value"}` records for an input reads as the record in force today, and the next save writes that one number.
 
-`GET /api/tesla/savings` serves the view. Code: `src/devices/car/ev_savings.py` (the model), `charge_costs.py` (one charge's price), `ev_savings_settings.py` (the inputs).
+`GET /api/tesla/savings` serves the view. Code: `src/devices/car/ev_savings.py` (the car's costs), `charge_costs.py` (one charge's price), `ev_savings_settings.py` (the inputs).
 
 ## Limits
 
 - The own-solar split needs the hour's meter reading, which the energy history keeps for about three years by default ([`energy-history.md`](energy-history.md)). An older charge is priced as grid energy and marked estimated.
-- The value of either car today and the cost of the money are not counted.
+- The value of either car today is not counted.
+- The opportunity cost is on the money paid up front only: the savings are not reinvested.
 - A price that changed since the purchase counts at the one value entered, for every day.
