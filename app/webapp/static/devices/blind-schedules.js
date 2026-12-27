@@ -86,7 +86,7 @@ function entryMeta(entry) {
 function chip(text, active, onClick) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'alarm-schedule-day' + (active ? ' active' : '');
+  btn.className = 'chip';
   btn.dataset.track = 'blind-schedule.chip';
   btn.textContent = text;
   btn.setAttribute('aria-pressed', active ? 'true' : 'false');

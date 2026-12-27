@@ -164,12 +164,12 @@ def _network_tab_groups_devices_and_switches_sort(
     names = page.locator("#netDevices .net-device-name-text")
     expect(names.nth(0)).to_have_text("Alpha Laptop")
     expect(page.locator("#netDevices .net-device-meta").nth(0)).to_contain_text("Wi-Fi TestNet-5")
-    expect(page.locator("#netSortAlpha")).to_have_class("net-sort-btn active")
+    expect(page.locator("#netSortAlpha")).to_have_attribute("aria-pressed", "true")
 
     page.locator("#netSortSignal").click()
     expect(names.nth(0)).to_have_text("Zebra Phone")
-    expect(page.locator("#netSortSignal")).to_have_class("net-sort-btn active")
-    expect(page.locator("#netSortAlpha")).to_have_class("net-sort-btn")
+    expect(page.locator("#netSortSignal")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#netSortAlpha")).to_have_attribute("aria-pressed", "false")
     surface(page, "iot.network-sheet")
 
     page.locator("details.net-devices-card > summary").click()
@@ -550,7 +550,7 @@ def _network_device_groups_create_move_rename_and_delete(
     open_network_sheet(page, "#networkDevicesOpen")
 
     # "My groups" is the default/first grouping now (#519) — no click needed.
-    expect(page.locator("#netGroupByGroup")).to_have_class("net-sort-btn active")
+    expect(page.locator("#netGroupByGroup")).to_have_attribute("aria-pressed", "true")
 
     rows = page.locator("#netDevices .net-device")
     heads = page.locator("#netDevices .net-group-head")
@@ -618,7 +618,7 @@ def _network_device_groups_create_move_rename_and_delete(
     # The tab is remembered: the reload lands on Devices, no tab click needed.
     page.locator("#networkDevicesOpen").click()
     expect(page.locator("#networkSheet")).to_be_visible()
-    expect(page.locator("#netGroupByGroup")).to_have_class("net-sort-btn active")
+    expect(page.locator("#netGroupByGroup")).to_have_attribute("aria-pressed", "true")
     expect(
         page.locator("#netDevices .net-group-head").filter(has_text="Elgato lights")
     ).to_have_count(1)
