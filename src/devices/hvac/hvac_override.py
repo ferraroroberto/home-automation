@@ -191,7 +191,7 @@ class OverrideTracker:
                 unit.known = (unit.known + [new])[-_MAX_KNOWN:]
         self._save()
 
-    def touch(self, uid: str, now: float) -> None:
+    def settle_from(self, uid: str, now: float) -> None:
         """A write just finished: restart the settle window."""
         self._units.setdefault(uid, _Unit()).written_at = now
         self._save()
