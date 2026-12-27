@@ -58,9 +58,9 @@ function categoryLabels(config, data) {
   return labels;
 }
 
-function captionText(data) {
-  const out = ['Since ' + fmtDate(data.since)];
-  if (data.up_front_eur != null) out.push(fmtMoney(data.up_front_eur, data.currency, 0) + ' extra paid up front');
+function captionText(config, data) {
+  const out = [...config.captionLead(data), 'Since ' + fmtDate(data.since)];
+  if (data.up_front_eur != null) out.push(fmtMoney(data.up_front_eur, data.currency, 0) + ' ' + config.upFrontLabel);
   if (data.estimated) out.push('partly estimated');
   return out.join(' · ');
 }
@@ -143,7 +143,7 @@ function fillShared(config, parts, data) {
   $(config.prefix + 'StatSaved').textContent = fmtMoney(data.saved_eur, data.currency, 0);
   $(config.prefix + 'StatBreakEven').textContent = breakEvenText(data.break_even);
   config.stats.forEach(function (stat) { $(config.prefix + 'Stat' + stat.id).textContent = stat.text(data); });
-  parts.caption.textContent = captionText(data);
+  parts.caption.textContent = captionText(config, data);
   const gaps = gapsText(config, data);
   parts.gaps.textContent = gaps;
   parts.gaps.hidden = !gaps;
@@ -153,7 +153,7 @@ function fillShared(config, parts, data) {
 
 /* config:
  *   prefix        ids are <prefix>…, test ids <prefix>-savings-…
- *   endpoint      the savings view's URL
+ *   endpoint      the savings view's URL, or () => it
  *   sides         { after, before }: the column and chart names
  *   categories    { key: label }, in table order; the first is the one without which there is no total
  *   bothSides     what "Left out of the totals for …" names
@@ -162,12 +162,17 @@ function fillShared(config, parts, data) {
  *   gapLabel      (key) => the name of a missing input
  *   extraGaps     (data) => more sentences for the gaps note
  *   chartLabel    the chart's accessible name
+ *   restLabel     what the chart calls every category but the first (default 'fixed')
+ *   upFrontLabel  what follows the money in the caption (default 'extra paid up front')
+ *   captionLead   (data) => words that open the caption
  *   loadingText
  *   emptyText     (body) => why there is nothing to show, or null when there is
  *   onOpen        () => reset the card's own list
  *   renderDetails (data) => draw what the card lists under the chart
  */
-export function savingsView(config) {
+export function savingsView(options) {
+  const config = { upFrontLabel: 'extra paid up front', captionLead: function () { return []; }, ...options };
+  const url = typeof config.endpoint === 'function' ? config.endpoint : function () { return config.endpoint; };
   const id = (name) => config.prefix + name;
   const primary = Object.keys(config.categories)[0];
   let chart = null;
@@ -194,7 +199,7 @@ export function savingsView(config) {
     setState('ready');
     // The chart is built once the sheet is open: Chart.js sizes to a visible box.
     await loadChartJs();
-    if (!chart) chart = createSavingsChart(parts.canvas, config.sides, config.categories[primary]);
+    if (!chart) chart = createSavingsChart(parts.canvas, config.sides, config.categories[primary], config.restLabel);
     setSavingsData(chart, data.months.slice(-CHART_MONTHS), data.counted, primary);
   }
 
@@ -206,7 +211,7 @@ export function savingsView(config) {
     }
     let body;
     try {
-      body = await jsonApi(config.endpoint);
+      body = await jsonApi(url());
     } catch (exc) {
       if (seq !== loadSeq || isAuthRequired(exc)) return;
       data = null;
@@ -229,6 +234,7 @@ export function savingsView(config) {
   }
 
   return {
+    reload: load,
     restyle: function () { restyleSavingsChart(chart); },
     wire: function () {
       const opener = $(id('SavingsOpen'));

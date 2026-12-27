@@ -20,6 +20,7 @@ with the router set, as an exhaustive per-endpoint table would.
     blind_timing       → /api/blinds/timing*, /api/tuya/{id}/preset
     ups                → /api/ups*                        (USB UPS + notify prefs)
     tesla              → /api/tesla*                      (read-only car card, history, sessions; its settings at /api/settings/tesla)
+    energy_savings     → /api/energy/solar-savings, /api/settings/solar-savings (solar and heat pump, and its inputs)
     savings            → /api/tesla/savings, /api/settings/ev-savings (the EV against the previous car, and its inputs)
     charger            → /api/charger*                    (V2C home charger: live reading, start/pause, current, dynamic mode)
     trail              → /api/trail/owntracks             (phone locations for the car's trip trail; tailnet only, per-phone sign-in)
@@ -105,6 +106,7 @@ from app.webapp.routers.energy import (
     circuits,
     contracted_power,
     energy,
+    savings as energy_savings,
     solar_ceiling,
     tesla,
     ups,
@@ -489,7 +491,7 @@ def create_app() -> FastAPI:
     ))
     # Registration order is the match order for overlapping paths.
     for module in (
-        misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, solar_ceiling, circuits, weather, tuya, blind_schedules, blind_timing, ups, tesla, savings, charger, trail,
+        misc, auth, units, hvac_presets, hvac_day_plan, contracted_power, energy, energy_savings, solar_ceiling, circuits, weather, tuya, blind_schedules, blind_timing, ups, tesla, savings, charger, trail,
         lights, cameras, security, security_schedules, security_scene,
         security_override, security_notify, network, dhcp_plan, presence,
         presence_locate, presence_trust, push, hyperv, searxng, ha, activity, nav_debug,

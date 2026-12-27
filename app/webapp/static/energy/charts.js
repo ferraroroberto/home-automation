@@ -807,11 +807,11 @@ function savingsColors(pal) {
 }
 
 // `sides`: {after, before} names; `primaryLabel`: the main category's.
-export function createSavingsChart(canvas, sides, primaryLabel) {
+export function createSavingsChart(canvas, sides, primaryLabel, restLabel = 'fixed') {
   const pal = palette();
   const colors = savingsColors(pal);
   const main = primaryLabel.toLowerCase();
-  const labels = [sides.after + ' ' + main, sides.after + ' fixed', sides.before + ' ' + main, sides.before + ' fixed'];
+  const labels = [sides.after, sides.before].flatMap(function (side) { return [side + ' ' + main, side + ' ' + restLabel]; });
   return new Chart(canvas.getContext('2d'), {
     type: 'bar',
     data: {

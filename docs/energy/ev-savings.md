@@ -75,7 +75,7 @@ The 20-year median (2006–2025) is **10.58%** and the 10-year median (2016–20
 
 ## The shared card
 
-Every savings card is one design. `src/savings_model.py` holds the arithmetic (categories, monthly rows, totals, opportunity cost, break-even), `static/widgets/savings-view.js` the sheet and `static/widgets/savings-inputs.js` the inputs panel. A card adds only what is its own: its categories, where their figures come from, and its labels. The wire contract calls the two sides `after` the switch and `before` it.
+Every savings card is one design. `src/savings_model.py` holds the arithmetic (categories, monthly rows, totals, opportunity cost, break-even), `static/widgets/savings-view.js` the sheet and `static/widgets/savings-inputs.js` the inputs panel. A card adds only what is its own: its categories, where their figures come from, and its labels. The wire contract calls the two sides `after` the switch and `before` it. The solar card is the other user: [`solar-savings.md`](solar-savings.md).
 
 ## Inputs
 

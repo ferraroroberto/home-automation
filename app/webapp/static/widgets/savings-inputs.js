@@ -39,7 +39,7 @@ function rowOf(title, control) {
 function shownValue(panel, field) {
   const stored = panel.current.inputs[field.key];
   if (stored == null) return '';
-  return field.type === 'date' ? stored : trimNum(stored);
+  return field.type ? stored : trimNum(stored);
 }
 
 // "Unknown" is a gap the savings name; an input nothing waits for is only "Not set".
@@ -74,7 +74,24 @@ async function save(panel, name, key, value) {
   }
 }
 
+// A value picked from the field's list; the empty first option is unknown.
+function choiceRow(panel, field) {
+  // untracked-control-exempt: panel.tracked() below ties the card's own literal id
+  const select = document.createElement('select');
+  select.className = 'input-native savings-choice';
+  select.add(new Option('Unknown', ''));
+  field.options.forEach(function ([value, label]) { select.add(new Option(label, value)); });
+  select.value = shownValue(panel, field);
+  select.dataset.input = field.key;
+  panel.tracked(select);
+  select.addEventListener('change', async function () {
+    if (!(await save(panel, field.label, field.key, select.value || null))) select.value = shownValue(panel, field);
+  });
+  return rowOf(titleOf(field), select);
+}
+
 function inputRow(panel, field) {
+  if (field.type === 'choice') return choiceRow(panel, field);
   const input = document.createElement('input');
   input.type = field.type || 'number';
   input.className = 'input-native';
@@ -163,7 +180,8 @@ function panelNodes(panel) {
 /* config:
  *   prefix       ids are <prefix>SavingsInputs…
  *   endpoint     the card's settings URL (GET and PUT)
- *   groups       [{ title, fields: [{ key, label, unit, step, type }] }]
+ *   groups       [{ title, fields: [{ key, label, unit, step, type, options }] }]; type is
+ *                'date', 'choice' (options [[value, label]]) or a number when absent
  *   optional     keys that nothing waits for: empty reads "Not set", not "Unknown"
  *   placeholder  (field, settings) => a card's own placeholder, or null
  *   keyPrefixes  { 'ev_': 'electric car ' }: who a label belongs to when read alone
