@@ -72,7 +72,7 @@ def _lights_tab_renders_reachable_and_offline_lights(
     expect(offline.locator(".row-avatar")).to_have_attribute("data-badge", "down")
     # Sanitized failure copy (#879): the row says the light is offline and
     # never prints its connection error, which carries the device address.
-    expect(offline.locator(".chip")).to_have_text("Offline")
+    expect(offline.locator(".status-chip")).to_have_text("Offline")
     expect(offline.locator(".toggle")).to_have_count(0)
     expect(offline).not_to_contain_text("timed out")
     expect(offline).not_to_contain_text("192.0.2.11")

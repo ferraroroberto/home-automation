@@ -1,0 +1,15 @@
+{
+  "solar_cost_eur": 8000.0,
+  "heat_pump_cost_eur": 4000.0,
+  "works_tax_eur": 200.0,
+  "permit_fee_eur": null,
+  "income_tax_eur": null,
+  "property_tax_eur_year": 300.0,
+  "property_tax_years": 5,
+  "works_tax_refund_eur": null,
+  "gas_eur_year": 600.0,
+  "opportunity_rate_pct": null,
+  "income_tax_status": "not_claimed",
+  "property_tax_status": "requested",
+  "works_tax_refund_status": "requested"
+}

@@ -264,7 +264,7 @@ function renderSecurityState() {
     // show them at the top of the Detectors group.
     const badge = document.createElement('button');
     badge.type = 'button';
-    badge.className = 'chip chip-button security-trouble-badge';
+    badge.className = 'status-chip chip-button security-trouble-badge';
     badge.dataset.track = 'security.trouble-badge';
     badge.dataset.tone = 'attention';
     badge.textContent = troubled.length + ' trouble';

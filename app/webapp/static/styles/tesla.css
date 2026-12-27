@@ -104,26 +104,29 @@
 }
 .tesla-settings-body output { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 
-/* ------------------------------------------- Car › Savings
-   Both cars' cost by category in a plain table, then the monthly chart and
-   every charge on the shared action rows with its cost at the row's end. */
-.ev-savings-table {
+/* ------------------------------------------- the shared savings card
+   (widgets/savings-view.js): both sides' cost by category in a plain table, then
+   the monthly chart. The car's charges below use the shared action rows with the
+   cost at the row's end. */
+.savings-table {
   width: 100%;
   margin: var(--space-sm) 0 0;
   border-collapse: collapse;
   font-size: var(--font-label);
   font-variant-numeric: tabular-nums;
 }
-.ev-savings-table th,
-.ev-savings-table td { padding: var(--space-sm) 0 var(--space-sm) var(--space-sm); text-align: right; }
-.ev-savings-table th:first-child { padding-left: 0; text-align: left; font-weight: 400; }
-.ev-savings-table thead th { color: var(--muted); font-weight: 400; }
-.ev-savings-table tbody tr { border-top: 1px solid var(--line-muted); }
-.ev-savings-table .ev-savings-total th,
-.ev-savings-table .ev-savings-total td { font-weight: 700; }
+.savings-table th,
+.savings-table td { padding: var(--space-sm) 0 var(--space-sm) var(--space-sm); text-align: right; }
+.savings-table th:first-child { padding-left: 0; text-align: left; font-weight: 400; }
+.savings-table thead th { color: var(--muted); font-weight: 400; }
+.savings-table tbody tr { border-top: 1px solid var(--line-muted); }
+.savings-table .savings-total th,
+.savings-table .savings-total td { font-weight: 700; }
 .ev-charge-cost { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Car › Savings inputs: the rows above, their values on the right edge. The
+/* Savings inputs (widgets/savings-inputs.js): the rows above, their values on the right edge. The
    native date field needs more room than a number for its own mask. */
-#evSavingsInputs > .row > .input-native { text-align: right; }
-.detail-card #evSavingsInputs > .row > .input-native[type="date"] { width: 10rem; }
+.savings-inputs > .row > .input-native { text-align: right; }
+.detail-card .savings-inputs > .row > .input-native[type="date"] { width: 10rem; }
+.detail-card .savings-inputs > .row > .savings-rate,
+.detail-card .savings-inputs > .row > .savings-choice { width: 13rem; }

@@ -5,7 +5,8 @@ synthetic values), written atomically: the purchase date, and one number for
 each name in :data:`NUMBERS`.
 
 An input that was never entered is ``None`` and means *unknown*. Nothing here
-fills in a default, so no figure can pass for the owner's own.
+fills in a default, so no figure can pass for the owner's own; the one default,
+the opportunity rate's, is applied by the model and named where it is chosen.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from src._atomic_json import write_json_atomic
 from src._schedule_store import read_json
 from src.local_time import HOME_TZ
 from src.runtime_files import CONFIG_DIR
+from src.savings_model import OPPORTUNITY_LIMITS
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,8 @@ NUMBERS: Dict[str, Tuple[float, float]] = {
     "other_eur_kwh": (0, 5),
     "estimated_eur_kwh": (0, 5),
     "before_recording_eur_kwh": (0, 5),
+    # Empty takes the default return of :mod:`src.savings_model`; 0 leaves it out.
+    "opportunity_rate_pct": OPPORTUNITY_LIMITS,
 }
 # Inputs a saved file may still hold that nothing reads: a Supercharger charge is what was billed.
 _RETIRED = frozenset({"supercharger_eur_kwh"})

@@ -148,8 +148,8 @@ def _security_schedule_editor_cancels_then_adds(
     expect(rows).to_have_count(0)
     page.locator("#securityScheduleTime").fill("22:30")
     page.locator("#securityScheduleAction").select_option("perimeter")
-    dialog.locator(".alarm-schedule-day", has_text="Sat").click()
-    dialog.locator(".alarm-schedule-day", has_text="Sun").click()
+    dialog.locator(".alarm-schedule-days .chip", has_text="Sat").click()
+    dialog.locator(".alarm-schedule-days .chip", has_text="Sun").click()
     page.locator("#securityScheduleSave").click()
 
     expect(dialog).to_be_hidden()
@@ -337,7 +337,7 @@ def _alarm_actions_and_weekdays_meet_44px_mobile_target_floor(
 
     page.locator("#securitySchedulesOpen").click()
     page.locator("#securityScheduleAdd").click()
-    days = page.locator(".alarm-schedule-day")
+    days = page.locator(".alarm-schedule-days .chip")
     assert len(_stable_effective_rects(days)) == 7
     assert_min_target(days)
     assert_no_overlap(days)
@@ -493,7 +493,7 @@ def _detectors_fold_behind_show_all_and_filter_when_long(
     rows = page.locator("#securityZones .security-zone")
     titles = rows.locator(".action-row-title")
     expect(titles).to_have_text(["Zone 09", "Zone 01", "Zone 02", "Zone 03", "Zone 04"])
-    expect(rows.first.locator('.chip[data-tone="attention"]')).to_have_text("Trouble")
+    expect(rows.first.locator('.status-chip[data-tone="attention"]')).to_have_text("Trouble")
     expect(page.locator("#securityZonesMeta")).to_have_text("14 · 1 bypassed")
     more = page.locator("#securityZonesMore")
     expect(more).to_have_text("Show all 14")
@@ -612,9 +612,9 @@ def _alarm_mode_is_the_selected_segment_and_armed_is_not_red(
     # A detector that needs you sorts first (#882).
     rows = page.locator("#securityZones .security-zone")
     expect(rows).to_have_count(2)
-    expect(rows.nth(0).locator(".chip")).to_have_text(["Bypassed", "Trouble"])
-    expect(rows.nth(0).locator('.chip[data-tone="attention"]')).to_have_text("Trouble")
-    expect(rows.nth(1).locator(".chip")).to_have_count(0)
+    expect(rows.nth(0).locator(".status-chip")).to_have_text(["Bypassed", "Trouble"])
+    expect(rows.nth(0).locator('.status-chip[data-tone="attention"]')).to_have_text("Trouble")
+    expect(rows.nth(1).locator(".status-chip")).to_have_count(0)
     surface(page, "security.pane")
 
 

@@ -116,40 +116,10 @@
   text-decoration: line-through;
   opacity: 0.6;
 }
-.alarm-schedule-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 5px;
-  margin-top: var(--space-sm);
-}
-.alarm-schedule-day {
-  min-height: 44px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--card);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--font-caption);
-  font-weight: 700;
-  cursor: pointer;
-}
-.alarm-schedule-day.active {
-  background: var(--accent-soft);
-  border-color: var(--accent-border-strong);
-  color: var(--accent-text);
-}
-/* Which blinds an entry moves: "All blinds" plus one chip per blind, the day
-   chips' toggle style, wrapping since names are longer than "Mon". */
-.blind-schedule-targets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: var(--space-sm);
-}
-.blind-schedule-targets .alarm-schedule-day { padding: 0 12px; }
-@media (max-width: 420px) {
-  .alarm-schedule-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
+/* The day chips, and the blinds an entry moves ("All blinds" plus one chip per
+   blind): the vendored chip group, spaced from the field above. */
+.alarm-schedule-days,
+.blind-schedule-targets { margin-top: var(--space-sm); }
 
 /* Next up's ringing line: first under the card's head, in attention,
    with Dismiss. */
@@ -171,18 +141,7 @@
   font-size: var(--font-label);
   font-weight: 700;
 }
-.wake-ringing-dismiss {
-  flex: none;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--card);
-  color: var(--attention);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
+.wake-ringing-row > .button-tint { flex: none; }
 .presence-main {
   display: flex;
   flex-direction: column;

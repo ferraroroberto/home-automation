@@ -113,6 +113,8 @@ class PvSystemConfig:
     # of this one's ceiling. Hand-set, so the editor's save preserves it as an
     # unowned key.
     installed_on: Optional[date] = None
+    # Panels on the roof, for the savings card. Hand-set like ``installed_on``.
+    panels: Optional[int] = None
 
     @property
     def total_kwp(self) -> float:
@@ -202,6 +204,10 @@ def load_pv_system_config(path: Optional[Path] = None) -> Optional[PvSystemConfi
     horizon_enabled = raw.get("horizon_profile_enabled") is True
     horizon_profile = _parse_horizon_profile(raw.get("horizon_profile"), target)
     installed_on = _parse_date(raw.get("installed_on"), "installed_on", target)
+    panels = raw.get("panels")
+    if panels is not None and (type(panels) is not int or panels < 1):
+        logger.warning("⚠️ %s 'panels' is not a positive whole number — ignored", target)
+        panels = None
 
     return PvSystemConfig(
         arrays=arrays,
@@ -210,6 +216,7 @@ def load_pv_system_config(path: Optional[Path] = None) -> Optional[PvSystemConfi
         horizon_profile_enabled=horizon_enabled,
         horizon_profile=horizon_profile,
         installed_on=installed_on,
+        panels=panels,
     )
 
 

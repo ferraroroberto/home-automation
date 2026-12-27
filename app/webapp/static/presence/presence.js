@@ -422,7 +422,7 @@ function renderAccountsMeta(accounts) {
   const meta = els.presenceAccountsMeta;
   if (!meta) return;
   const line = meta.parentNode;
-  line.querySelectorAll('.chip').forEach(function (chip) { chip.remove(); });
+  line.querySelectorAll('.status-chip').forEach(function (chip) { chip.remove(); });
   meta.textContent = accounts.length
     ? accounts.length + (accounts.length === 1 ? ' account' : ' accounts')
     : 'None';

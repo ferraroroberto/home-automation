@@ -7,6 +7,7 @@ sun-position overlay (#590).
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Callable, Dict, List
 
@@ -15,8 +16,16 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e._app import boot_home, hold_reads, open_settings, open_settings_sheet
 from tests.e2e._flow import run_flow
-from tests.e2e._geometry import chart_dataset_cues, chart_tick_budget
+from tests.e2e._geometry import (
+    assert_no_horizontal_overflow,
+    chart_dataset_cues,
+    chart_tick_budget,
+)
 from tests.e2e._surface import surface
+from tests.e2e.fixtures.solar_savings import (
+    solar_savings_body,
+    solar_savings_settings_body,
+)
 
 # A 503's raw backend detail. The UI shows its own copy ("live data
 # unavailable") and must never surface this text (#778: the leak checks had
@@ -550,6 +559,51 @@ def _seasonal_ceiling_reads_today_against_june_and_counts_left_out_days(
     assert drawn == 29  # 30 measured days, one left out as incomplete
 
 
+def _solar_savings_shows_both_cases_and_its_inputs(page: Page, base_url: str) -> None:
+    """Money's Solar savings rows: the shared card in both tax-break cases, and the inputs sheet."""
+    def _answer(route) -> None:
+        body = solar_savings_body(expected="expected=true" in route.request.url)
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route("**/api/energy/solar-savings*", _answer)
+    page.route("**/api/settings/solar-savings", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps(solar_savings_settings_body())))
+    page.set_viewport_size({"width": 390, "height": 844})
+    boot_home(page, base_url)
+    page.locator("#tabEnergy").click()
+    _set_history(page, view="money")
+
+    page.locator("#solarSavingsOpen").click()
+    expect(page.locator("#solarSavingsBody")).to_have_attribute("data-state", "ready")
+    expect(page.locator("#solarStatSaved")).to_have_text("€220")
+    expect(page.locator("#solarSavingsCaption")).to_contain_text("12 panels · Since")
+    expect(page.locator("#solarSavingsCaption")).to_contain_text("€12,000 paid up front")
+    expect(page.get_by_test_id("solar-savings-gaps")).to_contain_text(
+        "Not known yet: permit fee, income-tax deduction status.")
+    expect(page.get_by_test_id("solar-savings-gaps")).to_contain_text(
+        "Requested, not confirmed and not counted: the property-tax bonus.")
+    rows = page.get_by_test_id("solar-savings-table").locator("tbody tr")
+    expect(rows.nth(1)).to_have_text("Heating€0€100€100")
+    page.wait_for_function("() => window.Chart && Chart.getChart(document.getElementById('solarSavingsChart'))")
+    labels = page.evaluate("Chart.getChart(document.getElementById('solarSavingsChart')).data.datasets"
+                           ".map((d) => d.label)")
+    assert labels[1] == "With solar heating"
+    assert_no_horizontal_overflow(page)
+    surface(page, "energy.solar-savings-sheet")
+
+    page.locator('#solarSavingsCase [data-expected="true"]').click()
+    expect(page.locator("#solarSavingsCaption")).to_contain_text("Expected, not confirmed")
+    expect(page.locator("#solarStatBreaks")).to_have_text("€1,500")
+    page.locator("#solarSavingsDone").click()
+
+    page.locator("#solarSavingsInputsOpen").click()
+    expect(page.locator("[data-input=solar_cost_eur]")).to_have_value("8000")
+    expect(page.locator("[data-input=property_tax_status]")).to_have_value("requested")
+    expect(page.locator("[data-input=income_tax_status]")).to_have_value("")
+    assert_no_horizontal_overflow(page)
+    surface(page, "energy.solar-savings-inputs-sheet")
+
+
 def test_energy_tab(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
@@ -565,4 +619,5 @@ def test_energy_tab(
         _seasonal_ceiling_reads_today_against_june_and_counts_left_out_days,
         _sun_position_diagnostic_plots_measured_pr_and_names_what_it_dropped,
         _sun_position_diagnostic_empty_day_is_an_empty_state_not_an_error,
+        _solar_savings_shows_both_cases_and_its_inputs,
     )

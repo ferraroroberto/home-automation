@@ -40,7 +40,7 @@ export function renderDayPicker(el, days, onChange) {
     const btn = document.createElement('button');
     const active = days.includes(day[0]);
     btn.type = 'button';
-    btn.className = 'alarm-schedule-day' + (active ? ' active' : '');
+    btn.className = 'chip';
     btn.dataset.track = 'schedule.day';
     btn.textContent = day[1];
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');

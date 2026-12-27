@@ -52,6 +52,8 @@ import { onChargerTab, wireCharger } from './devices/charger.js';
 import { onTeslaTab } from './devices/tesla.js';
 import { restyleTeslaHistoryCharts, wireTeslaHistory } from './devices/tesla-history.js';
 import { onTeslaSettingsTab, wireTeslaSettings } from './devices/tesla-settings.js';
+import { restyleSolarSavingsChart, wireSolarSavings } from './energy/solar-savings.js';
+import { wireSolarSavingsSettings } from './energy/solar-savings-settings.js';
 import { restyleEvSavingsChart, wireEvSavings } from './devices/ev-savings.js';
 import { wireEvSavingsSettings } from './devices/ev-savings-settings.js';
 import { onSearxngTab, wireSearxng } from './settings/searxng.js';
@@ -99,6 +101,7 @@ function applyTheme(dark) {
   restyleNetworkCharts();
   restyleTeslaHistoryCharts();
   restyleEvSavingsChart();
+  restyleSolarSavingsChart();
 }
 
 function toggleTheme() {
@@ -174,6 +177,8 @@ setSignInHandler(loadUnits);
   wireTeslaSettings();
   wireEvSavings();
   wireEvSavingsSettings();
+  wireSolarSavings();
+  wireSolarSavingsSettings();
   wireLightControls();
   wireZoneDetail();
   wireSecurityHiddenToggle();

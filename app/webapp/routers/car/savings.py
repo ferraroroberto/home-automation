@@ -21,6 +21,7 @@ from src.devices.car.ev_savings_settings import (
     save_ev_savings_settings,
 )
 from src.pools import ON_DEMAND, run_in
+from src.savings_model import opportunity_settings
 
 router = APIRouter()
 
@@ -44,6 +45,7 @@ def _body(settings: EvSavingsSettings) -> Dict[str, Any]:
         "inputs": settings.to_dict(),
         "limits": {name: {"min": low, "max": high} for name, (low, high) in NUMBERS.items()},
         "measured_kwh_per_100km": ev_savings.measured_efficiency() if _configured() else None,
+        "opportunity": opportunity_settings(),
     }
 
 
@@ -63,7 +65,7 @@ async def get_savings() -> Dict[str, Any]:
 
 @router.get("/api/settings/ev-savings")
 async def get_savings_settings() -> Dict[str, Any]:
-    """Every input with its accepted range, and the measured efficiency."""
+    """Every input with its accepted range, the measured efficiency and the offered opportunity rates."""
     return await run_in(ON_DEMAND, _read_settings)
 
 
