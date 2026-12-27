@@ -72,9 +72,7 @@ Windows / PowerShell:
 - `[request_budget_ratchet]`: `docs/ratchets/web/request-budget-ratchet.md`.
 - `[windows_only_ratchet]`: `docs/ratchets/testing/windows-only-ratchet.md`.
 - `[probe_fake_ratchet]`: `docs/ratchets/testing/probe-fake-ratchet.md`. A `MAC_NIGHTLY: unverified` line goes into the report as unverified, never passed.
-- `[port_host_ratchet]`: `docs/ratchets/machine/port-host-ratchet.md`. `resolvers` is `src/webapp_config.py`.
-- `[clean_tree_ratchet]`: `docs/ratchets/machine/clean-tree-ratchet.md`. The smoke is `tests/clean_tree_smoke.py`.
-- `[personal_data_ratchet]`: `docs/ratchets/safety/personal-data-ratchet.md`.
+- `[personal_data_ratchet]`: `docs/ratchets/safety/personal-data-ratchet.md`. `[port_host_ratchet]` (resolver `src/webapp_config.py`): `docs/ratchets/machine/port-host-ratchet.md`. `[clean_tree_ratchet]` (smoke `tests/clean_tree_smoke.py`): `docs/ratchets/machine/clean-tree-ratchet.md`.
 - `[glossary_ratchet]`: `docs/ratchets/writing/glossary-ratchet.md`. Also `[security_ratchet]`: `docs/ratchets/safety/security-ratchet.md`. semgrep, pip-audit and gitleaks are isolated tools on `PATH`.
 **Browser phase routing:** `scripts/classify_e2e.py` classifies the branch's changed files against the `.fleet.toml` `[e2e]` rules and runs a slice proportionate to the diff — `skip` (backend/docs/meta-only), `static` (inert asset — narrow smoke target, Chromium only), or `full` (real UI/behaviour — whole `tests/e2e`, Chromium + WebKit). Fail-safe to `full` on any mixed, unmatched, or ambiguous diff (home-automation#603, project-scaffolding#180). On CI (`$env:CI -eq "true"`) routing is bypassed and the whole suite runs on Chromium only (WebKit runs nightly on the real Mac). Each run leaves per-test seconds in `webapp/verify-progress.run.log` (`tests/_progress_log.py`) — first place to look when a gate wedges or goes red — and every browser-phase run is appended to the primary checkout's `webapp/verify-progress.log` (last 20), the `[e2e] progress_log` history `/e2e-audit` reads (#778). Install test deps first: `& .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`.
 
