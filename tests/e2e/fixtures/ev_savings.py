@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from typing import Any, Dict
 
 from src.devices.car.ev_savings_settings import NUMBERS
+from src.savings_model import opportunity_settings
 
 
 def ev_savings_settings_body() -> Dict[str, Any]:
@@ -17,7 +18,7 @@ def ev_savings_settings_body() -> Dict[str, Any]:
         "old_fuel_eur_l": 1.5, "ev_insurance_eur_year": 500.0,
     })
     limits = {name: {"min": low, "max": high} for name, (low, high) in NUMBERS.items()}
-    return {"inputs": inputs, "limits": limits, "measured_kwh_per_100km": 16.4}
+    return {"inputs": inputs, "limits": limits, "measured_kwh_per_100km": 16.4, "opportunity": opportunity_settings()}
 
 
 def _charge(days_ago: int, place: str, **over: Any) -> Dict[str, Any]:
@@ -30,11 +31,12 @@ def _charge(days_ago: int, place: str, **over: Any) -> Dict[str, Any]:
     return {**base, **over}
 
 
-def ev_savings_body(free_before_recording: bool = False) -> Dict[str, Any]:
+def ev_savings_body(free_before_recording: bool = False, opportunity: bool = False) -> Dict[str, Any]:
     """Two months of savings: solar, Supercharger and odometer charges, one category unknown.
 
     ``free_before_recording`` drops the odometer charge, as the server does when
-    that stretch is priced at 0.
+    that stretch is priced at 0. ``opportunity`` adds the forgone return of a
+    chosen rate, which the server leaves out at 0.
     """
     month_ev = {"energy": 40.0, "insurance": 41.0, "maintenance": 8.0, "road_tax": 4.0}
     month_old = {"energy": 105.0, "insurance": None, "maintenance": 25.0, "road_tax": 12.0}
@@ -44,15 +46,15 @@ def ev_savings_body(free_before_recording: bool = False) -> Dict[str, Any]:
         "unpriced_charges": 0, "missing": ["old_insurance_eur_year", "supercharger_bill"], "up_front_eur": 25000.0,
         "supercharger_import": {"state": "scope_missing", "checked_at": int(time.time()), "charges": 0},
         "categories": {
-            "energy": {"ev": 80.0, "old": 210.0, "saved": 130.0},
-            "insurance": {"ev": 82.0, "old": None, "saved": None},
-            "maintenance": {"ev": 16.0, "old": 50.0, "saved": 34.0},
-            "road_tax": {"ev": 8.0, "old": 24.0, "saved": 16.0},
+            "energy": {"after": 80.0, "before": 210.0, "saved": 130.0},
+            "insurance": {"after": 82.0, "before": None, "saved": None},
+            "maintenance": {"after": 16.0, "before": 50.0, "saved": 34.0},
+            "road_tax": {"after": 8.0, "before": 24.0, "saved": 16.0},
         },
         "counted": ["energy", "maintenance", "road_tax"],
-        "saved_eur": 180.0, "ev_eur": 104.0, "old_eur": 284.0,
+        "saved_eur": 180.0, "after_eur": 104.0, "before_eur": 284.0,
         "break_even": {"state": "projected", "date": (date.today() + timedelta(days=3650)).isoformat()},
-        "months": [{"month": m, "km": 1000.0, "ev": month_ev, "old": month_old} for m in ("2020-01", "2020-02")],
+        "months": [{"month": m, "km": 1000.0, "after": dict(month_ev), "before": dict(month_old)} for m in ("2020-01", "2020-02")],
         "charges": [
             _charge(1, "home", cost_eur=2.6, rate_eur_kwh=0.13, grid_kwh=8.0, solar_kwh=12.0,
                     grid_rate_eur_kwh=0.25, export_rate_eur_kwh=0.05),
@@ -63,4 +65,10 @@ def ev_savings_body(free_before_recording: bool = False) -> Dict[str, Any]:
     if free_before_recording:
         body["charges"] = [c for c in body["charges"] if c["place"] != "odometer"]
         body["estimated"] = False
+    if opportunity:
+        for month in body["months"]:
+            month["after"]["opportunity"], month["before"]["opportunity"] = 50.0, 0.0
+        body["categories"]["opportunity"] = {"after": 100.0, "before": 0.0, "saved": -100.0}
+        body["counted"].append("opportunity")
+        body.update(saved_eur=80.0, after_eur=204.0)
     return body

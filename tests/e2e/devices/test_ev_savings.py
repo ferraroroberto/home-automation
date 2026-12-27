@@ -79,6 +79,25 @@ def _sheet_shows_totals_gaps_and_every_charge(
     surface(page, "iot.ev-savings-sheet")
 
 
+def _a_rate_adds_the_opportunity_cost(
+    leg, page: Page, base_url: str, mock_tesla_history: Callable,
+    sample_tesla_history: Callable, sample_tesla_sessions: Dict,
+) -> None:
+    width, theme = leg
+    mock_tesla_history(sample_tesla_history, sample_tesla_sessions)
+    page.set_viewport_size({"width": width, "height": 900})
+    page.add_init_script(f"localStorage.setItem({json.dumps(_THEME_KEY)}, {json.dumps(theme)})")
+    _open_savings(page, base_url, ev_savings_body(opportunity=True))
+    expect(page.locator("#evStatSaved")).to_have_text("€80")
+    rows = page.get_by_test_id("ev-savings-table").locator("tbody tr")
+    expect(rows.nth(4)).to_have_text("Opportunity cost€100€0-€100")
+    page.wait_for_function("() => window.Chart && Chart.getChart(document.getElementById('evSavingsChart'))")
+    series = page.evaluate("Chart.getChart(document.getElementById('evSavingsChart')).data.datasets"
+                           ".map((d) => [d.label, d.data])")
+    assert series[4] == ["Opportunity cost", [50, 50]] and series[1][1] == [12, 12]
+    assert_no_horizontal_overflow(page)
+
+
 @pytest.mark.chromium_only
 def _unknown_energy_leaves_the_totals_unknown(
     page: Page, base_url: str, mock_tesla_history: Callable,
@@ -86,7 +105,7 @@ def _unknown_energy_leaves_the_totals_unknown(
 ) -> None:
     mock_tesla_history(sample_tesla_history, sample_tesla_sessions)
     body = copy.deepcopy(ev_savings_body())
-    body.update(saved_eur=None, ev_eur=None, old_eur=None, break_even={"state": "unknown", "date": None})
+    body.update(saved_eur=None, after_eur=None, before_eur=None, break_even={"state": "unknown", "date": None})
     _open_savings(page, base_url, body)
     expect(page.locator("#evStatSaved")).to_have_text("Unknown")
     expect(page.locator("#evStatBreakEven")).to_have_text("Unknown")
@@ -120,7 +139,12 @@ def _inputs_are_one_value_per_row(leg, page: Page, base_url: str) -> None:
     assert page.evaluate("document.documentElement.dataset.theme") == theme
 
     body = page.locator("#evSavingsInputs")
-    expect(body.locator("button, p, li")).to_have_count(0)
+    # The one paragraph explains the opportunity rate, under its choice.
+    expect(body.locator("button, li")).to_have_count(0)
+    expect(body.locator("p")).to_have_count(1)
+    expect(body.locator("p")).to_contain_text("MSCI World Index, net total return in EUR")
+    expect(body.locator("p")).to_contain_text("2006–2025")
+    expect(body.locator("p")).to_contain_text("msci.com")
     # The purchase day is the one date: the comparison starts on it.
     expect(body.locator("input[type=date]")).to_have_count(1)
     expect(body.locator(".row", has_text="Sale price (EUR)")).to_have_count(1)
@@ -189,6 +213,20 @@ def _inputs_save_one_field_at_a_time(page: Page, base_url: str) -> None:
     with page.expect_response("**/api/settings/ev-savings"):
         free.blur()
     assert puts[3:] == [{"before_recording_eur_kwh": 0}, {"before_recording_eur_kwh": None}]
+
+    # The rate: the default is stored as nothing, the other median and Off as numbers, an own one as typed.
+    choice = page.locator("[data-input=opportunity_choice]")
+    own = page.locator("[data-input=opportunity_rate_pct]")
+    expect(choice).to_have_value("")
+    expect(own).to_have_count(0)
+    for value in ("9.12", "0", ""):
+        with page.expect_response("**/api/settings/ev-savings"):
+            choice.select_option(value)
+    choice.select_option("own")
+    own.fill("4.5")
+    with page.expect_response("**/api/settings/ev-savings"):
+        own.blur()
+    assert puts[5:] == [{"opportunity_rate_pct": v} for v in (9.12, 0, None, 4.5)]
     assert_no_horizontal_overflow(page)
 
 
@@ -206,6 +244,7 @@ def test_ev_savings(
     run_flow(
         request, page, base_url,
         *[(_sheet_shows_totals_gaps_and_every_charge, {"leg": leg}) for leg in _LEGS],
+        *[(_a_rate_adds_the_opportunity_cost, {"leg": leg}) for leg in _LEGS],
         _unknown_energy_leaves_the_totals_unknown,
         *[(_free_before_recording_lists_no_such_row, {"leg": leg}) for leg in _LEGS],
         *[(_inputs_are_one_value_per_row, {"leg": leg}) for leg in _LEGS],

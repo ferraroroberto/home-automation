@@ -243,6 +243,8 @@ safe_calls = ["log_path"]
 enabled  = true
 baseline = ".ratchets/usage-track.json"
 rules    = ["untracked-control", "untracked-sheet", "dynamic-id", "usage-log-wired", "health-routes-wired"]
+# The shared savings inputs panel builds its rows; each card passes its own literal `track:`.
+builders = ["app/webapp/static/widgets/savings-inputs.js:savingsInputs"]
 
 # [request_budget_ratchet] -- fleet_ratchets.request_budget_ratchet (with its reader
 # fleet_ratchets.request_budget_scan) fails when a file's count of a request-budget hit rises
