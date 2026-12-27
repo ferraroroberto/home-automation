@@ -40,7 +40,23 @@ def overridden_unit_shows_the_dot_and_line_until_resumed(
     expect(_row(page, "unit-3").locator(".row-avatar[data-mark]")).to_have_count(0)
     resume = effective_rect(line.locator("button"))
     assert resume.effective.height >= 44 and resume.effective.width >= 44
-    assert effective_rect(row.locator(".action-row-main")).effective.bottom <= resume.effective.top + 1
+    # Phone: three lines in one rhythm, the block centred in the row, and the
+    # 44px target kept off the name line and inside the row.
+    box = effective_rect(row).visual
+    title = effective_rect(row.locator(".action-row-title")).visual
+    meta = effective_rect(row.locator(".action-row-meta")).visual
+    words = effective_rect(line.locator(".unit-override-text")).visual
+    assert abs(words.top - meta.bottom) <= 1
+    border = row.evaluate("el => parseFloat(getComputedStyle(el).borderTopWidth)")
+    assert abs((title.top - box.top - border) - (box.bottom - words.bottom)) <= 1
+    assert resume.effective.top >= title.bottom - 1
+    assert resume.effective.bottom <= box.bottom + 1
+    assert line.locator("button").evaluate(
+        """el => { const r = el.getBoundingClientRect(), a = getComputedStyle(el, '::after');
+        const x = r.left + r.width / 2;
+        return [r.top + parseFloat(a.top) + 1, r.bottom - parseFloat(a.bottom) - 1]
+          .every(y => document.elementFromPoint(x, y) === el); }"""
+    )
     assert_no_horizontal_overflow(page)
     surface(page, "ac.overridden")
 
