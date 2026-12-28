@@ -27,6 +27,7 @@ import pytest
 
 from tests.e2e._isolation import watch_off_host, watch_writes
 
+
 def _socketpair_without_time_wait(*args, _pair=socket.socketpair, **kwargs):
     ends = _pair(*args, **kwargs)
     for end in ends:
