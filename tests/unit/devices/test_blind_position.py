@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 from typing import Callable, List, Optional, Tuple
 
 import pytest
@@ -33,6 +34,9 @@ class FakeClock:
         self._waiting: List[Tuple[float, "asyncio.Future[None]"]] = []
         # Worker threads held inside a call that takes time.
         self._held: List[Tuple[float, threading.Event]] = []
+        # Sends handed to a worker thread and not finished, and those stuck in a hang.
+        self.sending = 0
+        self.hanging = 0
 
     def __call__(self) -> float:
         return self.now
@@ -50,7 +54,7 @@ class FakeClock:
 
     async def advance(self, seconds: float) -> None:
         end = self.now + seconds
-        await settle()
+        await self.settle()
         while True:
             due = [(at, w) for at, w in self._waiting if at <= end and not w.done()]
             due += [(at, h) for at, h in self._held if at <= end and not h.is_set()]
@@ -62,14 +66,22 @@ class FakeClock:
                 waiter.set()
             else:
                 waiter.set_result(None)
-            await settle()
+            await self.settle()
         self.now = end
 
+    async def settle(self) -> None:
+        """Wait until every send has finished or is parked in its worker thread.
 
-async def settle() -> None:
-    """Let the sends, which run in worker threads, finish."""
-    for _ in range(5):
-        await asyncio.sleep(0.01)
+        Moving the clock while a thread is still on its way to :meth:`hold` would
+        time that send from the later moment, which a loaded machine does.
+        """
+        deadline = time.monotonic() + 20
+        quiet = 0
+        while quiet < 3:
+            await asyncio.sleep(0.01)
+            parked = self.hanging + sum(not held.is_set() for _, held in self._held)
+            quiet = quiet + 1 if self.sending <= parked else 0
+            assert time.monotonic() < deadline, "a send neither finished nor parked"
 
 
 class FakeLan:
@@ -83,7 +95,11 @@ class FakeLan:
         self.sent.append((self.clock.now - 1000.0, device_id, action))
         if self.hang is not None and action != "stop":
             hang, self.hang = self.hang, None
-            hang()
+            self.clock.hanging += 1
+            try:
+                hang()
+            finally:
+                self.clock.hanging -= 1
         if action in self.fail:
             raise TuyaCommandError("no answer")
         return {}
@@ -129,6 +145,16 @@ def rig(monkeypatch: pytest.MonkeyPatch):
     clock = FakeClock()
     lan = FakeLan(clock)
     monkeypatch.setattr(B, "set_cover", lan.set_cover)
+    run_in = B.run_in
+
+    async def counted_run_in(*args):
+        clock.sending += 1
+        try:
+            return await run_in(*args)
+        finally:
+            clock.sending -= 1
+
+    monkeypatch.setattr(B, "run_in", counted_run_in)
     monkeypatch.setattr(B, "list_devices", lambda: [_info("a"), _info("b")])
     monkeypatch.setattr(P.presets, "sleep", clock.sleep)
     monkeypatch.setattr(P.presets.tracker, "clock", clock)
