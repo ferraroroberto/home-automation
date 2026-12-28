@@ -17,7 +17,7 @@ Those are the built-in defaults in `src/devices/home_scenes.py`. To change them,
 `app/webapp/routers/home/scenes.py` calls the same functions the per-device controls call, so a scene has their side effects too:
 
 - **Blinds:** `move_blinds()` on every blind, then `settle_manual_move()`. Blinds that fail are retried in the background, exactly like the Devices tab's *All up / All down*.
-- **AC:** `set_device_state(power=False)` on each unit the units snapshot reports as on. Units already off get no command.
+- **AC:** `set_device_state(power=False)` on each unit the units snapshot reports as on. Units already off get no command. A unit its schedule has on then reads as overridden ([`hvac.md`](../climate/hvac.md) § "Manual override").
 - **Alarm:** `perform_manual_alarm_action()`, the same path as the arm control. The activity log records it with actor `scene:<id>`, the presence engine sees a manual action, and a disarm triggers the blind follow-up.
 
 The blinds and AC steps run in parallel. The alarm step runs last, so the house is closed up before it arms. A failed step does not stop the others. Each step reports `ok` (false only when nothing in that step took) and an `error` when any part of it failed. The response's `ok` is true only when no step has an error, and the request is a 502 only when every step failed. Each run is recorded as a `scene` event in the telemetry log.
