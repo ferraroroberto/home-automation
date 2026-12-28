@@ -109,6 +109,7 @@ API: `GET`/`PUT /api/hvac/boost-coordinator`.
 **Solar turn on** (`early_start_enabled` on the unit's rule, next to Solar boost in the unit sheet) starts a unit ahead of its schedule when there is surplus to use. It adds no compressor cycle, because the unit was going to start later that day anyway. The rule is in `src/devices/hvac/hvac_early_start.py`. A unit is a candidate when all of these hold:
 
 - its temperature rule and its Solar turn on are both on, and it is off and reachable;
+- it is not overridden: a unit switched off against its schedule (one whose entries only ever switch it on counts too) stays off;
 - its very next schedule entry switches it on, later today and within 2 hours. An off entry before that one refuses the start, since the unit would then go off and on again;
 - the surplus averaged over the last 15 minutes is at least `HVAC_BOOST_SURPLUS_ON_W`. A gap of more than 5 minutes in the readings, or a webapp restart, starts the 15 minutes over;
 - it has not started early yet today (home time; kept in `logs/hvac_early_start_last_fire.json`, so a restart does not forget it).

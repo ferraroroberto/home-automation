@@ -102,6 +102,9 @@ class UnitState:
             # A speed the unit does not have is one it can never read back.
             if name == "fan_speed" and unit.fan_speeds and wanted not in unit.fan_speeds:
                 continue
+            # A vane the unit cannot steer may report anything.
+            if name.startswith("vane_") and not getattr(unit, "has_" + name.removesuffix("_direction")):
+                continue
             if wanted is not None and got is not None and wanted != got:
                 return False
         if self.set_temperature is None or unit.set_temperature is None:
