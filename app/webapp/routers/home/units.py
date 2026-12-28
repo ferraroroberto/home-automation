@@ -299,11 +299,32 @@ async def control_unit(unit_id: str, payload: ControlPayload) -> Dict[str, Any]:
 
 @router.post("/api/units/{unit_id}/resume")
 async def resume_unit(unit_id: str) -> Dict[str, Any]:
-    """End the unit's manual override; its rule steers it again from the next tick.
+    """End the unit's manual override and write what its schedule wants now.
 
-    Asking again is harmless: ``resumed`` is false when nothing was overridden.
+    ``unit`` is the read-back when something was written. Asking again is
+    harmless: ``resumed`` is false when nothing was overridden.
     """
-    return {"resumed": automation.resume_unit(unit_id), "override": None}
+    try:
+        resumed, updated = await automation.resume_unit(unit_id)
+    except MelCloudConfigError as exc:
+        raise HTTPException(status_code=503, detail=redact(exc))
+    except DeviceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:  # noqa: BLE001 — surface any API/network error
+        logger.warning("⚠️  Failed to resume unit %s: %s", unit_id, exc)
+        raise HTTPException(status_code=502, detail=f"failed to resume: {redact(exc)}")
+    body: Dict[str, Any] = {"resumed": resumed, "override": None}
+    if updated is not None:
+        UNITS_SNAPSHOT.update(
+            lambda devices: [updated if d.unit_id == unit_id else d for d in devices]
+        )
+        body["unit"] = _unit_dict(
+            updated,
+            load_display_names(),
+            _decoration(load_rules, "config/hvac_rules.json", {}),
+            _decoration(load_schedules, "config/hvac_schedules.json", {}),
+        )
+    return body
 
 
 class RulePayload(BaseModel):

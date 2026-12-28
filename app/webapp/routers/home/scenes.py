@@ -24,7 +24,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, HTTPException
 
-from app.webapp import read_snapshot
+from app.webapp import automation, read_snapshot
 from app.webapp.alarm_notify import perform_manual_alarm_action
 from app.webapp.blind_schedules import settle_manual_move
 from app.webapp.routers.home.units import UNITS_SNAPSHOT
@@ -64,6 +64,11 @@ async def _run_blinds(action: str) -> Dict[str, Any]:
     return step
 
 
+async def _switch_unit_off(unit_id: str) -> None:
+    async with automation.manual_change(unit_id, power=False):
+        await set_device_state(unit_id, power=False)
+
+
 async def _run_ac_off() -> Dict[str, Any]:
     step: Dict[str, Any] = {"kind": "ac", "action": "off"}
     try:
@@ -75,7 +80,7 @@ async def _run_ac_off() -> Dict[str, Any]:
     if not running:
         return {**step, "ok": True, "switched": 0, "failed": 0}
     results = await asyncio.gather(
-        *(set_device_state(unit_id, power=False) for unit_id in running),
+        *(_switch_unit_off(unit_id) for unit_id in running),
         return_exceptions=True,
     )
     errors = [str(r) for r in results if isinstance(r, BaseException)]

@@ -226,7 +226,7 @@ async def _write_ac_change(change: AcChange) -> DeviceInfo:
     settings = {
         "operation_mode": change.operation_mode, "set_temperature": change.set_temperature
     }
-    async with automation.manual_change(change.unit_id, **settings):
+    async with automation.manual_change(change.unit_id, power=change.power, **settings):
         return await set_device_state(change.unit_id, power=change.power, **settings)
 
 

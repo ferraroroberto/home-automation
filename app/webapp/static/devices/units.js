@@ -159,14 +159,14 @@ async function applyControl(unitId, patch) {
   }
 }
 
-// End a unit's manual override: its rule steers it again within a minute.
-// Only the engine is told, so an offline unit can be resumed too.
+// End a unit's manual override: the server writes what the schedule wants now
+// and answers with the unit's read-back, if it wrote anything.
 async function resumeUnit(unitId) {
   try {
     toast('Sending…', 'pending');
-    await jsonApi('/api/units/' + encodeURIComponent(unitId) + '/resume', { method: 'POST' });
+    const res = await jsonApi('/api/units/' + encodeURIComponent(unitId) + '/resume', { method: 'POST' });
     state.units = state.units.map(function (u) {
-      return u.unit_id === unitId ? Object.assign({}, u, { override: null }) : u;
+      return u.unit_id === unitId ? res.unit || Object.assign({}, u, { override: null }) : u;
     });
     renderUnits();
     if (state.selectedId === unitId) {
