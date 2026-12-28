@@ -32,9 +32,9 @@ live state once and, per unit:
   own fan stays off while the room does not close in on the setpoint is
   flagged and power-cycled once, with the owner told both ends; the rule stops
   steering it while flagged (:mod:`src.devices.hvac.hvac_idle`).
-* **Manual override** — a setpoint or mode a person changed, in the app or on
-  the unit's remote, is left alone until the unit's next schedule entry or
-  Resume (:mod:`src.devices.hvac.hvac_override`). Every engine write goes
+* **Manual override** — a unit a person set differently from its plan (power,
+  mode, setpoint, scheduled fan or vanes), in the app or on its remote, is left
+  alone until the unit's next schedule entry or Resume (:mod:`src.devices.hvac.hvac_override`). Every engine write goes
   through :func:`_engine_write`, which enforces it.
 
 The pure decision lives in :mod:`src.devices.hvac.hvac_automation`; this module only owns the
@@ -73,6 +73,7 @@ from app.webapp.manual_override import (
     hold_manual_change,
     overridden_now,
     override_payload,
+    record_override,
 )
 from src import telemetry
 from src._schedule_store import (
@@ -106,6 +107,7 @@ from src.devices.hvac.hvac_idle import (
     recover_idle_unit,
 )
 from src.devices.hvac.hvac_override import OverrideTracker
+from src.devices.hvac.hvac_presets import due_entry
 from src.devices.hvac.hvac_verify import (
     PendingVerifications,
     Request,
@@ -167,22 +169,23 @@ def _schedule_profile(sched) -> Dict[str, Any]:
 
 async def _engine_write(
     state: "_EngineState", uid: str, *, steering: bool = False, **kwargs: Any
-) -> None:
+) -> Optional[DeviceInfo]:
     """Every write the engine makes: never undoes a manual override.
 
     A ``steering`` write is dropped while one holds; any other (restarting a
-    stuck unit) goes out with the person's own mode and setpoint.
+    stuck unit) goes out with the person's own settings. Returns the read-back,
+    ``None`` when the write was dropped.
     """
     async with state.overrides.lock(uid):
         held = state.overrides.active(uid)
         if held is not None:
             if steering:
                 logger.info("✋ Setpoint write to %s dropped: overridden meanwhile", uid)
-                return
+                return None
             kwargs = held.applied_to(kwargs)
         state.overrides.engine_wrote(uid, kwargs, time.time())
         try:
-            await _write_unit(uid, **kwargs)
+            return await _write_unit(uid, **kwargs)
         finally:
             state.overrides.settle_from(uid, time.time())
 
@@ -741,13 +744,31 @@ def manual_change(unit_id: str, **change: Any) -> AsyncContextManager[None]:
     return hold_manual_change(_ENGINE_STATE, unit_id, **change)
 
 
-def resume_unit(unit_id: str) -> bool:
-    """End a unit's override so the next tick steers it; False when it had none."""
+async def resume_unit(unit_id: str) -> Tuple[bool, Optional[DeviceInfo]]:
+    """End a unit's override and put it back where its schedule has it now.
+
+    Returns whether it had one, and the unit's read-back when a schedule entry
+    was written. A refused write keeps the override and raises. With no entry
+    to go by, nothing is written and the rule steers from the next tick.
+    """
     state = _ENGINE_STATE
-    if state is None or not end_override(state, unit_id, "resume"):
-        return False
+    if state is None or state.overrides.active(unit_id) is None:
+        return False, None
+    sched = due_entry(load_schedules().get(unit_id, []), datetime.now(HOME_TZ))
+    updated: Optional[DeviceInfo] = None
+    if sched is None:
+        end_override(state, unit_id, "resume", relearn=True)
+    else:
+        ended = state.overrides.clear(unit_id)
+        try:
+            updated = await _engine_write(state, unit_id, **_schedule_profile(sched))
+        except Exception:
+            state.overrides.restore(unit_id, None, ended)
+            raise
+        record_override(unit_id, "override_end", {"reason": "resume"})
+    state.idle.reset(unit_id)
     state.last_adjust[unit_id] = float("-inf")
-    return True
+    return True, updated
 
 
 # ------------------------------------------------------------- preset loads

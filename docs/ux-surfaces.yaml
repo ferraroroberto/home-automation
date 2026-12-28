@@ -2305,7 +2305,7 @@ surfaces:
       state: unit-overridden
       from: ac.units
     reach:
-      - "a unit whose setpoint or mode was changed by hand, in the app, on its remote or in the vendor app"
+      - "a unit set by hand differently from its schedule (power, mode, setpoint, fan or vanes), in the app, on its remote or in the vendor app"
     holds:
       - "an accent dot on the unit's icon"
       - "a line reading Overridden, until the next schedule entry, and Resume"

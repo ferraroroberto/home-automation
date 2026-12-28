@@ -622,27 +622,25 @@ button.net-wifi-row-name:hover { text-decoration: underline; }
   cursor: pointer;
 }
 .unit-override-resume:disabled { opacity: 0.5; cursor: default; }
-/* Phone: the override line is the row's third text line. It follows the meta
+/* The override line is the row's third text line. It follows the meta
    with no extra gap, and the row's padding is what a two-line row has, so the
    block stays centred. Resume keeps its 44px target through an invisible
    extension: down over the bottom padding, the rest up into the meta line. */
-@media (max-width: 520px) {
-  .action-row.has-note {
-    --row-pad: calc((var(--row-lg) - 1.5 * var(--font-body) - 1.45 * var(--font-body-sm)) / 2);
-  }
-  .action-row.has-note .action-row-main { padding-block: var(--row-pad) 0; }
-  .unit-override.action-row-note { padding-bottom: var(--row-pad); line-height: 1.45; }
-  .action-row-note .unit-override-resume {
-    position: relative;
-    min-height: 0;
-    padding-block: 0;
-    line-height: inherit;
-  }
-  .action-row-note .unit-override-resume::after {
-    content: "";
-    position: absolute;
-    inset: calc(1.45em + var(--row-pad) - var(--hit-min) - 0.5px) 0 calc(-1 * var(--row-pad));
-  }
+.action-row.has-note {
+  --row-pad: calc((var(--row-lg) - 1.5 * var(--font-body) - 1.45 * var(--font-body-sm)) / 2);
+}
+.action-row.has-note .action-row-main { padding-block: var(--row-pad) 0; }
+.unit-override.action-row-note { padding-bottom: var(--row-pad); line-height: 1.45; }
+.action-row-note .unit-override-resume {
+  position: relative;
+  min-height: 0;
+  padding-block: 0;
+  line-height: inherit;
+}
+.action-row-note .unit-override-resume::after {
+  content: "";
+  position: absolute;
+  inset: calc(1.45em + var(--row-pad) - var(--hit-min) - 0.5px) 0 calc(-1 * var(--row-pad));
 }
 .row-meta-arrow { width: var(--icon-inline); height: var(--icon-inline); margin: 0 2px; vertical-align: -3px; }
 

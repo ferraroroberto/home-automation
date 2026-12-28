@@ -87,7 +87,7 @@ class House:
     def set_by_hand(self, **kwargs: Any) -> None:
         self.unit = replace(self.unit, **{
             k: v for k, v in kwargs.items()
-            if v is not None and k in ("power", "operation_mode", "set_temperature")
+            if v is not None
         })
 
     def run(self, minutes: int) -> None:
@@ -103,6 +103,9 @@ class House:
                 self.set_by_hand(**change)
 
         asyncio.run(scenario())
+
+    def resume(self) -> bool:
+        return asyncio.run(engine.resume_unit(UID))[0]
 
     @property
     def override(self) -> Optional[Dict[str, Any]]:
@@ -176,13 +179,12 @@ def test_resume_gives_the_unit_back_on_the_next_tick(house: House) -> None:
     house.app_change(set_temperature=17.0)
     house.run(5)
     before = len(house.writes)
-    assert engine.resume_unit(UID) is True
+    assert house.resume() is True
     assert house.override is None
-    house.run(1)
-    assert house.writes[before:] == [{"set_temperature": 17.5}]
+    assert house.writes[before]["power"] is True and house.writes[before]["set_temperature"] == 21.0
     house.run(10)
-    assert house.override is None  # the manual value left behind is not a new change
-    assert engine.resume_unit(UID) is False
+    assert house.override is None
+    assert house.resume() is False
 
 
 def test_an_override_survives_a_restart_and_a_change_made_meanwhile_is_found(house: House) -> None:
@@ -194,7 +196,7 @@ def test_an_override_survives_a_restart_and_a_change_made_meanwhile_is_found(hou
     house.run(20)
     assert len(house.writes) == before
 
-    engine.resume_unit(UID)
+    house.resume()
     house.run(5)
     house.set_by_hand(set_temperature=28.0)  # on the remote, with the app down
     house.boot()
@@ -272,6 +274,101 @@ def test_a_steering_write_queued_behind_an_app_change_is_dropped(house: House) -
 
     asyncio.run(scenario())
     assert len(house.writes) == before
+
+
+def _off_at(at: str) -> ScheduleEntry:
+    return _entry(at, power=False, operation_mode=None, set_temperature=None)
+
+
+@pytest.mark.parametrize("by", ["app", "remote"])
+def test_switching_a_scheduled_on_unit_off_is_held_until_the_next_entry(house: House, by: str) -> None:
+    house.run(5)
+    before = len(house.writes)
+    house.app_change(power=False) if by == "app" else house.set_by_hand(power=False)
+    house.run(10)
+    assert house.override["source"] == by
+    assert house.override["until"] == START.replace(hour=14).isoformat()
+    assert len(house.writes) == before
+
+    assert house.resume() is True
+    assert house.unit.power is True and house.unit.set_temperature == 21.0
+    house.run(10)
+    assert house.override is None
+
+
+@pytest.mark.parametrize("by", ["app", "remote"])
+def test_a_unit_the_schedule_has_off_is_overridden_only_while_on(house: House, by: str) -> None:
+    def toggle(power: bool) -> None:
+        house.app_change(power=power) if by == "app" else house.set_by_hand(power=power)
+
+    house.schedules[UID] = [_off_at("11:00"), _entry("14:00")]
+    house.unit = replace(house.unit, power=False)
+    house.run(5)
+    assert house.override is None and house.writes == []
+
+    toggle(True)
+    house.run(5)
+    assert house.override["source"] == by
+    toggle(False)
+    house.run(5)
+    assert house.override is None
+    assert house.events[-1] == ("override_end", {"reason": "restored"})
+
+    toggle(True)
+    house.run(5)
+    assert house.resume() is True
+    assert house.writes[-1] == {"power": False} and house.override is None
+
+
+@pytest.mark.parametrize("obeys", [True, False])
+def test_the_engines_own_power_writes_are_never_an_override(house: House, obeys: bool) -> None:
+    house.run(5)
+    house.obeys = obeys
+    house.schedules[UID] = [_off_at("12:10"), _entry("12:30")]
+    house.run(60)
+    assert [w["power"] for w in house.writes if "power" in w] == [False, True]
+    assert house.override is None and house.events == []
+
+
+def test_a_unit_already_off_when_first_read_differs_from_its_schedule(house: House) -> None:
+    house.unit = replace(house.unit, power=False)
+    house.run(1)
+    assert house.override["source"] == "remote"
+
+
+def test_a_rule_without_a_schedule_leaves_power_to_the_person(house: House) -> None:
+    house.schedules = {}
+    house.run(5)
+    house.app_change(power=False)
+    house.run(5)
+    house.set_by_hand(power=True)
+    house.run(5)
+    house.set_by_hand(power=False)
+    house.run(5)
+    assert house.override is None
+
+
+@pytest.mark.parametrize("fan", ["Three", None])
+def test_fan_speed_counts_only_when_the_schedule_sets_it(house: House, fan: Optional[str]) -> None:
+    house.schedules[UID] = [_entry("12:05", fan_speed=fan)]
+    house.run(20)
+    assert house.override is None
+    house.set_by_hand(fan_speed="One")
+    house.run(5)
+    assert (house.override is not None) is (fan is not None)
+
+
+def test_a_refused_resume_keeps_the_override(house: House, monkeypatch: pytest.MonkeyPatch) -> None:
+    house.run(5)
+    house.app_change(power=False)
+
+    async def refused(_uid: str, **_kw: Any) -> None:
+        raise RuntimeError("cloud down")
+
+    monkeypatch.setattr(engine, "_write_unit", refused)
+    with pytest.raises(RuntimeError):
+        house.resume()
+    assert house.override["source"] == "app"
 
 
 def test_an_unreadable_record_starts_empty(tmp_path) -> None:

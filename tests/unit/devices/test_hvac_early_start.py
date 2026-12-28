@@ -138,6 +138,9 @@ class _House:
 
     def __init__(self, monkeypatch, units: List[DeviceInfo], entries: Dict[str, list]) -> None:
         self.units = {u.unit_id: u for u in units}
+        # The schedule has every unit off until its on-entry; without that an
+        # off unit is one a person switched off, which never starts early.
+        entries = {uid: [_entry("09:00", power=False), *own] for uid, own in entries.items()}
         self.surplus: Optional[float] = 3000.0
         self.at = 0.0
         self.writes: List[Dict[str, Any]] = []
@@ -165,7 +168,7 @@ class _House:
             if house.fail:
                 raise RuntimeError("cloud down")
             house.writes.append({"at": house.at, "uid": uid, **kwargs})
-            fields = {k: v for k, v in kwargs.items() if k in ("power", "operation_mode", "set_temperature")}
+            fields = {k: v for k, v in kwargs.items() if k in ("power", "operation_mode", "set_temperature", "fan_speed") and v is not None}
             house.units[uid] = replace(house.units[uid], **fields)
 
         monkeypatch.setattr(engine, "datetime", _Clock)

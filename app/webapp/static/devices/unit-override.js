@@ -1,7 +1,7 @@
 /* The manual-override line: "Overridden · until 22:00 · Resume".
  *
- * A setpoint or mode changed by hand (in the app, on the unit's remote or in
- * the vendor app) holds until the unit's next schedule entry; the server says
+ * A unit set by hand differently from its schedule (power, mode, setpoint, fan
+ * or vanes; in the app, on the unit's remote or in the vendor app) holds until the unit's next schedule entry; the server says
  * when that is (`unit.override.until`, null with no entry ahead). The unit's
  * row and its sheet draw this same line.
  */

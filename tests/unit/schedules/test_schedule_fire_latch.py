@@ -65,7 +65,8 @@ class _Clock(datetime):
 def hvac_world(monkeypatch: pytest.MonkeyPatch):
     world = SimpleNamespace(applied=[], fail=False)
     unit = SimpleNamespace(
-        unit_id="u1", name="Unit", power=False, operation_mode=None, set_temperature=None, reachable=True
+        unit_id="u1", name="Unit", power=False, operation_mode=None, set_temperature=None, reachable=True,
+        fan_speed=None, vane_vertical=None, vane_horizontal=None,
     )
     sched = ScheduleEntry(id="s1", time="08:00")
 
