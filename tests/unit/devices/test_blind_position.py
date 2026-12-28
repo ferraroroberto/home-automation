@@ -243,6 +243,34 @@ def test_the_blind_itself_ends_at_the_preset(
     assert "planned" in log and "stop scheduled" in log and "stop sent" in log
 
 
+def test_a_slow_worker_thread_does_not_move_the_fake_clock_early(rig, monkeypatch) -> None:
+    """A loaded machine reaches the send late; the clock has to wait for it."""
+    clock, _ = rig
+    blind = FakeBlind(clock, DOWN_S, UP_S, 0.0)
+    stop_sent = threading.Event()
+
+    def late_set_cover(device_id: str, action: str) -> dict:
+        if action == "stop":
+            stop_sent.set()
+        else:
+            # The move's thread is slow: it starts only after this real wait,
+            # unless a clock that did not wait for it gets the Stop out first.
+            stop_sent.wait(0.5)
+        return blind.set_cover(device_id, action)
+
+    monkeypatch.setattr(B, "set_cover", late_set_cover)
+
+    async def scenario() -> None:
+        P.presets.tracker.set_position("a", 0.0)
+        go = asyncio.create_task(P.presets.go_to("a", 0.25))
+        await clock.advance(DOWN_S)
+        await go
+
+    asyncio.run(scenario())
+    assert _position() == pytest.approx(0.25, abs=0.02)
+    assert blind.position == pytest.approx(0.25, abs=0.02)
+
+
 def test_repeated_presets_do_not_drift(rig, monkeypatch) -> None:
     clock, _ = rig
     blind = FakeBlind(clock, DOWN_S, UP_S, 0.0)
