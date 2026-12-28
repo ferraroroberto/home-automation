@@ -88,6 +88,13 @@ backend in-process:
   push notifications, PV forecast and the rest — driving the real code against
   `tmp_path` fixtures with every cloud fetcher monkeypatched.
 
+The suite leaves no ports in `TIME_WAIT`, which matters on a box shared with the
+live apps. Each Windows event loop builds a loopback socket pair, so
+`tests/conftest.py` makes the pair close with a reset. The API `client` also runs
+every request on one shared loop (not entered, so the app's lifespan stays off),
+and `tests/api/conftest.py` cancels leftover tasks and clears cookies after each
+test.
+
 No test can move a real device. `tests/conftest.py` sets
 `HOME_AUTOMATION_NO_ACTUATE=1` at import (the e2e boot sets it too), and every
 device write calls `src/devices/actuation_guard.py`'s `refuse_if_blocked()` first, so a

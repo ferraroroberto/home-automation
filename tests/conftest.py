@@ -17,12 +17,29 @@ real `logs/*.jsonl` trail.
 from __future__ import annotations
 
 import os
+import socket
+import struct
+import sys
 import tempfile
 from pathlib import Path
 
 import pytest
 
 from tests.e2e._isolation import watch_off_host, watch_writes
+
+def _socketpair_without_time_wait(*args, _pair=socket.socketpair, **kwargs):
+    ends = _pair(*args, **kwargs)
+    for end in ends:
+        end.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("HH", 1, 0))
+    return ends
+
+
+# Windows builds each event loop's self-pipe from a loopback socket pair, and a
+# normal close holds its port in TIME_WAIT for minutes. The suite opens
+# thousands of loops on a box shared with the live apps, so the pair closes with
+# a reset instead: it only ever carries wake-up bytes.
+if sys.platform == "win32":
+    socket.socketpair = _socketpair_without_time_wait
 
 # No test of either suite may change the checkout's live files (.env, devices.json,
 # a non-sample file under config/): a test run on the primary checkout would
