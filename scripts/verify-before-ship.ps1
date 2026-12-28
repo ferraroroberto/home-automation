@@ -13,6 +13,12 @@
                             excluding tests/e2e) inside the runtime write probe.
                             A stage that exits 3 is NOT CONFIRMED and fails,
                             never a pass or a skip. Each rule: docs/<name>-ratchet.md.
+                            The test run is recorded in the unit ledger by
+                            scripts/unit_ledger.py.
+      2b. test value      — fleet_ratchets.test_value_ratchet reads that run and fails when
+                            a test module new in the diff shows no value (the
+                            `new-test-value` rule alone; .fleet.toml [test_value_ratchet]).
+                            A NOT CONFIRMED result (exit 3) fails.
       3. pytest (e2e)     — diff-proportionate: the browser slice is routed by
                             scripts/classify_e2e.py against the .fleet.toml [e2e]
                             rules (skip / static / full), fail-safe to full
@@ -158,9 +164,24 @@ function Publish-ProgressLog {
 $gateResult = "FAIL"
 try {
     Invoke-Stage "byte-compile" { & $py -m compileall -q app src tests scripts assets }
+    # The unit run is recorded in the run ledger, which the test value ratchet reads right
+    # after. The ledger is this machine's history, shared by every worktree, so it sits
+    # outside the tree.
+    # term-app-exempt: the runtime-data folder slug every store here resolves its file under
+    $tvState = & $py -c "from src.runtime_data import runtime_data_dir; print(runtime_data_dir('home-automation') / 'test-value')"
+    if ($LASTEXITCODE -ne 0 -or -not $tvState) {
+        Write-Host "[FAIL] the test value state folder could not be resolved (src.runtime_data)" -ForegroundColor Red
+        Complete-Gate 1
+    }
+    $tvLedger = Join-Path $tvState "gate-unit-ledger.jsonl"
+    $tvMap = Join-Path $tvState "test-value-coverage-map.json"
+    $tvRun = [guid]::NewGuid().ToString("N")
     # --tests comes last: the runner takes everything after it as the test command.
     Invoke-Stage "ratchets + pytest (unit, non-e2e)" {
-        & $py -m fleet_ratchets.run_ratchets --tests $py -m pytest tests -p no:cacheprovider --ignore=tests/e2e
+        & $py -m fleet_ratchets.run_ratchets --tests $py "scripts/unit_ledger.py" run --ledger $tvLedger --label gate --run-id $tvRun $py -m pytest -p scripts.unit_ledger_pytest tests -p no:cacheprovider --ignore=tests/e2e
+    }
+    Invoke-Stage "test value ratchet" {
+        & $py -m fleet_ratchets.test_value_ratchet --rules new-test-value --ledger $tvLedger --run-id $tvRun --coverage-map $tvMap --probe-dir "scripts/spawn_probe"
     }
     # Runtime write probe for the browser phase, first half: what already sits
     # untracked or ignored under the code folders, so the probe after the e2e and
