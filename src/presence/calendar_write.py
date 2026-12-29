@@ -30,7 +30,7 @@ from src.runtime_files import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
-APP_NAME = "home-automation"
+APP_NAME = "home-automation"  # term-app-exempt: this app's fixed identifier
 SCOPES = (CALENDAR_EVENTS,)
 
 # The token the consent command writes, gitignored under config/.

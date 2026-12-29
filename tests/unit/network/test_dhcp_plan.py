@@ -261,7 +261,7 @@ def test_plan_skips_ip_reserved_by_an_offline_device() -> None:
         rules=config.rules,
         overrides={"AA:BB:CC:D3:59:53": "Phones"},
     )
-    devices = [DeviceInput(mac="AA:BB:CC:D3:59:53", ip="192.168.0.66", name="pc tower")]
+    devices = [DeviceInput(mac="AA:BB:CC:D3:59:53", ip="192.168.0.66", name="pc host")]
     bindings = {
         "AA:BB:CC:A2:43:04": "192.168.0.11",  # offline iPad's reservation
         "AA:BB:CC:8D:3F:CA": "192.168.0.12",  # offline iPhone's reservation

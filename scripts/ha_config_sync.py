@@ -75,7 +75,7 @@ _SENTENCES_ROOT = PROJECT_ROOT / "docs" / "voice-pe-config" / "custom_sentences"
 REMOTE_CONFIG = "/config/configuration.yaml"
 REMOTE_SENTENCES_ROOT = "/config/custom_sentences"
 REMOTE_SECRETS = "/config/secrets.yaml"
-BACKUP_DIR = "/config/backups/home-automation"
+BACKUP_DIR = "/config/backups/home-automation"  # term-app-exempt: this app's fixed identifier
 
 # Every repo-owned custom-sentence file → its live destination. Globbed across
 # every language dir, not hardcoded: a new *.yaml under custom_sentences/<lang>/
@@ -90,11 +90,11 @@ SENTENCE_FILES = tuple(
 # Marker comments that delimit the block this tool owns inside the otherwise
 # hand-managed configuration.yaml. Everything outside the markers is preserved.
 BLOCK_BEGIN = (
-    "# >>> home-automation:voice-pe-alarm (managed — edit "
+    "# >>> home-automation:voice-pe-alarm (managed — edit "  # term-app-exempt: this app's fixed identifier
     "docs/voice-pe-config/configuration.snippet.yaml, deploy via "
     "scripts/ha_config_sync.py) >>>"
 )
-BLOCK_END = "# <<< home-automation:voice-pe-alarm <<<"
+BLOCK_END = "# <<< home-automation:voice-pe-alarm <<<"  # term-app-exempt: this app's fixed identifier
 
 # The pre-markers header the original install pasted into live configuration.yaml.
 # The first marker-aware deploy migrates from it (start-of-header → EOF) so the

@@ -1,6 +1,6 @@
 """Persisted named-place list for the presence locator.
 
-The browser edits a single flat list of custom places (e.g. "Roberto's work",
+The browser edits a single flat list of custom places (e.g. "Leo's work",
 "the gym"), each with a radius. Modeled on :mod:`src.security.security_schedules` — the
 same "browser edits the whole list, server normalizes and replaces it" shape,
 reusing :mod:`src._schedule_store`'s read/save/id helpers.

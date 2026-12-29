@@ -178,14 +178,14 @@ def test_load_presence_configs_reads_friendly_labels(
     monkeypatch.setattr(P, "load_dotenv", lambda override=True: None)
     monkeypatch.setenv("ICLOUD_EMAIL", "one@example.com")
     monkeypatch.setenv("ICLOUD_PASSWORD", "secret1")
-    monkeypatch.setenv("ICLOUD_LABEL", "Roberto")
+    monkeypatch.setenv("ICLOUD_LABEL", "Leo")
     monkeypatch.setenv("ICLOUD_EMAIL_2", "two@example.com")
     monkeypatch.setenv("ICLOUD_PASSWORD_2", "secret2")
     monkeypatch.setenv("ICLOUD_LABEL_2", "Ana")
 
     configs = P.load_presence_configs()
 
-    assert [c.friendly_name for c in configs] == ["Roberto", "Ana"]
+    assert [c.friendly_name for c in configs] == ["Leo", "Ana"]
 
 
 def test_load_presence_configs_second_account_defaults_session_dir(

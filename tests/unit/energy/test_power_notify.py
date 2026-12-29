@@ -178,7 +178,7 @@ def test_low_battery_shutdown_enabled_notifies_and_shuts_down(tmp_path: Path, mo
         fleet_shutdown_fn=_fleet_noop(),
     ))
     assert result is True
-    assert len(notifier.sent) == 1 and "Tower shutting down last" in notifier.sent[0]
+    assert len(notifier.sent) == 1 and "This PC shutting down last" in notifier.sent[0]
     assert calls == [{"grace_seconds": LOW_BATTERY_GRACE_S, "message": "Low UPS battery — PC shutting down to avoid data loss"}]
     log = _read_power_log(tmp_path)
     assert log[0]["event"] == "low_battery_shutdown"
@@ -204,7 +204,7 @@ def test_low_battery_shutdown_disabled_logs_only(tmp_path: Path, monkeypatch) ->
     ))
     assert result is False
     assert notifier.sent == []
-    assert calls == []          # tower not shut down
+    assert calls == []          # host not shut down
     assert fleet_calls == []    # satellites never touched
     log = _read_power_log(tmp_path)
     assert log[0]["event"] == "low_battery_shutdown"
@@ -233,11 +233,11 @@ def test_low_battery_shutdown_cancelled_logs_and_cancels(tmp_path: Path, monkeyp
     assert _read_power_log(tmp_path)[0]["event"] == "low_battery_shutdown_cancelled"
 
 
-# -------------------------------------------- tower_action = hibernate (#962)
+# -------------------------------------------- host_action = hibernate (#962)
 
 
 def _hibernate_prefs() -> PcFleetPrefs:
-    return PcFleetPrefs(enabled=True, tower_action="hibernate")
+    return PcFleetPrefs(enabled=True, host_action="hibernate")
 
 
 def test_low_battery_hibernate_waits_grace_then_hibernates(tmp_path: Path, monkeypatch) -> None:
@@ -261,10 +261,10 @@ def test_low_battery_hibernate_waits_grace_then_hibernates(tmp_path: Path, monke
 
     assert asyncio.run(scenario()) is True
     assert hibernated == [True] and shut == []
-    assert "Tower hibernating last" in notifier.sent[0]
+    assert "This PC hibernating last" in notifier.sent[0]
     events = [r["event"] for r in _read_power_log(tmp_path)]
     assert events == ["low_battery_shutdown", "low_battery_hibernate"]
-    assert _read_power_log(tmp_path)[0]["tower_action"] == "hibernate"
+    assert _read_power_log(tmp_path)[0]["host_action"] == "hibernate"
 
 
 def test_low_battery_hibernate_does_not_fire_before_grace_elapses(tmp_path: Path, monkeypatch) -> None:
@@ -317,7 +317,7 @@ def test_mains_return_cancels_pending_hibernate(tmp_path: Path, monkeypatch) -> 
 
 
 def test_failed_hibernate_falls_back_to_a_shutdown(tmp_path: Path, monkeypatch) -> None:
-    """Hibernation disabled in Windows must not leave the tower to run flat."""
+    """Hibernation disabled in Windows must not leave this PC to run flat."""
     monkeypatch.setattr(activity_log, "LOGS_DIR", tmp_path)
     shut: List[dict] = []
 
@@ -338,7 +338,7 @@ def test_failed_hibernate_falls_back_to_a_shutdown(tmp_path: Path, monkeypatch) 
     assert _read_power_log(tmp_path)[-1]["event"] == "low_battery_hibernate_failed"
 
 
-def test_default_tower_action_still_uses_the_os_shutdown(tmp_path: Path, monkeypatch) -> None:
+def test_default_host_action_still_uses_the_os_shutdown(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(activity_log, "LOGS_DIR", tmp_path)
     shut: List[dict] = []
     hibernated: List[bool] = []

@@ -125,6 +125,7 @@ def _saved_tab_restores_with_retired_tabs_migrated(
 
     for stored_tab in ("plugs", "lights", "network", "iot"):
         page.evaluate(
+            # term-app-exempt: this app's fixed identifier
             "tab => localStorage.setItem('home-automation.tab', tab)", stored_tab
         )
         page.reload(wait_until="load")
@@ -133,6 +134,7 @@ def _saved_tab_restores_with_retired_tabs_migrated(
         expect(page.locator("#paneHome")).to_be_hidden()
         expect(page.locator("#tabIot")).to_have_attribute("aria-selected", "true")
         # The rewrite is persisted, not just mapped at read time.
+        # term-app-exempt: this app's fixed identifier
         assert page.evaluate("() => localStorage.getItem('home-automation.tab')") == "iot"
         expect(page.locator("body > .tabs")).to_have_count(1)
         page.wait_for_function(_NAV_AT_REST, timeout=3000)
@@ -170,6 +172,7 @@ def _every_pane_opens_with_a_page_header_and_the_gear_opens_settings(
     settings = page.locator("#paneSettings")
     expect(settings.locator(".settings-page-title")).to_have_text("Settings")
     expect(page.locator("#tabSecurity")).to_have_attribute("aria-selected", "true")
+    # term-app-exempt: this app's fixed identifier
     assert page.evaluate("() => localStorage.getItem('home-automation.tab')") == "security"
 
     settings.locator(".settings-page-close").click()
@@ -193,7 +196,7 @@ def _app_padding_owned_by_vendored_nav_on_mobile(
     .app rule silently wins the cascade and flattens both — the PWA then
     renders under the iOS status bar and behind the floating pill. Chromium
     pins the viewport below the wide-layout rail's 1100px breakpoint
-    (project-scaffolding#281/#968, home-automation#748) so this stays the
+    (project-scaffolding#281/#968, #748) so this stays the
     plain top-control desktop case rather than the rail's own padding rule."""
     if browser_name != "webkit":
         page.set_viewport_size({"width": 1099, "height": 800})

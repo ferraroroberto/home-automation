@@ -18,10 +18,10 @@ from src.presence.presence_client import PresenceEntity
 from src.presence.presence_engine import PersonPresence
 
 
-def _icloud_entity(*, last_seen, entity_id: str = "roberto-phone") -> PresenceEntity:
+def _icloud_entity(*, last_seen, entity_id: str = "leo-phone") -> PresenceEntity:
     return PresenceEntity(
         entity_id=entity_id,
-        name="Roberto's iPhone",
+        name="Leo's iPhone",
         model="iPhone",
         device_class="iPhone",
         latitude=41.5,

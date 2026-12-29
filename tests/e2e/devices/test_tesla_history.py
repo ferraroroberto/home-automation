@@ -20,7 +20,7 @@ from tests.e2e._app import boot_home
 from tests.e2e._flow import run_flow
 from tests.e2e._geometry import assert_no_horizontal_overflow
 
-_THEME_KEY = "home-automation.theme"
+_THEME_KEY = "home-automation.theme"  # term-app-exempt: this app's fixed identifier
 _EXPECTED_BG = {"light": "rgb(255, 255, 255)", "dark": "rgb(13, 17, 23)"}
 _LEGS = [(390, "light"), (390, "dark"), (1280, "light"), (1280, "dark")]
 

@@ -1,4 +1,4 @@
-"""Unit tests for the diff-proportionate e2e classifier (home-automation#603).
+"""Unit tests for the diff-proportionate e2e classifier (#603).
 
 Two jobs:
 
@@ -182,7 +182,9 @@ def test_real_rules_route_representative_paths() -> None:
     assert tier("docs/energy/pv-forecast.md") == "skip"
     assert tier("tests/unit/energy/test_pv_forecast.py") == "skip"
     assert tier("app/streamlit_spike.py") == "skip"  # #701 trap
+    # term-app-exempt: this app's fixed identifier
     assert tier("assets/tray/home-automation.ico") == "skip"  # #701 trap
+    # term-app-exempt: this app's fixed identifier
     assert tier("assets/stream-deck/home-automation-144.png") == "skip"  # #701 trap
     assert tier("README.md") == "skip"
     assert tier(".env.example") == "skip"  # #778: was unclassified -> full

@@ -88,7 +88,7 @@ def test_announce_checks_online_state_and_records_success(
     assert response.status_code == 200
     assert FakeHaClient.announced == [("assist_satellite.kitchen", "Dinner is ready.")]
     assert recorded[0][0] == ("ha_voice", "push_to_talk")
-    assert recorded[0][1]["source"] == "home-automation"
+    assert recorded[0][1]["source"] == "home-automation"  # term-app-exempt: this app's fixed identifier
     assert recorded[0][1]["payload"]["action"] == "assist_satellite.announce"
 
 
@@ -120,6 +120,7 @@ class FakeVoiceClient:
         self.session = session
 
     async def create_session(self, language=None):
+        # term-app-exempt: this app's fixed identifier
         return {"session_id": "vt-1", "source": "home-automation"}
 
     async def send_chunk(self, session_id, content, content_type):
@@ -147,7 +148,7 @@ def test_streaming_transcription_proxy_create_chunk_finish(
     finished = client.post("/api/ha/transcribe/sessions/vt-1/finish")
 
     assert created.status_code == 200
-    assert created.json()["source"] == "home-automation"
+    assert created.json()["source"] == "home-automation"  # term-app-exempt: this app's fixed identifier
     assert chunk.status_code == 200 and FakeVoiceClient.chunks == [b"audio"]
     assert finished.status_code == 200
     assert finished.json()["transcript"] == "hello room"

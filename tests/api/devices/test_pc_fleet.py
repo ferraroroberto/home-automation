@@ -36,7 +36,7 @@ def test_pc_fleet_prefs_defaults(client: TestClient, monkeypatch, tmp_path) -> N
         "enabled": True,
         "threshold_minutes": 15,
         "excluded": [],
-        "tower_action": "shutdown",
+        "host_action": "shutdown",
     }
 
 
@@ -56,7 +56,7 @@ def test_pc_fleet_prefs_put_persists_and_rereads(
         "enabled": False,
         "threshold_minutes": 30,
         "excluded": ["fake-host-1"],
-        "tower_action": "shutdown",
+        "host_action": "shutdown",
     }
 
     reread = client.get("/api/pc-fleet/prefs").json()
@@ -64,7 +64,7 @@ def test_pc_fleet_prefs_put_persists_and_rereads(
         "enabled": False,
         "threshold_minutes": 30,
         "excluded": ["fake-host-1"],
-        "tower_action": "shutdown",
+        "host_action": "shutdown",
     }
 
 
@@ -105,7 +105,7 @@ def test_pc_fleet_prefs_put_excluded_round_trips(
 def test_pc_fleet_machines_proxies_hub_200(client: TestClient, monkeypatch) -> None:
     import app.webapp.routers.home.pc_fleet as pc_fleet_mod
 
-    fake_payload = {"machines": [{"host_id": "fake-tower", "status": "online"}]}
+    fake_payload = {"machines": [{"host_id": "fake-host", "status": "online"}]}
 
     async def fake_get(url: str):
         return _FakeResponse(200, fake_payload)
@@ -164,7 +164,7 @@ def test_pc_fleet_wake_proxies_hub_200(client: TestClient, monkeypatch) -> None:
 
     monkeypatch.setattr(pc_fleet_mod, "_hub_post", fake_post)
 
-    resp = client.post("/api/pc-fleet/wake/fake-tower")
+    resp = client.post("/api/pc-fleet/wake/fake-host")
     assert resp.status_code == 200
     assert resp.json() == fake_payload
 
@@ -190,12 +190,12 @@ def test_pc_fleet_wake_hub_timeout_is_clean_502(client: TestClient, monkeypatch)
 
     monkeypatch.setattr(pc_fleet_mod, "_hub_post", fake_post)
 
-    resp = client.post("/api/pc-fleet/wake/fake-tower")
+    resp = client.post("/api/pc-fleet/wake/fake-host")
     assert resp.status_code == 502
     assert resp.json() == {"detail": "hub unreachable"}
 
 
-def test_pc_fleet_prefs_put_tower_action_round_trips_and_validates(
+def test_pc_fleet_prefs_put_host_action_round_trips_and_validates(
     client: TestClient, monkeypatch, tmp_path
 ) -> None:
     """#962: hibernate persists; an unknown value falls back to the default; an
@@ -204,14 +204,14 @@ def test_pc_fleet_prefs_put_tower_action_round_trips_and_validates(
 
     monkeypatch.setattr(prefs_mod, "DEFAULT_PATH", tmp_path / "pc_fleet.json")
 
-    resp = client.put("/api/pc-fleet/prefs", json={"tower_action": "hibernate"})
+    resp = client.put("/api/pc-fleet/prefs", json={"host_action": "hibernate"})
     assert resp.status_code == 200
-    assert resp.json()["tower_action"] == "hibernate"
-    assert client.get("/api/pc-fleet/prefs").json()["tower_action"] == "hibernate"
+    assert resp.json()["host_action"] == "hibernate"
+    assert client.get("/api/pc-fleet/prefs").json()["host_action"] == "hibernate"
 
     # A partial PUT that omits the key must not reset it.
     resp = client.put("/api/pc-fleet/prefs", json={"threshold_minutes": 20})
-    assert resp.json()["tower_action"] == "hibernate"
+    assert resp.json()["host_action"] == "hibernate"
 
-    resp = client.put("/api/pc-fleet/prefs", json={"tower_action": "sleep"})
-    assert resp.json()["tower_action"] == "shutdown"
+    resp = client.put("/api/pc-fleet/prefs", json={"host_action": "sleep"})
+    assert resp.json()["host_action"] == "shutdown"

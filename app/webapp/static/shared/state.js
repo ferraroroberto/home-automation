@@ -15,7 +15,7 @@
 import { friendlyError } from './format.js';
 import { showToast } from '../_vendored/surfaces/toast/toast.js';
 
-export const TOKEN_KEY = 'home-automation.token';
+export const TOKEN_KEY = 'home-automation.token';  // term-app-exempt: this app's fixed identifier
 
 export const state = {
   units: [],
@@ -183,26 +183,26 @@ export const state = {
 };
 
 // ----------------------------------------------------------------- DOM
-export const THEME_KEY = 'home-automation.theme';
-export const TAB_KEY = 'home-automation.tab';
-export const HOME_PINNED_UNITS_KEY = 'home-automation.homePinnedUnits';
-export const PLUGS_SHOW_OFFLINE_KEY = 'home-automation.plugsShowOffline';
-export const PLUGS_SHOW_HIDDEN_KEY = 'home-automation.plugsShowHidden';
-export const CIRCUITS_SHOW_HIDDEN_KEY = 'home-automation.circuitsShowHidden';
-export const SECURITY_SHOW_HIDDEN_KEY = 'home-automation.securityShowHidden';
-export const PRESENCE_SHOW_HIDDEN_KEY = 'home-automation.presenceShowHidden';
-export const NETWORK_SHOW_OFFLINE_KEY = 'home-automation.networkShowOffline';
-export const NETWORK_DEVICE_SORT_KEY = 'home-automation.networkDeviceSort';
-export const NETWORK_DEVICE_GROUPING_KEY = 'home-automation.networkDeviceGrouping';
-export const NETWORK_SHOW_HIDDEN_DEVICES_KEY = 'home-automation.networkShowHiddenDevices';
-export const NETWORK_SHOW_HIDDEN_WIFI_KEY = 'home-automation.networkShowHiddenWifi';
+export const THEME_KEY = 'home-automation.theme';  // term-app-exempt: this app's fixed identifier
+export const TAB_KEY = 'home-automation.tab';  // term-app-exempt: this app's fixed identifier
+export const HOME_PINNED_UNITS_KEY = 'home-automation.homePinnedUnits';  // term-app-exempt: this app's fixed identifier
+export const PLUGS_SHOW_OFFLINE_KEY = 'home-automation.plugsShowOffline';  // term-app-exempt: this app's fixed identifier
+export const PLUGS_SHOW_HIDDEN_KEY = 'home-automation.plugsShowHidden';  // term-app-exempt: this app's fixed identifier
+export const CIRCUITS_SHOW_HIDDEN_KEY = 'home-automation.circuitsShowHidden';  // term-app-exempt: this app's fixed identifier
+export const SECURITY_SHOW_HIDDEN_KEY = 'home-automation.securityShowHidden';  // term-app-exempt: this app's fixed identifier
+export const PRESENCE_SHOW_HIDDEN_KEY = 'home-automation.presenceShowHidden';  // term-app-exempt: this app's fixed identifier
+export const NETWORK_SHOW_OFFLINE_KEY = 'home-automation.networkShowOffline';  // term-app-exempt: this app's fixed identifier
+export const NETWORK_DEVICE_SORT_KEY = 'home-automation.networkDeviceSort';  // term-app-exempt: this app's fixed identifier
+export const NETWORK_DEVICE_GROUPING_KEY = 'home-automation.networkDeviceGrouping';  // term-app-exempt: this app's fixed identifier
+export const NETWORK_SHOW_HIDDEN_DEVICES_KEY = 'home-automation.networkShowHiddenDevices';  // term-app-exempt: this app's fixed identifier
+export const NETWORK_SHOW_HIDDEN_WIFI_KEY = 'home-automation.networkShowHiddenWifi';  // term-app-exempt: this app's fixed identifier
 // Which attached device the walk test profiles. Per-browser rather
 // than server-side on purpose: over Tailscale every client arrives from a 100.x
 // address, so the server cannot map a browser to a LAN MAC — each device that
 // runs a walk test picks itself once, and that pick belongs to that device.
-export const NETWORK_SURVEY_MAC_KEY = 'home-automation.networkSurveyMac';
-export const THIS_DEVICE_PRESENCE_KEY = 'home-automation.thisDevicePresence';
-export const THIS_DEVICE_LOCATION_KEY = 'home-automation.thisDeviceLocation';
+export const NETWORK_SURVEY_MAC_KEY = 'home-automation.networkSurveyMac';  // term-app-exempt: this app's fixed identifier
+export const THIS_DEVICE_PRESENCE_KEY = 'home-automation.thisDevicePresence';  // term-app-exempt: this app's fixed identifier
+export const THIS_DEVICE_LOCATION_KEY = 'home-automation.thisDeviceLocation';  // term-app-exempt: this app's fixed identifier
 
 export const els = {
   paneAc: document.getElementById('paneAc'),
@@ -473,7 +473,7 @@ export const els = {
   pcFleetEnabled: document.getElementById('pcFleetEnabled'),
   pcFleetThreshold: document.getElementById('pcFleetThreshold'),
   pcFleetCaption: document.getElementById('pcFleetCaption'),
-  pcFleetTowerActionBtns: Array.from(document.querySelectorAll('#pcFleetTowerAction .segmented-item')),
+  pcFleetHostActionBtns: Array.from(document.querySelectorAll('#pcFleetHostAction .segmented-item')),
   pcFleetMachines: document.getElementById('pcFleetMachines'),
   pcFleetNote: document.getElementById('pcFleetNote'),
   // Home Assistant group (Devices tab; the VM switch, the voice

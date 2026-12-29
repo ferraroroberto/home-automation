@@ -1,4 +1,4 @@
-"""Gate progress log: per-test timings on disk (home-automation#778).
+"""Gate progress log: per-test timings on disk (#778).
 
 When the pre-ship gate (scripts/verify-before-ship.ps1) sets
 ``HA_VERIFY_PROGRESS_LOG``, every test's start and finish is appended — and

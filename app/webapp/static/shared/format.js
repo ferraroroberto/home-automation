@@ -153,6 +153,7 @@ export function friendlyError(exc, fallback) {
   if (!raw) return generic;
   const unsafe = raw.length > ERROR_TEXT_MAX || UNSAFE_ERROR_TEXT.some(function (re) { return re.test(raw); });
   if (!unsafe) return raw;
+  // term-app-exempt: this app's fixed identifier
   console.warn('[home-automation] failure detail withheld from the UI:', raw);
   return generic;
 }

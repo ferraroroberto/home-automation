@@ -65,6 +65,7 @@ TS_DEBUG_LOG = PROJECT_ROOT / "webapp" / "tailscale_debug.log"
 def _build_icon():
     """Lazy import Pillow so plain CLI use doesn't drag it in."""
     from PIL import Image
+    # term-app-exempt: this app's fixed identifier
     tray_ico = PROJECT_ROOT / "assets" / "tray" / "home-automation.ico"
     if tray_ico.exists():
         return Image.open(tray_ico)
@@ -140,7 +141,7 @@ def _run_tailscale(binary: str, args: List[str]) -> subprocess.CompletedProcess:
 def _tailscale_hostname() -> Optional[str]:
     """Return this machine's tailnet address, or None if unavailable.
 
-    Prefers the full DNS name (e.g. ``tower.tailnet.ts.net``) — the only
+    Prefers the full DNS name (e.g. ``host.tailnet.ts.net``) — the only
     form that resolves over MagicDNS from a phone, and the form the copied
     URL wants — and falls back to the raw ``100.x`` IP. The short hostname
     is deliberately NOT used: it doesn't resolve via MagicDNS off-LAN.
@@ -404,9 +405,9 @@ def run_tray() -> int:
     # pre-check can let two near-simultaneous launches through, so the guarantee
     # must live in the process. Held for the tray's lifetime; the OS frees the
     # named mutex on exit. `instance` is intentionally kept referenced (quit).
-    instance = SingleInstance(r"Global\home-automation-tray")
+    instance = SingleInstance(r"Global\home-automation-tray")  # term-app-exempt: this app's fixed identifier
     if not instance.acquired:
-        logger.info("ℹ️  Another home-automation tray is already running; exiting.")
+        logger.info("ℹ️  Another tray of this app is already running; exiting.")
         return 0
 
     manager = WebappManager(load_config())
@@ -415,7 +416,7 @@ def run_tray() -> int:
     # always has a live `icon` to notify through instead of racing
     # `icon.run()` — which only has to happen last, to block until Quit.
     icon = pystray.Icon(
-        "home-automation",
+        "home-automation",  # term-app-exempt: this app's fixed identifier
         icon=_build_icon(),
         title="Home Automation",
         menu=_build_menu(manager, instance, Menu, MenuItem),

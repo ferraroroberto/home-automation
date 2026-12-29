@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Pre-ship verification gate for home-automation. One pass/fail pipeline.
+    Pre-ship verification gate for this repo. One pass/fail pipeline.
 
 .DESCRIPTION
     Runs, fail-fast:
@@ -145,6 +145,7 @@ function Publish-ProgressLog {
     if (-not $commonDir) { return }
     $historyLog = Join-Path (Split-Path -Parent $commonDir) "webapp\verify-progress.log"
     $run = [System.IO.File]::ReadAllText($progressLog, $utf8NoBom)
+    # term-app-exempt: this app's fixed identifier
     $mutex = New-Object System.Threading.Mutex($false, "home-automation-verify-progress-log")
     $owned = $false
     try {
@@ -295,7 +296,7 @@ try {
             Write-Host "[INFO] browser helpers newly wedged during this run: 0" -ForegroundColor DarkGray
         } else {
             $count = ($wedgedLine.Line -split "during this run: ", 2)[1]
-            Write-Host "[WARN] browser helpers newly wedged during this run: $count - advisory, see home-automation#971" -ForegroundColor Yellow
+            Write-Host "[WARN] browser helpers newly wedged during this run: $count - advisory, see #971" -ForegroundColor Yellow
         }
 
         # Screenshot baseline, last: compare what the slice just captured, or run

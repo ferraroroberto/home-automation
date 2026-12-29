@@ -20,10 +20,10 @@ from src.presence.presence_client import PresenceEntity
 from src.presence.travel_time import TravelTime
 
 
-def _away_entity(entity_id: str = "roberto-phone") -> PresenceEntity:
+def _away_entity(entity_id: str = "leo-phone") -> PresenceEntity:
     return PresenceEntity(
         entity_id=entity_id,
-        name="Roberto's iPhone",
+        name="Leo's iPhone",
         model="iPhone",
         device_class="iPhone",
         latitude=41.5,
@@ -45,7 +45,7 @@ def _wire_common(monkeypatch: pytest.MonkeyPatch, tmp_path, *, entities, people=
     monkeypatch.setattr(pdn, "DEFAULT_PATH", tmp_path / "presence_display_names.json")
     monkeypatch.setattr(pr, "DEFAULT_PATH", tmp_path / "presence_roles.json")
     monkeypatch.setattr(pp, "PLACES_PATH", tmp_path / "presence_places.json")
-    pr.set_presence_role("roberto-phone", "dad")
+    pr.set_presence_role("leo-phone", "dad")
 
     monkeypatch.setattr("app.webapp.routers.presence.presence_locate.load_people", lambda: people or {})
     monkeypatch.setattr(
@@ -82,7 +82,7 @@ def test_eta_speaks_traffic_time_for_away_person(
     body = client.get("/api/presence/eta", params={"who": "dad"}).json()
     assert body["found"] is True
     assert body["eta_minutes"] == 18
-    assert body["speech"] == "Roberto's iPhone is about 18 minutes from home in current traffic."
+    assert body["speech"] == "Leo's iPhone is about 18 minutes from home in current traffic."
     # Origin = the entity's live coords, destination = the configured home.
     assert calls == [(41.5, 2.1, 41.4, 2.15)]
 
@@ -94,7 +94,7 @@ def test_eta_speaks_spanish(
     _patch_travel(monkeypatch, TravelTime(available=True, duration_s=60, duration_text="1 min"))
 
     body = client.get("/api/presence/eta", params={"who": "dad", "lang": "es"}).json()
-    assert body["speech"] == "Roberto's iPhone está a un minuto de casa con el tráfico actual."
+    assert body["speech"] == "Leo's iPhone está a un minuto de casa con el tráfico actual."
 
 
 @pytest.mark.parametrize(

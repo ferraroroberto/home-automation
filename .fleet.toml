@@ -340,10 +340,11 @@ capture   = ["-m", "pytest", "tests/e2e/webapp/test_shot_baseline.py", "--browse
 ready_selector = "#homeEnergyFlow"
 
 # /design-review (fleet-config skills/design-review). The app stamps html[data-theme]
+# term-app-exempt: this app's fixed identifier
 # at load from home-automation.theme (else the OS scheme), so the e2e capture hook
 # (tests/e2e/_surface.py) has to set that key too or its dark shots stay light (#977).
 [design.review]
-theme_storage_key = "home-automation.theme"
+theme_storage_key = "home-automation.theme"  # term-app-exempt: this repo's own issue or storage key
 
 # The throwaway instance `measure --e2e` walks: the e2e autoboot's engines-off
 # environment with credentials and the LAN sweep disabled, never the live tray on
@@ -372,7 +373,7 @@ samples      = "config"
 e2e          = ["tests/e2e", "--e2e-autoboot"]
 views        = ["/"]
 
-# Diff-proportionate e2e routing (ferraroroberto/home-automation#603,
+# Diff-proportionate e2e routing (#603,
 # project-scaffolding#180, schema: project-scaffolding/docs/e2e-routing.md).
 # Rules are evaluated top-to-bottom; FIRST MATCH WINS -- a narrow rule for a
 # subtree must precede the broader rule for its enclosing prefix. Unmatched
@@ -424,7 +425,7 @@ test_budget           = 64
 # scripts/verify-before-ship.ps1 via tests/_progress_log.py). Every gate run
 # that reached the browser phase, from any checkout, is appended to the primary
 # checkout's copy (last 20 kept). /e2e-audit reads it for where the browser
-# leg's time goes and for its red history (home-automation#778, fleet-config#1018).
+# leg's time goes and for its red history (#778, fleet-config#1018).
 progress_log          = "webapp/verify-progress.log"
 
 # Inert image/font/manifest assets under the static tree -> smoke is enough.
@@ -435,7 +436,7 @@ extensions = ["svg", "png", "jpg", "jpeg", "gif", "ico", "webp", "woff", "woff2"
 
 # Vendored component READMEs are documentation the PWA never loads. They need
 # their own rule: the app/webapp/ "full" rule below would take them before
-# the repo-wide md -> none rule at the bottom is reached (home-automation#778).
+# the repo-wide md -> none rule at the bottom is reached (#778).
 [[e2e.rule]]
 tier       = "none"
 prefix     = "app/webapp/static/_vendored/"
@@ -449,7 +450,7 @@ prefix     = "app/webapp/static/_vendored/"
 extensions = ["html"]
 
 # The e2e suite itself, and its shared conftest/helpers -- a harness change
-# must be exercised by running the harness (home-automation#593).
+# must be exercised by running the harness (#593).
 [[e2e.rule]]
 tier   = "full"
 prefix = "tests/e2e/"
@@ -608,7 +609,8 @@ baseline = ".ratchets/glossary.json"
 [personal_data_ratchet]
 enabled  = true
 baseline = ".ratchets/personal-data.json"
-exclude  = ["LICENSE"]
+# assets/home_assistant/home_automation_app/manifest.json: the integration's documentation link names this repo; JSON takes no marker.
+exclude  = ["LICENSE", "assets/home_assistant/home_automation_app/manifest.json"]
 
 [design_lint_ratchet]
 enabled = true

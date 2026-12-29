@@ -291,6 +291,7 @@ def _ups_snapshot_paints_before_live_refresh(
         },
     }
     page.add_init_script("""
+        // term-app-exempt: this app's fixed identifier
         localStorage.setItem('home-automation.apiSnapshots.v1', JSON.stringify(%s));
     """ % json.dumps(snapshot_store))
     # The live read is held until released, so the cached-snapshot window is

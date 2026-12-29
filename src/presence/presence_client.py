@@ -118,7 +118,7 @@ class PresenceConfig:
     home_radius_m: float = DEFAULT_HOME_RADIUS_M
     with_family: bool = True
     label: str = "1"  # 1-based account index, for per-account diagnostics/CLI
-    friendly_name: str = ""  # e.g. "Roberto"/"Ana"; "" -> caller falls back to "account {label}"
+    friendly_name: str = ""  # e.g. "Leo"/"Ana"; "" -> caller falls back to "account {label}"
     # Whether pyicloud may ask Apple to push a 2FA code to the trusted devices
     # when a fresh sign-in ends up needing one. True for the
     # attended CLI (someone is there to read the code); the unattended tray

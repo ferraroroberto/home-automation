@@ -39,26 +39,26 @@ def test_roster_is_empty_when_absent(tmp_path):
 
 def test_remember_people_unions_and_sorts(tmp_path):
     target = tmp_path / "presence_roster.json"
-    assert R.remember_people(["roberto"], target) == ("roberto",)
-    assert R.remember_people(["ana", "roberto"], target) == ("ana", "roberto")
-    assert json.loads(target.read_text(encoding="utf-8")) == ["ana", "roberto"]
+    assert R.remember_people(["leo"], target) == ("leo",)
+    assert R.remember_people(["ana", "leo"], target) == ("ana", "leo")
+    assert json.loads(target.read_text(encoding="utf-8")) == ["ana", "leo"]
 
 
 def test_remember_people_never_shrinks_the_roster(tmp_path):
     """The whole point: a state file that lost someone must not un-know them."""
 
     target = tmp_path / "presence_roster.json"
-    R.remember_people(["roberto", "ana"], target)
-    assert R.remember_people(["ana"], target) == ("ana", "roberto")
+    R.remember_people(["leo", "ana"], target)
+    assert R.remember_people(["ana"], target) == ("ana", "leo")
 
 
 def test_remember_people_does_not_write_when_nothing_is_new(tmp_path):
     target = tmp_path / "presence_roster.json"
-    R.remember_people(["roberto"], target)
+    R.remember_people(["leo"], target)
     before = target.stat().st_mtime_ns
     target_bytes = target.read_bytes()
 
-    R.remember_people(["roberto"], target)
+    R.remember_people(["leo"], target)
 
     assert target.stat().st_mtime_ns == before
     assert target.read_bytes() == target_bytes
@@ -75,8 +75,8 @@ def test_roster_path_follows_the_state_path(tmp_path):
 
 def test_set_person_state_registers_the_person(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
-    P.set_person_state("roberto", "home")
-    assert R.load_roster(tmp_path / "presence_roster.json") == ("roberto",)
+    P.set_person_state("leo", "home")
+    assert R.load_roster(tmp_path / "presence_roster.json") == ("leo",)
 
 
 # --- the engine gate --------------------------------------------------------
@@ -84,7 +84,7 @@ def test_set_person_state_registers_the_person(monkeypatch, tmp_path):
 
 def test_missing_roster_member_refuses_the_arm(monkeypatch, tmp_path):
     """The incident, reproduced: ana is away and alone in the state file, but
-    the roster says roberto should be there too."""
+    the roster says leo should be there too."""
 
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     t0 = datetime(2026, 8, 25, 3, 40, 49, tzinfo=timezone.utc)
@@ -95,7 +95,7 @@ def test_missing_roster_member_refuses_the_arm(monkeypatch, tmp_path):
             security_mode="disarmed",
             config=_cfg(),
             at=t0 + timedelta(seconds=70),
-            known_person_ids=("ana", "roberto"),
+            known_person_ids=("ana", "leo"),
         )
         is None
     )
@@ -108,11 +108,11 @@ def test_complete_roster_still_arms(monkeypatch, tmp_path):
     t0 = datetime(2026, 8, 25, 3, 40, 49, tzinfo=timezone.utc)
 
     decision = P.evaluate_alarm_decision(
-        [_person("ana", "away", t0), _person("roberto", "away", t0)],
+        [_person("ana", "away", t0), _person("leo", "away", t0)],
         security_mode="disarmed",
         config=_cfg(),
         at=t0 + timedelta(seconds=70),
-        known_person_ids=("ana", "roberto"),
+        known_person_ids=("ana", "leo"),
     )
     assert decision is not None and decision.kind == "arm"
 
@@ -130,7 +130,7 @@ def test_missing_roster_member_refuses_the_disarm_too(monkeypatch, tmp_path):
             security_mode="armed",
             config=_cfg(),
             at=t0 + timedelta(seconds=5),
-            known_person_ids=("ana", "roberto"),
+            known_person_ids=("ana", "leo"),
         )
         is None
     )
@@ -179,7 +179,7 @@ def test_satisfied_disarm_key_refuses_while_someone_is_missing(monkeypatch, tmp_
             security_mode="disarmed",
             config=_cfg(),
             at=t0 + timedelta(seconds=5),
-            known_person_ids=("ana", "roberto"),
+            known_person_ids=("ana", "leo"),
         )
         is None
     )
@@ -195,10 +195,10 @@ def test_missing_person_is_reported_not_swallowed(monkeypatch, tmp_path):
     block = P.evaluate_missing_block(
         [_person("ana", "away", t0)],
         config=_cfg(),
-        known_person_ids=("ana", "roberto"),
+        known_person_ids=("ana", "leo"),
     )
     assert block is not None
-    assert block.missing_person_ids == ("roberto",)
+    assert block.missing_person_ids == ("leo",)
 
 
 def test_a_wholly_wiped_state_file_is_the_loudest_case(monkeypatch, tmp_path):
@@ -208,10 +208,10 @@ def test_a_wholly_wiped_state_file_is_the_loudest_case(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
 
     block = P.evaluate_missing_block(
-        [], config=_cfg(), known_person_ids=("ana", "roberto")
+        [], config=_cfg(), known_person_ids=("ana", "leo")
     )
     assert block is not None
-    assert block.missing_person_ids == ("ana", "roberto")
+    assert block.missing_person_ids == ("ana", "leo")
 
 
 def test_an_old_report_is_not_missing(monkeypatch, tmp_path):
@@ -235,9 +235,9 @@ def test_complete_fresh_roster_reports_nothing(monkeypatch, tmp_path):
 
     assert (
         P.evaluate_missing_block(
-            [_person("ana", "away", t0), _person("roberto", "home", t0)],
+            [_person("ana", "away", t0), _person("leo", "home", t0)],
             config=_cfg(),
-            known_person_ids=("ana", "roberto"),
+            known_person_ids=("ana", "leo"),
         )
         is None
     )
@@ -245,7 +245,7 @@ def test_complete_fresh_roster_reports_nothing(monkeypatch, tmp_path):
 
 def test_arm_block_defers_to_the_missing_diagnostic(monkeypatch, tmp_path):
     """"ana is still home" would name the wrong blocker while the engine has
-    lost sight of roberto entirely."""
+    lost sight of leo entirely."""
 
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     t0 = datetime(2026, 8, 25, 3, 40, 49, tzinfo=timezone.utc)
@@ -255,7 +255,7 @@ def test_arm_block_defers_to_the_missing_diagnostic(monkeypatch, tmp_path):
             [_person("ana", "home", t0), _person("guest", "away", t0)],
             security_mode="disarmed",
             config=_cfg(),
-            known_person_ids=("ana", "guest", "roberto"),
+            known_person_ids=("ana", "guest", "leo"),
         )
         is None
     )

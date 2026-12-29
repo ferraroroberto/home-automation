@@ -1,4 +1,4 @@
-"""Home-automation source code — non-UI modules (MELCloud client)."""
+"""Home automation source code — non-UI modules (MELCloud client)."""
 
 # The shared helpers (`from src.<name> import ...`) come from the pinned fleet-helpers package; a file of the
 # same name in this folder wins. Keep this block first: project-scaffolding's docs/helpers-package.md.

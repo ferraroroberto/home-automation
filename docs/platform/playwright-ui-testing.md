@@ -8,7 +8,7 @@ design-conformance helper — lives in one canonical place:
 [`project-scaffolding`'s `docs/platform/playwright-ui-testing.md`](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/testing/playwright-ui-testing.md).
 Read that doc first; this file only adds what's specific to this repo.
 
-## What's specific to home-automation
+## What's specific to this app
 
 - The two loops, the verification-suite rules, the `E2E_LIVE` live-tray-adopt
   guard, and the current runtime contract (test count, wall-clock budget) are

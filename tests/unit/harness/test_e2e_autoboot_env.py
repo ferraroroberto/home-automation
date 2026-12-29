@@ -23,7 +23,7 @@ from src.no_window import NO_WINDOW
 from src.runtime_data import app_dir_env_var
 from tests.e2e.conftest import _REPO_ROOT, _autoboot_env
 
-_DATA_DIR_VAR = app_dir_env_var("home-automation")
+_DATA_DIR_VAR = app_dir_env_var("home-automation")  # term-app-exempt: this app's fixed identifier
 
 _RESOLVE_SNIPPET = """
 import json

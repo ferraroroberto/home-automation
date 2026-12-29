@@ -111,7 +111,7 @@ status"*. The full phrase lists and the exact HA config are the secret-free reco
 - **Installed config:** [`voice-pe-config/`](../voice-pe-config/) — `custom_sentences/en/
   alarm.yaml`, `configuration.snippet.yaml`, `secrets.snippet.yaml`. The same directory
   also carries the wake-alarm, family-locator, and grocery-list bridges — the grocery one
-  targets the sibling grocery-shopping-automation app on `:8502` and includes the first
+  targets the grocery app on `:8502` and includes the first
   **multi-turn** flow (`assist_satellite.ask_question`); see its README section.
 - **Family locator + same-turn ETA:** a read-only "where's mom/dad"
   query — `{who}` (a spoken name or household role) resolves server-side against role
@@ -121,7 +121,7 @@ status"*. The full phrase lists and the exact HA config are the secret-free reco
   locate cost. Configured entirely from the webapp (a person's "Role" in Security › People, named
   places in Settings › Home & people › Places), not from YAML. Resolution is variant-tolerant (accents,
   "Anna"↔"Ana", "mum"/"mamá"→mom) and the locator also answers in Spanish on the
-  "Hey Mycroft" pipeline ("¿dónde está papá?" → "Roberto está en casa"). When the person
+  "Hey Mycroft" pipeline ("¿dónde está papá?" → "Leo está en casa"). When the person
   is **away**, the same reply also speaks a traffic-aware ETA (`GET /api/presence/eta` →
   `src.presence.travel_time` over the Google Routes API, `routingPreference: TRAFFIC_AWARE`; needs
   `GOOGLE_MAPS_API_KEY` in the app's `.env`, degrades to a spoken fallback without it) —
@@ -466,7 +466,7 @@ them back with `GET $HA_URL/api/states/select.home_assistant_voice_<id>_wake_wor
 
 The **Home Assistant** group on the **Devices** tab holds three rows. The VM row says the state in words (`Online · up …` / `Off` / unavailable; IP·MAC and stale-snapshot detail sit in its hover tooltip) with the VM **power switch** (start, or confirm-gated stop) as its trailing item. **Voice satellites** (every `assist_satellite` Home Assistant currently owns, with push-to-talk) and **Recent interactions** (hidden until there is one) each open a sheet. **What can I do?** (the capabilities guide, a Settings card) is the "In this app" part of **What can I say?** (below).
 
-Push-to-talk copies App Launcher's proven local path: the browser records with `MediaRecorder`, sends ordered one-second chunks to this app, and this app proxies Voice Transcriber's stable `POST /api/sessions` → `/chunk` → SSE `/events` → `/finish` contract. Rolling Whisper partials replace the visible text while you speak; Stop settles the canonical transcript and calls HA's `assist_satellite.announce` for that room. Sessions carry `source: home-automation`, so audio/transcript recovery and attribution stay in Voice Transcriber History. Voice Transcriber reuses the already-running `:8090` Whisper process (currently local-LLM-hub-owned); this app loads no model and retains no audio.
+Push-to-talk copies App Launcher's proven local path: the browser records with `MediaRecorder`, sends ordered one-second chunks to this app, and this app proxies Voice Transcriber's stable `POST /api/sessions` → `/chunk` → SSE `/events` → `/finish` contract. Rolling Whisper partials replace the visible text while you speak; Stop settles the canonical transcript and calls HA's `assist_satellite.announce` for that room. Sessions carry `source: home-automation`, so audio/transcript recovery and attribution stay in Voice Transcriber History. Voice Transcriber reuses the already-running `:8090` Whisper process (currently local-LLM-hub-owned); this app loads no model and retains no audio. <!-- term-app-exempt: this app's fixed identifier -->
 
 The webapp also ingests HA's bounded Assist debug traces while it is running. Every 15 seconds it lists the three pipelines, fetches only unseen completed runs, normalizes wake/pipeline, STT text, local-vs-fallback intent, action/target, spoken response, satellite, outcome, and timestamp, and stores only that compact event in `webapp/telemetry.sqlite3`. The dedupe set is capped at 256 IDs; no raw trace blob or audio is held. Detailed satellite reads happen once on entering the Devices tab, then every 15 s only while a Home Assistant sheet is open. Logging is intentionally best-effort: interactions during webapp downtime are not guaranteed.
 
@@ -482,7 +482,7 @@ The content is curated in [`src/voice/voice_commands.py`](../../src/voice/voice_
 
 ## Home Assistant config deploy over SSH
 
-`scripts/ha_config_sync.py` deploys the repo-owned voice-PE config into the HA VM's `/config` over SSH, so HA config work is code-driven instead of done in the browser File editor: edit → deploy → `ha core check` → reload/restart → text-probe. It pushes the managed block in `configuration.yaml` and every `custom_sentences/en/*.yaml` file (`alarm.yaml` + `wake_alarm.yaml` + `reminder.yaml`), takes a timestamped backup under `/config/backups/home-automation/` before every write, applies a sentences-only change with the narrow `conversation.reload`, and guards the full restart a `configuration.yaml` change needs behind `--restart`. Real HA secrets stay live-only on the VM — the script verifies the required secret **key names** exist in `/config/secrets.yaml` but never reads, prints, copies, or commits their values. SSH is the first choice for every HA interaction; the browser is a fallback — see [`home-assistant-vm.md`](../platform/home-assistant-vm.md).
+`scripts/ha_config_sync.py` deploys the repo-owned voice-PE config into the HA VM's `/config` over SSH, so HA config work is code-driven instead of done in the browser File editor: edit → deploy → `ha core check` → reload/restart → text-probe. It pushes the managed block in `configuration.yaml` and every `custom_sentences/en/*.yaml` file (`alarm.yaml` + `wake_alarm.yaml` + `reminder.yaml`), takes a timestamped backup under `/config/backups/home-automation/` before every write, applies a sentences-only change with the narrow `conversation.reload`, and guards the full restart a `configuration.yaml` change needs behind `--restart`. Real HA secrets stay live-only on the VM — the script verifies the required secret **key names** exist in `/config/secrets.yaml` but never reads, prints, copies, or commits their values. SSH is the first choice for every HA interaction; the browser is a fallback — see [`home-assistant-vm.md`](../platform/home-assistant-vm.md). <!-- term-app-exempt: this app's fixed identifier -->
 
 ```powershell
 & .\.venv\Scripts\python.exe -m scripts.ha_config_sync preflight        # readiness; distinct failure per mode

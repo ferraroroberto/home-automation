@@ -32,7 +32,7 @@ def _due_cert(tmp_path, monkeypatch) -> None:
     (cert_dir / "cert.pem").write_bytes(b"fake")
     monkeypatch.setattr(gen_tailscale_cert, "CERT_DIR", cert_dir)
     monkeypatch.setattr(
-        gen_tailscale_cert, "_tailscale_hostname_from_cert", lambda _p: "tower.example.ts.net"
+        gen_tailscale_cert, "_tailscale_hostname_from_cert", lambda _p: "host.example.ts.net"
     )
     monkeypatch.setattr(gen_tailscale_cert, "_expiring_within", lambda _p, _d: True)
 
@@ -175,7 +175,7 @@ def test_check_and_renew_false_and_warns_when_cert_is_corrupt(tmp_path, monkeypa
 
 def test_check_and_renew_false_when_cryptography_is_missing(tmp_path, monkeypatch, capsys) -> None:
     cert = _cert_dir(tmp_path, monkeypatch)
-    _write_cert(cert, dns_names=["tower.example.ts.net"], days_valid=60)
+    _write_cert(cert, dns_names=["host.example.ts.net"], days_valid=60)
     monkeypatch.setitem(sys.modules, "cryptography", None)  # makes `import cryptography` raise ImportError
     monkeypatch.setitem(sys.modules, "cryptography.x509", None)
 
@@ -195,7 +195,7 @@ def test_main_check_exits_nonzero_when_cert_is_unreadable(tmp_path, monkeypatch)
 
 def test_check_and_renew_true_for_healthy_tailnet_cert(tmp_path, monkeypatch) -> None:
     cert = _cert_dir(tmp_path, monkeypatch)
-    _write_cert(cert, dns_names=["tower.example.ts.net"], days_valid=60)
+    _write_cert(cert, dns_names=["host.example.ts.net"], days_valid=60)
 
     assert gen_tailscale_cert._check_and_renew() is True
 
@@ -209,7 +209,7 @@ def test_check_and_renew_true_for_readable_non_tailnet_cert(tmp_path, monkeypatc
 
 def test_check_and_renew_attempts_renewal_for_expiring_tailnet_cert(tmp_path, monkeypatch) -> None:
     cert = _cert_dir(tmp_path, monkeypatch)
-    _write_cert(cert, dns_names=["tower.example.ts.net"], days_valid=5)
+    _write_cert(cert, dns_names=["host.example.ts.net"], days_valid=5)
     monkeypatch.setattr(gen_tailscale_cert, "tailscale_binary", lambda: None)
 
     assert gen_tailscale_cert._check_and_renew() is False  # due, and no binary to renew with

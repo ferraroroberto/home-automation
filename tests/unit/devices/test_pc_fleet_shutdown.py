@@ -3,7 +3,7 @@
 Covers :func:`app.webapp.power_notify._shutdown_fleet_satellites` (the hub
 sweep: ordering, exclusion, already-down, confirmation, hub-unreachable) and
 its integration into :func:`app.webapp.power_notify.record_low_battery_shutdown`
-(satellites before the tower, degraded Telegram text, tower shuts down even
+(satellites before this PC, degraded Telegram text, host shuts down even
 when a satellite fails). All hub HTTP is served by an in-process
 ``httpx.MockTransport`` — zero real network.
 """
@@ -59,7 +59,7 @@ def _make_handler(
         if path.endswith("/machines/status"):
             polls["n"] += 1
             data = second_poll if (polls["n"] >= 2 and second_poll is not None) else machines
-            return httpx.Response(200, json={"active_id": "tower", "machines": data})
+            return httpx.Response(200, json={"active_id": "host-pc", "machines": data})
         if path.endswith("/shutdown"):
             mid = path.split("/machines/", 1)[1].rsplit("/", 1)[0]
             if order is not None:
@@ -100,7 +100,7 @@ def _read_power_log(tmp_path: Path) -> List[dict]:
 
 def test_fleet_skips_host_excluded_and_already_down(monkeypatch) -> None:
     machines = [
-        _machine("tower", state="self", is_host=True),
+        _machine("host-pc", state="self", is_host=True),
         _machine("mac-mini-m4", state="up"),
         _machine("openclaw", state="down"),      # already off — normal, non-error
         _machine("gaming", state="up"),
@@ -110,7 +110,7 @@ def test_fleet_skips_host_excluded_and_already_down(monkeypatch) -> None:
 
     assert result.hub_reachable is True
     outcomes = {o.machine_id: o.outcome for o in result.outcomes}
-    assert "tower" not in outcomes                        # the host is never in the sweep
+    assert "host-pc" not in outcomes                        # the host is never in the sweep
     assert outcomes["mac-mini-m4"] == "shutdown sent"
     assert outcomes["openclaw"] == "already down, skipped"
     assert outcomes["gaming"] == "excluded"
@@ -177,36 +177,36 @@ def test_fleet_hub_connect_error_is_unreachable(monkeypatch) -> None:
 # ----------------------------- record_low_battery_shutdown integration
 
 
-def test_satellites_shut_down_before_tower(tmp_path: Path, monkeypatch) -> None:
+def test_satellites_shut_down_before_host(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(activity_log, "LOGS_DIR", tmp_path)
     order: List[str] = []
     machines = [
-        _machine("tower", state="self", is_host=True),
+        _machine("host-pc", state="self", is_host=True),
         _machine("mac-mini-m4"),
         _machine("openclaw"),
     ]
     _patch_hub(monkeypatch, _make_handler(machines, order=order))
     notifier = FakeNotifier()
 
-    def tower_shutdown(**_kw) -> bool:
-        order.append("tower")
+    def host_shutdown(**_kw) -> bool:
+        order.append("host-pc")
         return True
 
     result = asyncio.run(record_low_battery_shutdown(
         detail="8min runtime",
         pc_fleet_loader=lambda: PcFleetPrefs(enabled=True),
         notifier_factory=lambda: notifier,
-        shutdown_fn=tower_shutdown,
+        shutdown_fn=host_shutdown,
     ))
 
     assert result is True
-    assert order[-1] == "tower"                           # tower goes last
+    assert order[-1] == "host-pc"                           # host goes last
     assert set(order[:-1]) == {"mac-mini-m4", "openclaw"}  # satellites first
-    # Telegram lists per-machine outcomes + the tower-last note.
+    # Telegram lists per-machine outcomes + the host-last note.
     msg = notifier.sent[0]
     assert "mac-mini-m4: shutdown sent" in msg
     assert "openclaw: shutdown sent" in msg
-    assert "Tower shutting down last" in msg
+    assert "This PC shutting down last" in msg
     # Activity log carries the per-machine result list.
     log = _read_power_log(tmp_path)[0]
     assert log["event"] == "low_battery_shutdown"
@@ -214,26 +214,26 @@ def test_satellites_shut_down_before_tower(tmp_path: Path, monkeypatch) -> None:
     assert {m["id"] for m in log["fleet"]} == {"mac-mini-m4", "openclaw"}
 
 
-def test_failed_satellite_still_shuts_down_tower(tmp_path: Path, monkeypatch) -> None:
+def test_failed_satellite_still_shuts_down_host(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(activity_log, "LOGS_DIR", tmp_path)
     machines = [_machine("mac-mini-m4"), _machine("openclaw")]
     handler = _make_handler(machines, shutdown_status={"openclaw": (502, "ssh refused")})
     _patch_hub(monkeypatch, handler)
     notifier = FakeNotifier()
-    tower_calls: List[dict] = []
+    host_calls: List[dict] = []
 
     result = asyncio.run(record_low_battery_shutdown(
         pc_fleet_loader=lambda: PcFleetPrefs(enabled=True),
         notifier_factory=lambda: notifier,
-        shutdown_fn=lambda **kw: tower_calls.append(kw) or True,
+        shutdown_fn=lambda **kw: host_calls.append(kw) or True,
     ))
 
-    assert result is True                       # a failed satellite never blocks the tower
-    assert len(tower_calls) == 1
+    assert result is True                       # a failed satellite never blocks this PC
+    assert len(host_calls) == 1
     assert "openclaw: failed:" in notifier.sent[0]
 
 
-def test_hub_unreachable_degrades_to_tower_only(tmp_path: Path, monkeypatch) -> None:
+def test_hub_unreachable_degrades_to_host_only(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(activity_log, "LOGS_DIR", tmp_path)
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -241,19 +241,19 @@ def test_hub_unreachable_degrades_to_tower_only(tmp_path: Path, monkeypatch) -> 
 
     _patch_hub(monkeypatch, handler)
     notifier = FakeNotifier()
-    tower_calls: List[dict] = []
+    host_calls: List[dict] = []
 
     result = asyncio.run(record_low_battery_shutdown(
         pc_fleet_loader=lambda: PcFleetPrefs(enabled=True),
         notifier_factory=lambda: notifier,
-        shutdown_fn=lambda **kw: tower_calls.append(kw) or True,
+        shutdown_fn=lambda **kw: host_calls.append(kw) or True,
     ))
 
-    assert result is True                       # tower still shuts down
-    assert len(tower_calls) == 1
+    assert result is True                       # host still shuts down
+    assert len(host_calls) == 1
     msg = notifier.sent[0]
     assert "Hub unreachable" in msg
-    assert "Tower shutting down last" in msg
+    assert "This PC shutting down last" in msg
     log = _read_power_log(tmp_path)[0]
     assert log["hub_reachable"] is False
     assert log["fleet"] == []
@@ -262,19 +262,19 @@ def test_hub_unreachable_degrades_to_tower_only(tmp_path: Path, monkeypatch) -> 
 def test_master_off_touches_nothing(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(activity_log, "LOGS_DIR", tmp_path)
     # If the hub were touched the mock isn't installed → any HTTP would error;
-    # assert instead that neither the notifier nor the tower fire.
+    # assert instead that neither the notifier nor this PC fire.
     notifier = FakeNotifier()
-    tower_calls: List[dict] = []
+    host_calls: List[dict] = []
 
     result = asyncio.run(record_low_battery_shutdown(
         pc_fleet_loader=lambda: PcFleetPrefs(enabled=False),
         notifier_factory=lambda: notifier,
-        shutdown_fn=lambda **kw: tower_calls.append(kw) or True,
+        shutdown_fn=lambda **kw: host_calls.append(kw) or True,
     ))
 
     assert result is False
     assert notifier.sent == []
-    assert tower_calls == []
+    assert host_calls == []
     log = _read_power_log(tmp_path)[0]
     assert log["event"] == "low_battery_shutdown"
     assert log["fleet_enabled"] is False

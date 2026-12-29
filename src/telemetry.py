@@ -1,8 +1,8 @@
 """Unified telemetry store (SQLite) — the standard event + reading substrate.
 
-This module is the recorder/reader core for the home-automation telemetry model.
+This module is the recorder/reader core for the app's telemetry model.
 It owns a single WAL-mode SQLite file in the fleet
-runtime-data root (``<root>/home-automation/telemetry.sqlite3`` — see
+runtime-data root (``<root>/<app slug>/telemetry.sqlite3`` — see
 :mod:`src.runtime_data`) holding two narrow, append-mostly tables:
 
 * ``readings`` — one row per ``(entity, metric)`` observation. Adding a new
@@ -80,13 +80,15 @@ from src.runtime_data import runtime_db_path
 
 logger = logging.getLogger("telemetry")
 
+# term-app-exempt: this app's fixed identifier
 # Default DB location: the fleet runtime-data root (``C:\sqlite\home-automation\``
 # on Windows), not this repo's ``webapp/`` — this store's 20s-interval writes were
-# a confirmed contributor to the constant clicking on tower's spinning E: drive.
+# a confirmed contributor to the constant clicking on host's spinning E: drive.
 # ``TELEMETRY_DB_PATH`` (env) still overrides it, and
 # still outranks everything — the e2e subprocess sets it to keep a test boot off
 # the real DB.
 DEFAULT_DB_PATH = runtime_db_path(
+    # term-app-exempt: this app's fixed identifier
     "home-automation", "telemetry.sqlite3", env_var="TELEMETRY_DB_PATH"
 )
 

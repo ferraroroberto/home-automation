@@ -64,6 +64,7 @@ def make_login_alert(
     notifier_factory: Callable[[], Optional[Notifier]] = build_attention_notifier,
 ) -> Callable[[LockoutAlert], None]:
     """The lock-out's ``on_alert``: one message to the ``coding alerts`` chat, sent by the vendored login alert."""
+    # term-app-exempt: this app's fixed identifier
     return build_login_alert("home-automation", notifier_factory)
 
 

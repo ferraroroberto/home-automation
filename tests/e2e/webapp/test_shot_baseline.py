@@ -30,7 +30,7 @@ SHOTS_DIR = Path(__file__).resolve().parents[1] / "shots"
 
 # The app's own persistence key (state.js THEME_KEY); the init script sets it so
 # the theme is the app's explicit choice, not only the emulated media query.
-_THEME_KEY = "home-automation.theme"
+_THEME_KEY = "home-automation.theme"  # term-app-exempt: this app's fixed identifier
 
 # Screen name -> (tab button, the element that proves its first data painted).
 _SCREENS = {

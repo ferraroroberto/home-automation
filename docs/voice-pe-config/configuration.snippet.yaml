@@ -1,4 +1,4 @@
-# >>> home-automation:voice-pe-alarm (managed — edit docs/voice-pe-config/configuration.snippet.yaml, deploy via scripts/ha_config_sync.py) >>>
+# >>> home-automation:voice-pe-alarm (managed — edit docs/voice-pe-config/configuration.snippet.yaml, deploy via scripts/ha_config_sync.py) >>>  # term-app-exempt: this app's fixed identifier
 #
 # Voice PE deterministic alarm action bridge.
 #
@@ -150,7 +150,7 @@ rest_command:
     payload: '{"query": {{ query | default("") | tojson }}}'
     verify_ssl: false
     timeout: 30
-  # Grocery list — the grocery-shopping-automation app on :8502.
+  # Grocery list — the grocery app on :8502.
   # One parameterized command: the app decides everything from
   # {intent, text}; `tojson` keeps free spoken text JSON-safe.
   grocery_voice:
@@ -536,4 +536,5 @@ automation presence_locator:
               entity_id: "{{ satellite }}"
               media_id: >-
                 media-source://tts/{{ tts_engine }}?message={{ (loc.content.speech if loc is defined and loc.status == 200 else ('No puedo contactar con el localizador.' if lang == 'es' else "Sorry, I couldn't reach the locator.")) | urlencode }}
+# term-app-exempt: this app's fixed identifier
 # <<< home-automation:voice-pe-alarm <<<

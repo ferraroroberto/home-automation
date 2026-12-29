@@ -58,6 +58,7 @@ def test_a_new_event_carries_the_fleet_marker(tmp_path: Path) -> None:
     body = service.inserted[0]["body"]
     assert service.inserted[0]["calendarId"] == "primary"
     assert carries_marker(body) and carries_marker(created)
+    # term-app-exempt: this app's fixed identifier
     assert body["extendedProperties"]["private"]["fleet_app"] == "home-automation"
 
 

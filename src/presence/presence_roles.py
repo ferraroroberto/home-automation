@@ -1,7 +1,7 @@
 """Local household-role aliases for presence people/entities.
 
 Maps a stable webhook person id or Find My entity id to a household role
-(e.g. "dad", "mom") so "where's dad" and "where's Roberto" resolve to the same
+(e.g. "dad", "mom") so "where's dad" and "where's Leo" resolve to the same
 person. Reuses :mod:`src.devices.hvac.display_names`'s atomic id->string store verbatim —
 the same pattern already followed by :mod:`src.presence.presence_display_names`,
 :mod:`src.devices.tuya.tuya_display_names`, and :mod:`src.security.security_display_names`.

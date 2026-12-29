@@ -84,7 +84,7 @@ class VoiceTranscriberClient:
             ) from exc
 
     async def create_session(self, language: Optional[str] = None) -> Dict[str, Any]:
-        body: Dict[str, Any] = {"source": "home-automation"}
+        body: Dict[str, Any] = {"source": "home-automation"}  # term-app-exempt: this app's fixed identifier
         if language:
             body["language"] = language
         return await self._request("POST", "/api/sessions", json_body=body, timeout=15)

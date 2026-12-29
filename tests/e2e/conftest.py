@@ -1,3 +1,4 @@
+# term-app-exempt: this app's fixed identifier
 """Fixtures for the home-automation Playwright e2e suite.
 
 The webapp's ``/api/units`` talks to the live MELCloud Home cloud, which
@@ -568,7 +569,7 @@ def _autoboot_env(data_dir: Path) -> Dict[str, str]:
     config_dir = seed_config_dir(data_dir / "config")
     return {
         **inherited,
-        app_dir_env_var("home-automation"): str(data_dir),
+        app_dir_env_var("home-automation"): str(data_dir),  # term-app-exempt: this app's fixed identifier
         CONFIG_DIR_ENV: str(config_dir),
         # The one store with an override of its own (src/password.py).
         "APP_PASSWORD_FILE": str(config_dir / "app_password.json"),
@@ -800,7 +801,7 @@ def _neutral_driver_cwd() -> Iterator[str]:
     takes this process's (``playwright/_impl/_transport.py`` passes no ``cwd``),
     each browser takes the driver's, and each helper — ``WebKitWebProcess``,
     ``WebKitGPUProcess``, ``WebKitNetworkProcess`` — takes the browser's. Run
-    the suite from ``home-automation-wt-<N>`` and that whole tree roots itself
+    the suite from ``<repo>-wt-<N>`` and that whole tree roots itself
     in the worktree, and **Windows will not delete a directory that is a live
     process's cwd**. That is what left six empty, undeletable worktrees on the
     fleet host between 2026-08-19 and 2026-08-22.

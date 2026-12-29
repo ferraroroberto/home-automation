@@ -67,6 +67,7 @@ def _password_login_loads_dashboard(
     expect(page.locator(SHEET)).to_be_hidden()
     expect(page.locator("#acUnits .ac-row")).to_have_count(len(sample_units))
     # The token was stashed under the app's existing key for subsequent calls.
+    # term-app-exempt: this app's fixed identifier
     assert page.evaluate("localStorage.getItem('home-automation.token')") == "test-token"
 
 
@@ -91,6 +92,7 @@ def _bad_password_keeps_sheet(page: Page, base_url: str) -> None:
     expect(page.locator(f"{SHEET} .sign-in-error")).to_be_visible()
     expect(page.locator(f"{SHEET} .sign-in-error")).to_contain_text("Wrong password")
     expect(page.locator(SHEET)).to_be_visible()
+    # term-app-exempt: this app's fixed identifier
     assert page.evaluate("localStorage.getItem('home-automation.token')") is None
     surface(page, "shared.login-error")
 
@@ -100,6 +102,7 @@ def _signed_in_device_sees_no_sheet(
 ) -> None:
     """A device that already holds a token boots straight to the dashboard."""
     page.add_init_script(
+        # term-app-exempt: this app's fixed identifier
         "localStorage.setItem('home-automation.token', 'existing-token')"
     )
     seen: List[str] = []

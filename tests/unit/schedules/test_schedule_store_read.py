@@ -25,8 +25,8 @@ def test_absent_file_still_returns_the_default(tmp_path):
 
 def test_readable_file_round_trips(tmp_path):
     target = tmp_path / "store.json"
-    target.write_text(json.dumps({"people": {"roberto": "home"}}), encoding="utf-8")
-    assert S.read_json(target, {}) == {"people": {"roberto": "home"}}
+    target.write_text(json.dumps({"people": {"leo": "home"}}), encoding="utf-8")
+    assert S.read_json(target, {}) == {"people": {"leo": "home"}}
 
 
 def test_present_but_unreadable_raises_instead_of_returning_the_default(
@@ -35,7 +35,7 @@ def test_present_but_unreadable_raises_instead_of_returning_the_default(
     """The incident's exact shape: the file is right there, the read fails."""
 
     target = tmp_path / "store.json"
-    target.write_text(json.dumps({"people": {"roberto": "home", "ana": "away"}}), encoding="utf-8")
+    target.write_text(json.dumps({"people": {"leo": "home", "ana": "away"}}), encoding="utf-8")
 
     def _sharing_violation(self, *args, **kwargs):
         raise PermissionError(13, "Permission denied")
@@ -64,7 +64,7 @@ def test_a_transient_failure_is_retried_and_succeeds(tmp_path, monkeypatch):
     common case back into a plain successful read."""
 
     target = tmp_path / "store.json"
-    payload = {"people": {"roberto": "home"}}
+    payload = {"people": {"leo": "home"}}
     target.write_text(json.dumps(payload), encoding="utf-8")
 
     real_read_text = Path.read_text

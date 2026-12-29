@@ -267,19 +267,19 @@ def _hub_unreachable_shows_note_and_keeps_prefs_editable(
     assert last["excluded"] == ["ghost-pc"], last
 
 
-def _tower_action_segmented_puts_hibernate(
+def _host_action_segmented_puts_hibernate(
     page: Page, base_url: str, sample_units: List[Dict],
     mock_api: Callable, mock_energy: Callable, mock_tuya: Callable,
 ) -> None:
-    """#962: the tower's low-runtime action is a two-way segmented control that
-    defaults to Shut down and PUTs ``tower_action`` on a change."""
+    """#962: this PC's low-runtime action is a two-way segmented control that
+    defaults to Shut down and PUTs ``host_action`` on a change."""
     store = _boot_pc_fleet(page, base_url, sample_units, mock_api, mock_energy, mock_tuya,
                            {"enabled": True, "threshold_minutes": 15, "excluded": [],
-                            "tower_action": "shutdown"},
+                            "host_action": "shutdown"},
                            _sample_machines())
 
-    shut = page.locator("#pcFleetTowerAction [data-action='shutdown']")
-    hib = page.locator("#pcFleetTowerAction [data-action='hibernate']")
+    shut = page.locator("#pcFleetHostAction [data-action='shutdown']")
+    hib = page.locator("#pcFleetHostAction [data-action='hibernate']")
     expect(shut).to_have_attribute("aria-pressed", "true")
     expect(hib).to_have_attribute("aria-pressed", "false")
 
@@ -288,14 +288,14 @@ def _tower_action_segmented_puts_hibernate(
     expect(shut).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#toast")).to_have_text("Fleet shutdown saved")
     last = store["put_bodies"][-1]
-    assert last["tower_action"] == "hibernate", last
+    assert last["host_action"] == "hibernate", last
     assert last["enabled"] is True and last["threshold_minutes"] == 15
 
 
 def test_pc_fleet(
     page: Page, base_url: str, request: pytest.FixtureRequest,
 ) -> None:
-    """PC fleet card: roster chips, include and master toggles, wake button, hub-unreachable note, tower action."""
+    """PC fleet card: roster chips, include and master toggles, wake button, hub-unreachable note, host action."""
     run_flow(
         request, page, base_url,
         _pc_fleet_renders_machine_list_with_state_chips,
@@ -303,5 +303,5 @@ def test_pc_fleet(
         _master_toggle_and_threshold_put,
         _wake_button_visibility_and_no_confirm_post,
         _hub_unreachable_shows_note_and_keeps_prefs_editable,
-        _tower_action_segmented_puts_hibernate,
+        _host_action_segmented_puts_hibernate,
     )

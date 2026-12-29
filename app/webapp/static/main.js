@@ -119,6 +119,7 @@ els.themeToggleBtns.forEach(function (btn) { btn.addEventListener('click', toggl
 // ------------------------------------------------------- text size
 // The pre-paint stamp is the inline boot script in index.html; this wires the
 // Settings control (vendored, prefix = the same one the theme key uses).
+// term-app-exempt: this app's fixed identifier
 bindTextSize(document.getElementById('textSizeControl'), 'home-automation');
 
 // ----------------------------------------------------------- nav debug

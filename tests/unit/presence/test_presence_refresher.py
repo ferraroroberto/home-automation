@@ -435,7 +435,7 @@ def test_stuck_account_alerts_once_then_notifies_recovery(
     ``request_2fa_push=False`` and can no longer make Apple push anything.
     """
 
-    configs = [_config("1", friendly_name="Roberto")]
+    configs = [_config("1", friendly_name="Leo")]
     monkeypatch.setattr(R, "load_presence_configs", lambda: configs)
     invalidated: list[str] = []
     monkeypatch.setattr(
@@ -456,7 +456,7 @@ def test_stuck_account_alerts_once_then_notifies_recovery(
 
     assert len(notifier.sent) == 1
     alert = notifier.sent[0]
-    assert "Roberto" in alert
+    assert "Leo" in alert
     assert "2fa_required" in alert
     assert "Renew trust" in alert
     assert "approve the sign-in" not in alert
@@ -473,7 +473,7 @@ def test_stuck_account_alerts_once_then_notifies_recovery(
 
     assert cache.accounts[0].available is True
     assert len(notifier.sent) == 2
-    assert "Roberto" in notifier.sent[1] and "restored" in notifier.sent[1]
+    assert "Leo" in notifier.sent[1] and "restored" in notifier.sent[1]
     assert "1" not in R._ALERTED
     # Issue #656: NOT cleared on recovery - a flapping account must stay
     # backoff-throttled instead of every recovery resetting the clock to zero.
@@ -498,7 +498,7 @@ def test_flapping_account_stays_backoff_throttled_after_recovery(
     stands between it and a second handshake.
     """
 
-    configs = [_config("1", friendly_name="Roberto")]
+    configs = [_config("1", friendly_name="Leo")]
     monkeypatch.setattr(R, "load_presence_configs", lambda: configs)
     invalidated: list[str] = []
     monkeypatch.setattr(
@@ -544,7 +544,7 @@ def test_broken_account_does_not_retry_before_backoff_elapses(
 ) -> None:
     """No repeated handshake/notification spam within the backoff window."""
 
-    configs = [_config("1", friendly_name="Roberto")]
+    configs = [_config("1", friendly_name="Leo")]
     monkeypatch.setattr(R, "load_presence_configs", lambda: configs)
     invalidated: list[str] = []
     monkeypatch.setattr(
@@ -579,7 +579,7 @@ def test_first_observed_failure_does_not_retry_or_notify(
     brand-new failure as a retry-worthy break — that would notify on every
     tray restart, not only on a genuinely stuck session."""
 
-    configs = [_config("1", friendly_name="Roberto")]
+    configs = [_config("1", friendly_name="Leo")]
     monkeypatch.setattr(R, "load_presence_configs", lambda: configs)
     invalidated: list[str] = []
     monkeypatch.setattr(
@@ -602,7 +602,7 @@ def test_first_observed_failure_does_not_retry_or_notify(
 def test_healthy_account_never_retries_or_notifies(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    configs = [_config("1", friendly_name="Roberto")]
+    configs = [_config("1", friendly_name="Leo")]
     monkeypatch.setattr(R, "load_presence_configs", lambda: configs)
     invalidated: list[str] = []
     monkeypatch.setattr(

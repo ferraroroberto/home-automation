@@ -2,7 +2,7 @@
 
 Kept out of `conftest.py` because they are plain functions, not fixtures: the
 per-feature `test_*.py` modules that were split out of the old monolithic
-`test_tabs.py` (home-automation#634) all open the app the same way, and one
+`test_tabs.py` (#634) all open the app the same way, and one
 copy is better than eight.
 """
 
@@ -98,7 +98,7 @@ def hold_reads(page: Page, endpoint: str) -> Callable[[], None]:
     Makes a panel's loading state observable without a timer: assert the
     loading state, call ``release()``, then assert what the read produced.
     It replaces a fixed 750 ms delay that every loading test slept through,
-    and that a loaded box could outrun (home-automation#778). Call it before
+    and that a loaded box could outrun (#778). Call it before
     the page loads, since it installs an init script.
     """
     page.add_init_script(_HOLD_READS_SCRIPT % json.dumps(endpoint))

@@ -5,16 +5,16 @@ config carries an int and a list, so it keeps its own load/save on top of
 :mod:`src._atomic_json` (same pattern as :mod:`src.devices.hvac.display_names`):
 
 - ``enabled``           — master switch. Off means **no automatic shutdowns at
-  all** (satellites *and* tower — "stay up until the end"). Supersedes the
+  all** (satellites *and* host — "stay up until the end"). Supersedes the
   former ``PowerNotifyPrefs.auto_shutdown_low_battery`` toggle: when this file
   is absent, ``enabled`` seeds once from that legacy value so an existing
   opt-out survives the migration.
 - ``threshold_minutes`` — trigger when UPS runtime-remaining drops to this
   many minutes or less (same semantics as the old hardcoded 15).
 - ``excluded``          — hub host ids left out of the satellite shutdown
-  sweep (the tower is implicitly excluded from the sweep — it always goes
+  sweep (this PC is implicitly excluded from the sweep — it always goes
   last via the local path, never via the hub).
-- ``tower_action``      — what the tower itself does last: ``"shutdown"``
+- ``host_action``      — what this PC itself does last: ``"shutdown"``
   (default, today's behaviour) or ``"hibernate"`` (state written to disk, the
   session resumes when power returns). Satellites always shut down.
 
@@ -42,23 +42,25 @@ MIN_THRESHOLD_MINUTES = 1
 MAX_THRESHOLD_MINUTES = 240
 DEFAULT_THRESHOLD_MINUTES = 15
 
-TOWER_ACTIONS = ("shutdown", "hibernate")
-DEFAULT_TOWER_ACTION = "shutdown"
+HOST_ACTIONS = ("shutdown", "hibernate")
+DEFAULT_HOST_ACTION = "shutdown"
+#: The key files saved before the rename hold; read so a saved "hibernate" is kept.
+OLD_HOST_ACTION_KEY = "tower_action"  # term-domain-exempt: the older name of a stored key
 
 
 @dataclass(frozen=True)
 class PcFleetPrefs:
-    """Fleet-shutdown behaviour. Defaults: on, 15 min, nobody excluded, tower shuts down."""
+    """Fleet-shutdown behaviour. Defaults: on, 15 min, nobody excluded, host shuts down."""
 
     enabled: bool = True
     threshold_minutes: int = DEFAULT_THRESHOLD_MINUTES
     excluded: Tuple[str, ...] = ()
-    tower_action: str = DEFAULT_TOWER_ACTION
+    host_action: str = DEFAULT_HOST_ACTION
 
 
-def clamp_tower_action(value: object) -> str:
+def clamp_host_action(value: object) -> str:
     """An unknown or malformed action falls back to the default (a plain shutdown)."""
-    return value if value in TOWER_ACTIONS else DEFAULT_TOWER_ACTION
+    return value if value in HOST_ACTIONS else DEFAULT_HOST_ACTION
 
 
 def _clamp_threshold(value: object) -> int:
@@ -102,7 +104,7 @@ def load_pc_fleet_prefs(path: Optional[Path] = None) -> PcFleetPrefs:
         enabled=bool(raw.get("enabled", True)),
         threshold_minutes=_clamp_threshold(raw.get("threshold_minutes")),
         excluded=tuple(str(h) for h in excluded if h),
-        tower_action=clamp_tower_action(raw.get("tower_action")),
+        host_action=clamp_host_action(raw.get("host_action", raw.get(OLD_HOST_ACTION_KEY))),
     )
 
 
@@ -115,7 +117,7 @@ def save_pc_fleet_prefs(prefs: PcFleetPrefs, path: Optional[Path] = None) -> Non
             "enabled": prefs.enabled,
             "threshold_minutes": _clamp_threshold(prefs.threshold_minutes),
             "excluded": list(prefs.excluded),
-            "tower_action": clamp_tower_action(prefs.tower_action),
+            "host_action": clamp_host_action(prefs.host_action),
         },
     )
     logger.info("💾 Saved pc_fleet prefs to %s", target)

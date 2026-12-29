@@ -1,7 +1,7 @@
 """Generate PWA/tray/Stream-Deck icons from the shared fleet icon-brand generator.
 
 Thin caller onto ``project-scaffolding``'s ``brand_gen.render_set()`` — the
-master art is home-automation's vendored Lucide ``house.svg``, not a
+master art is this app's vendored Lucide ``house.svg``, not a
 bespoke Pillow-drawn silhouette (a coherent icon family across the fleet).
 The vendored master is rendered via resvg-py rather than hand-derived
 proportions in Pillow, so every project's icon is provably the same
@@ -9,7 +9,7 @@ vocabulary as the in-app Lucide nav icons, in the fleet's monochrome look.
 
 Writes into ``app/webapp/static/``: ``icon-512.png``, ``icon-512-maskable.png``,
 ``icon-180.png``, ``icon-192.png``, ``favicon.ico``. Into ``assets/tray/``:
-``home-automation.ico``. Into ``assets/stream-deck/``: ``home-automation-144.png``.
+``<slug>.ico``. Into ``assets/stream-deck/``: ``<slug>-144.png``.
 
 Usage:
     & .\\.venv\\Scripts\\python.exe scripts\\gen_icons.py
@@ -46,7 +46,7 @@ def main() -> None:
         out_dir=STATIC_DIR,
         tray_out_dir=PROJECT_ROOT / "assets" / "tray",
         stream_deck_out_dir=PROJECT_ROOT / "assets" / "stream-deck",
-        project_slug="home-automation",
+        project_slug="home-automation",  # term-app-exempt: this app's fixed identifier
     )
     print(f"wrote icons to {STATIC_DIR}")
 

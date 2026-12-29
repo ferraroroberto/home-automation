@@ -24,6 +24,7 @@ router = APIRouter()
 # Mounted ahead of /static, whose own mount would answer this prefix first.
 bundle_router = APIRouter()
 # The fleet's standard liveness and build identity routes (vendored).
+# term-app-exempt: this app's fixed identifier
 router.include_router(health_router(service="home-automation-webapp", identity=BUILD_INFO.as_dict()))
 
 
