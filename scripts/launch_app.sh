@@ -13,6 +13,4 @@ if [ ! -f ".venv/bin/python" ]; then
 fi
 
 .venv/bin/python -m streamlit run app/streamlit_spike.py \
-    --server.enableXsrfProtection false \
-    --server.enableCORS false \
     --browser.gatherUsageStats=false
