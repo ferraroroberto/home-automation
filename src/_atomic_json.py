@@ -33,6 +33,7 @@ def atomic_write_bytes(path: Path, data: bytes) -> None:
     make_dirs(path.parent)
     tmp = path.with_suffix(path.suffix + ".tmp")
     write_bytes(tmp, data)
+    # security-exempt: a state file of the app, in the folder its owner configured
     os.replace(tmp, path)
 
 
