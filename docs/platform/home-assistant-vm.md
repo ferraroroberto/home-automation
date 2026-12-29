@@ -17,7 +17,7 @@ Reach each task via SSH in this order of preference:
 
 ## Hyper-V VM status + control
 
-Home Assistant runs as a **Hyper-V VM** on this PC (TOWER), bridged onto the LAN so it has its own MAC and DHCP-reserved IP. The **Home Assistant** group on the Devices tab shows that VM as a row — `Online · up 3d 4h` (or `Off`) — with the Start/Stop switch as the row's trailing item. `GET /api/hyperv` reads the state; `POST /api/hyperv/{start|stop}` controls it. The VM is addressed **by name** (`HA_VM_NAME`), so the card is independent of its IP, and the backend only ever touches that one VM — never the host's other VMs (e.g. WSL2's hidden utility VM). **Stop is a graceful ACPI shutdown** (confirm-gated in the UI); there is no hard power-off.
+Home Assistant runs as a **Hyper-V VM** on this PC, bridged onto the LAN so it has its own MAC and DHCP-reserved IP. The **Home Assistant** group on the Devices tab shows that VM as a row — `Online · up 3d 4h` (or `Off`) — with the Start/Stop switch as the row's trailing item. `GET /api/hyperv` reads the state; `POST /api/hyperv/{start|stop}` controls it. The VM is addressed **by name** (`HA_VM_NAME`), so the card is independent of its IP, and the backend only ever touches that one VM — never the host's other VMs (e.g. WSL2's hidden utility VM). **Stop is a graceful ACPI shutdown** (confirm-gated in the UI); there is no hard power-off.
 
 **`HA_VM_NAME`** (in `.env`) is the exact VM name as it appears in Hyper-V Manager / `Get-VM` — e.g. `Home Assistant`. Nothing is hardcoded.
 

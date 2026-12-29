@@ -1,6 +1,6 @@
 """Webapp process manager — adopt-or-spawn for the HTTP/2 webapp.
 
-Adapted from the canonical fleet manager (photo-ocr / voice-transcriber):
+Adapted from the canonical fleet manager (voice-transcriber):
 
 - ``status()`` checks ``GET /healthz`` and a low-level TCP probe.
 - ``start()`` adopts an already-listening webapp (no second spawn) or
@@ -244,6 +244,7 @@ class WebappManager:
         # through _wait_until_ready so a serialized caller sees a bound port.
         # cross_process_lock fails open (Windows mutex glitch / non-Windows), so
         # it never blocks startup. Vendored byte-identical from the scaffold.
+        # term-app-exempt: this app's fixed identifier
         with cross_process_lock(rf"Global\home-automation-webapp-start-{self.config.port}"):
             current = self.status()
             if current.running and current.ownership == OWNERSHIP_OURS:

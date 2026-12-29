@@ -34,7 +34,7 @@ SCAN_ROOTS = ("src", "app", "scripts")
 # TimeoutExpired's base class) -- that gap is exactly this issue's bug class.
 _SAFE_EXCEPT_NAMES = {"TimeoutExpired", "SubprocessError", "Exception", "BaseException"}
 
-# Pre-existing violations outside #990's fixed scope (home-automation#990).
+# Pre-existing violations outside #990's fixed scope (#990).
 # Each is the same unguarded-timeout gap; left for a future, separately
 # scoped cleanup rather than bundled into this issue's fix.
 _BASELINE: FrozenSet[Tuple[str, str]] = frozenset(
@@ -132,7 +132,7 @@ def test_no_new_unguarded_subprocess_timeouts_beyond_baseline() -> None:
     ]
     assert not unexpected, (
         "New subprocess.run(..., timeout=...) call(s) with no enclosing guard "
-        "for subprocess.TimeoutExpired (home-automation#990's bug class — a "
+        "for subprocess.TimeoutExpired (#990's bug class — a "
         "'never raises'/timeout contract silently broken on one branch): "
         f"{unexpected}. Either catch TimeoutExpired/SubprocessError in the "
         "enclosing function, or add the site to _BASELINE with a reason if "

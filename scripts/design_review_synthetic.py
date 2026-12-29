@@ -1,6 +1,6 @@
 """Throwaway webapp for the design-review walk's synthetic run.
 
-``/design-review home-automation --synthetic`` (and ``measure --e2e``) runs this
+``/design-review <this app> --synthetic`` (and ``measure --e2e``) runs this
 (``[design.review.synthetic]`` in ``.fleet.toml``) with the repo's venv python,
 from the repo root. It boots a disposable webapp on a free loopback port with
 the e2e autoboot's environment (``tests/e2e/conftest.py::_autoboot_env``): every

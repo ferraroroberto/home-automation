@@ -62,11 +62,13 @@ os.environ["USAGE_LOG_DB_PATH"] = str(USAGE_TEST_DB)
 # must never see the live config/app_password.json: point it at a file that
 # does not exist. Assigned, not defaulted, so no outer value reaches the live
 # file; servers the suite spawns inherit it.
+# term-app-exempt: this app's fixed identifier
 os.environ["APP_PASSWORD_FILE"] = str(Path(tempfile.mkdtemp(prefix="home-automation-password-")) / "app_password.json")
 
 
 # The restart record (src/self_restart.py) lives under this app's runtime-data
 # directory; a run must never read or write the real one.
+# term-app-exempt: this app's fixed identifier
 os.environ["HOME_AUTOMATION_DATA_DIR"] = tempfile.mkdtemp(prefix="home-automation-data-")
 
 # `create_app()` attaches the app's log files at import; without this a run

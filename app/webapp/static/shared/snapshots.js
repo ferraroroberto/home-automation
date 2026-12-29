@@ -11,7 +11,7 @@
 import { state } from './state.js';
 
 const SNAPSHOT_VERSION = 1;
-const SNAPSHOT_KEY = 'home-automation.apiSnapshots.v1';
+const SNAPSHOT_KEY = 'home-automation.apiSnapshots.v1';  // term-app-exempt: this app's fixed identifier
 const ALLOWED = {
   units: true,
   energyLive: true,

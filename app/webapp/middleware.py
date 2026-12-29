@@ -1,6 +1,6 @@
 """Bearer-token / loopback auth middleware for the webapp.
 
-Mirrors the sibling fleet apps (photo-ocr, app-launcher):
+Mirrors the sibling fleet apps (app-launcher):
 
 - Empty configured token → short-circuit, no gate.
 - Callers straight from this PC bypass (local probes keep working tokenless);
@@ -117,6 +117,7 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         return JSONResponse(
             status_code=401,
             content={"detail": "missing or invalid bearer token"},
+            # term-app-exempt: this app's fixed identifier
             headers={"WWW-Authenticate": 'Bearer realm="home-automation"'},
         )
 

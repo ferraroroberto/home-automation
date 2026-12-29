@@ -429,6 +429,7 @@ def _include_vendored_routers(app: FastAPI) -> None:
         targets=[RestartTarget("app", "Restart app", RESTART_COMMAND)],
         # The startup toast restarts only this declared recipe, never one the page names.
         startup_target="app",
+        # term-app-exempt: this app's fixed identifier
         status_dir=runtime_data_dir("home-automation") / "restart",
         guard=require_authenticated,
     ))

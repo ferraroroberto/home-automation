@@ -117,12 +117,12 @@ def test_presence_role_endpoint_persists(
     store = tmp_path / "presence_roles.json"
     monkeypatch.setattr(pr, "DEFAULT_PATH", store)
 
-    resp = client.put("/api/presence/role", json={"entity_id": "roberto", "role": "dad"})
+    resp = client.put("/api/presence/role", json={"entity_id": "leo", "role": "dad"})
     assert resp.status_code == 200
-    assert resp.json() == {"entity_id": "roberto", "role": "dad"}
-    assert pr.load_presence_roles(path=store) == {"roberto": "dad"}
+    assert resp.json() == {"entity_id": "leo", "role": "dad"}
+    assert pr.load_presence_roles(path=store) == {"leo": "dad"}
 
-    resp = client.put("/api/presence/role", json={"entity_id": "roberto", "role": ""})
+    resp = client.put("/api/presence/role", json={"entity_id": "leo", "role": ""})
     assert resp.status_code == 200
     assert resp.json()["role"] is None
     assert pr.load_presence_roles(path=store) == {}
@@ -138,12 +138,12 @@ def test_presence_locate_resolves_role_to_named_place(
     monkeypatch.setattr(pdn, "DEFAULT_PATH", tmp_path / "presence_display_names.json")
     monkeypatch.setattr(pr, "DEFAULT_PATH", tmp_path / "presence_roles.json")
     monkeypatch.setattr(pp, "PLACES_PATH", tmp_path / "presence_places.json")
-    pr.set_presence_role("roberto-phone", "dad")
+    pr.set_presence_role("leo-phone", "dad")
     pp.set_presence_places([{"id": "gym", "label": "the gym", "lat": 0.0, "lon": 0.0, "radius_m": 150}])
 
     entity = PresenceEntity(
-        entity_id="roberto-phone",
-        name="Roberto's iPhone",
+        entity_id="leo-phone",
+        name="Leo's iPhone",
         model="iPhone",
         device_class="iPhone",
         latitude=0.0,
@@ -172,15 +172,15 @@ def test_presence_locate_resolves_role_to_named_place(
     body = resp.json()
     assert body == {
         "found": True,
-        "entity_id": "roberto-phone",
-        "name": "Roberto's iPhone",
+        "entity_id": "leo-phone",
+        "name": "Leo's iPhone",
         "place": "the gym",
         "last_seen": "2026-06-22T10:00:00+00:00",
-        "speech": "Roberto's iPhone is at the gym, last seen 3 minutes ago.",
+        "speech": "Leo's iPhone is at the gym, last seen 3 minutes ago.",
     }
 
     # Given name resolves identically via the display-name/raw-name fallback.
-    resp2 = client.get("/api/presence/locate", params={"who": "Roberto's iPhone"})
+    resp2 = client.get("/api/presence/locate", params={"who": "Leo's iPhone"})
     assert resp2.json()["place"] == "the gym"
 
 
@@ -240,11 +240,11 @@ def test_presence_locate_refreshes_stale_cache_on_demand(
     monkeypatch.setattr(pdn, "DEFAULT_PATH", tmp_path / "presence_display_names.json")
     monkeypatch.setattr(pr, "DEFAULT_PATH", tmp_path / "presence_roles.json")
     monkeypatch.setattr(pp, "PLACES_PATH", tmp_path / "presence_places.json")
-    pr.set_presence_role("roberto-phone", "dad")
+    pr.set_presence_role("leo-phone", "dad")
 
     fresh_entity = PresenceEntity(
-        entity_id="roberto-phone",
-        name="Roberto's iPhone",
+        entity_id="leo-phone",
+        name="Leo's iPhone",
         model="iPhone",
         device_class="iPhone",
         latitude=0.0,
@@ -331,8 +331,8 @@ def test_presence_locate_reports_broken_source_for_icloud_only_alias(
     monkeypatch.setattr(pdn, "DEFAULT_PATH", tmp_path / "presence_display_names.json")
     monkeypatch.setattr(pr, "DEFAULT_PATH", tmp_path / "presence_roles.json")
     monkeypatch.setattr(pp, "PLACES_PATH", tmp_path / "presence_places.json")
-    pr.set_presence_role("roberto-phone", "dad")
-    pdn.set_presence_display_name("roberto-phone", "Roberto's iPhone")
+    pr.set_presence_role("leo-phone", "dad")
+    pdn.set_presence_display_name("leo-phone", "Leo's iPhone")
 
     broken_cache = PresenceDiagnosticsCache(
         entities=[], refreshed_at=datetime.now(timezone.utc), available=False, reason="2fa_required"
@@ -345,11 +345,11 @@ def test_presence_locate_reports_broken_source_for_icloud_only_alias(
     body = resp.json()
     assert body == {
         "found": True,
-        "entity_id": "roberto-phone",
-        "name": "Roberto's iPhone",
+        "entity_id": "leo-phone",
+        "name": "Leo's iPhone",
         "place": "Away — location unknown",
         "last_seen": None,
-        "speech": "Roberto's iPhone's location tracking needs iCloud re-authentication.",
+        "speech": "Leo's iPhone's location tracking needs iCloud re-authentication.",
     }
 
 

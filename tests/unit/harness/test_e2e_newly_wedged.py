@@ -30,7 +30,7 @@ def _entry(pid: int, state: str, verdict: str) -> SweepEntry:
 
 
 def _result(*entries: SweepEntry, supported: bool = True) -> SweepResult:
-    return SweepResult(supported=supported, scope="E:/repo", entries=entries)
+    return SweepResult(supported=supported, scope="E:/sample-repo", entries=entries)
 
 
 def test_only_wedges_absent_at_session_start_count() -> None:

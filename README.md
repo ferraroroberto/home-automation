@@ -1,4 +1,4 @@
-# home-automation
+# Home automation
 
 Control your Mitsubishi Electric units from your phone — a mobile-first, installable **PWA** over **MELCloud Home**, ahead of building a solar load-balancing automation on top of it.
 

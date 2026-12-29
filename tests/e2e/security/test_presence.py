@@ -314,7 +314,9 @@ def _this_device_presence_is_diagnostic_only(
     mock_presence: Callable,
 ) -> None:
     page.add_init_script("""
+        // term-app-exempt: this app's fixed identifier
         localStorage.setItem('home-automation.thisDevicePresence', 'true');
+        // term-app-exempt: this app's fixed identifier
         localStorage.setItem('home-automation.thisDeviceLocation', JSON.stringify({
           lat: 0,
           lon: 0,

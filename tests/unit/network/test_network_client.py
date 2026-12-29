@@ -360,7 +360,7 @@ def test_resolve_ip_by_mac_falls_back_to_router_leases(monkeypatch) -> None:
     async def fake_router():
         return (
             object(),
-            [{"mac": "aa:bb:cc:00:00:13", "ip": "192.168.9.13", "hostname": "tower"}],
+            [{"mac": "aa:bb:cc:00:00:13", "ip": "192.168.9.13", "hostname": "host-pc"}],
             [],
         )
 
@@ -398,7 +398,7 @@ def test_merge_router_leases_fills_names_and_adds_router_only() -> None:
     leases = [
         {"mac": "aa:bb:cc:00:00:01", "ip": "192.168.0.58", "hostname": "SMA1930031140"},
         {"mac": "aa:bb:cc:00:00:02", "ip": "192.168.0.59", "hostname": "router-name"},
-        {"mac": "aa:bb:cc:d3:59:53", "ip": "192.168.0.66", "hostname": "tower"},  # router-only
+        {"mac": "aa:bb:cc:d3:59:53", "ip": "192.168.0.66", "hostname": "host-pc"},  # router-only
         {"mac": "02:0f:b5:eb:fb:fd", "ip": "192.168.0.99", "hostname": None},     # router-only, no host
     ]
 
@@ -417,7 +417,7 @@ def test_merge_router_leases_fills_names_and_adds_router_only() -> None:
     assert kept.source == "both"
     # Router-only device added with source="router" and unknown conn/signal.
     router_only = by_mac["AA:BB:CC:D3:59:53"]
-    assert router_only.name == "tower"
+    assert router_only.name == "host-pc"
     assert router_only.source == "router"
     assert router_only.conn_type is None and router_only.signal is None
     # A hostname-less router-only lease still lands (name None).
@@ -513,9 +513,9 @@ def test_merge_router_wlan_clients_overrides_the_aps_wired_uplink_artefact() -> 
 def test_merge_router_wlan_clients_keeps_ap_wired_when_router_has_no_band() -> None:
     """A genuinely wired device the router also lists (no band) stays wired."""
     devices = [_ap_device(
-        "AA:BB:CC:00:00:13", "Tower", conn_type="wired", signal=100, ssid=None,
+        "AA:BB:CC:00:00:13", "Desktop", conn_type="wired", signal=100, ssid=None,
     )]
-    clients = [{"mac": "aa:bb:cc:00:00:13", "hostname": "tower",
+    clients = [{"mac": "aa:bb:cc:00:00:13", "hostname": "host-pc",
                 "ssid": None, "conn_type": None, "signal": None, "link_rate": None}]
     merged = network_client._merge_router_wlan_clients(devices, clients)
 

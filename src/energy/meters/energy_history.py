@@ -54,12 +54,14 @@ from src.runtime_data import runtime_db_path
 
 logger = logging.getLogger("energy_history")
 
+# term-app-exempt: this app's fixed identifier
 # Default DB location: the fleet runtime-data root (``C:\sqlite\home-automation\``
 # on Windows), not this repo's ``webapp/`` — see :mod:`src.runtime_data`.
 # ``ENERGY_HISTORY_DB_PATH`` (env) overrides it, matching
 # the shape :mod:`src.telemetry` has always had; the three sibling stores here
 # lacked an override entirely until then.
 DEFAULT_DB_PATH = runtime_db_path(
+    # term-app-exempt: this app's fixed identifier
     "home-automation", "energy_history.sqlite3", env_var="ENERGY_HISTORY_DB_PATH"
 )
 

@@ -211,7 +211,7 @@ def test_evaluate_current_decision_considers_every_tracked_person(monkeypatch) -
         return None
 
     monkeypatch.setattr(PA, "load_automation_config", lambda: _Config())
-    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "roberto": object()})
+    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "leo": object()})
     monkeypatch.setattr(PA, "evaluate_alarm_decision", fake_evaluate)
     monkeypatch.setattr(PA, "load_kids_home_override", lambda: False)
     monkeypatch.setattr(PA, "load_skip_away_arm_override", lambda: False)
@@ -257,7 +257,7 @@ def test_sync_arm_block_diagnostic_logs_once_per_episode(monkeypatch, caplog) ->
         return ArmBlockObservation(changed=is_new, notify=False)
 
     monkeypatch.setattr(PA, "load_automation_config", lambda: _Config())
-    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "roberto": object()})
+    monkeypatch.setattr(PA, "load_people", lambda: {"ana": object(), "leo": object()})
     monkeypatch.setattr(PA, "evaluate_arm_block", lambda people, **kw: block)
     monkeypatch.setattr(PA, "set_arm_block", fake_set_arm_block)
 
@@ -391,9 +391,9 @@ def test_consume_satisfied_disarm_marks_and_is_idempotent(monkeypatch, tmp_path)
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     arrival = datetime(2026, 8, 1, 17, 51, 39, tzinfo=timezone.utc)
     person = P.PersonPresence(
-        person_id="roberto", state="home", updated_at=arrival, state_since=arrival,
+        person_id="leo", state="home", updated_at=arrival, state_since=arrival,
     )
-    monkeypatch.setattr(PA, "load_people", lambda: {"roberto": person})
+    monkeypatch.setattr(PA, "load_people", lambda: {"leo": person})
     monkeypatch.setattr(
         PA, "load_automation_config",
         lambda: P.PresenceAutomationConfig(auto_disarm_enabled=True, stale_after_s=10**9),

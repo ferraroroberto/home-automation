@@ -63,7 +63,7 @@ _HUB_TIMEOUT_S = 5.0
 _HUB_HEADERS = {"X-Client-Id": client_id("fleet-shutdown")}
 # Best-effort confirmation: one short wait then a single re-poll. The whole
 # confirmation step is capped (wait + one ≤5s re-poll ≈ ≤9s) so it can never
-# hold the tower's own shutdown past the budget — the UPS clock is ticking.
+# hold this PC's own shutdown past the budget — the UPS clock is ticking.
 _CONFIRM_WAIT_S = 4.0
 # A machine is only shut down when the hub reports it live; every other state
 # (down / dormant / probe-error) is a NORMAL "already down, skipped" outcome —
@@ -217,7 +217,7 @@ async def _confirm_down(
 ) -> None:
     """Best-effort: after a short wait, re-poll once and annotate any machine
     now reported not-up as confirmed. Never raises — confirmation is a nicety,
-    not a gate on the tower shutdown."""
+    not a gate on this PC's shutdown."""
     if not pending_ids or wait_s <= 0:
         return
     await asyncio.sleep(wait_s)
@@ -242,10 +242,10 @@ async def _shutdown_fleet_satellites(
 ) -> FleetShutdownResult:
     """Shut down every included, currently-up satellite via the hub, in order.
 
-    Skips the hub's own host (``is_host`` — the tower goes last via the local
+    Skips the hub's own host (``is_host`` — this PC goes last via the local
     path), skips ``excluded`` ids, and skips machines the hub reports not-up
     (a normal outcome). Hub unreachable/timeout → ``hub_reachable=False`` and
-    an empty sweep, so the caller degrades to a tower-only shutdown.
+    an empty sweep, so the caller degrades to a host-only shutdown.
     """
     base = (hub_base or _hub_base()).rstrip("/")
     excluded_set = set(excluded)
@@ -263,7 +263,7 @@ async def _shutdown_fleet_satellites(
                     continue
                 name = machine.get("display_name") or mid
                 if machine.get("is_host"):
-                    continue  # the tower shuts down last, via the local path
+                    continue  # this PC shuts down last, via the local path
                 if mid in excluded_set:
                     outcomes.append(MachineOutcome(mid, name, "excluded"))
                     continue
@@ -289,7 +289,7 @@ async def _shutdown_fleet_satellites(
 # first observation) with a fresh window - see :func:`record_low_battery_shutdown`.
 _pending_hibernate: Optional["asyncio.Task[None]"] = None
 
-# If hibernate is refused (e.g. hibernation disabled in Windows) the tower must
+# If hibernate is refused (e.g. hibernation disabled in Windows) this PC must
 # still go down rather than run the UPS flat: fall back to a short shutdown.
 _HIBERNATE_FALLBACK_GRACE_S = 30
 
@@ -335,23 +335,23 @@ async def _hibernate_after_grace(
 def _compose_shutdown_message(
     detail: Optional[str],
     fleet: FleetShutdownResult,
-    tower_action: str = "shutdown",
+    host_action: str = "shutdown",
     grace_seconds: int = LOW_BATTERY_GRACE_S,
 ) -> str:
     suffix = f" · {detail}" if detail else ""
     lines = [f"🔴 UPS battery critically low — shutting the PC fleet down{suffix}"]
     if not fleet.hub_reachable:
-        lines.append("⚠️ Hub unreachable — tower-only shutdown (satellites not reached)")
+        lines.append("⚠️ Hub unreachable — host-only shutdown (satellites not reached)")
     elif fleet.outcomes:
         lines += [f"• {o.name}: {o.outcome}" for o in fleet.outcomes]
     else:
         lines.append("• No satellites enrolled")
-    if tower_action == "hibernate":
+    if host_action == "hibernate":
         lines.append(
-            f"Tower hibernating last, in {grace_seconds // 60} min unless mains returns."
+            f"This PC hibernating last, in {grace_seconds // 60} min unless mains returns."
         )
     else:
-        lines.append("Tower shutting down last.")
+        lines.append("This PC shutting down last.")
     return "\n".join(lines)
 
 
@@ -371,21 +371,21 @@ async def record_low_battery_shutdown(
     Gated on the pc-fleet master switch (:attr:`PcFleetPrefs.enabled`, which
     superseded the old ``auto_shutdown_low_battery`` toggle). Off means the
     event is still logged (like every other UPS power event) but *nothing*
-    else happens — no Telegram, and no shutdown of any machine, tower
+    else happens — no Telegram, and no shutdown of any machine, host
     included ("stay up until the end").
 
     When on: every included, currently-up satellite is shut down first via the
     hub's loopback API (best-effort, per-machine outcomes recorded — the
-    tower's own shutdown is never blocked on a satellite failure or an
+    host's own shutdown is never blocked on a satellite failure or an
     unreachable hub), the Telegram alert reports the per-machine outcomes, and
-    only then does the tower act (it goes last): ``shutdown_fn`` for the
-    default ``tower_action`` of ``"shutdown"`` (an OS-scheduled, cancellable
+    only then does this PC act (it goes last): ``shutdown_fn`` for the
+    default ``host_action`` of ``"shutdown"`` (an OS-scheduled, cancellable
     shutdown), or for ``"hibernate"`` an in-process timer that hibernates via
     ``hibernate_fn`` after ``grace_seconds`` unless
     :func:`record_low_battery_shutdown_cancelled` cancels it first. That
     timer does not survive a webapp restart; the monitor re-fires the trigger
     on its next tick if the outage is still on, restarting the window.
-    Returns ``True`` only when the tower action was actually scheduled.
+    Returns ``True`` only when this PC's action was actually scheduled.
     """
 
     record: Dict[str, Any] = {"event": "low_battery_shutdown"}
@@ -401,10 +401,10 @@ async def record_low_battery_shutdown(
         append_activity("power", record)
         return False
 
-    # Satellites first, over the hub — never let this block the tower.
+    # Satellites first, over the hub — never let this block this PC.
     fleet = await fleet_shutdown_fn(excluded=prefs.excluded)
     record["fleet_enabled"] = True
-    record["tower_action"] = prefs.tower_action
+    record["host_action"] = prefs.host_action
     record["hub_reachable"] = fleet.hub_reachable
     record["fleet"] = [
         {"id": o.machine_id, "name": o.name, "outcome": o.outcome} for o in fleet.outcomes
@@ -417,13 +417,13 @@ async def record_low_battery_shutdown(
             # See record_power_event: blocking send + retry, threaded off the
             # event loop so it can't stall the webapp.
             await run_in(BACKGROUND,
-                _send_with_retry, notifier, _compose_shutdown_message(detail, fleet, prefs.tower_action, grace_seconds),
+                _send_with_retry, notifier, _compose_shutdown_message(detail, fleet, prefs.host_action, grace_seconds),
             )
         except NotifierError as exc:  # delivery must never break the monitor loop
             logger.warning("⚠️ Telegram low-battery shutdown notification failed: %s", exc)
 
-    # The tower goes last — after the satellites have been told to power off.
-    if prefs.tower_action == "hibernate":
+    # This PC goes last — after the satellites have been told to power off.
+    if prefs.host_action == "hibernate":
         global _pending_hibernate
         if _pending_hibernate is None or _pending_hibernate.done():
             _pending_hibernate = asyncio.create_task(
@@ -447,7 +447,7 @@ def record_low_battery_shutdown_cancelled(
     Called when mains power returns before the scheduled OS shutdown (or the
     in-process hibernate timer) completes. Cancelling is unconditional (not gated on the master switch) —
     it is always safe/idempotent to cancel a shutdown that may or may not
-    actually be pending. Note this only cancels the **tower's** local
+    actually be pending. Note this only cancels the **host's** local
     shutdown: the satellites already received their fire-and-forget SSH
     shutdown from :func:`record_low_battery_shutdown` and cannot be recalled.
     """

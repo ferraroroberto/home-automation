@@ -59,6 +59,7 @@ def _tinted_and_solid_controls_clear_aa(
     page: Page, base_url: str, theme: str, sample_units: List[Dict],
     mock_api: Callable, mock_energy: Callable, mock_security: Callable,
 ) -> None:
+    # term-app-exempt: this app's fixed identifier
     page.add_init_script(f"localStorage.setItem('home-automation.theme', '{theme}')")
     mock_api(sample_units)
     mock_energy()
@@ -346,7 +347,7 @@ def _legend_code_is_the_code_inline_chip(
 # The app's own persistence key (state.js THEME_KEY, read by the index.html
 # boot script) and the authored --bg token per theme (styles/base.css :root /
 # [data-theme="dark"]) — the boot-check that a leg's theme actually applied.
-_THEME_KEY = "home-automation.theme"
+_THEME_KEY = "home-automation.theme"  # term-app-exempt: this app's fixed identifier
 
 
 _EXPECTED_BG = {"light": "rgb(255, 255, 255)", "dark": "rgb(13, 17, 23)"}

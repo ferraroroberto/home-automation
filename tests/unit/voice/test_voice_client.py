@@ -37,10 +37,12 @@ def test_create_session_attributes_take_to_home_automation() -> None:
 
         result = await client.create_session("en")
 
+        # term-app-exempt: this app's fixed identifier
         assert result == {"session_id": "vt-1", "source": "home-automation"}
         method, url, kwargs = session.calls[0]
         assert method == "POST"
         assert url == "https://127.0.0.1:8443/api/sessions"
+        # term-app-exempt: this app's fixed identifier
         assert kwargs["json"] == {"source": "home-automation", "language": "en"}
         assert kwargs["ssl"] is False
 

@@ -59,7 +59,7 @@ lives in the Devices tab's Network group; a PWA last left on the retired Net tab
 reopens once on Settings.
 
 **Text size** is the first group in Settings: Small / Default / Large, kept
-per device in `localStorage` under `home-automation.textsize` and applied to the
+per device in `localStorage` under `home-automation.textsize` and applied to the <!-- term-app-exempt: this app's fixed identifier -->
 root font-size (93.75% / 100% / 112.5%) before first paint by the same inline
 `<head>` script that stamps the theme. The viewport is zoom-locked, so this is
 the app's own way to enlarge text (WCAG 1.4.4). Type is rem-based and scales;

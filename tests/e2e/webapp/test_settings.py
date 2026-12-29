@@ -721,7 +721,7 @@ def _horizon_point_editor_opens_from_the_sheet(
 _ROOT_PX = {"small": 15.0, "default": 16.0, "large": 18.0}
 
 
-_STORAGE_KEY = "home-automation.textsize"
+_STORAGE_KEY = "home-automation.textsize"  # term-app-exempt: this app's fixed identifier
 
 
 def _root_px(page: Page) -> float:

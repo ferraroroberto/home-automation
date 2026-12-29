@@ -138,6 +138,7 @@ def _units_snapshot_paints_before_live_refresh(
         },
     }
     page.add_init_script(
+        # term-app-exempt: this app's fixed identifier
         "localStorage.setItem('home-automation.apiSnapshots.v1', JSON.stringify(%s));"
         % json.dumps(snapshot_store)
     )
@@ -379,6 +380,7 @@ def _on_switch_track_is_the_accent_not_green(
     mock_api(sample_units)
     page.emulate_media(color_scheme=theme)  # type: ignore[arg-type]
     page.goto(f"{base_url}/", wait_until="load")
+    # term-app-exempt: this app's fixed identifier
     page.evaluate("t => localStorage.setItem('home-automation.theme', t)", theme)
     page.reload(wait_until="load")
     page.locator("#tabAc").click()

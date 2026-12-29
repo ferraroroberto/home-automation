@@ -35,7 +35,7 @@ def test_presence_places_store_normalizes_and_persists(tmp_path) -> None:
 
 def test_resolve_place_prefers_closest_place_within_radius() -> None:
     gym = PresencePlace(id="gym", label="the gym", lat=0.0, lon=0.0, radius_m=150.0)
-    work = PresencePlace(id="work", label="Roberto's work", lat=0.01, lon=0.01, radius_m=150.0)
+    work = PresencePlace(id="work", label="Leo's work", lat=0.01, lon=0.01, radius_m=150.0)
 
     result = resolve_place(
         latitude=0.0,

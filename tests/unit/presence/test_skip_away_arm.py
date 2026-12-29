@@ -50,7 +50,7 @@ def state(monkeypatch, tmp_path):
 
 
 def test_override_on_turns_the_away_arm_into_a_skip_with_the_arm_key(state) -> None:
-    decision = _decide([_away("roberto"), _away("ana")], skip_away_arm=True)
+    decision = _decide([_away("leo"), _away("ana")], skip_away_arm=True)
 
     assert decision is not None
     assert decision.kind == "skip_arm"
@@ -58,7 +58,7 @@ def test_override_on_turns_the_away_arm_into_a_skip_with_the_arm_key(state) -> N
 
 
 def test_override_off_leaves_the_arm_decision_unchanged(state) -> None:
-    decision = _decide([_away("roberto"), _away("ana")], skip_away_arm=False)
+    decision = _decide([_away("leo"), _away("ana")], skip_away_arm=False)
 
     assert decision is not None
     assert (decision.kind, decision.action) == ("arm", "arm")
@@ -67,23 +67,23 @@ def test_override_off_leaves_the_arm_decision_unchanged(state) -> None:
 
 def test_no_skip_before_the_grace_period_is_over(state) -> None:
     early = _LEFT + timedelta(minutes=4)
-    assert _decide([_away("roberto")], at=early, skip_away_arm=True) is None
+    assert _decide([_away("leo")], at=early, skip_away_arm=True) is None
 
 
 def test_no_skip_after_a_manual_action_since_departure(state) -> None:
     P.note_manual_alarm_action("disarm", at=_LEFT + timedelta(minutes=1))
-    assert _decide([_away("roberto")], skip_away_arm=True) is None
+    assert _decide([_away("leo")], skip_away_arm=True) is None
 
 
 def test_no_skip_while_someone_is_home(state) -> None:
-    people = [_away("roberto"), _home("ana", _LEFT - timedelta(hours=1))]
+    people = [_away("leo"), _home("ana", _LEFT - timedelta(hours=1))]
     assert _decide(people, skip_away_arm=True) is None
 
 
 def test_recording_the_skip_clears_both_overrides_and_consumes_the_arm(state) -> None:
     P.set_kids_home_override(True)
     S.set_skip_away_arm_override(True)
-    people = [_away("roberto"), _away("ana")]
+    people = [_away("leo"), _away("ana")]
     decision = _decide(people, skip_away_arm=S.load_skip_away_arm_override())
 
     kids_home_was_on = S.record_away_arm_skip(decision.key)
@@ -101,12 +101,12 @@ def test_recording_the_skip_clears_both_overrides_and_consumes_the_arm(state) ->
 
 def test_the_next_departure_after_a_skip_arms_normally(state) -> None:
     S.set_skip_away_arm_override(True)
-    first = _decide([_away("roberto")], skip_away_arm=S.load_skip_away_arm_override())
+    first = _decide([_away("leo")], skip_away_arm=S.load_skip_away_arm_override())
     S.record_away_arm_skip(first.key)
 
     left_again = _LEFT + timedelta(hours=3)
     at = left_again + timedelta(minutes=6)
-    people = [P.PersonPresence("roberto", "away", at, state_since=left_again)]
+    people = [P.PersonPresence("leo", "away", at, state_since=left_again)]
     decision = _decide(people, at=at, skip_away_arm=S.load_skip_away_arm_override())
 
     assert decision is not None
@@ -142,7 +142,7 @@ def house(monkeypatch, state):
     """A tick wired to the real engine over a tmp store; everything else faked."""
 
     calls = {"confirm": [], "follow": [], "notify": [], "trigger": []}
-    people = {"roberto": _away("roberto"), "ana": _away("ana")}
+    people = {"leo": _away("leo"), "ana": _away("ana")}
 
     async def fetch_security_state():
         return _FakeSecurity()
@@ -206,7 +206,7 @@ def test_tick_skips_the_arm_clears_the_override_and_announces_it(house) -> None:
     assert len(house["notify"]) == 1
 
     # One skip only: the next departure arms in full.
-    house["people"]["roberto"] = _away("roberto", _LEFT + timedelta(seconds=30))
+    house["people"]["leo"] = _away("leo", _LEFT + timedelta(seconds=30))
     asyncio.run(PA.tick())
     assert house["confirm"] == ["arm"]
 
@@ -311,17 +311,17 @@ def test_tick_clears_the_override_on_the_first_arrival_after_it_was_set(house, c
     """Set while away, someone comes home: off, so the next empty house arms."""
 
     S.set_skip_away_arm_override(True, at=_SET_AT)
-    house["people"]["roberto"] = _home("roberto", _SET_AT + timedelta(hours=1))
+    house["people"]["leo"] = _home("leo", _SET_AT + timedelta(hours=1))
 
     with caplog.at_level("INFO"):
         asyncio.run(PA.tick())
 
     assert S.load_skip_away_arm_override() is False
     assert house["confirm"] == []
-    assert any("cleared" in r.getMessage() and "roberto" in r.getMessage() for r in caplog.records)
+    assert any("cleared" in r.getMessage() and "leo" in r.getMessage() for r in caplog.records)
 
     # Everyone leaves again later: the house arms normally, no skip.
-    house["people"]["roberto"] = _away("roberto", _LEFT)
+    house["people"]["leo"] = _away("leo", _LEFT)
     asyncio.run(PA.tick())
     assert house["confirm"] == ["arm"]
     assert house["notify"] == []
@@ -330,7 +330,7 @@ def test_tick_clears_the_override_on_the_first_arrival_after_it_was_set(house, c
 def test_someone_already_home_when_it_was_set_does_not_clear_it(house) -> None:
     """The usual case: set at home before leaving. Only a later arrival clears."""
 
-    house["people"]["roberto"] = _home("roberto", _SET_AT - timedelta(hours=1))
+    house["people"]["leo"] = _home("leo", _SET_AT - timedelta(hours=1))
     S.set_skip_away_arm_override(True, at=_SET_AT)
 
     asyncio.run(PA.tick())
@@ -340,12 +340,12 @@ def test_someone_already_home_when_it_was_set_does_not_clear_it(house) -> None:
 
 
 def test_set_then_everyone_leaves_skips_and_clears(house) -> None:
-    house["people"]["roberto"] = _home("roberto", _SET_AT - timedelta(hours=1))
+    house["people"]["leo"] = _home("leo", _SET_AT - timedelta(hours=1))
     S.set_skip_away_arm_override(True, at=_SET_AT)
     asyncio.run(PA.tick())
     assert S.load_skip_away_arm_override() is True
 
-    house["people"]["roberto"] = _away("roberto", _LEFT)
+    house["people"]["leo"] = _away("leo", _LEFT)
     asyncio.run(PA.tick())
 
     assert house["confirm"] == []
@@ -359,7 +359,7 @@ def test_a_clear_that_cannot_be_saved_is_reported_not_confirmed(
 ) -> None:
     S.set_skip_away_arm_override(True, at=_SET_AT)
     if path == "arrival":
-        house["people"]["roberto"] = _home("roberto", _SET_AT + timedelta(hours=1))
+        house["people"]["leo"] = _home("leo", _SET_AT + timedelta(hours=1))
 
     def unsaveable(raw):
         raise OSError("disk full")

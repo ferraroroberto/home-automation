@@ -8,7 +8,7 @@ browser is live.
 Working directories. Windows refuses to delete a directory that is a live
 process's current working directory. Everything Playwright spawns inherits one
 (the Node driver from pytest, each browser from the driver, each WebKit helper
-from the browser), so a suite run from `home-automation-wt-<N>` could leave
+from the browser), so a suite run from `<repo>-wt-<N>` could leave
 that whole tree rooted in the worktree, and any of them outliving the run pins
 it. `_bounded_teardown`'s force-kill makes that outcome routine: a helper
 killed with its browser can wedge *inside* termination, where nothing can ever

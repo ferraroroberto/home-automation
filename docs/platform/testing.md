@@ -260,7 +260,7 @@ page that is fine. The harness keeps its share small:
 
 **Design inventory.** `tests/e2e/_surface.py` is the
 vendored `surface(page, "<tab>.<surface>")` call: inert in a normal run, but when
-`/design-review home-automation --e2e` (or `measure --e2e`) sets
+`/design-review <this app> --e2e` (or `measure --e2e`) sets
 `DESIGN_SURFACE_CAPTURE` it screenshots and inventories the open surface in both
 themes. Call it directly in the test body, after the assertions and any `shot()`,
 in the first test that opens each dialog, sheet or state; the name is unique per
@@ -334,7 +334,7 @@ never fork it, upstream changes first). It also ships `assert_unpainted` (a row 
 draws no fill, border or shadow at rest, in both themes), which the row-verb tests call.
 `tests/e2e/webapp/test_design_conformance.py` runs
 the helper's 320/390/430/772px × light/dark matrix against the home view,
-driving the theme through the app's own `home-automation.theme` localStorage
+driving the theme through the app's own `home-automation.theme` localStorage <!-- term-app-exempt: this app's fixed identifier -->
 boot path with a per-leg check that the theme actually applied.
 
 Leaked browser helpers are reclaimed by `tests/e2e/_browser_sweep.py` — vendored
@@ -353,7 +353,7 @@ the sweep set. The run prints a one-line `[e2e] browser sweep (scope …): …`
 verdict breakdown; it can also be run standalone before removing a worktree:
 
 ```powershell
-& .\.venv\Scripts\python.exe tests\e2e\_browser_sweep.py ~/.fleet/root/home-automation-wt-1 --dry-run
+& .\.venv\Scripts\python.exe tests\e2e\_browser_sweep.py ~/.fleet/root/<repo>-wt-1 --dry-run
 ```
 
 The sweep's `wedged:out-of-scope` count is host-wide and cumulative: it holds
@@ -385,8 +385,8 @@ the sweep is defence in depth, not the protection:
   holder's cwd handle, and refuses outright when the holder is alive:
 
   ```powershell
-  & .\.venv\Scripts\python.exe scripts\unpin_directory.py ~/.fleet/root/home-automation-wt-1
-  & .\.venv\Scripts\python.exe scripts\unpin_directory.py ~/.fleet/root/home-automation-wt-1 --close
+  & .\.venv\Scripts\python.exe scripts\unpin_directory.py ~/.fleet/root/<repo>-wt-1
+  & .\.venv\Scripts\python.exe scripts\unpin_directory.py ~/.fleet/root/<repo>-wt-1 --close
   ```
 
 ```powershell

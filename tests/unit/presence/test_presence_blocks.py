@@ -150,7 +150,7 @@ def test_new_episode_restarts_the_dwell(monkeypatch, tmp_path):
 
     # A different set of blocking people is a different episode.
     second = P.MissingPresenceBlock(
-        key="missing:ana,roberto", missing_person_ids=("ana", "roberto"),
+        key="missing:ana,leo", missing_person_ids=("ana", "leo"),
     )
     at = _ANA_IN + timedelta(seconds=1000)
     assert B.set_missing_block(second, dwell_s=900, at=at).notify is False
@@ -299,8 +299,8 @@ def test_unchanged_block_tick_does_not_rewrite_the_state_file(monkeypatch, tmp_p
     monkeypatch.setattr(P, "STATE_PATH", state)
     since = datetime(2026, 8, 25, 3, 40, tzinfo=timezone.utc)
     block = P.PresenceBlock(
-        key="block:roberto:" + since.isoformat(),
-        blocking_person_ids=("roberto",),
+        key="block:leo:" + since.isoformat(),
+        blocking_person_ids=("leo",),
         since=since,
     )
 
@@ -338,10 +338,10 @@ def test_a_real_block_change_still_persists(monkeypatch, tmp_path):
     since = datetime(2026, 8, 25, 3, 40, tzinfo=timezone.utc)
     first = P.PresenceBlock(key="block:ana", blocking_person_ids=("ana",), since=since)
     second = P.PresenceBlock(
-        key="block:roberto", blocking_person_ids=("roberto",), since=since
+        key="block:leo", blocking_person_ids=("leo",), since=since
     )
 
     B.set_arm_block(first, at=since)
     assert B.load_arm_block()["person_ids"] == ["ana"]
     assert B.set_arm_block(second, at=since).changed is True
-    assert B.load_arm_block()["person_ids"] == ["roberto"]
+    assert B.load_arm_block()["person_ids"] == ["leo"]

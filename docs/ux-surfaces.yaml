@@ -8,7 +8,7 @@
 # A change that adds, removes, renames or reshapes a user-visible surface updates its entry here in the same
 # change, and adds or removes the matching `data-surface` attribute in the code.
 
-app: home-automation
+app: home-automation  # term-app-exempt: this app's fixed identifier
 
 notes: |
   The checklist of everything a person can see and do in the Home Automation webapp: every tab, sheet, editor, dialog and Settings row, with how it is reached, what is on it, what each control does and the decision behind it where one exists. It is a single-page app served at `/`: six panes in `main.app` and about fifty `<dialog>` sheets appended to the page. This page is the exhaustive index, so a layout change can check every surface and not only the ones a reviewer happens to open. The behaviour a surface only links to lives in its own doc under `docs/`.

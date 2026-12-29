@@ -13,12 +13,12 @@
   <link rel="icon" href="/static/icons/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/static/icons/icon-512.png">
   <!-- Pre-paint boot (vendored text-size-boot.html, #820): stamps html[data-theme]
-       from home-automation.theme and html[data-textsize] from
-       home-automation.textsize before first paint. The `app` prefix is the one
+       from <app>.theme and html[data-textsize] from
+       <app>.textsize before first paint. The `app` prefix is the one
        per-app edit. Keep it inline and before the stylesheets. -->
   <script>
     (function () {
-      var app = 'home-automation';
+      var app = 'home-automation';  /* term-app-exempt: this app's fixed identifier */
       var root = document.documentElement;
       var theme = null;
       var size = null;

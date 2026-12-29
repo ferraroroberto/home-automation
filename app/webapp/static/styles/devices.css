@@ -292,7 +292,7 @@
   text-align: right;
 }
 .pc-fleet-caption { margin: 2px 0 6px; }
-/* What the tower does last: label, the vendored segmented control, one hint
+/* What this PC does last: label, the vendored segmented control, one hint
    line. A single minmax(0, 1fr) track so the control never widens the sheet. */
 .pc-fleet-action {
   display: grid;

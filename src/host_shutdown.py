@@ -19,7 +19,7 @@ from src.no_window import NO_WINDOW
 
 logger = logging.getLogger("host_shutdown")
 
-# Grace window between the low-UPS-battery trigger and the tower going down:
+# Grace window between the low-UPS-battery trigger and this PC going down:
 # time for apps to save and close, and for mains to return and cancel it. Stated
 # guess that it fits inside the UPS runtime left at the trigger; the single value
 # the alert text, the hibernate timer and the shutdown call all share.

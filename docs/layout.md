@@ -3,7 +3,7 @@
 Where code goes in this repo, and the structure ratchet that holds it there. The shape is `webapp-tray`, declared in `.fleet.toml`; the canonical rules are project-scaffolding's `docs/repo-layout.md`. The exhaustive module-by-module inventory is [`docs/architecture.md`](architecture.md); this page is the map a change is placed by.
 
 ```
-home-automation/
+<repo root>/
 ├── app/                       # UI and process layer — imports src, never the reverse
 │   ├── webapp/                # the product: FastAPI + static PWA, plus the background tasks the app lifespan owns
 │   │   ├── server.py          # app assembly, lifespan, auth wiring

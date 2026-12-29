@@ -500,7 +500,7 @@ async def _reverse_geocode(lat: float, lon: float) -> Dict[str, Any]:
         return _REVERSE_CACHE[key]
     url = "https://nominatim.openstreetmap.org/reverse"
     params = {"format": "jsonv2", "lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "zoom": "16"}
-    headers = {"User-Agent": "home-automation-presence/0.1"}
+    headers = {"User-Agent": "home-automation-presence/0.1"}  # term-app-exempt: this app's fixed identifier
     try:
         async with aiohttp.ClientSession(headers=headers) as session:
             async with session.get(url, params=params, timeout=8) as resp:

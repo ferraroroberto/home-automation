@@ -15,7 +15,7 @@ def test_everyone_away_after_grace_arms(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, auto_disarm_enabled=True, arm_away_after_s=300, stale_after_s=3600)
     decision = P.evaluate_alarm_decision(
-        [_person("roberto", "away", t0), _person("ana", "away", t0 + timedelta(seconds=30))],
+        [_person("leo", "away", t0), _person("ana", "away", t0 + timedelta(seconds=30))],
         security_mode="disarmed",
         config=cfg,
         at=t0 + timedelta(minutes=6),
@@ -30,7 +30,7 @@ def test_everyone_away_before_grace_holds(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, auto_disarm_enabled=True, arm_away_after_s=300, stale_after_s=3600)
     assert P.evaluate_alarm_decision(
-        [_person("roberto", "away", t0), _person("ana", "away", t0)],
+        [_person("leo", "away", t0), _person("ana", "away", t0)],
         security_mode="disarmed",
         config=cfg,
         at=t0 + timedelta(minutes=4),
@@ -42,7 +42,7 @@ def test_first_fresh_arrival_disarms_when_armed(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, auto_disarm_enabled=True, stale_after_s=3600)
     decision = P.evaluate_alarm_decision(
-        [_person("roberto", "home", t0), _person("ana", "away", t0 - timedelta(minutes=30))],
+        [_person("leo", "home", t0), _person("ana", "away", t0 - timedelta(minutes=30))],
         security_mode="armed",
         config=cfg,
         at=t0 + timedelta(seconds=5),
@@ -80,7 +80,7 @@ def test_kids_home_override_arms_perimeter(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, auto_disarm_enabled=True, arm_away_after_s=300, stale_after_s=3600)
     decision = P.evaluate_alarm_decision(
-        [_person("roberto", "away", t0), _person("ana", "away", t0 + timedelta(seconds=30))],
+        [_person("leo", "away", t0), _person("ana", "away", t0 + timedelta(seconds=30))],
         security_mode="disarmed",
         config=cfg,
         at=t0 + timedelta(minutes=6),
@@ -96,7 +96,7 @@ def test_kids_home_override_does_not_affect_disarm(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, auto_disarm_enabled=True, stale_after_s=3600)
     decision = P.evaluate_alarm_decision(
-        [_person("roberto", "home", t0), _person("ana", "away", t0 - timedelta(minutes=30))],
+        [_person("leo", "home", t0), _person("ana", "away", t0 - timedelta(minutes=30))],
         security_mode="armed",
         config=cfg,
         at=t0 + timedelta(seconds=5),
@@ -121,14 +121,14 @@ def test_same_state_ping_keeps_state_since(monkeypatch, tmp_path):
     # the transition timestamp — otherwise the alarm keys churn.
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     t0 = datetime(2026, 6, 23, 19, 0, tzinfo=timezone.utc)
-    P.set_person_state("roberto", "home", at=t0)
-    P.set_person_state("roberto", "home", at=t0 + timedelta(minutes=10))
-    person = P.load_people()["roberto"]
+    P.set_person_state("leo", "home", at=t0)
+    P.set_person_state("leo", "home", at=t0 + timedelta(minutes=10))
+    person = P.load_people()["leo"]
     assert person.updated_at == t0 + timedelta(minutes=10)  # heartbeat moved
     assert person.state_since == t0                          # transition did not
     # A real state change resets state_since.
-    P.set_person_state("roberto", "away", at=t0 + timedelta(minutes=20))
-    assert P.load_people()["roberto"].state_since == t0 + timedelta(minutes=20)
+    P.set_person_state("leo", "away", at=t0 + timedelta(minutes=20))
+    assert P.load_people()["leo"].state_since == t0 + timedelta(minutes=20)
 
 
 def test_scheduled_arm_not_undone_when_people_already_home(monkeypatch, tmp_path):
@@ -141,7 +141,7 @@ def test_scheduled_arm_not_undone_when_people_already_home(monkeypatch, tmp_path
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, auto_disarm_enabled=True, stale_after_s=36000)
     P.note_manual_alarm_action("perimeter", at=armed_at)  # the 11pm schedule arm
     person = P.PersonPresence(
-        person_id="roberto", state="home",
+        person_id="leo", state="home",
         updated_at=armed_at + timedelta(seconds=2),  # a fresh ping just after arm
         state_since=home_since,
     )
@@ -151,7 +151,7 @@ def test_scheduled_arm_not_undone_when_people_already_home(monkeypatch, tmp_path
     ) is None
     # But a genuine morning arrival (state_since advances past the arm) disarms.
     arrival = P.PersonPresence(
-        person_id="roberto", state="home",
+        person_id="leo", state="home",
         updated_at=armed_at + timedelta(hours=8),
         state_since=armed_at + timedelta(hours=8),
     )
@@ -168,7 +168,7 @@ def test_manual_action_after_transition_suppresses(monkeypatch, tmp_path):
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, auto_disarm_enabled=True, arm_away_after_s=0, stale_after_s=3600)
     P.note_manual_alarm_action("disarm", at=t0 + timedelta(minutes=1))
     assert P.evaluate_alarm_decision(
-        [_person("roberto", "away", t0)],
+        [_person("leo", "away", t0)],
         security_mode="disarmed",
         config=cfg,
         at=t0 + timedelta(minutes=2),
@@ -182,7 +182,7 @@ def test_auto_arm_disabled_suppresses_arm_even_with_disarm_enabled(monkeypatch, 
         auto_arm_enabled=False, auto_disarm_enabled=True, arm_away_after_s=300, stale_after_s=3600,
     )
     assert P.evaluate_alarm_decision(
-        [_person("roberto", "away", t0), _person("ana", "away", t0 + timedelta(seconds=30))],
+        [_person("leo", "away", t0), _person("ana", "away", t0 + timedelta(seconds=30))],
         security_mode="disarmed",
         config=cfg,
         at=t0 + timedelta(minutes=6),
@@ -199,7 +199,7 @@ def test_auto_disarm_disabled_suppresses_disarm_even_with_arm_enabled(monkeypatc
         auto_arm_enabled=True, auto_disarm_enabled=False, stale_after_s=3600,
     )
     assert P.evaluate_alarm_decision(
-        [_person("roberto", "home", t0), _person("ana", "away", t0 - timedelta(minutes=30))],
+        [_person("leo", "home", t0), _person("ana", "away", t0 - timedelta(minutes=30))],
         security_mode="armed",
         config=cfg,
         at=t0 + timedelta(seconds=5),
@@ -246,7 +246,7 @@ def test_arm_block_fires_when_one_person_still_home(monkeypatch, tmp_path):
     t0 = datetime(2026, 7, 25, 20, 21, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, arm_away_after_s=300, stale_after_s=216000)
     block = P.evaluate_arm_block(
-        [_person("ana", "home", t0), _person("roberto", "away", t0 + timedelta(hours=14))],
+        [_person("ana", "home", t0), _person("leo", "away", t0 + timedelta(hours=14))],
         security_mode="disarmed",
         config=cfg,
     )
@@ -260,7 +260,7 @@ def test_arm_block_does_not_fire_when_everyone_home(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, stale_after_s=3600)
     assert P.evaluate_arm_block(
-        [_person("ana", "home", t0), _person("roberto", "home", t0)],
+        [_person("ana", "home", t0), _person("leo", "home", t0)],
         security_mode="disarmed",
         config=cfg,
     ) is None
@@ -272,7 +272,7 @@ def test_arm_block_does_not_fire_when_everyone_away(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, stale_after_s=3600)
     assert P.evaluate_arm_block(
-        [_person("ana", "away", t0), _person("roberto", "away", t0)],
+        [_person("ana", "away", t0), _person("leo", "away", t0)],
         security_mode="disarmed",
         config=cfg,
     ) is None
@@ -283,7 +283,7 @@ def test_arm_block_does_not_fire_when_auto_arm_disabled(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=False, stale_after_s=3600)
     assert P.evaluate_arm_block(
-        [_person("ana", "home", t0), _person("roberto", "away", t0)],
+        [_person("ana", "home", t0), _person("leo", "away", t0)],
         security_mode="disarmed",
         config=cfg,
     ) is None
@@ -294,7 +294,7 @@ def test_arm_block_does_not_fire_when_not_disarmed(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, stale_after_s=3600)
     assert P.evaluate_arm_block(
-        [_person("ana", "home", t0), _person("roberto", "away", t0)],
+        [_person("ana", "home", t0), _person("leo", "away", t0)],
         security_mode="armed",
         config=cfg,
     ) is None
@@ -306,7 +306,7 @@ def test_arm_block_names_a_blocker_past_the_stale_age(monkeypatch, tmp_path):
     t0 = datetime(2026, 6, 23, 10, 0, tzinfo=timezone.utc)
     cfg = P.PresenceAutomationConfig(auto_arm_enabled=True, stale_after_s=60)
     block = P.evaluate_arm_block(
-        [_person("ana", "home", t0), _person("roberto", "away", t0)],
+        [_person("ana", "home", t0), _person("leo", "away", t0)],
         security_mode="disarmed",
         config=cfg,
     )
@@ -340,7 +340,7 @@ def test_set_arm_block_persists_and_reports_new_episode(monkeypatch, tmp_path):
 # --- stale disarm decisions (issue #598) ---
 #
 # Production incident 2026-08-01: ana arrived 17:51:07Z and the panel disarmed
-# correctly; roberto arrived 17:51:39Z while it was *already* disarmed, so that
+# correctly; leo arrived 17:51:39Z while it was *already* disarmed, so that
 # newer key was never recorded; at 20:43Z the panel was armed by hand from the
 # keypad and the 2h52m-old arrival auto-disarmed it.
 
@@ -378,16 +378,16 @@ def test_arrival_while_already_disarmed_is_consumed(monkeypatch, tmp_path):
     # Step 1 - ana arrives, panel armed, disarm fires and is applied.
     decision = P.evaluate_alarm_decision(
         [_at_home("ana", _ANA_ARRIVAL, seen=_ANA_ARRIVAL),
-         _person("roberto", "away", _ANA_ARRIVAL - timedelta(hours=8))],
+         _person("leo", "away", _ANA_ARRIVAL - timedelta(hours=8))],
         security_mode="armed", config=cfg, at=_ANA_ARRIVAL + timedelta(seconds=9),
     )
     assert decision is not None and decision.kind == "disarm"
     P.mark_decision_applied(decision, "disarmed")
 
-    # Step 2 - roberto arrives 32 s later; the panel is already disarmed, so
+    # Step 2 - leo arrives 32 s later; the panel is already disarmed, so
     # there is nothing to do, but the newer key must be consumed.
     people = [_at_home("ana", _ANA_ARRIVAL, seen=_ROB_ARRIVAL),
-              _at_home("roberto", _ROB_ARRIVAL, seen=_ROB_ARRIVAL)]
+              _at_home("leo", _ROB_ARRIVAL, seen=_ROB_ARRIVAL)]
     at_step2 = _ROB_ARRIVAL + timedelta(seconds=5)
     assert P.evaluate_alarm_decision(
         people, security_mode="disarmed", config=cfg, at=at_step2,
@@ -403,7 +403,7 @@ def test_arrival_while_already_disarmed_is_consumed(monkeypatch, tmp_path):
     armed_at = _ROB_ARRIVAL + timedelta(minutes=5)
     assert P.evaluate_alarm_decision(
         [_at_home("ana", _ANA_ARRIVAL, seen=armed_at),
-         _at_home("roberto", _ROB_ARRIVAL, seen=armed_at)],
+         _at_home("leo", _ROB_ARRIVAL, seen=armed_at)],
         security_mode="armed", config=cfg, at=armed_at + timedelta(seconds=25),
     ) is None
 
@@ -418,7 +418,7 @@ def test_disarm_refused_when_transition_older_than_max_age(monkeypatch, tmp_path
     cfg = _incident_config(disarm_max_age_s=900)
     assert P.evaluate_alarm_decision(
         [_at_home("ana", _ANA_ARRIVAL, seen=_KEYPAD_ARM),
-         _at_home("roberto", _ROB_ARRIVAL, seen=_KEYPAD_ARM)],
+         _at_home("leo", _ROB_ARRIVAL, seen=_KEYPAD_ARM)],
         security_mode="armed", config=cfg, at=_KEYPAD_ARM,
     ) is None
 
@@ -428,7 +428,7 @@ def test_disarm_allowed_just_inside_max_age(monkeypatch, tmp_path):
     cfg = _incident_config(disarm_max_age_s=900)
     at = _ROB_ARRIVAL + timedelta(seconds=899)
     decision = P.evaluate_alarm_decision(
-        [_at_home("roberto", _ROB_ARRIVAL, seen=at)],
+        [_at_home("leo", _ROB_ARRIVAL, seen=at)],
         security_mode="armed", config=cfg, at=at,
     )
     assert decision is not None and decision.kind == "disarm"
@@ -438,7 +438,7 @@ def test_disarm_max_age_zero_disables_the_bound(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     cfg = _incident_config(disarm_max_age_s=0)
     decision = P.evaluate_alarm_decision(
-        [_at_home("roberto", _ROB_ARRIVAL, seen=_KEYPAD_ARM)],
+        [_at_home("leo", _ROB_ARRIVAL, seen=_KEYPAD_ARM)],
         security_mode="armed", config=cfg, at=_KEYPAD_ARM,
     )
     assert decision is not None and decision.kind == "disarm"
@@ -448,7 +448,7 @@ def test_satisfied_disarm_key_none_when_panel_not_disarmed(monkeypatch, tmp_path
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     cfg = _incident_config()
     assert P.satisfied_disarm_key(
-        [_at_home("roberto", _ROB_ARRIVAL, seen=_ROB_ARRIVAL)],
+        [_at_home("leo", _ROB_ARRIVAL, seen=_ROB_ARRIVAL)],
         security_mode="armed", config=cfg, at=_ROB_ARRIVAL,
     ) is None
 
@@ -456,7 +456,7 @@ def test_satisfied_disarm_key_none_when_panel_not_disarmed(monkeypatch, tmp_path
 def test_satisfied_disarm_key_none_when_already_recorded(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     cfg = _incident_config()
-    people = [_at_home("roberto", _ROB_ARRIVAL, seen=_ROB_ARRIVAL)]
+    people = [_at_home("leo", _ROB_ARRIVAL, seen=_ROB_ARRIVAL)]
     key = P.satisfied_disarm_key(
         people, security_mode="disarmed", config=cfg, at=_ROB_ARRIVAL,
     )
@@ -471,7 +471,7 @@ def test_satisfied_disarm_key_none_when_nobody_home(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     cfg = _incident_config()
     assert P.satisfied_disarm_key(
-        [_person("roberto", "away", _ROB_ARRIVAL)],
+        [_person("leo", "away", _ROB_ARRIVAL)],
         security_mode="disarmed", config=cfg, at=_ROB_ARRIVAL,
     ) is None
 
@@ -480,7 +480,7 @@ def test_satisfied_disarm_key_none_when_auto_disarm_disabled(monkeypatch, tmp_pa
     monkeypatch.setattr(P, "STATE_PATH", tmp_path / "presence_state.json")
     cfg = _incident_config(auto_disarm_enabled=False)
     assert P.satisfied_disarm_key(
-        [_at_home("roberto", _ROB_ARRIVAL, seen=_ROB_ARRIVAL)],
+        [_at_home("leo", _ROB_ARRIVAL, seen=_ROB_ARRIVAL)],
         security_mode="disarmed", config=cfg, at=_ROB_ARRIVAL,
     ) is None
 
@@ -492,7 +492,7 @@ def test_arm_path_is_not_age_bounded(monkeypatch, tmp_path):
     t0 = datetime(2026, 8, 1, 9, 0, tzinfo=timezone.utc)
     cfg = _incident_config(arm_away_after_s=900, disarm_max_age_s=900)
     decision = P.evaluate_alarm_decision(
-        [_person("roberto", "away", t0), _person("ana", "away", t0)],
+        [_person("leo", "away", t0), _person("ana", "away", t0)],
         security_mode="disarmed", config=cfg, at=t0 + timedelta(hours=6),
     )
     assert decision is not None and decision.kind == "arm"

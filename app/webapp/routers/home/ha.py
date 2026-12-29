@@ -151,7 +151,7 @@ async def announce(
             "ha_voice",
             "push_to_talk",
             entity_id=entity_id,
-            source="home-automation",
+            source="home-automation",  # term-app-exempt: this app's fixed identifier
             outcome="ok",
             payload=interaction,
         )

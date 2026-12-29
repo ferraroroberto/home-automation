@@ -17,7 +17,7 @@
 
 import { api } from '../shared/api.js';
 
-export const NAV_DEBUG_KEY = 'home-automation.nav-debug';
+export const NAV_DEBUG_KEY = 'home-automation.nav-debug';  // term-app-exempt: this app's fixed identifier
 
 let enabled = false;
 let sabProbe = null;

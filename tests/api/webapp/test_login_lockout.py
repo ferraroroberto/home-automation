@@ -131,7 +131,7 @@ def test_three_wrong_passwords_send_one_alert(
     assert len(notifier.sent) == 1
     assert _InlineThread.started == 1  # the send never runs on the login request
     text = notifier.sent[0]
-    assert "home-automation" in text
+    assert "home-automation" in text  # term-app-exempt: this app's fixed identifier
     assert "192.0.2.7" in text
     assert "3" in text
     assert _WRONG not in text and _PASSWORD not in text and _TOKEN not in text
