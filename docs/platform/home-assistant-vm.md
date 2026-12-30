@@ -1,10 +1,10 @@
 # Home Assistant VM — how to interact with it
 
-The procedure for interacting with the Home Assistant VM, plus the reference for the app's VM status/control feature and the VM's static MAC + DHCP reservation. `CLAUDE.md` keeps a one-line pointer here. Voice-PE specifics live in [`voice-pe-config/README.md`](../voice-pe-config/README.md).
+The procedure for interacting with the Home Assistant VM, plus the reference for the app's VM status/control feature and the VM's static MAC + DHCP reservation. `CLAUDE.md` keeps a one-line pointer here. Voice-PE specifics live in [`voice-pe-config/README.md`](../../assets/home_assistant/voice-pe-config/README.md).
 
 ## Interacting with the VM — SSH first, browser only as fallback
 
-The SSH shell is a full administrator shell (`root` in the add-on container, `ha` CLI and `/config` mounted). Connection settings in `.env` (`HA_SSH_*`, `HA_URL`, `HA_TOKEN`). One-time SSH bootstrap: [`voice-pe-config/README.md`](../voice-pe-config/README.md). HAOS host SSH on `:22222` is break-glass only.
+The SSH shell is a full administrator shell (`root` in the add-on container, `ha` CLI and `/config` mounted). Connection settings in `.env` (`HA_SSH_*`, `HA_URL`, `HA_TOKEN`). One-time SSH bootstrap: [`voice-pe-config/README.md`](../../assets/home_assistant/voice-pe-config/README.md). HAOS host SSH on `:22222` is break-glass only.
 
 Reach each task via SSH in this order of preference:
 

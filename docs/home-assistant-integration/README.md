@@ -51,7 +51,7 @@ After HA discovers the entities, Tier-1 built-in intents should cover the compat
 - "arm night" → RISCO partial
 - "arm away" → RISCO full arm
 
-Disarm remains safety-sensitive. Keep the existing code-gated custom sentence path from `docs/voice-pe-config/` until an equivalent HA-native code-gated flow is explicitly validated.
+Disarm remains safety-sensitive. Keep the existing code-gated custom sentence path from `assets/home_assistant/voice-pe-config/` until an equivalent HA-native code-gated flow is explicitly validated.
 
 ## Deployment check
 

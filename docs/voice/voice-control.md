@@ -26,7 +26,7 @@ bridge, **reminders** the third and **calendar** the fourth — see
 
 Related docs: [`voice-commands-howto.md`](voice-commands-howto.md) (the reusable recipe for
 wiring more commands — start there for every new command),
-[`voice-pe-config/`](../voice-pe-config/) (the installed, secret-free HA config),
+[`voice-pe-config/`](../../assets/home_assistant/voice-pe-config/) (the installed, secret-free HA config),
 [`home-assistant-vm.md`](../platform/home-assistant-vm.md) (the HA VM: SSH, `ha` CLI, REST API, when the
 browser is allowed), [`security-alarm.md`](../devices/security-alarm.md), [`presence.md`](../devices/presence.md),
 [`search-engine.md`](search-engine.md).
@@ -106,9 +106,9 @@ against a secret before the command fires.
 Spoken (after "Okay Nabu, …"): *"alarm on"* / *"full alarm on"* / *"turn the alarm fully
 on"* (arm) · *"perimeter on"* · *"partial on"* · *"disarm now"* · *"what's the alarm
 status"*. The full phrase lists and the exact HA config are the secret-free record in
-[`voice-pe-config/`](../voice-pe-config/).
+[`voice-pe-config/`](../../assets/home_assistant/voice-pe-config/).
 
-- **Installed config:** [`voice-pe-config/`](../voice-pe-config/) — `custom_sentences/en/
+- **Installed config:** [`voice-pe-config/`](../../assets/home_assistant/voice-pe-config/) — `custom_sentences/en/
   alarm.yaml`, `configuration.snippet.yaml`, `secrets.snippet.yaml`. The same directory
   also carries the wake-alarm, family-locator, and grocery-list bridges — the grocery one
   targets the grocery app on `:8502` and includes the first
@@ -135,7 +135,7 @@ status"*. The full phrase lists and the exact HA config are the secret-free reco
   plain `message:` announces let HA pick the engine, and that pick doesn't follow the
   wake-word-triggered pipeline — Spanish turns would otherwise come out in the English TTS
   voice. See
-  [`voice-pe-config/README.md`](../voice-pe-config/README.md#family-locator--wheres-momdad--same-turn-eta).
+  [`voice-pe-config/README.md`](../../assets/home_assistant/voice-pe-config/README.md#family-locator--wheres-momdad--same-turn-eta).
 - **Adding more commands:** [`voice-commands-howto.md`](voice-commands-howto.md) — the
   reusable recipe (hassil sentence syntax, the `stop`/`action_response` gotcha,
   reload-vs-restart, code-gating, and testing a command without speaking). Read this
@@ -242,7 +242,7 @@ current-events question is still possible.
 **Spanish.** The Spanish pipeline ("Hey Mycroft") runs HA's built-in
 conversation agent — deterministic-only, no LLM fallback, by design (see "Command
 routing" above), so it does not get an LLM agent. Instead the pipeline stays
-deterministic and the *app* does the searching: `docs/voice-pe-config/custom_sentences/es/websearch.yaml`
+deterministic and the *app* does the searching: `assets/home_assistant/voice-pe-config/custom_sentences/es/websearch.yaml`
 matches a bounded set of search-shaped phrasings (`busca ...`, `qué es ...`, `quién
 ganó ...`, `cuándo es ...`, `cómo quedó ...`, `qué tiempo hace en ...`, `a cuánto está
 ...`, `dime ...`, etc. — no catch-all wildcard, which would shadow other intents) and fires
@@ -478,7 +478,7 @@ Runtime API: `GET /api/ha`; `POST /api/ha/satellites/{entity_id}/announce`; and 
 
 The reference companion to the push-to-talk mic above: the **"What can I say?"** sheet in Settings › Voice lists every wired voice command, so remembering one doesn't mean opening GitHub on a phone. Six groups — **Alarm**, **Wake alarms**, **Reminders**, **Family locator**, **Grocery list**, and the **built-ins** HA answers for free (timers, time/weather, exposed-entity on/off) — each command showing a worked example, its other phrasings, and what it speaks back. Phrasings are tagged with their wake word, since that is what picks the language: "Okay Nabu" is English, "Hey Mycroft" is Spanish (the family locator answers on both; grocery is Spanish-only) — "Hey Mycroft" rather than "Hey Jarvis" because Jarvis is the only built-in wake word still on the older, less accurate v1 [microWakeWord](https://github.com/OHF-Voice/micro-wake-word/releases) model. Read-only — commands are wired in Home Assistant, not here. Its last part, **In this app**, covers what *this webapp* does with Home Assistant rather than what you can *say*.
 
-The content is curated in [`src/voice/voice_commands.py`](../../src/voice/voice_commands.py) and served by `GET /api/voice-commands`; the card fetches it once on first open and never polls (it only changes when the app is redeployed). It is deliberately **not** derived from `docs/voice-pe-config/custom_sentences/*.yaml`: those are hassil templates rather than readable examples, and they don't cover the multi-turn grocery flow or HA's built-ins. The cost of curating — a second place to update — is paid down by step 6 of [`voice-commands-howto.md`](voice-commands-howto.md)'s recipe, which makes updating the cheat sheet part of wiring any new command. The card never publishes a code or secret: the disarm command shows the same `<your code>` placeholder [`voice-pe-config/README.md`](../voice-pe-config/README.md) already does, and `tests/unit/voice/test_voice_commands.py` fails the build if a real one is ever pasted in.
+The content is curated in [`src/voice/voice_commands.py`](../../src/voice/voice_commands.py) and served by `GET /api/voice-commands`; the card fetches it once on first open and never polls (it only changes when the app is redeployed). It is deliberately **not** derived from `assets/home_assistant/voice-pe-config/custom_sentences/*.yaml`: those are hassil templates rather than readable examples, and they don't cover the multi-turn grocery flow or HA's built-ins. The cost of curating — a second place to update — is paid down by step 6 of [`voice-commands-howto.md`](voice-commands-howto.md)'s recipe, which makes updating the cheat sheet part of wiring any new command. The card never publishes a code or secret: the disarm command shows the same `<your code>` placeholder [`voice-pe-config/README.md`](../../assets/home_assistant/voice-pe-config/README.md) already does, and `tests/unit/voice/test_voice_commands.py` fails the build if a real one is ever pasted in.
 
 ## Home Assistant config deploy over SSH
 
@@ -493,7 +493,7 @@ The content is curated in [`src/voice/voice_commands.py`](../../src/voice/voice_
 & .\.venv\Scripts\python.exe -m scripts.ha_config_sync probe            # read-only "what is the alarm status" probe
 ```
 
-**One-time bootstrap** (the SSH channel is the **Terminal & SSH add-on**, which mounts `/config`; HAOS host SSH on `:22222` is break-glass and not used): in the add-on's Configuration, paste this PC's public key into `authorized_keys` and expose a LAN-only host port (e.g. `2222`); create a long-lived access token; put the host/port/key/url/token into `.env` (`HA_SSH_*`, `HA_URL`, `HA_TOKEN` — see `.env.example`); then run `preflight`. Full bootstrap steps: [`voice-pe-config/README.md`](../voice-pe-config/README.md). The script itself is [`../scripts/ha_config_sync.py`](../../scripts/ha_config_sync.py).
+**One-time bootstrap** (the SSH channel is the **Terminal & SSH add-on**, which mounts `/config`; HAOS host SSH on `:22222` is break-glass and not used): in the add-on's Configuration, paste this PC's public key into `authorized_keys` and expose a LAN-only host port (e.g. `2222`); create a long-lived access token; put the host/port/key/url/token into `.env` (`HA_SSH_*`, `HA_URL`, `HA_TOKEN` — see `.env.example`); then run `preflight`. Full bootstrap steps: [`voice-pe-config/README.md`](../../assets/home_assistant/voice-pe-config/README.md). The script itself is [`../scripts/ha_config_sync.py`](../../scripts/ha_config_sync.py).
 
 ## Operating
 

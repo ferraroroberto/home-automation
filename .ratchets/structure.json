@@ -5,12 +5,7 @@
   "shape_contract": {
     "root_files": [],
     "redundant": [],
-    "folder_types": {
-      "docs/voice-pe-config": 2,
-      "docs/voice-pe-config/custom_sentences/en": 5,
-      "docs/voice-pe-config/custom_sentences/es": 5,
-      "scripts/voice_bench": 1
-    }
+    "folder_types": {}
   },
   "entries": []
 }

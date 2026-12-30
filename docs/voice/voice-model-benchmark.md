@@ -33,7 +33,7 @@ agentic cleverness.
 
 ## Method
 
-- **Dataset:** [`dataset.yaml`](../../scripts/voice_bench/dataset.yaml) — 26 utterances in
+- **Dataset:** [`dataset.yaml`](../../tests/fixtures/voice_bench/dataset.yaml) — 26 utterances in
   three buckets: device commands (HVAC / plugs / alarm / volume), status queries,
   and freeform questions. Each command/status row carries the expected `intent` +
   `slots`; free-text slots (area, device) match case-insensitively as substrings,

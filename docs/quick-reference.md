@@ -105,7 +105,7 @@ It succeeds only when a new process serves the checkout's commit. Without the sh
 | Another file in `config/` by hand | Restart, so no cached value survives |
 | `requirements.txt` | `& .\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then restart |
 | `assets/home_assistant/home_automation_app/` | Copy to the HA VM and restart Home Assistant ([steps](home-assistant-integration/README.md#deployment-check)) |
-| `docs/voice-pe-config/` | `& .\.venv\Scripts\python.exe -m scripts.ha_config_sync deploy` ([options](voice-pe-config/README.md#deploy-by-code-preferred--scriptsha_config_syncpy)) |
+| `assets/home_assistant/voice-pe-config/` | `& .\.venv\Scripts\python.exe -m scripts.ha_config_sync deploy` ([options](../assets/home_assistant/voice-pe-config/README.md#deploy-by-code-preferred--scriptsha_config_syncpy)) |
 | `app/streamlit_spike.py` | Relaunch `scripts\launch_app.bat` |
 | Docs, tests, other scripts | Nothing |
 

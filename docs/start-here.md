@@ -267,7 +267,7 @@ Put the Google OAuth client file where [the calendar setup](voice/timers-reminde
 
 ## 23. Home Assistant and voice (human, optional)
 
-Do the one-time SSH bootstrap, create the long-lived access token and set the `HA_*` keys as [voice-pe-config/README.md](voice-pe-config/README.md#one-time-bootstrap-ha-vm--enable-ssh-to-config) describes.
+Do the one-time SSH bootstrap, create the long-lived access token and set the `HA_*` keys as [voice-pe-config/README.md](../assets/home_assistant/voice-pe-config/README.md#one-time-bootstrap-ha-vm--enable-ssh-to-config) describes.
 
 ```powershell
 & .\.venv\Scripts\python.exe -m scripts.ha_config_sync preflight

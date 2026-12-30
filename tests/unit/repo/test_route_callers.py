@@ -42,7 +42,7 @@ _CALLER_SOURCES = (
     ("assets/home_assistant", ("*.py",)),
     ("scripts", ("*.py", "*.ps1")),
     ("src", ("*.py",)),
-    ("docs/voice-pe-config", ("*.yaml",)),
+    ("assets/home_assistant/voice-pe-config", ("*.yaml",)),
 )
 
 # "VERB /path" -> who calls it from outside this repo. Add an entry only for a

@@ -5,7 +5,7 @@ app **deterministically** (Tier 1: Home Assistant's local sentence matcher → t
 HTTP API), with **no LLM on the command path**. This is the operating recipe distilled
 from building the alarm bridge; the architecture and the alarm specifics
 live in [`voice-control.md`](voice-control.md), the secret-free installed config in
-[`voice-pe-config/`](../voice-pe-config/).
+[`voice-pe-config/`](../../assets/home_assistant/voice-pe-config/).
 
 > **Why deterministic.** A hallucinated tool call must never actuate a real device
 > (alarm, lock, …). The model does *language understanding*; **Home Assistant + this
@@ -38,10 +38,10 @@ All paths are on the **HA VM** (`192.168.0.4:8123`). The app is at
 `https://192.168.0.13:8447` on the LAN.
 
 **Deploy by code (preferred).** Edit the repo-owned files under
-[`voice-pe-config/`](../voice-pe-config/) and push them with
+[`voice-pe-config/`](../../assets/home_assistant/voice-pe-config/) and push them with
 `scripts/ha_config_sync.py deploy` over SSH — it backs up, writes, runs
 `ha core check`, and reloads/restarts for you (see
-[`voice-pe-config/README.md`](../voice-pe-config/README.md) for the one-time SSH
+[`voice-pe-config/README.md`](../../assets/home_assistant/voice-pe-config/README.md) for the one-time SSH
 bootstrap). The **File editor** add-on (Settings → Add-ons → File editor) is the
 fallback when SSH isn't available; the steps below describe the files either way.
 The SSH channel is the **Terminal & SSH add-on** shell (mounts `/config`), *not*
@@ -112,7 +112,7 @@ HAOS host SSH on `:22222` (that's a break-glass developer channel, not used here
    command on the Spanish pipeline must say so. `tests/unit/voice/test_voice_commands.py` enforces
    the shape; **never put a real code or secret in a phrase** — publish the
    `<your code>` placeholder, as the disarm command does. Update
-   [`voice-pe-config/README.md`](../voice-pe-config/README.md)'s table in the same PR: it
+   [`voice-pe-config/README.md`](../../assets/home_assistant/voice-pe-config/README.md)'s table in the same PR: it
    stays the record of *what is deployed*, the cheat sheet is *what the phone shows*.
 
 ## hassil sentence syntax (cheat-sheet)
