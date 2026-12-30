@@ -72,6 +72,7 @@ def make_dirs(path: PathLike) -> Path:
     """Create ``path`` and its parents after the guard; return the resolved path."""
     resolved = ensure_runtime_path(path)
     # runtime-write-exempt: guarded by ensure_runtime_path, which refuses any path under a code folder
+    # security-exempt: the app's own configured folder; the guard above refuses a code folder
     resolved.mkdir(parents=True, exist_ok=True)
     return resolved
 

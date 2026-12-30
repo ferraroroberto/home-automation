@@ -110,8 +110,8 @@
 .camera-live-actions .utility-btn { flex: 1 1 0; max-width: 200px; gap: 6px; }
 .camera-live-actions .icon { width: var(--icon-inline); height: var(--icon-inline); }
 .button-surface.camera-rec[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--deficit) 18%, transparent);
-  border-color: color-mix(in srgb, var(--deficit) 30%, transparent);
+  background: color-mix(in srgb, var(--deficit) 16%, transparent);
+  border-color: color-mix(in srgb, var(--deficit) 28%, transparent);
   color: var(--danger-text);
 }
 

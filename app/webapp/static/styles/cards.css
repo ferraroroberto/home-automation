@@ -34,7 +34,7 @@
   width: 20px; height: 20px;
   border-radius: 50%;
   background: var(--toggle-knob);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  box-shadow: var(--segment-shadow); /* shadow-layer-exempt: the switch thumb, which this markup calls .knob */
   transition: transform 0.15s ease;
 }
 /* Label is removed from the visual switch; role="switch" + aria-checked carry

@@ -29,20 +29,19 @@ export function loadChartJs() {
   return loadScript('/static/vendor/chart.umd.min.js');
 }
 
-function cssVar(name, fallback) {
-  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return v || fallback;
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
 export function palette() {
   return {
-    ink: cssVar('--ink', '#1f2328'),
-    muted: cssVar('--muted', '#656d76'),
-    line: cssVar('--line', '#d1d9e0'),
-    accent: cssVar('--accent', '#0969da'),
-    attention: cssVar('--attention', '#9a6700'),
-    gen: cssVar('--on', '#1a7f37'),
-    grid: cssVar('--deficit', '#cf222e'),
+    ink: cssVar('--ink'),
+    muted: cssVar('--muted'),
+    line: cssVar('--line'),
+    accent: cssVar('--accent'),
+    attention: cssVar('--attention'),
+    gen: cssVar('--on'),
+    grid: cssVar('--deficit'),
   };
 }
 
