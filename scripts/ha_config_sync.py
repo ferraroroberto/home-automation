@@ -9,7 +9,7 @@ The SSH channel is the **Terminal & SSH add-on** shell (mounts ``/config`` +
 the ``ha`` CLI), *not* HAOS host SSH on ``:22222`` (that is break-glass and out
 of scope). A one-time HA-side bootstrap (enable the add-on, paste this PC's
 public key, expose a LAN-only port) is required before any of this connects —
-see ``docs/voice-pe-config/README.md``.
+see ``assets/home_assistant/voice-pe-config/README.md``.
 
 Config comes from ``.env`` (non-secret SSH/API settings only; real HA secrets
 stay live-only on the VM and are never read, printed, copied, or committed):
@@ -70,8 +70,9 @@ logger = logging.getLogger("ha_config_sync")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Repo-owned source files → their live destinations on the HA VM.
-SNIPPET_FILE = PROJECT_ROOT / "docs" / "voice-pe-config" / "configuration.snippet.yaml"
-_SENTENCES_ROOT = PROJECT_ROOT / "docs" / "voice-pe-config" / "custom_sentences"
+_VOICE_CONFIG_ROOT = PROJECT_ROOT / "assets" / "home_assistant" / "voice-pe-config"
+SNIPPET_FILE = _VOICE_CONFIG_ROOT / "configuration.snippet.yaml"
+_SENTENCES_ROOT = _VOICE_CONFIG_ROOT / "custom_sentences"
 REMOTE_CONFIG = "/config/configuration.yaml"
 REMOTE_SENTENCES_ROOT = "/config/custom_sentences"
 REMOTE_SECRETS = "/config/secrets.yaml"
@@ -89,9 +90,12 @@ SENTENCE_FILES = tuple(
 
 # Marker comments that delimit the block this tool owns inside the otherwise
 # hand-managed configuration.yaml. Everything outside the markers is preserved.
+# A live configuration.yaml is matched on this prefix alone: the rest of the begin
+# line names repo paths, so it differs on an install deployed before a move.
+BLOCK_BEGIN_PREFIX = "# >>> home-automation:voice-pe-alarm "  # term-app-exempt: this app's fixed identifier
 BLOCK_BEGIN = (
-    "# >>> home-automation:voice-pe-alarm (managed — edit "  # term-app-exempt: this app's fixed identifier
-    "docs/voice-pe-config/configuration.snippet.yaml, deploy via "
+    f"{BLOCK_BEGIN_PREFIX}(managed — edit "
+    "assets/home_assistant/voice-pe-config/configuration.snippet.yaml, deploy via "
     "scripts/ha_config_sync.py) >>>"
 )
 BLOCK_END = "# <<< home-automation:voice-pe-alarm <<<"  # term-app-exempt: this app's fixed identifier
@@ -180,7 +184,7 @@ def replace_or_append_block(existing_text: str, block: str) -> str:
     blank-line separator. Content outside the replaced region is preserved.
     """
     block = block if block.endswith("\n") else block + "\n"
-    begin = existing_text.find(BLOCK_BEGIN)
+    begin = existing_text.find(BLOCK_BEGIN_PREFIX)
     end = existing_text.find(BLOCK_END)
     if begin != -1 and end != -1 and end > begin:
         end_full = end + len(BLOCK_END)
@@ -490,7 +494,7 @@ def cmd_preflight(cfg: HaConfig) -> int:
             _fail(
                 f"VM/UI reachable but SSH port {cfg.ssh_port} is CLOSED — "
                 "complete the one-time Terminal & SSH add-on bootstrap "
-                "(see docs/voice-pe-config/README.md)."
+                "(see assets/home_assistant/voice-pe-config/README.md)."
             )
         else:
             _fail(f"SSH port {cfg.ssh_host}:{cfg.ssh_port} closed (VM appears down).")

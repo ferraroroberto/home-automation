@@ -1,4 +1,4 @@
-# >>> home-automation:voice-pe-alarm (managed — edit docs/voice-pe-config/configuration.snippet.yaml, deploy via scripts/ha_config_sync.py) >>>  # term-app-exempt: this app's fixed identifier
+# >>> home-automation:voice-pe-alarm (managed — edit assets/home_assistant/voice-pe-config/configuration.snippet.yaml, deploy via scripts/ha_config_sync.py) >>>  # term-app-exempt: this app's fixed identifier
 #
 # Voice PE deterministic alarm action bridge.
 #

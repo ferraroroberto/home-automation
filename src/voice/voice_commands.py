@@ -1,10 +1,10 @@
 """Curated catalogue of every wired Voice PE command.
 
-The spoken twin of ``docs/voice-pe-config/README.md``'s tables: the PWA's
+The spoken twin of ``assets/home_assistant/voice-pe-config/README.md``'s tables: the PWA's
 "What can I say?" card renders this via ``GET /api/voice-commands``, so
 remembering a command doesn't mean opening GitHub on a phone.
 
-**Why curated, not derived from** ``docs/voice-pe-config/custom_sentences``:
+**Why curated, not derived from** ``assets/home_assistant/voice-pe-config/custom_sentences``:
 those files are hassil templates (``"set [a] wake[-] [up] alarm for {when}"``),
 so rendering them into readable examples means reimplementing hassil's
 alternation/optional/wildcard expansion — and it still wouldn't be complete:
@@ -18,7 +18,7 @@ anti-staleness contract as ``.fleet.toml`` / ``architecture.mmd``.
 
 UI-free by convention (``src/`` never imports the webapp). This module holds
 **no secrets**: the disarm code is only ever the ``<your code>`` placeholder
-that ``voice-pe-config/README.md`` already publishes, never the value.
+that that config's ``README.md`` already publishes, never the value.
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ class VoiceCommandGroup:
 
 
 # --------------------------------------------------------------- the catalogue
-# Mirrors docs/voice-pe-config/README.md — keep the two in step (that file
+# Mirrors assets/home_assistant/voice-pe-config/README.md — keep the two in step (that file
 # stays the source of truth for *what is deployed*; this one is what the phone
 # shows). Phrase lists are the memorable subset, not the exhaustive hassil
 # grammar: an unlisted phrasing may still match.

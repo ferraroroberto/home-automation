@@ -92,7 +92,7 @@ One line per feature; the reference for each (behaviour, config, endpoints, inva
 | Declared state machines (tab view state, SearXNG, Hyper-V VM, Tesla, home charger, daily fire latch) | [`docs/platform/state-machines.md`](docs/platform/state-machines.md) |
 | Cameras | [`docs/devices/cameras.md`](docs/devices/cameras.md) · [`docs/devices/camera-spike.md`](docs/devices/camera-spike.md) |
 | Wake alarms and timers, reminders, calendar | [`docs/voice/timers-reminders-calendar.md`](docs/voice/timers-reminders-calendar.md) |
-| Voice control (hands-free, fully local), Voice PE satellites | [`docs/voice/voice-control.md`](docs/voice/voice-control.md) · [`docs/voice/voice-commands-howto.md`](docs/voice/voice-commands-howto.md) · [`docs/voice-pe-config/`](docs/voice-pe-config/README.md) · [`docs/voice/voice-model-benchmark.md`](docs/voice/voice-model-benchmark.md) |
+| Voice control (hands-free, fully local), Voice PE satellites | [`docs/voice/voice-control.md`](docs/voice/voice-control.md) · [`docs/voice/voice-commands-howto.md`](docs/voice/voice-commands-howto.md) · [`assets/home_assistant/voice-pe-config/`](assets/home_assistant/voice-pe-config/README.md) · [`docs/voice/voice-model-benchmark.md`](docs/voice/voice-model-benchmark.md) |
 | Home Assistant VM and the custom integration | [`docs/platform/home-assistant-vm.md`](docs/platform/home-assistant-vm.md) · [`docs/home-assistant-integration/`](docs/home-assistant-integration/README.md) |
 | Search engine (SearXNG) — voice web-search backend | [`docs/voice/search-engine.md`](docs/voice/search-engine.md) |
 | Activity log and usage log | [`docs/platform/activity-usage-logs.md`](docs/platform/activity-usage-logs.md) |

@@ -41,7 +41,7 @@ if hasattr(sys.stdout, "reconfigure"):
 _VALIDATOR = Draft202012Validator(INTENT_JSON_SCHEMA)
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _THINK_INNER = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
-_DATASET = Path(__file__).with_name("dataset.yaml")
+_DATASET = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "voice_bench" / "dataset.yaml"
 _NO_THINK = {"enable_thinking": False}  # Qwen3.5 / Gemma4 soft thinking switch
 
 

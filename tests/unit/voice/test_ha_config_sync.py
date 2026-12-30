@@ -58,6 +58,16 @@ def test_deploy_is_idempotent() -> None:
     assert once.count(H.BLOCK_BEGIN) == 1
 
 
+def test_replace_block_matches_a_begin_line_naming_another_path() -> None:
+    live = (
+        "keep: 1\n\n"
+        f"{H.BLOCK_BEGIN_PREFIX}(managed — edit some/earlier/path) >>>\n"
+        f"rest_command:\n  v: 1\n{H.BLOCK_END}\n"
+    )
+    block = H.build_managed_block("rest_command:\n  v: 2\n")
+    assert H.replace_or_append_block(live, block) == "keep: 1\n\n" + block
+
+
 def test_build_managed_block_idempotent_when_markers_present() -> None:
     """A snippet that already carries the markers is normalised, not re-wrapped."""
     snippet = f"{H.BLOCK_BEGIN}\nrest_command:\n  v: 1\n{H.BLOCK_END}\n"

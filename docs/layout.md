@@ -39,7 +39,7 @@ Where code goes in this repo, and the structure ratchet that holds it there. The
 ├── docs/                      # durable reference, one topic per file
 ├── scripts/                   # gate, ratchets, cert and auth helpers, ops tools, the Streamlit spike launchers (launch_app.bat, launch_app.sh) and webapp.bat (headless server)
 ├── config/                    # committed *.sample.json templates; the live stores are gitignored
-└── assets/                    # tray icon, Stream Deck art, the house model and heat model page templates (house_model/), the car's town list (geonames/) and the Home Assistant integration (home_assistant/) — not served by the PWA
+└── assets/                    # tray icon, Stream Deck art, the house model and heat model page templates (house_model/), the car's town list (geonames/) and the Home Assistant integration and voice config (home_assistant/) — not served by the PWA
 ```
 
 ## Where new code goes
@@ -49,6 +49,8 @@ Where code goes in this repo, and the structure ratchet that holds it there. The
 - A view: one JS module, one stylesheet and its markup in `app/webapp/static/` (in its domain folder — `network/`, `security/`, `presence/`, `energy/`, `devices/` — when it has one), `app/webapp/static/styles/` and `app/webapp/static/views/` (`<view>.html` for the pane, `<view>-dialogs.html` for its dialogs, each pulled in by an `<!-- @include views/<file>.html -->` line in `index.html`), not a new section in `index.html` or `base.css`.
 - A tray behaviour: `app/tray/`.
 - A script an operator runs by hand, or a gate stage: `scripts/`.
+- The Home Assistant voice config that `scripts/ha_config_sync.py` deploys: `assets/home_assistant/voice-pe-config/`.
+- A test dataset or other non-code file a test or a bench reads: `tests/fixtures/<area>/`.
 - A third-party browser library: `app/webapp/static/vendor/`. A scaffold component copied verbatim: its `[vendored]` entry's `dest`, never edited in place.
 
 ## Tests
