@@ -21,7 +21,9 @@ python-dotenv>=1.2.0
 # FastAPI + PWA control dashboard (the product)
 fastapi>=0.110.0
 uvicorn[standard]>=0.29.0
-hypercorn>=0.18
+# Below 0.19: it never ends an HTTP/2 connection whose client left without a
+# GOAWAY (project-scaffolding tests/api/serving/test_serve.py).
+hypercorn>=0.18,<0.19
 
 # Async HTTP for the keyless Open-Meteo weather read (GET /api/weather)
 aiohttp>=3.9.0
