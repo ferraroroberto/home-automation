@@ -48,5 +48,5 @@
 .activity-domain { font-weight: 600; }
 .activity-type { color: var(--accent); }
 .activity-detail { grid-column: 1 / -1; font-size: var(--font-caption); }
-.activity-sev-warning { background: color-mix(in srgb, var(--attention) 9%, transparent); }
-.activity-sev-alarm { background: color-mix(in srgb, var(--deficit) 9%, transparent); }
+.activity-sev-warning { background: color-mix(in srgb, var(--attention) 9%, transparent); } /* tint-mix-exempt: the row holds muted text, which drops under 4.5:1 on a 16% tint */
+.activity-sev-alarm { background: color-mix(in srgb, var(--deficit) 9%, transparent); } /* tint-mix-exempt: the row holds muted text, which drops under 4.5:1 on a 16% tint */

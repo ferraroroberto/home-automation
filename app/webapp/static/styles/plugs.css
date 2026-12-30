@@ -55,7 +55,7 @@
 .ha-mic-btn .icon { width: 20px; height: 20px; }
 .ha-mic-btn.recording {
   color: var(--danger-text);
-  background: color-mix(in srgb, var(--deficit) 12%, var(--card));
+  background: color-mix(in srgb, var(--deficit) 16%, var(--card));
 }
 .ha-mic-btn:disabled { opacity: 0.45; }
 .ha-interaction-main {

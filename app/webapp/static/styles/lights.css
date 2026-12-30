@@ -99,13 +99,13 @@
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--card);
-  box-shadow: 0 2px 8px rgba(31, 35, 40, 0.18);
+  box-shadow: var(--segment-shadow);
   margin-top: -8.5px;
 }
 .light-slider::-moz-range-track {
   height: 5px;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--line) 80%, transparent);
+  background: var(--line);
 }
 .light-slider::-moz-range-progress {
   height: 5px;
@@ -118,6 +118,6 @@
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--card);
-  box-shadow: 0 2px 8px rgba(31, 35, 40, 0.18);
+  box-shadow: var(--segment-shadow);
 }
 

@@ -58,7 +58,9 @@ dialog.ac-day-plan { --settings-measure: 1600px; }
 }
 .dp-key-aim-b::before { border-top: 2px dashed var(--ink); }
 .dp-key-recorded::before { border-top: 3px dotted var(--muted); }
-.dp-key-boost::before { height: 10px; border: 0; border-radius: 2px; background: color-mix(in srgb, var(--on) 24%, transparent); }
+/* radius-role-exempt: a legend swatch a few pixels high, too small for any token */
+.dp-key-boost::before { height: 10px; border: 0; border-radius: 2px; background: color-mix(in srgb, var(--on) 16%, transparent); }
+/* radius-role-exempt: a legend swatch a few pixels high, too small for any token */
 .dp-key-strip::before { height: 6px; border: 0; border-radius: 2px; background: var(--accent); }
 /* A fixed slot: the clock (and a drag's temperature) appearing must not re-wrap
    the legend and shift the rows under the pointer. */
@@ -111,13 +113,13 @@ dialog.ac-day-plan { --settings-measure: 1600px; }
 .dp-tick { fill: var(--muted); font-size: var(--font-caption); font-variant-numeric: tabular-nums; }
 .dp-aim { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
 .dp-aim-b { stroke: var(--ink); stroke-dasharray: 6 4; }
-.dp-boost { fill: color-mix(in srgb, var(--on) 24%, transparent); }
+.dp-boost { fill: color-mix(in srgb, var(--on) 16%, transparent); }
 .dp-recorded { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 0.5 5; }
 .dp-strip-track { fill: var(--neutral-soft); }
 .dp-strip { fill: var(--accent); }
 .dp-strip-b { fill: var(--ink); }
 .dp-outdoor { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; }
-.dp-outdoor-area { fill: color-mix(in srgb, var(--muted) 14%, transparent); }
+.dp-outdoor-area { fill: color-mix(in srgb, var(--muted) 16%, transparent); }
 
 .dp-cursor {
   position: absolute;

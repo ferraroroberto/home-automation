@@ -8,7 +8,7 @@ code {
   background: var(--neutral-soft);
   color: var(--ink);
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-code);
 }
 
 /* One thin "showing older data" line, shared by every tab and built by

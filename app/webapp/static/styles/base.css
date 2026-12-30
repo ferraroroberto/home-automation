@@ -44,14 +44,14 @@
   /* derived surface roles (mapped onto the neutral tokens above) */
   --input-bg: var(--card-off);
   --toggle-track: var(--control-border);
-  --toggle-knob: #ffffff;
+  --toggle-knob: var(--accent-fg);
   --toggle-label: var(--muted);
   --close-bg: transparent; /* glyph-only controls draw nothing at rest */
   /* theme-invariant surfaces: the modal/login scrim and the
      camera letterbox matte are intentionally identical in light and dark —
      a scrim dims content, a matte frames video; neither is a themed surface. */
-  --scrim: rgba(0, 0, 0, 0.5);
-  --video-matte: #000;
+  --scrim: rgba(0, 0, 0, 0.5); /* palette-role-exempt: a scrim dims whatever page lies under it, the same in both themes */
+  --video-matte: #000; /* palette-role-exempt: the letterbox around video, black in both themes */
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --accent-border-soft: color-mix(in srgb, var(--accent) 24%, transparent);
   --accent-border-strong: color-mix(in srgb, var(--accent) 28%, transparent);
@@ -64,6 +64,7 @@
   --radius-md: 12px;
   --radius: 16px;           /* rounded.lg — cards */
   --radius-pill: 9999px;
+  --radius-code: 6px;       /* rounded.code: inline code and key hints */
   --radius-nav: 30px;       /* the floating bottom-tab bar */
   /* spacing scale */
   --space-xs: 4px;
@@ -106,6 +107,7 @@
   /* elevation — cards lean on surface + hairline border; the floating nav and
      toasts are the only elements with a real shadow. */
   --shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
+  --segment-shadow: 0 1px 3px rgba(31, 35, 40, 0.18);
   /* Mobile floating bottom tab bar.
      Measured from supplied iPhone reference screenshots
      (1290px-wide captures, ~3x CSS pixels): GitHub/VLC nav outer x=64px,
@@ -159,10 +161,11 @@
   --close-bg: transparent;
   /* Depth on a near-black canvas comes from surface lightness, not shadow. */
   --shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
+  --segment-shadow: 0 1px 3px rgba(1, 4, 9, 0.6);
   --tabbar-bg: rgba(42, 45, 52, 0.55);
   --tabbar-border: rgba(255, 255, 255, 0.14);
   --tabbar-pill: rgba(255, 255, 255, 0.14);
-  --tabbar-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.6);
+  --tabbar-shadow: 0 10px 30px -6px rgba(1, 4, 9, 0.6);
 }
 
 /* P3 wide-gamut twins — on a wide-gamut display the saturated tokens render the
@@ -189,11 +192,11 @@
     --on: oklch(0.72 0.18 150);
     --deficit: oklch(0.68 0.20 25);
     --attention: oklch(0.77 0.13 85);
-    --tile-green: oklch(0.66 0.16 150);
-    --tile-blue: oklch(0.64 0.18 256);
-    --tile-purple: oklch(0.67 0.18 295);
-    --tile-orange: oklch(0.67 0.15 50);
-    --tile-yellow: oklch(0.77 0.13 85);
+    --tile-green: oklch(0.55 0.17 146);
+    --tile-blue: oklch(0.57 0.21 260);
+    --tile-purple: oklch(0.58 0.23 296);
+    --tile-orange: oklch(0.57 0.17 45);
+    --tile-yellow: oklch(0.57 0.13 75);
   }
 }
 
