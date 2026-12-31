@@ -239,7 +239,7 @@ def _blinds_follow_alarm_switch_saves(
     expect(switch).to_be_visible()
     expect(switch).to_have_attribute("aria-checked", "false")
     expect(page.locator("#blindSchedulesSheet .settings-row-label").first).to_have_text(
-        "Follow the automatic alarm"
+        "Follow automatic alarm"
     )
     assert_no_horizontal_overflow(page)
 

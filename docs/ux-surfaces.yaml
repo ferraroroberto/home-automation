@@ -985,10 +985,10 @@ surfaces:
       - Schedule in Devices › Blinds
     holds:
       - one row per schedule with when it runs and the day it next runs, Add schedule
-      - Follow the automatic alarm, with a line on when all blinds go down and up
+      - Follow automatic alarm, with a line on when all blinds go down and up
     does:
       - a row and Add schedule open the schedule editor
-      - Follow the automatic alarm applies as it is toggled
+      - Follow automatic alarm applies as it is toggled
       - a one-off schedule turns itself off once it has run
       - a one-off saved after its time is kept switched off, and a toast says it will not run
     links:
@@ -1722,7 +1722,7 @@ surfaces:
     reach:
       - Presence automation in Settings › Home & people
     holds:
-      - Auto arm on departure, with Away minutes before arm and Stale after minutes
+      - Auto arm on departure, with Arm after away and Stale after, both in minutes
       - Auto disarm on arrival
       - Enable notifications
     does:
@@ -1966,7 +1966,7 @@ surfaces:
       - Add horizon point
       - a horizon row
     holds:
-      - Azimuth, Obstruction elevation
+      - Azimuth, Obstruction height
       - a note on the azimuth convention
     does:
       - Save stores it; Delete horizon point removes it
