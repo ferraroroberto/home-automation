@@ -28,18 +28,20 @@
           <div id="detailOverride" hidden></div>
         </div>
 
-        <div class="row">
-          <span>Power</span>
-          <button data-track="ac.detail-power" id="detailPower" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Power">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
-        </div>
+        <div class="row-control-group" data-row-surface="edit">
+          <div class="settings-row row-control">
+            <span class="settings-row-label">Power</span>
+            <button data-track="ac.detail-power" id="detailPower" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Power">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
 
-        <div class="row">
-          <span>Pin to Home</span>
-          <button data-track="ac.detail-pin" id="detailPin" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Pin to Home">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
+          <div class="settings-row row-control">
+            <span class="settings-row-label">Pin to Home</span>
+            <button data-track="ac.detail-pin" id="detailPin" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Pin to Home">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
         </div>
 
         <div class="unit-sheet-field">
@@ -93,62 +95,73 @@
       </div>
 
       <div class="unit-sheet-page" data-surface="ac.unit-sheet-vanes" data-page="vanes" data-title="Vanes" hidden>
-        <label class="row" id="detailVaneVerticalRow" hidden>
-          <span>Vertical</span>
-          <select data-track="ac.detail-vane-vertical" id="detailVaneVertical" class="select-native"></select>
-        </label>
-        <label class="row" id="detailVaneHorizontalRow" hidden>
-          <span>Horizontal</span>
-          <select data-track="ac.detail-vane-horizontal" id="detailVaneHorizontal" class="select-native"></select>
-        </label>
+        <div class="row-control-group" data-row-surface="edit">
+          <label id="detailVaneVerticalRow" hidden class="settings-row row-control">
+            <span class="settings-row-label">Vertical</span>
+            <select data-track="ac.detail-vane-vertical" id="detailVaneVertical" class="settings-row-select"></select>
+            <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </label>
+          <label id="detailVaneHorizontalRow" hidden class="settings-row row-control">
+            <span class="settings-row-label">Horizontal</span>
+            <select data-track="ac.detail-vane-horizontal" id="detailVaneHorizontal" class="settings-row-select"></select>
+            <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </label>
+        </div>
       </div>
 
       <!-- Dynamic-setpoint rule: hold a desired ROOM temperature by nudging
            the unit's own (unreliable) setpoint each interval. Only Solar turn on
            powers the unit, on. Cool/heat targets; the active one follows current mode. -->
       <div class="unit-sheet-page" data-surface="ac.unit-sheet-rule" data-page="rule" data-title="Temperature rule" hidden>
-        <div class="row">
-          <span>Enabled</span>
-          <button data-track="ac.rule-enabled" id="ruleEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable temperature rule">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
-        </div>
-        <label class="row">
-          <span>Cool target (room °C)</span>
-          <input id="ruleCoolTarget" type="number" step="0.5" min="16" max="31" class="input-native" placeholder="—">
-        </label>
-        <label class="row">
-          <span>Heat target (room °C)</span>
-          <input id="ruleHeatTarget" type="number" step="0.5" min="10" max="31" class="input-native" placeholder="—">
-        </label>
-        <label class="row">
-          <span>Weekend cool target</span>
-          <input id="ruleWeekendCoolTarget" type="number" step="0.5" min="16" max="31" class="input-native" placeholder="Same">
-        </label>
-        <label class="row">
-          <span>Weekend heat target</span>
-          <input id="ruleWeekendHeatTarget" type="number" step="0.5" min="10" max="31" class="input-native" placeholder="Same">
-        </label>
-        <!-- Solar-surplus boost (#554): pushes the steered target further
-             toward comfort while PV surplus is high, to pre-cool/heat and
-             bank thermal inertia. Only takes effect while Enabled is on. -->
-        <div class="row">
-          <span>Solar boost</span>
-          <button data-track="ac.rule-boost-enabled" id="ruleBoostEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable solar-surplus boost">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
-        </div>
-        <label class="row">
-          <span>Boost offset (°C)</span>
-          <input id="ruleBoostOffset" type="number" step="0.5" min="0.5" max="5" class="input-native" placeholder="2.0">
-        </label>
-        <!-- Starts the unit up to 2 h before its next scheduled switch-on
-             while surplus lasts; never switches it off. -->
-        <div class="row">
-          <span>Solar turn on</span>
-          <button data-track="ac.rule-early-start-enabled" id="ruleEarlyStartEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable solar turn on">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
+        <div class="row-control-group" data-row-surface="edit">
+          <div class="settings-row row-control">
+            <span class="settings-row-label">Enabled</span>
+            <button data-track="ac.rule-enabled" id="ruleEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable temperature rule">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Cool target (room °C)</span>
+            <span class="settings-row-number"><input id="ruleCoolTarget" type="text" class="settings-row-input" placeholder="—" inputmode="decimal" data-min="16" data-max="31" aria-describedby="ruleCoolTargetError" aria-label="Cool target (room °C)"></span>
+            <span class="row-control-error" id="ruleCoolTargetError" role="alert" hidden></span>
+          </label>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Heat target (room °C)</span>
+            <span class="settings-row-number"><input id="ruleHeatTarget" type="text" class="settings-row-input" placeholder="—" inputmode="decimal" data-min="10" data-max="31" aria-describedby="ruleHeatTargetError" aria-label="Heat target (room °C)"></span>
+            <span class="row-control-error" id="ruleHeatTargetError" role="alert" hidden></span>
+          </label>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Weekend cool target</span>
+            <span class="settings-row-number"><input id="ruleWeekendCoolTarget" type="text" class="settings-row-input" placeholder="Same" inputmode="decimal" data-min="16" data-max="31" aria-describedby="ruleWeekendCoolTargetError" aria-label="Weekend cool target"></span>
+            <span class="row-control-error" id="ruleWeekendCoolTargetError" role="alert" hidden></span>
+          </label>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Weekend heat target</span>
+            <span class="settings-row-number"><input id="ruleWeekendHeatTarget" type="text" class="settings-row-input" placeholder="Same" inputmode="decimal" data-min="10" data-max="31" aria-describedby="ruleWeekendHeatTargetError" aria-label="Weekend heat target"></span>
+            <span class="row-control-error" id="ruleWeekendHeatTargetError" role="alert" hidden></span>
+          </label>
+          <!-- Solar-surplus boost (#554): pushes the steered target further
+               toward comfort while PV surplus is high, to pre-cool/heat and
+               bank thermal inertia. Only takes effect while Enabled is on. -->
+          <div class="settings-row row-control">
+            <span class="settings-row-label">Solar boost</span>
+            <button data-track="ac.rule-boost-enabled" id="ruleBoostEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable solar-surplus boost">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Boost offset (°C)</span>
+            <span class="settings-row-number"><input id="ruleBoostOffset" type="text" class="settings-row-input" placeholder="2.0" inputmode="decimal" data-min="0.5" data-max="5" aria-describedby="ruleBoostOffsetError" aria-label="Boost offset (°C)"></span>
+            <span class="row-control-error" id="ruleBoostOffsetError" role="alert" hidden></span>
+          </label>
+          <!-- Starts the unit up to 2 h before its next scheduled switch-on
+               while surplus lasts; never switches it off. -->
+          <div class="settings-row row-control">
+            <span class="settings-row-label">Solar turn on</span>
+            <button data-track="ac.rule-early-start-enabled" id="ruleEarlyStartEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable solar turn on">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </div>
         </div>
         <p class="muted small detail-hint">Steers the unit's setpoint until the room reaches the target for its mode. An empty weekend target is the same as on weekdays. Solar boost goes further while there is surplus. Solar turn on starts the unit up to 2 hours before its schedule when surplus lasts.</p>
       </div>
@@ -163,10 +176,12 @@
       </div>
 
       <div class="unit-sheet-page" data-surface="ac.unit-sheet-name" data-page="name" data-title="Name" hidden>
-        <label class="row">
-          <span>Display name</span>
-          <input id="detailDisplayName" type="text" class="input-native" placeholder="Custom label…">
-        </label>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Display name</span>
+            <input id="detailDisplayName" type="text" class="row-control-input" placeholder="Custom label…">
+          </label>
+        </div>
         <p id="detailOriginalName" class="muted small zone-original-name"></p>
       </div>
 
@@ -189,39 +204,50 @@
 
       <!-- Enabled, Time, Just once, Days and the next run: schedule-editor.js. -->
       <div id="acScheduleFields"></div>
-      <label class="row">
-        <span>Power</span>
-        <select data-track="ac.schedule-power" id="acSchedulePower" class="select-native">
-          <option value="true">On</option>
-          <option value="false">Off</option>
-        </select>
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Power</span>
+          <select data-track="ac.schedule-power" id="acSchedulePower" class="settings-row-select">
+            <option value="true">On</option>
+            <option value="false">Off</option>
+          </select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
+      </div>
       <!-- An Off entry only powers the unit down, so the profile hides. -->
       <div id="acScheduleProfile">
-        <label class="row">
-          <span>Mode</span>
-          <select data-track="ac.schedule-mode" id="acScheduleMode" class="select-native"></select>
-        </label>
-        <label class="row">
-          <span>Set temp now (°C)</span>
-          <input id="acScheduleTemp" type="number" step="0.5" min="10" max="31" class="input-native" placeholder="—">
-        </label>
-        <label class="row">
-          <span>Target temp (°C)</span>
-          <input id="acScheduleTarget" type="number" step="0.5" min="10" max="31" class="input-native" placeholder="—">
-        </label>
-        <label class="row">
-          <span>Fan</span>
-          <select data-track="ac.schedule-fan" id="acScheduleFan" class="select-native"></select>
-        </label>
-        <label class="row" id="acScheduleVvRow">
-          <span>Vane, vertical</span>
-          <select data-track="ac.schedule-vv" id="acScheduleVv" class="select-native"></select>
-        </label>
-        <label class="row" id="acScheduleVhRow">
-          <span>Vane, horizontal</span>
-          <select data-track="ac.schedule-vh" id="acScheduleVh" class="select-native"></select>
-        </label>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Mode</span>
+            <select data-track="ac.schedule-mode" id="acScheduleMode" class="settings-row-select"></select>
+            <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </label>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Set temp now (°C)</span>
+            <span class="settings-row-number"><input id="acScheduleTemp" type="text" class="settings-row-input" placeholder="—" inputmode="decimal" data-min="10" data-max="31" aria-describedby="acScheduleTempError" aria-label="Set temp now (°C)"></span>
+            <span class="row-control-error" id="acScheduleTempError" role="alert" hidden></span>
+          </label>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Target temp (°C)</span>
+            <span class="settings-row-number"><input id="acScheduleTarget" type="text" class="settings-row-input" placeholder="—" inputmode="decimal" data-min="10" data-max="31" aria-describedby="acScheduleTargetError" aria-label="Target temp (°C)"></span>
+            <span class="row-control-error" id="acScheduleTargetError" role="alert" hidden></span>
+          </label>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Fan</span>
+            <select data-track="ac.schedule-fan" id="acScheduleFan" class="settings-row-select"></select>
+            <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </label>
+          <label id="acScheduleVvRow" class="settings-row row-control">
+            <span class="settings-row-label">Vert. vane</span>
+            <select data-track="ac.schedule-vv" id="acScheduleVv" class="settings-row-select"></select>
+            <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </label>
+          <label id="acScheduleVhRow" class="settings-row row-control">
+            <span class="settings-row-label">Horiz. vane</span>
+            <select data-track="ac.schedule-vh" id="acScheduleVh" class="settings-row-select"></select>
+            <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </label>
+        </div>
       </div>
 
       <button data-track="ac.schedule-delete" id="acScheduleDelete" type="button" class="button-tint danger schedule-editor-delete" hidden>Delete schedule</button>
@@ -253,10 +279,12 @@
       </div>
 
       <div class="unit-sheet-page" data-surface="ac.presets-item" data-page="preset" hidden>
-        <label class="row" id="acPresetNameRow">
-          <span>Name</span>
-          <input id="acPresetName" type="text" maxlength="40" class="input-native">
-        </label>
+        <div class="row-control-group" data-row-surface="edit">
+          <label id="acPresetNameRow" class="settings-row row-control">
+            <span class="settings-row-label">Name</span>
+            <input id="acPresetName" type="text" maxlength="40" class="row-control-input">
+          </label>
+        </div>
         <label class="preset-description-field" id="acPresetDescriptionRow">
           <span>Description</span>
           <textarea id="acPresetDescription" class="input-native preset-description" rows="5" maxlength="1000" placeholder="Add a description: what this preset is for, why it was made, what it covers and what it leaves out."></textarea>
@@ -292,10 +320,12 @@
       </div>
 
       <div class="unit-sheet-page" data-surface="ac.presets-new" data-page="new" hidden>
-        <label class="row">
-          <span>Name</span>
-          <input id="acPresetNewName" type="text" maxlength="40" class="input-native" placeholder="Winter…">
-        </label>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Name</span>
+            <input id="acPresetNewName" type="text" maxlength="40" class="row-control-input" placeholder="Winter…">
+          </label>
+        </div>
         <p class="muted small detail-hint">Saves the settings in use now, schedules that are off included.</p>
       </div>
 

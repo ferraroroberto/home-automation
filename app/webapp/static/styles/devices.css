@@ -47,7 +47,6 @@
 /* Settings › Blind timing: one block per blind, a hairline between. */
 .blind-timing-item { padding: 12px 0; border-top: 1px solid var(--line-muted); }
 .blind-timing-item h3 { margin: 0 0 4px; font-size: inherit; }
-.blind-timing-item input[type="number"] { width: 7em; }
 .blind-timing-item .button-tint { min-height: 44px; }
 /* The Offline fold: its chevron turns down while the plugs are listed. */
 .plugs-offline-row [aria-expanded="true"] .action-row-chevron { transform: rotate(90deg); }
@@ -189,7 +188,6 @@
 }
 .schedule-editor-days-block {
   padding: 12px 0;
-  border-top: 1px solid var(--line);
 }
 .schedule-editor-days-label { font-weight: 600; }
 /* Set off from the divider the next field draws right below it. */
@@ -207,66 +205,6 @@
   margin-top: var(--space-sm);
 }
 .ac-feedback { margin: 0 0 var(--gap); }
-.presence-settings > .row,
-.pv-system-body > .row,
-.sun-overlay-body > .row,
-.boost-coord-body > .row,
-.contracted-power-body > .row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-sm);
-  min-height: var(--row-sm);
-}
-.presence-settings > .row > span,
-.pv-system-body > .row > span,
-.sun-overlay-body > .row > span,
-.boost-coord-body > .row > span,
-.contracted-power-body > .row > span { min-width: 0; }
-.presence-settings > .row > .input-native,
-.presence-settings > .row > .toggle,
-.pv-system-body > .row > .input-native,
-.sun-overlay-body > .row > .input-native,
-.boost-coord-body > .row > .input-native,
-.contracted-power-body > .row > .input-native {
-  justify-self: end;
-  box-sizing: border-box;
-}
-#locationLabel,
-#locationLat,
-#locationLon,
-#pvLat,
-#pvLon,
-#pvPerformanceRatio,
-#boostSettleMin,
-#boostAdmissionMargin,
-#boostHardDeficit,
-#contractedPowerKw,
-#contractedPowerWarnPct {
-  width: 8.5rem;
-}
-#locationLat,
-#locationLon {
-  text-align: right;
-}
-/* A native date field renders its own dd/mm/yyyy mask, which is wider than
-   the 8.5rem numeric fields above — sized to fit rather than to match. */
-#sunOverlayDate {
-  width: 10rem;
-}
-#presenceArmMinutes,
-#presenceStaleMinutes {
-  width: 5rem;
-  text-align: right;
-}
-/* In their Settings sheets these fields keep the compact widths
-   above, not the editor modal's 55% value column, so no label wraps at
-   390px. */
-.detail-card .presence-settings > .row > .input-native,
-.detail-card .pv-system-body > .row > .input-native,
-.detail-card .sun-overlay-body > .row > .input-native,
-.detail-card .boost-coord-body > .row > .input-native,
-.detail-card .contracted-power-body > .row > .input-native { min-width: 0; }
 /* Notification toggle lists (alarm + power cards): label on the left, the
    canonical .toggle switch flush right — mirrors the detail-modal .row
    convention. */
@@ -287,10 +225,6 @@
 /* PC-fleet UPS shutdown, in the UPS sheet: the runtime
    threshold is a sheet row; the machine roster follows the list-row contract —
    flat rows on a top hairline divider, never nested cards. */
-.pc-fleet-threshold-row > .input-native {
-  width: 5rem;
-  text-align: right;
-}
 .pc-fleet-caption { margin: 2px 0 6px; }
 /* What this PC does last: label, the vendored segmented control, one hint
    line. A single minmax(0, 1fr) track so the control never widens the sheet. */

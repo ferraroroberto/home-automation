@@ -11,6 +11,7 @@
 
 'use strict';
 
+import { fieldRow, rowGroup, dateRow, isDay, readOptionalNumber } from '../shared/row-fields.js';
 import { toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { trimNum } from '../shared/format.js';
@@ -24,15 +25,6 @@ const $ = (id) => document.getElementById(id);
 // The title of an input's row: its name and the unit.
 function titleOf(field) {
   return field.unit ? field.label + ' (' + field.unit + ')' : field.label;
-}
-
-function rowOf(title, control) {
-  const row = document.createElement('label');
-  row.className = 'row';
-  const name = document.createElement('span');
-  name.textContent = title;
-  row.append(name, control);
-  return row;
 }
 
 // `panel`: {config, current: the settings last read, tracked: (control) => control}.
@@ -49,13 +41,12 @@ function placeholderFor(panel, field) {
   return field.key === RATE.key || panel.config.optional.has(field.key) ? 'Not set' : 'Unknown';
 }
 
-// The number typed; null when empty, undefined when out of range (and says so).
-function typedNumber(panel, field, input) {
-  if (input.value === '' && !input.validity.badInput) return null;
-  const typed = Number(input.value);
-  const limit = panel.current.limits[field.key];
-  if (input.value !== '' && typed >= limit.min && typed <= limit.max) return typed;
-  toast(field.label + ' must be between ' + limit.min + ' and ' + limit.max, 'error');
+// The number typed; null when empty, undefined when refused (the row says why).
+function typedValue(field, input) {
+  if (field.type !== 'date') return readOptionalNumber(input);
+  if (input.value === '') return null;
+  if (isDay(input.value)) return input.value;
+  toast(field.label + ' must be a date, as YYYY-MM-DD', 'error');
   return undefined;
 }
 
@@ -78,7 +69,7 @@ async function save(panel, name, key, value) {
 function choiceRow(panel, field) {
   // untracked-control-exempt: panel.tracked() below ties the card's own literal id
   const select = document.createElement('select');
-  select.className = 'input-native savings-choice';
+  select.className = 'savings-choice';
   select.add(new Option('Unknown', ''));
   field.options.forEach(function ([value, label]) { select.add(new Option(label, value)); });
   select.value = shownValue(panel, field);
@@ -87,32 +78,31 @@ function choiceRow(panel, field) {
   select.addEventListener('change', async function () {
     if (!(await save(panel, field.label, field.key, select.value || null))) select.value = shownValue(panel, field);
   });
-  return rowOf(titleOf(field), select);
+  const row = fieldRow(titleOf(field), select);
+  select.classList.add('savings-choice');
+  return row;
 }
 
 function inputRow(panel, field) {
   if (field.type === 'choice') return choiceRow(panel, field);
   const input = document.createElement('input');
-  input.type = field.type || 'number';
-  input.className = 'input-native';
-  if (input.type === 'number') {
+  input.type = 'text';
+  if (field.type !== 'date') {
     const limit = panel.current.limits[field.key];
     input.inputMode = 'decimal';
-    input.step = field.step;
-    input.min = limit.min;
-    input.max = limit.max;
+    input.dataset.min = limit.min;
+    input.dataset.max = limit.max;
     input.placeholder = placeholderFor(panel, field);
   }
   input.value = shownValue(panel, field);
   input.dataset.input = field.key;
   panel.tracked(input);
   input.addEventListener('change', async function () {
-    const value = field.type === 'date' ? input.value || null : typedNumber(panel, field, input);
-    if (value === undefined || !(await save(panel, field.label, field.key, value))) {
-      input.value = shownValue(panel, field);
-    }
+    const value = typedValue(field, input);
+    if (value === undefined) return;
+    if (!(await save(panel, field.label, field.key, value))) input.value = shownValue(panel, field);
   });
-  return rowOf(titleOf(field), input);
+  return field.type === 'date' ? dateRow(titleOf(field), input) : fieldRow(titleOf(field), input);
 }
 
 // Which choice the stored rate is: '' is the default, stored as nothing.
@@ -128,7 +118,7 @@ function rateSelect(panel) {
   const offer = panel.current.opportunity;
   // untracked-control-exempt: panel.tracked() below ties the card's own literal id
   const select = document.createElement('select');
-  select.className = 'input-native savings-rate';
+  select.className = 'savings-rate';
   select.dataset.input = 'opportunity_choice';
   offer.presets.forEach(function (p) {
     select.add(new Option(p.label + ', ' + trimNum(p.pct) + '%', p.pct === offer.default_pct ? '' : String(p.pct)));
@@ -146,8 +136,8 @@ function rateRows(panel) {
   select.addEventListener('change', async function () {
     if (select.value === OWN) {
       ownRow = inputRow(panel, RATE);
-      select.closest('.row').after(ownRow);
-      ownRow.lastElementChild.focus();
+      select.closest('.row-control').after(ownRow);
+      ownRow.querySelector('input').focus();
       return;
     }
     const value = select.value === '' ? null : Number(select.value);
@@ -160,7 +150,9 @@ function rateRows(panel) {
   const help = document.createElement('p');
   help.className = 'muted small detail-hint';
   help.textContent = panel.current.opportunity.help;
-  return [rowOf('Return if invested', select), ownRow, help].filter(Boolean);
+  const choice = fieldRow('Return if invested', select);
+  select.classList.add('savings-rate');
+  return [rowGroup(...[choice, ownRow].filter(Boolean)), help];
 }
 
 function heading(title) {
@@ -172,7 +164,7 @@ function heading(title) {
 
 function panelNodes(panel) {
   const own = panel.config.groups.flatMap(function (group) {
-    return [heading(group.title), ...group.fields.map(function (field) { return inputRow(panel, field); })];
+    return [heading(group.title), rowGroup(...group.fields.map(function (field) { return inputRow(panel, field); }))];
   });
   return [...own, heading('Opportunity cost'), ...rateRows(panel)];
 }

@@ -19,6 +19,8 @@
 
 'use strict';
 
+import { showNumberRow } from '../_vendored/controls/row-control/number-row.js';
+import { keptNumber } from '../shared/row-fields.js';
 import {
   state,
   els,
@@ -49,7 +51,7 @@ import {
   displayLabel,
 } from './unit-format.js';
 import { overrideLine } from './unit-override.js';
-import { unitById, fillSelect, numOrNull } from './unit-fields.js';
+import { unitById, fillSelect } from './unit-fields.js';
 import {
   scheduleSummary,
   resetAcSchedules,
@@ -621,12 +623,12 @@ function setRuleFieldsEnabled(enabled) {
 
 function fillRuleFields(rule) {
   setToggleState(els.ruleEnabled, rule.enabled === true);
-  els.ruleCoolTarget.value = rule.cool_target == null ? '' : rule.cool_target;
-  els.ruleHeatTarget.value = rule.heat_target == null ? '' : rule.heat_target;
-  els.ruleWeekendCoolTarget.value = rule.weekend_cool_target == null ? '' : rule.weekend_cool_target;
-  els.ruleWeekendHeatTarget.value = rule.weekend_heat_target == null ? '' : rule.weekend_heat_target;
+  showNumberRow(els.ruleCoolTarget, rule.cool_target ?? '');
+  showNumberRow(els.ruleHeatTarget, rule.heat_target ?? '');
+  showNumberRow(els.ruleWeekendCoolTarget, rule.weekend_cool_target ?? '');
+  showNumberRow(els.ruleWeekendHeatTarget, rule.weekend_heat_target ?? '');
   setToggleState(els.ruleBoostEnabled, rule.boost_enabled === true);
-  els.ruleBoostOffset.value = rule.boost_offset_c == null ? '' : rule.boost_offset_c;
+  showNumberRow(els.ruleBoostOffset, rule.boost_offset_c ?? '');
   setToggleState(els.ruleEarlyStartEnabled, rule.early_start_enabled === true);
 }
 
@@ -659,14 +661,14 @@ async function saveRule(unitId) {
   ruleDirty = false;
   const payload = {
     enabled: isToggleOn(els.ruleEnabled),
-    cool_target: numOrNull(els.ruleCoolTarget),
-    heat_target: numOrNull(els.ruleHeatTarget),
-    weekend_cool_target: numOrNull(els.ruleWeekendCoolTarget),
-    weekend_heat_target: numOrNull(els.ruleWeekendHeatTarget),
+    cool_target: keptNumber(els.ruleCoolTarget),
+    heat_target: keptNumber(els.ruleHeatTarget),
+    weekend_cool_target: keptNumber(els.ruleWeekendCoolTarget),
+    weekend_heat_target: keptNumber(els.ruleWeekendHeatTarget),
     boost_enabled: isToggleOn(els.ruleBoostEnabled),
     // Not Optional server-side (always steers by a real offset) — fall back
     // to the same 2.0 default rather than sending null.
-    boost_offset_c: numOrNull(els.ruleBoostOffset) == null ? 2.0 : numOrNull(els.ruleBoostOffset),
+    boost_offset_c: keptNumber(els.ruleBoostOffset) ?? 2.0,
     early_start_enabled: isToggleOn(els.ruleEarlyStartEnabled),
   };
   try {

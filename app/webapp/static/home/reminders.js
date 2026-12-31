@@ -11,6 +11,7 @@
 
 'use strict';
 
+import { isDay } from '../shared/row-fields.js';
 import { state, els, toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { buildToggle, isToggleOn, setToggleState, wireToggle } from '../widgets/toggle.js';
@@ -121,8 +122,8 @@ const reminderEditor = denseListEditor({
     }
     staged.text = text.slice(0, 200);
     const hasDue = isToggleOn(els.reminderDueToggle);
-    if (hasDue && !els.reminderDate.value) {
-      toast('Pick a due date', 'error');
+    if (hasDue && !isDay(els.reminderDate.value)) {
+      toast('Pick a due date (YYYY-MM-DD)', 'error');
       return false;
     }
     staged.date = hasDue ? els.reminderDate.value : null;

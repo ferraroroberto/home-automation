@@ -14,6 +14,7 @@
 
 'use strict';
 
+import { bindNumberRow, showNumberRow } from '../_vendored/controls/row-control/number-row.js';
 import { els, toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired, reportActionFailure } from '../shared/api.js';
 import { setToggleState, isToggleOn, wireToggle, buildToggle } from '../widgets/toggle.js';
@@ -53,7 +54,7 @@ function clampThreshold(value) {
 
 function renderPrefs() {
   if (els.pcFleetEnabled) setToggleState(els.pcFleetEnabled, prefs.enabled === true);
-  if (els.pcFleetThreshold) els.pcFleetThreshold.value = prefs.threshold_minutes;
+  if (els.pcFleetThreshold) showNumberRow(els.pcFleetThreshold, prefs.threshold_minutes);
   renderHostAction();
   if (els.pcFleetCaption) {
     els.pcFleetCaption.textContent = 'Trigger when UPS runtime-remaining ≤ ' +
@@ -161,7 +162,7 @@ async function savePrefs() {
   const payload = {
     enabled: els.pcFleetEnabled ? isToggleOn(els.pcFleetEnabled) : prefs.enabled,
     threshold_minutes: els.pcFleetThreshold
-      ? clampThreshold(els.pcFleetThreshold.value)
+      ? clampThreshold(els.pcFleetThreshold.dataset.saved || els.pcFleetThreshold.value)
       : prefs.threshold_minutes,
     excluded: prefs.excluded || [],
     host_action: prefs.host_action,
@@ -217,7 +218,7 @@ async function wakeMachine(id) {
 export function wirePcFleet() {
   wireToggle(els.pcFleetEnabled, savePrefs);
   if (els.pcFleetThreshold) {
-    els.pcFleetThreshold.addEventListener('change', savePrefs);
+    bindNumberRow(els.pcFleetThreshold, savePrefs);
   }
   (els.pcFleetHostActionBtns || []).forEach(function (btn) {
     btn.addEventListener('click', function () {

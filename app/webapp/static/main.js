@@ -10,6 +10,7 @@
 
 'use strict';
 
+import { wireDateRow } from './shared/row-fields.js';
 import {
   els,
   readToken,
@@ -158,6 +159,7 @@ setSignInHandler(loadUnits);
   // so it is wired at boot rather than by whichever feature tab happens to own
   // it — the layering confirm.js exists for.
   wireConfirmDialog();
+  document.querySelectorAll('.row-control-dated').forEach(wireDateRow);
   wireSettings();
   wireUnitsControls();
   wireHomeScenes();

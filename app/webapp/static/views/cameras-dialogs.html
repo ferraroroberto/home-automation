@@ -10,16 +10,25 @@
         <svg class="icon" aria-hidden="true"><use href="#i-camera"></use></svg>
         <span>Snapshot unavailable</span>
       </div>
-      <div class="row"><span>Model</span><span id="cameraDetailStatus" class="muted">—</span></div>
-      <label class="row">
-        <span>Display name</span>
-        <input id="cameraDisplayName" type="text" class="input-native" placeholder="Custom label…">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Display name</span>
+          <input id="cameraDisplayName" type="text" class="row-control-input" placeholder="Custom label…">
+        </label>
+      </div>
       <!-- Live view is a secondary verb in the body; Save is the footer's one
            primary (J-02 of #872, #882). -->
       <button data-track="camera.live" id="cameraLiveBtn" type="button" class="button-tint camera-live-open">
         <svg class="icon" aria-hidden="true"><use href="#i-video"></use></svg> Open live view
       </button>
+      <h3 class="settings-group-label">Info</h3>
+      <div class="row-control-group" data-row-surface="read">
+        <div class="settings-row">
+          <span class="settings-row-label">Model</span>
+          <span id="cameraDetailStatus" class="settings-row-value">—</span>
+        </div>
+      </div>
+
       <div class="detail-actions">
         <button data-track="camera.save" id="cameraSave" type="button" class="button-primary detail-save-btn" disabled>Save</button>
       </div>
@@ -102,10 +111,12 @@
         <button data-track="camera.preset-name-close" id="cameraPresetNameClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <label class="row">
-        <span>Name</span>
-        <input id="cameraPresetNameInput" type="text" class="input-native" placeholder="Preset name…">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Name</span>
+          <input id="cameraPresetNameInput" type="text" class="row-control-input" placeholder="Preset name…">
+        </label>
+      </div>
 
       <div class="detail-actions">
         <button data-track="camera.preset-name-save" id="cameraPresetNameSave" type="button" class="button-primary detail-save-btn">Save</button>

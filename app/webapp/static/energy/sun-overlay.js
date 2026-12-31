@@ -8,6 +8,7 @@
 
 'use strict';
 
+import { isDay } from '../shared/row-fields.js';
 import { state, els } from '../shared/state.js';
 import { jsonApi } from '../shared/api.js';
 import { localIsoDate, plural } from '../shared/format.js';
@@ -81,17 +82,20 @@ export async function ensureSunOverlay() {
   }
   // Re-stamped here, not only at wiring time: an installed PWA can sit open
   // across midnight, after which yesterday's ceiling would reject today.
-  els.sunOverlayDate.max = localIsoDate();
+  els.sunOverlayDate.dataset.max = localIsoDate();
   loadSunOverlay(state.sunOverlayDate);
 }
 
 export function wireSunOverlay() {
   if (!els.sunOverlaySheet) return;
-  els.sunOverlayDate.max = localIsoDate();
+  els.sunOverlayDate.dataset.max = localIsoDate();
   onSettingsSheetOpen('sunOverlaySheet', ensureSunOverlay);
   els.sunOverlayDate.addEventListener('change', function () {
     const day = els.sunOverlayDate.value;
-    if (!day) return;
+    if (!isDay(day) || day > localIsoDate()) {
+      els.sunOverlayDate.value = state.sunOverlayDate;
+      return;
+    }
     state.sunOverlayDate = day;
     loadSunOverlay(day);
   });

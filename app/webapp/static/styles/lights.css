@@ -55,9 +55,8 @@
   gap: var(--space-xs);
   height: var(--control-h);
   padding: 0 8px;
-  border: 1px solid var(--control-border);
   border-radius: var(--radius-md);
-  background: var(--input-bg);
+  color: var(--muted);
   min-width: 0;
 }
 .light-value-edit .light-number {
@@ -69,6 +68,8 @@
   height: var(--hit-min);
   margin-block: calc(-1 * var(--control-inset));
   min-width: 0;
+  color: var(--muted);
+  font: inherit;
   text-align: right;
   font-variant-numeric: tabular-nums;
   padding: 0;
@@ -77,10 +78,7 @@
   background: transparent;
   box-shadow: none;
 }
-.light-value-edit:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+.light-value-edit:focus-within { background: var(--card-2); }
 .light-value-edit .light-number:focus { outline: none; }
 .light-value-unit {
   color: var(--muted);

@@ -31,10 +31,12 @@
    would be. */
 .net-dhcp-group {
   grid-area: pill; justify-self: end; align-self: center;
-  font-size: var(--font-caption); padding: 2px 6px; border-radius: var(--radius-md);
-  border: 1px solid var(--control-border); background: var(--input-bg); color: var(--ink);
-  max-width: 140px;
+  font-size: var(--font-body-sm); padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--muted); text-align: right;
+  min-height: var(--hit-min); max-width: 140px;
 }
+.net-dhcp-group:focus-visible { outline: none; }
+.net-dhcp-row:has(.net-dhcp-group:focus-visible) { background: var(--card-2); }
 .net-dhcp-name {
   grid-area: name; font-weight: 600; color: var(--ink);
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

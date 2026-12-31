@@ -19,6 +19,7 @@
 
 'use strict';
 
+import { bindNumberRow, showNumberRow } from '../_vendored/controls/row-control/number-row.js';
 import { state, els, toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { trimNum } from '../shared/format.js';
@@ -52,14 +53,14 @@ export function renderBoostCoordinator() {
       trimNum(cfg.admission_margin_w) + ' W';
   }
   if (els.boostSettleMin) {
-    els.boostSettleMin.value = trimNum(cfg.settle_interval_s / SECONDS_PER_MIN);
+    showNumberRow(els.boostSettleMin, trimNum(cfg.settle_interval_s / SECONDS_PER_MIN));
     // The floor is a physical constraint (the solar meter's publish cadence), so
     // it comes from the server rather than being hand-copied here.
     const floorMin = Number(cfg.min_settle_interval_s || DEFAULTS.min_settle_interval_s);
-    els.boostSettleMin.min = String(Math.ceil(floorMin / SECONDS_PER_MIN));
+    els.boostSettleMin.dataset.min = String(Math.ceil(floorMin / SECONDS_PER_MIN));
   }
-  if (els.boostAdmissionMargin) els.boostAdmissionMargin.value = trimNum(cfg.admission_margin_w);
-  if (els.boostHardDeficit) els.boostHardDeficit.value = trimNum(cfg.hard_deficit_w);
+  if (els.boostAdmissionMargin) showNumberRow(els.boostAdmissionMargin, trimNum(cfg.admission_margin_w));
+  if (els.boostHardDeficit) showNumberRow(els.boostHardDeficit, trimNum(cfg.hard_deficit_w));
 }
 
 // -------------------------------------------------------------------- load
@@ -104,16 +105,6 @@ async function saveField(key, value, label) {
 function saveSettleInterval() {
   if (!els.boostSettleMin) return;
   const minutes = Number(els.boostSettleMin.value);
-  const floorMin = Number(coord().min_settle_interval_s) / SECONDS_PER_MIN;
-  if (!Number.isFinite(minutes) || minutes < floorMin) {
-    renderBoostCoordinator();
-    toast(
-      'Settle interval must be at least ' + trimNum(floorMin) +
-      ' min — the solar meter only publishes that often',
-      'error'
-    );
-    return;
-  }
   const seconds = Math.round(minutes * SECONDS_PER_MIN);
   if (seconds === coord().settle_interval_s) return;
   saveField('settle_interval_s', seconds, 'the settle interval');
@@ -122,11 +113,6 @@ function saveSettleInterval() {
 function savePositiveWatts(el, key, label) {
   if (!el) return;
   const watts = Number(el.value);
-  if (!Number.isFinite(watts) || watts < 0) {
-    renderBoostCoordinator();
-    toast(label.charAt(0).toUpperCase() + label.slice(1) + ' must be 0 W or more', 'error');
-    return;
-  }
   if (watts === Number(coord()[key])) return;
   saveField(key, watts, 'the ' + label);
 }
@@ -135,11 +121,11 @@ function savePositiveWatts(el, key, label) {
 
 export function wireBoostCoordinator() {
   if (!els.boostSettleMin) return;
-  els.boostSettleMin.addEventListener('blur', saveSettleInterval);
-  els.boostAdmissionMargin.addEventListener('blur', function () {
+  bindNumberRow(els.boostSettleMin, saveSettleInterval);
+  bindNumberRow(els.boostAdmissionMargin, function () {
     savePositiveWatts(els.boostAdmissionMargin, 'admission_margin_w', 'admission margin');
   });
-  els.boostHardDeficit.addEventListener('blur', function () {
+  bindNumberRow(els.boostHardDeficit, function () {
     savePositiveWatts(els.boostHardDeficit, 'hard_deficit_w', 'fast-shed import');
   });
 }

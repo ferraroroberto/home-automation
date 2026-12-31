@@ -8,6 +8,7 @@
 
 'use strict';
 
+import { fieldRow, rowGroup, readOptionalNumber } from '../shared/row-fields.js';
 import { jsonApi } from '../shared/api.js';
 import { showToast } from '../_vendored/surfaces/toast/toast.js';
 import { friendlyError } from '../shared/format.js';
@@ -55,33 +56,27 @@ function renderValue() {
 }
 
 function field(card, key, label, type) {
-  const row = document.createElement('label');
-  row.className = 'row';
-  const text = document.createElement('span');
-  text.textContent = label;
   const input = document.createElement('input');
-  input.type = type;
-  input.className = 'input-native';
+  input.type = 'text';
   input.dataset.field = key;
   input.dataset.track = 'settings.blind-timing-field';
   input.setAttribute('aria-label', label + ', ' + card.name);
   if (type === 'number') {
-    input.min = '3';
-    input.max = '300';
-    input.step = '0.5';
     input.inputMode = 'decimal';
+    input.dataset.min = '3';
+    input.dataset.max = '300';
   } else {
     input.setAttribute('list', 'blindTimingGroups');
   }
   input.value = card[key] === null ? '' : card[key];
   input.addEventListener('change', function () {
-    const raw = input.value.trim();
+    const value = type === 'number' ? readOptionalNumber(input) : input.value.trim();
+    if (value === undefined) return;
     const change = {};
-    change[key] = type === 'number' ? (raw === '' ? null : Number(raw)) : raw;
+    change[key] = value;
     save(card.device_id, change);
   });
-  row.append(text, input);
-  return row;
+  return fieldRow(label, input);
 }
 
 function item(card) {
@@ -99,9 +94,11 @@ function item(card) {
   button.addEventListener('click', function () { openCalibration(card, button); });
   box.append(
     title,
-    field(card, 'down_s', 'Down (s)', 'number'),
-    field(card, 'up_s', 'Up (s)', 'number'),
-    field(card, 'group', 'Group', 'text'),
+    rowGroup(
+      field(card, 'down_s', 'Down (s)', 'number'),
+      field(card, 'up_s', 'Up (s)', 'number'),
+      field(card, 'group', 'Group', 'text'),
+    ),
     button,
   );
   return box;

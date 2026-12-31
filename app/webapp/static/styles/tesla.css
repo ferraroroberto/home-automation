@@ -86,22 +86,6 @@
 
 /* Settings › Tesla and charger: label and value rows, the look of the other
    Settings sheets. A read-only figure sits where a field would. */
-.tesla-settings-body > .row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-sm);
-  min-height: var(--row-sm);
-  padding: 12px 0;
-  border-top: 1px solid var(--line-muted);
-}
-.tesla-settings-body > .row > span { min-width: 0; font-weight: 600; }
-.detail-card .tesla-settings-body > .row > .input-native {
-  justify-self: end;
-  box-sizing: border-box;
-  min-width: 0;
-  width: 6rem;
-}
 .tesla-settings-body output { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 
 /* ------------------------------------------- the shared savings card
@@ -126,7 +110,3 @@
 
 /* Savings inputs (widgets/savings-inputs.js): the rows above, their values on the right edge. The
    native date field needs more room than a number for its own mask. */
-.savings-inputs > .row > .input-native { text-align: right; }
-.detail-card .savings-inputs > .row > .input-native[type="date"] { width: 10rem; }
-.detail-card .savings-inputs > .row > .savings-rate,
-.detail-card .savings-inputs > .row > .savings-choice { width: 13rem; }

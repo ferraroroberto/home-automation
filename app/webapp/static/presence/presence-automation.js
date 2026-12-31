@@ -10,6 +10,7 @@
 
 'use strict';
 
+import { bindNumberRow, showNumberRow } from '../_vendored/controls/row-control/number-row.js';
 import { state, els, toast } from '../shared/state.js';
 import { jsonApi, reportActionFailure } from '../shared/api.js';
 import { setToggleState, isToggleOn, wireToggle } from '../widgets/toggle.js';
@@ -138,8 +139,8 @@ export async function loadPresenceAutomation() {
     state.presenceAutomation = await jsonApi('/api/presence/automation');
     const cfg = state.presenceAutomation || {};
     setToggleState(els.presenceAutoEnabled, cfg.auto_arm_enabled === true);
-    els.presenceArmMinutes.value = Math.round((Number(cfg.arm_away_after_s) || 0) / 60);
-    els.presenceStaleMinutes.value = Math.round((Number(cfg.stale_after_s) || 3600) / 60);
+    showNumberRow(els.presenceArmMinutes, Math.round((Number(cfg.arm_away_after_s) || 0) / 60));
+    showNumberRow(els.presenceStaleMinutes, Math.round((Number(cfg.stale_after_s) || 3600) / 60));
     setToggleState(els.presenceDisarmOnArrival, cfg.auto_disarm_enabled === true);
     renderPresenceAutomationNote();
     renderPresenceAutomationValue();
@@ -151,8 +152,8 @@ export async function loadPresenceAutomation() {
 async function savePresenceAutomation() {
   const payload = {
     auto_arm_enabled: isToggleOn(els.presenceAutoEnabled),
-    arm_away_after_s: Math.max(0, Number(els.presenceArmMinutes.value || 0)) * 60,
-    stale_after_s: Math.max(1, Number(els.presenceStaleMinutes.value || 1)) * 60,
+    arm_away_after_s: Math.max(0, Number(els.presenceArmMinutes.dataset.saved || 0)) * 60,
+    stale_after_s: Math.max(1, Number(els.presenceStaleMinutes.dataset.saved || 1)) * 60,
     auto_disarm_enabled: isToggleOn(els.presenceDisarmOnArrival),
   };
   try {
@@ -173,7 +174,7 @@ export function wirePresenceAutomationControls() {
   if (els.presenceKidsHome) els.presenceKidsHome.addEventListener('click', toggleKidsHome);
   if (els.presenceSkipAwayArm) els.presenceSkipAwayArm.addEventListener('click', toggleSkipAwayArm);
   [els.presenceArmMinutes, els.presenceStaleMinutes].forEach(function (el) {
-    if (el) el.addEventListener('change', savePresenceAutomation);
+    if (el) bindNumberRow(el, savePresenceAutomation);
   });
   wireToggle(els.presenceAutoEnabled, savePresenceAutomation);
   wireToggle(els.presenceDisarmOnArrival, savePresenceAutomation);

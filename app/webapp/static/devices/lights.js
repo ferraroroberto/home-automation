@@ -195,12 +195,10 @@ function buildSlider(name, key, min, max, value, suffix, apply) {
   slider.className = 'light-slider';
   slider.setAttribute('aria-label', key + ' for ' + name);
   const number = document.createElement('input');
-  number.type = 'number';
-  number.min = String(min);
-  number.max = String(max);
-  number.step = '1';
+  number.type = 'text';
+  number.inputMode = 'numeric';
   number.value = String(value);
-  number.className = 'input-native light-number';
+  number.className = 'light-number';
   number.setAttribute('aria-label', key + ' exact value for ' + name);
   const valueEdit = document.createElement('label');
   valueEdit.className = 'light-value-edit';

@@ -12,6 +12,7 @@
 
 'use strict';
 
+import { toNumber, isDay } from '../shared/row-fields.js';
 import { state, els, toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { localIsoDate } from '../shared/format.js';
@@ -96,11 +97,11 @@ export async function loadExportRates() {
 async function addExportRate() {
   const effectiveFrom = els.exportRateDate.value;
   const rawValue = els.exportRateValue.value.trim();
-  const value = Number(rawValue);
+  const value = toNumber(els.exportRateValue);
   const hourly = parseHourlyRates();
   els.exportRateError.hidden = true;
-  if (!effectiveFrom) {
-    els.exportRateError.textContent = 'Choose the date this rate takes effect.';
+  if (!isDay(effectiveFrom)) {
+    els.exportRateError.textContent = 'Choose the date this rate takes effect, as YYYY-MM-DD.';
     els.exportRateError.hidden = false;
     els.exportRateDate.focus();
     return;

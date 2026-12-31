@@ -9,22 +9,25 @@
         <button data-track="energy.history-filters-sheet-close" id="energyHistoryFiltersClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
       <div class="filter-sheet-body">
-        <label class="row">
-          <span>Period</span>
-          <select id="historyRange" class="select-native" data-track="energy.history-range">
-            <option value="live">Live</option>
-            <option value="day" selected>Day</option>
-            <option value="week">Week</option>
-            <option value="month">Month</option>
-            <option value="year">Year</option>
-            <option value="total">All</option>
-          </select>
-        </label>
-        <div class="row">
-          <span id="historyViewLabel">Show</span>
-          <div class="segmented" id="historyView" role="group" aria-labelledby="historyViewLabel" data-track="energy.history-view">
-            <button type="button" class="segmented-item" aria-pressed="true" data-view="energy">Energy</button>
-            <button type="button" class="segmented-item" aria-pressed="false" data-view="money">Money</button>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Period</span>
+            <select id="historyRange" class="settings-row-select" data-track="energy.history-range">
+              <option value="live">Live</option>
+              <option value="day" selected>Day</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+              <option value="year">Year</option>
+              <option value="total">All</option>
+            </select>
+            <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </label>
+          <div class="settings-row row-control">
+            <span class="settings-row-label" id="historyViewLabel">Show</span>
+            <div class="segmented" id="historyView" role="group" aria-labelledby="historyViewLabel" data-track="energy.history-view">
+              <button type="button" class="segmented-item" aria-pressed="true" data-view="energy">Energy</button>
+              <button type="button" class="segmented-item" aria-pressed="false" data-view="money">Money</button>
+            </div>
           </div>
         </div>
         <button data-track="energy.history-filters-clear" id="energyHistoryFiltersClear" type="button" class="button-tint sheet-add">Clear</button>
@@ -70,18 +73,21 @@
           <ul id="pvArrayList" class="action-rows sheet-rows" aria-label="Panel rows"></ul>
           <button data-track="energy.pv-array-add" id="pvArrayAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add panel row</button>
 
-          <label class="row">
-            <span>Performance ratio</span>
-            <input id="pvPerformanceRatio" type="number" min="0.05" max="1" step="0.01" inputmode="decimal" class="input-native" placeholder="0.80">
-          </label>
-          <label class="row">
-            <span>Latitude</span>
-            <input id="pvLat" type="number" step="0.000001" inputmode="decimal" class="input-native" placeholder="—">
-          </label>
-          <label class="row">
-            <span>Longitude</span>
-            <input id="pvLon" type="number" step="0.000001" inputmode="decimal" class="input-native" placeholder="—">
-          </label>
+          <div class="row-control-group" data-row-surface="edit">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Performance ratio</span>
+              <span class="settings-row-number"><input id="pvPerformanceRatio" type="text" inputmode="decimal" class="settings-row-input" placeholder="0.80" data-min="0.05" data-max="1" aria-describedby="pvPerformanceRatioError" aria-label="Performance ratio"></span>
+              <span class="row-control-error" id="pvPerformanceRatioError" role="alert" hidden></span>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Latitude</span>
+              <input id="pvLat" type="text" class="row-control-input" placeholder="—">
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Longitude</span>
+              <input id="pvLon" type="text" class="row-control-input" placeholder="—">
+            </label>
+          </div>
           <p class="muted small pv-system-note">The ratio folds inverter, wiring, heat and dirt losses into one factor, typically 0.75 to 0.85.</p>
 
           <!-- Horizon / shading profile (issue #578 part b) — obstruction
@@ -111,27 +117,28 @@
         <button data-track="energy.pv-array-editor-close" id="pvArrayEditorClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <label class="row">
-        <span>Peak power (kWp)</span>
-        <input id="pvArrayKwp" type="number" min="0" step="0.1" inputmode="decimal" class="input-native" placeholder="—">
-      </label>
-      <p id="pvArrayKwpError" class="pv-field-error" role="alert" hidden></p>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Peak power (kWp)</span>
+          <span class="settings-row-number"><input id="pvArrayKwp" type="text" inputmode="decimal" class="settings-row-input" placeholder="—" data-min="0" data-max="10000" aria-describedby="pvArrayKwpError" aria-label="Peak power (kWp)"></span>
+          <span class="row-control-error" id="pvArrayKwpError" role="alert" hidden></span>
+        </label>
 
-      <label class="row">
-        <span>Tilt (°)</span>
-        <input id="pvArrayTilt" type="number" min="0" max="90" step="1" inputmode="decimal" class="input-native" placeholder="30">
-      </label>
-      <p id="pvArrayTiltError" class="pv-field-error" role="alert" hidden></p>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Tilt (°)</span>
+          <span class="settings-row-number"><input id="pvArrayTilt" type="text" inputmode="decimal" class="settings-row-input" placeholder="30" data-min="0" data-max="90" aria-describedby="pvArrayTiltError" aria-label="Tilt (°)"></span>
+          <span class="row-control-error" id="pvArrayTiltError" role="alert" hidden></span>
+        </label>
 
-      <label class="row">
-        <span>Azimuth (°)</span>
-        <input id="pvArrayAzimuth" type="number" min="-180" max="180" step="1" inputmode="decimal" class="input-native" placeholder="0">
-      </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Azimuth (°)</span>
+          <input id="pvArrayAzimuth" type="text" class="row-control-input" placeholder="0">
+        </label>
+      </div>
       <p class="muted small pv-field-hint">
         <span>0 = south · −90 = east · 90 = west · ±180 = north</span>
         <span id="pvArrayAzimuthEcho" class="pv-azimuth-echo"></span>
       </p>
-      <p id="pvArrayAzimuthError" class="pv-field-error" role="alert" hidden></p>
 
       <button data-track="energy.pv-array-delete" id="pvArrayDelete" type="button" class="button-tint danger schedule-editor-delete" hidden>Delete panel row</button>
 
@@ -153,21 +160,25 @@
         <button data-track="energy.pv-horizon-editor-close" id="pvHorizonEditorClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <label class="row">
-        <span>Azimuth (°)</span>
-        <input id="pvHorizonAzimuth" type="number" min="0" max="359" step="1" inputmode="decimal" class="input-native" placeholder="0">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Azimuth (°)</span>
+          <span class="settings-row-number"><input id="pvHorizonAzimuth" type="text" inputmode="decimal" class="settings-row-input" placeholder="0" data-min="0" data-max="359" aria-describedby="pvHorizonAzimuthError" aria-label="Azimuth (°)"></span>
+          <span class="row-control-error" id="pvHorizonAzimuthError" role="alert" hidden></span>
+        </label>
+      </div>
       <p class="muted small pv-field-hint">
         <span>0 = north · 90 = east · 180 = south · 270 = west</span>
         <span id="pvHorizonAzimuthEcho" class="pv-azimuth-echo"></span>
       </p>
-      <p id="pvHorizonAzimuthError" class="pv-field-error" role="alert" hidden></p>
 
-      <label class="row">
-        <span>Obstruction elevation (°)</span>
-        <input id="pvHorizonElevation" type="number" min="0" max="90" step="1" inputmode="decimal" class="input-native" placeholder="0">
-      </label>
-      <p id="pvHorizonElevationError" class="pv-field-error" role="alert" hidden></p>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Obstruction elevation (°)</span>
+          <span class="settings-row-number"><input id="pvHorizonElevation" type="text" inputmode="decimal" class="settings-row-input" placeholder="0" data-min="0" data-max="90" aria-describedby="pvHorizonElevationError" aria-label="Obstruction elevation (°)"></span>
+          <span class="row-control-error" id="pvHorizonElevationError" role="alert" hidden></span>
+        </label>
+      </div>
 
       <button data-track="energy.pv-horizon-delete" id="pvHorizonDelete" type="button" class="button-tint danger schedule-editor-delete" hidden>Delete horizon point</button>
 
@@ -192,8 +203,19 @@
           <ul id="exportRateList" class="action-rows sheet-rows" aria-label="Export rates"></ul>
           <div class="export-rate-form">
             <input id="exportRateOriginalDate" type="hidden">
-            <label><span>Effective from</span><input id="exportRateDate" type="date" class="input-native"></label>
-            <label><span>EUR / kWh</span><input id="exportRateValue" type="number" min="0" max="10" step="0.00001" inputmode="decimal" class="input-native" placeholder="0.00000"></label>
+            <div class="row-control-group" data-row-surface="edit">
+              <div class="settings-row row-control row-control-dated">
+                <span class="settings-row-label">Effective from</span>
+                <input id="exportRateDate" type="text" class="row-control-input" placeholder="YYYY-MM-DD" aria-label="Effective from">
+                <button type="button" class="icon-button" data-track="date.pick" aria-label="Pick a date: Effective from"><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg></button>
+                <input class="row-control-date" type="date" tabindex="-1" aria-hidden="true">
+              </div>
+              <label class="settings-row row-control">
+                <span class="settings-row-label">EUR / kWh</span>
+                <span class="settings-row-number"><input id="exportRateValue" type="text" inputmode="decimal" class="settings-row-input" data-min="0" data-max="10" placeholder="0.00000" aria-label="EUR per kWh" aria-describedby="exportRateValueError"></span>
+                <span class="row-control-error" id="exportRateValueError" role="alert" hidden></span>
+              </label>
+            </div>
             <label><span>Hourly overrides (optional)</span><textarea id="exportRateHourly" class="input-native export-rate-hourly" rows="3" placeholder="24 comma-separated rates for 00:00–23:00"></textarea></label>
             <div class="export-rate-actions">
               <button data-track="energy.export-rate-delete" id="exportRateDelete" type="button" class="button-tint danger" hidden>Delete</button>
@@ -222,10 +244,13 @@
       <div class="settings-sheet-body">
         <div class="contracted-power-body">
           <p class="muted small settings-sheet-note">The meter cuts the supply when import stays above this for too long. The further over, the sooner it trips.</p>
-          <label class="row">
-            <span>Contracted power (kW)</span>
-            <input id="contractedPowerKw" type="number" min="0.1" max="100" step="0.01" inputmode="decimal" class="input-native" placeholder="—">
-          </label>
+          <div class="row-control-group" data-row-surface="edit">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Contracted power (kW)</span>
+              <span class="settings-row-number"><input id="contractedPowerKw" type="text" inputmode="decimal" class="settings-row-input" placeholder="—" data-min="0.1" data-max="100" aria-describedby="contractedPowerKwError" aria-label="Contracted power (kW)"></span>
+              <span class="row-control-error" id="contractedPowerKwError" role="alert" hidden></span>
+            </label>
+          </div>
           <h3 class="net-group-head">When the meter trips</h3>
           <ul id="contractedPowerCurve" class="contracted-power-curve muted small" aria-label="Trip times by overload"></ul>
           <h3 class="net-group-head">Warning</h3>
@@ -249,10 +274,13 @@
               </button>
             </div>
           </div>
-          <label class="row">
-            <span>Warn at (% of trip time)</span>
-            <input id="contractedPowerWarnPct" type="number" min="10" max="90" step="5" inputmode="numeric" class="input-native" placeholder="50">
-          </label>
+          <div class="row-control-group" data-row-surface="edit">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Warn at (% of trip time)</span>
+              <span class="settings-row-number"><input id="contractedPowerWarnPct" type="text" inputmode="numeric" class="settings-row-input" placeholder="50" data-min="10" data-max="90" aria-describedby="contractedPowerWarnPctError" aria-label="Warn at (% of trip time)"></span>
+              <span class="row-control-error" id="contractedPowerWarnPctError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="contractedPowerNote" class="muted small settings-sheet-note" hidden></p>
         </div>
       </div>
@@ -276,18 +304,23 @@
         <div class="boost-coord-body">
           <p class="muted small settings-sheet-note">Units enter and leave boost one at a time, so their combined draw never outruns the surplus.</p>
 
-          <label class="row">
-            <span>Settle interval (min)</span>
-            <input id="boostSettleMin" type="number" min="5" max="60" step="1" inputmode="numeric" class="input-native" placeholder="5">
-          </label>
-          <label class="row">
-            <span>Admission margin (W)</span>
-            <input id="boostAdmissionMargin" type="number" min="0" step="50" inputmode="numeric" class="input-native" placeholder="0">
-          </label>
-          <label class="row">
-            <span>Fast-shed import (W)</span>
-            <input id="boostHardDeficit" type="number" min="0" step="100" inputmode="numeric" class="input-native" placeholder="1000">
-          </label>
+          <div class="row-control-group" data-row-surface="edit">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Settle interval (min)</span>
+              <span class="settings-row-number"><input id="boostSettleMin" type="text" inputmode="numeric" class="settings-row-input" placeholder="5" data-min="5" data-max="60" aria-describedby="boostSettleMinError" aria-label="Settle interval (min)"></span>
+              <span class="row-control-error" id="boostSettleMinError" role="alert" hidden></span>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Admission margin (W)</span>
+              <span class="settings-row-number"><input id="boostAdmissionMargin" type="text" inputmode="numeric" class="settings-row-input" placeholder="0" data-min="0" data-max="100000" aria-describedby="boostAdmissionMarginError" aria-label="Admission margin (W)"></span>
+              <span class="row-control-error" id="boostAdmissionMarginError" role="alert" hidden></span>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Fast-shed import (W)</span>
+              <span class="settings-row-number"><input id="boostHardDeficit" type="text" inputmode="numeric" class="settings-row-input" placeholder="1000" data-min="0" data-max="100000" aria-describedby="boostHardDeficitError" aria-label="Fast-shed import (W)"></span>
+              <span class="row-control-error" id="boostHardDeficitError" role="alert" hidden></span>
+            </label>
+          </div>
 
           <p class="muted small boost-coord-note">The next unit waits a full settle interval, then needs the boost entry threshold plus the margin still measured spare. Sustained import above the fast-shed value drops every boost at once; otherwise they leave one at a time, most recent first. Units are admitted in a fixed order by unit id.</p>
         </div>
@@ -311,10 +344,14 @@
       <div class="settings-sheet-body">
         <div class="sun-overlay-body">
           <p class="muted small settings-sheet-note">Measured performance by hour against the sun's direction. A dip at the same direction every day is shading; one that moves with the clock is weather.</p>
-          <label class="row">
-            <span>Day</span>
-            <input id="sunOverlayDate" type="date" class="input-native">
-          </label>
+          <div class="row-control-group" data-row-surface="edit">
+            <div class="settings-row row-control row-control-dated">
+              <span class="settings-row-label">Day</span>
+              <input id="sunOverlayDate" type="text" class="row-control-input" placeholder="No date" aria-label="Day">
+              <button type="button" class="icon-button" data-track="date.pick" aria-label="Pick a date: Day"><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg></button>
+              <input class="row-control-date" type="date" tabindex="-1" aria-hidden="true">
+            </div>
+          </div>
           <div class="chart-wrap chart-wrap-forecast"><canvas id="sunOverlayChart"></canvas></div>
           <p class="muted small" id="sunOverlayNote"></p>
           <p id="sunOverlayEmpty" class="muted small chart-empty" hidden>No measured hours for this day.</p>

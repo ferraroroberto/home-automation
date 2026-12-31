@@ -14,6 +14,7 @@
 
 'use strict';
 
+import { bindNumberRow, showNumberRow } from '../_vendored/controls/row-control/number-row.js';
 import { toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { trimNum } from '../shared/format.js';
@@ -69,11 +70,11 @@ function render() {
   }
   const kwInput = el('contractedPowerKw');
   if (kwInput) {
-    kwInput.value = kw ? trimNum(kw) : '';
+    showNumberRow(kwInput, kw ? trimNum(kw) : '');
     kwInput.disabled = !data.tariff_configured;
   }
   const pct = el('contractedPowerWarnPct');
-  if (pct) pct.value = trimNum(Math.round((prefs.warn_fraction || 0.5) * 100));
+  if (pct) showNumberRow(pct, trimNum(Math.round((prefs.warn_fraction || 0.5) * 100)));
   setToggleState(el('contractedPowerEnabled'), prefs.enabled === true);
   setToggleState(el('contractedPowerTelegram'), prefs.telegram === true);
   setToggleState(el('contractedPowerVoice'), prefs.voice === true);
@@ -120,11 +121,6 @@ function saveKw() {
   const input = el('contractedPowerKw');
   if (!input || !current) return;
   const kw = Number(input.value);
-  if (!Number.isFinite(kw) || kw <= 0) {
-    render();
-    toast('Contracted power must be above 0 kW', 'error');
-    return;
-  }
   if (kw === current.contracted_power_kw) return;
   saveField('contracted_power_kw', kw, 'the contracted power');
 }
@@ -133,11 +129,6 @@ function saveWarnPct() {
   const input = el('contractedPowerWarnPct');
   if (!input || !current) return;
   const pct = Number(input.value);
-  if (!Number.isFinite(pct) || pct < 10 || pct > 90) {
-    render();
-    toast('The warning point must be between 10 and 90 %', 'error');
-    return;
-  }
   const fraction = pct / 100;
   if (fraction === (current.prefs || {}).warn_fraction) return;
   saveField('warn_fraction', fraction, 'the warning point');
@@ -145,8 +136,8 @@ function saveWarnPct() {
 
 export function wireContractedPower() {
   if (!el('contractedPowerKw')) return;
-  el('contractedPowerKw').addEventListener('blur', saveKw);
-  el('contractedPowerWarnPct').addEventListener('blur', saveWarnPct);
+  bindNumberRow(el('contractedPowerKw'), saveKw);
+  bindNumberRow(el('contractedPowerWarnPct'), saveWarnPct);
   wireToggle(el('contractedPowerEnabled'), function (on) { saveField('enabled', on, 'the warning switch'); });
   wireToggle(el('contractedPowerTelegram'), function (on) { saveField('telegram', on, 'the Telegram switch'); });
   wireToggle(el('contractedPowerVoice'), function (on) { saveField('voice', on, 'the voice switch'); });

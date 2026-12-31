@@ -62,18 +62,21 @@
       </details>
 
       <div class="activity-filters">
-        <label class="row">
-          <span>Domain</span>
-          <select data-track="common.activity-domain" id="activityDomain" class="select-native"><option value="">All</option></select>
-        </label>
-        <label class="row" id="activityTypeRow">
-          <span>Type</span>
-          <input id="activityType" type="text" class="input-native" placeholder="Any type">
-        </label>
-        <label class="row" id="activityMetricRow" hidden>
-          <span>Metric</span>
-          <input id="activityMetric" type="text" class="input-native" placeholder="Any (e.g. power_w, room_temperature)">
-        </label>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Domain</span>
+            <select data-track="common.activity-domain" id="activityDomain" class="settings-row-select"><option value="">All</option></select>
+            <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </label>
+          <label id="activityTypeRow" class="settings-row row-control">
+            <span class="settings-row-label">Type</span>
+            <input id="activityType" type="text" class="row-control-input" placeholder="Any type">
+          </label>
+          <label id="activityMetricRow" hidden class="settings-row row-control">
+            <span class="settings-row-label">Metric</span>
+            <input id="activityMetric" type="text" class="row-control-input" placeholder="Any (e.g. power_w, room_temperature)">
+          </label>
+        </div>
       </div>
 
       <p id="activityNote" class="muted small" hidden>—</p>

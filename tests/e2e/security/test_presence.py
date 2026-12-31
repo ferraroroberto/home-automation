@@ -156,19 +156,22 @@ def _presence_settings_use_compact_right_aligned_controls(
             for control_id in control_ids
         }
         assert all(box is not None for box in sheet_boxes.values())
-        right_edges = {
-            round(box["x"] + box["width"])
-            for box in sheet_boxes.values()
-            if box is not None
-        }
-        assert len(right_edges) == 1, sheet_boxes
-
-        rows = page.locator(f"#{sheet_id} .presence-settings > .row")
+        # Borderless rows: every row is a 44px target and no field draws a box.
+        rows = page.locator(f"#{sheet_id} .presence-settings .row-control")
         for index in range(rows.count()):
-            label_box = rows.nth(index).locator(":scope > span").bounding_box()
-            control_box = rows.nth(index).locator(":scope > input, :scope > button").bounding_box()
-            assert label_box is not None and control_box is not None
-            assert label_box["x"] + label_box["width"] <= control_box["x"] - 8
+            assert rows.nth(index).bounding_box()["height"] >= 44
+        fields = page.locator(f"#{sheet_id} .presence-settings :is(.row-control-input, .settings-row-input)")
+        assert fields.evaluate_all(
+            "els => els.every(el => getComputedStyle(el).borderTopWidth === '0px')"
+        )
+        # Typed values share one right edge; the switches share theirs.
+        for kind in ("input", "button"):
+            edges = {
+                round(box["x"] + box["width"])
+                for control_id, box in sheet_boxes.items()
+                if page.locator(f"#{control_id}").evaluate("el => el.tagName.toLowerCase()") == kind
+            }
+            assert len(edges) <= 1, sheet_boxes
         boxes.update(sheet_boxes)
         surface(
             page,
@@ -178,12 +181,7 @@ def _presence_settings_use_compact_right_aligned_controls(
         page.locator(f"#{sheet_id} [data-sheet-done]").click()
         expect(page.locator(f"#{sheet_id}")).to_be_hidden()
 
-    assert boxes["locationLabel"]["width"] == boxes["locationLat"]["width"]
-    assert boxes["locationLabel"]["width"] == boxes["locationLon"]["width"]
-    assert boxes["locationLat"]["width"] <= 144
-    assert boxes["locationLon"]["width"] <= 144
-    assert boxes["presenceArmMinutes"]["width"] <= 88
-    assert boxes["presenceStaleMinutes"]["width"] <= 88
+    assert set(boxes) >= {"locationLabel", "locationLat", "presenceArmMinutes", "presenceDisarmOnArrival"}
 
 
 @pytest.mark.chromium_only

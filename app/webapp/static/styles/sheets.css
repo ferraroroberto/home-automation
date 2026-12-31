@@ -117,7 +117,9 @@
 .filter-sheet-actions { display: flex; align-items: center; gap: var(--space-sm); }
 .filter-sheet-actions .detail-save-btn { width: auto; flex: 1 1 auto; }
 .filter-sheet-actions .button-tint { flex: none; }
-.filter-sheet .row .segmented { flex: none; }
+.filter-sheet .settings-row .segmented { flex: none; margin-left: auto; }
+/* Air around a sheet's group of rows; the vendored sheets set their own. */
+:where(.detail-card) .row-control-group { margin-block: var(--space-sm); }
 
 /* The trigger of a Filters & sort sheet: the vendored icon-button plus a count
    of the active non-default filters pinned to its corner. Nothing is drawn
@@ -150,3 +152,7 @@
    the dialog body as .schedule-editor-delete (the device-group
    delete included; every other editor modal here has that shape). */
 
+/* Money and rate rows hold longer figures than the number row's six characters. */
+.savings-inputs, .export-rate-form { --number-row-width: 8ch; }
+/* Its labels name a figure and its unit, too long for one line on a phone. */
+.savings-inputs .settings-row-label { white-space: normal; }
