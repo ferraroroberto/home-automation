@@ -108,12 +108,8 @@
 }
 
 /* --------------------------------------------------- PV-system editor
-   The card body and its row/dialog internals reuse the existing disclosure,
-   settings-row and dense-collection recipes (see .pv-system-body,
-   .presence-settings > .row, .schedule-editor-delete) — only the hairline
-   between the system-level rows and the field-validation lines are new. */
-/* The presence settings card separates its rows with grid gap; this body is a
-   plain block, so the rows carry the modal's hairline + 12px 0 row padding. */
+   Its fields are vendored row controls; only the field-validation lines are
+   styled here. */
 .pv-system-note,
 .boost-coord-note { margin: 10px 0 0; }
 .contracted-power-curve { margin: 0 0 var(--gap); padding-left: 1.2em; display: grid; gap: 4px; }
