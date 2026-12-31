@@ -216,6 +216,14 @@ def day_plan_drops_a_replan_reply_the_draft_has_moved_past(
         page.route(draft, hold)
         with page.expect_request(draft):
             ask()
+        wait_for_held(1)
+
+    def wait_for_held(count: int) -> None:
+        # The request can be seen before the route handler has stored it.
+        for _ in range(100):
+            if len(held) >= count:
+                return
+            page.wait_for_timeout(50)
 
     def nudge() -> None:
         off.focus()
@@ -235,6 +243,7 @@ def day_plan_drops_a_replan_reply_the_draft_has_moved_past(
     edit_then_hold_a_replan(nudge)
     with page.expect_request(draft):
         nudge()
+    wait_for_held(2)
     _release(page, held[1])
     newest = off.get_attribute("aria-label")
     _release(page, held[0])
