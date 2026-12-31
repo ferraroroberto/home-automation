@@ -25,9 +25,9 @@ The gate's last stdout line is `GATE-RESULT: PASS` or `GATE-RESULT: FAIL` on eve
 
 The gate records the backend suite's run in a machine-local ledger (`scripts/unit_ledger.py`) and then runs the test value ratchet (`fleet_ratchets.test_value_ratchet`, `.fleet.toml` `[test_value_ratchet]`) with `--rules new-test-value`: a test module new in the diff has to show its value, for example by covering a line no other module covers. A new module also records its entry in `.ratchets/test-value.json` in the same change, with `--update-baseline --allow-additions`. The weekly burst (`scripts/run-weekly-burst.bat`, a scheduled job) runs the suite in a fresh clone and rebuilds the coverage map the ratchet reads; the ledger, map and burst results sit in the `test-value` folder of this app's runtime-data directory. Rules and exit codes: [`test-value-ratchet.md`](../ratchets/testing/test-value-ratchet.md).
 
-The static ratchet (`fleet_ratchets.static_ratchet`, vendored byte-identical from
-`project-scaffolding`; `.fleet.toml` `[static_ratchet]`) compares the tree with
-the committed `.static-ratchet-baseline.json` and fails on any duplicate block
+The static ratchet (`fleet_ratchets.static_ratchet`, from the pinned
+`fleet-ratchets` package; `.fleet.toml` `[static_ratchet]`) compares the tree with
+the committed `.ratchets/static.json` and fails on any duplicate block
 (jscpd through `npx`, so Node must be installed), unused import/variable
 (ruff `F401,F841`) or ruff bug (`B`) / security (`S`) finding (`S113` strict) that
 is not already in it. Existing debt is baselined, so the
@@ -36,12 +36,12 @@ count can only go down; shrink the baseline in the PR that removes debt with
 (no `npx`, no network on the first `npx`, ruff missing) exits 3, which the gate
 reports as NOT CONFIRMED and fails, never as a pass.
 
-The docs ratchet (`fleet_ratchets.docs_ratchet`, vendored byte-identical from
-`project-scaffolding`; `.fleet.toml` `[docs_ratchet]`) enforces the README and
+The docs ratchet (`fleet_ratchets.docs_ratchet`, from the pinned
+`fleet-ratchets` package; `.fleet.toml` `[docs_ratchet]`) enforces the README and
 docs convention: docs state what is true now and why. It fails when the root
 `README.md` passes 40 KiB or its baselined size, and when `README.md` or any
 `docs/**/*.md` file holds more history markers than
-`.docs-ratchet-baseline.json` records for it: an issue reference, a dated
+`.ratchets/docs.json` records for it: an issue reference, a dated
 heading or a changelog heading (fenced code, URLs and link targets do not
 count). Existing markers are baselined, so each file's count can only go down;
 lower the baseline in the PR that rewords a doc with
