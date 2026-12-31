@@ -29,7 +29,6 @@ from tests.e2e._geometry import (
     assert_min_target,
     assert_no_horizontal_overflow,
     assert_no_overlap,
-    effective_rects,
 )
 
 # Contrast of an element's text against its composited background. Colours are
