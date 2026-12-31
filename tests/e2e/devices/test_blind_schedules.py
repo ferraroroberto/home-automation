@@ -238,8 +238,8 @@ def _blinds_follow_alarm_switch_saves(
     switch = page.locator("#blindsFollowAlarm")
     expect(switch).to_be_visible()
     expect(switch).to_have_attribute("aria-checked", "false")
-    expect(page.locator("#blindSchedulesSheet .row > span").first).to_have_text(
-        "Follow the automatic alarm"
+    expect(page.locator("#blindSchedulesSheet .settings-row-label").first).to_have_text(
+        "Follow automatic alarm"
     )
     assert_no_horizontal_overflow(page)
 
@@ -277,10 +277,12 @@ def _schedule_row_text_is_flush_with_the_sheet_content_edge(
     edge = box("#blindScheduleAdd")  # full width, so its box is the content box
     title = box("#blindSchedules .action-row-title")
     switch = box("#blindSchedules .toggle")
-    follow = box("#blindSchedulesSheet .row > span")
+    # The follow-alarm row is a group of its own: its outline is the content box.
+    group = box("#blindSchedulesSheet .row-control-group")
     assert abs(title["x"] - edge["x"]) <= 1, (title["x"], edge["x"])
-    assert abs(follow["x"] - edge["x"]) <= 1, (follow["x"], edge["x"])
+    assert abs(group["x"] - edge["x"]) <= 1, (group["x"], edge["x"])
     assert abs((switch["x"] + switch["width"]) - (edge["x"] + edge["width"])) <= 1, (switch, edge)
+    assert abs((group["x"] + group["width"]) - (edge["x"] + edge["width"])) <= 1, (group, edge)
 
 
 def _blind_sheet_presets_and_timing(

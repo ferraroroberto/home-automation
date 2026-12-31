@@ -13,16 +13,19 @@
       </div>
       <div id="upsSheetStatus" class="ups-sheet-status"></div>
       <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg>Fleet shutdown</h3>
-      <div class="row">
-        <span>Shut down PCs on low runtime</span>
-        <button data-track="devices.pc-fleet-enabled" id="pcFleetEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Shut down fleet on low UPS runtime">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Shut down PCs</span>
+          <button data-track="devices.pc-fleet-enabled" id="pcFleetEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Shut down fleet on low UPS runtime">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
+        <label class="settings-row row-control pc-fleet-threshold-row">
+          <span class="settings-row-label">Threshold (min)</span>
+          <span class="settings-row-number"><input id="pcFleetThreshold" type="text" class="settings-row-input" value="15" aria-label="Runtime-remaining threshold in minutes" inputmode="numeric" data-min="1" data-max="240" aria-describedby="pcFleetThresholdError"></span>
+          <span class="row-control-error" id="pcFleetThresholdError" role="alert" hidden></span>
+        </label>
       </div>
-      <label class="row pc-fleet-threshold-row">
-        <span>Threshold (min)</span>
-        <input id="pcFleetThreshold" type="number" min="1" max="240" step="1" class="input-native" value="15" aria-label="Runtime-remaining threshold in minutes">
-      </label>
       <p id="pcFleetCaption" class="muted small pc-fleet-caption">Trigger when UPS runtime-remaining ≤ 15 min.</p>
       <div class="pc-fleet-action">
         <span class="pc-fleet-action-label">This PC, last</span>
@@ -50,11 +53,13 @@
         <button data-track="devices.light-sheet-close" id="lightSheetClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
       <p id="lightSheetOffline" class="muted small detail-hint" hidden>Not reachable right now.</p>
-      <div class="row">
-        <span>Power</span>
-        <button data-track="devices.light-sheet-power" id="lightSheetPower" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Power">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Power</span>
+          <button data-track="devices.light-sheet-power" id="lightSheetPower" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Power">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
       </div>
       <div id="lightSheetControls" class="light-controls"></div>
       <ul class="action-rows unit-sheet-links">
@@ -133,15 +138,17 @@
         </div>
         <p id="chargerCurrentRange" class="unit-setpoint-note"></p>
       </div>
-      <div class="row">
-        <span id="chargerSheetState">Unknown</span>
-        <button data-track="devices.charger-pause" id="chargerPause" type="button" class="button-tint">Pause</button>
-      </div>
-      <div class="row">
-        <span>Dynamic mode</span>
-        <button data-track="devices.charger-dynamic" id="chargerDynamic" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Dynamic mode">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <div class="settings-row row-control">
+          <span class="settings-row-label" id="chargerSheetState">Unknown</span>
+          <button data-track="devices.charger-pause" id="chargerPause" type="button" class="button-tint">Pause</button>
+        </div>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Dynamic mode</span>
+          <button data-track="devices.charger-dynamic" id="chargerDynamic" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Dynamic mode">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
       </div>
       <p class="muted small detail-hint">In dynamic mode the charger adjusts the current itself, to the solar and house figures it measures.</p>
       <div class="detail-actions">
@@ -161,11 +168,13 @@
       <ul id="blindSchedules" class="action-rows sheet-rows" aria-label="Blind schedules"></ul>
       <p id="blindSchedulesNote" class="muted small schedule-empty" hidden></p>
       <button data-track="devices.blind-schedule-add" id="blindScheduleAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add schedule</button>
-      <div class="row">
-        <span>Follow the automatic alarm</span>
-        <button data-track="devices.blinds-follow-alarm" id="blindsFollowAlarm" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Follow the automatic alarm">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Follow automatic alarm</span>
+          <button data-track="devices.blinds-follow-alarm" id="blindsFollowAlarm" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Follow the automatic alarm">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
       </div>
       <p class="muted small detail-hint blind-alarm-note">All down when everyone leaves and the alarm arms full; all up on the first arrival, in daytime only. Kids home leaves them up.</p>
       <div class="detail-actions">
@@ -187,21 +196,25 @@
 
       <!-- Enabled, Time, Just once, Days and the next run: schedule-editor.js. -->
       <div id="blindScheduleFields"></div>
-      <label class="row">
-        <span>Action</span>
-        <select data-track="devices.blind-schedule-action" id="blindScheduleAction" class="select-native">
-          <option value="open">Up</option>
-          <option value="close">Down</option>
-        </select>
-      </label>
-      <label class="row">
-        <span>Only when</span>
-        <select data-track="devices.blind-schedule-presence" id="blindSchedulePresence" class="select-native">
-          <option value="any">Always</option>
-          <option value="home">Someone is home</option>
-          <option value="away">Nobody is home</option>
-        </select>
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Action</span>
+          <select data-track="devices.blind-schedule-action" id="blindScheduleAction" class="settings-row-select">
+            <option value="open">Up</option>
+            <option value="close">Down</option>
+          </select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Only when</span>
+          <select data-track="devices.blind-schedule-presence" id="blindSchedulePresence" class="settings-row-select">
+            <option value="any">Always</option>
+            <option value="home">Someone is home</option>
+            <option value="away">Nobody is home</option>
+          </select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
+      </div>
       <div class="schedule-editor-days-block">
         <span class="schedule-editor-days-label">Blinds</span>
         <div id="blindScheduleTargets" class="chip-group blind-schedule-targets"></div>
@@ -380,18 +393,45 @@
         <button data-track="devices.light-detail-close" id="lightDetailClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <label class="row">
-        <span>Display name</span>
-        <input id="lightDisplayName" type="text" class="input-native" placeholder="Custom label...">
-      </label>
-      <div class="row"><span>Original name</span><span id="lightOriginalName" class="muted">—</span></div>
-      <div class="row"><span>Product</span><span id="lightProduct" class="muted">—</span></div>
-      <div class="row"><span>Network address</span><span id="lightHost" class="muted">—</span></div>
-      <div class="row"><span>Port</span><span id="lightPort" class="muted">—</span></div>
-      <div class="row"><span>Hardware address</span><span id="lightMac" class="muted">—</span></div>
-      <div class="row"><span>Firmware</span><span id="lightFirmware" class="muted">—</span></div>
-      <div class="row"><span>Color temperature</span><span id="lightTemperatureMeta" class="muted">—</span></div>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Display name</span>
+          <input id="lightDisplayName" type="text" class="row-control-input" placeholder="Custom label...">
+        </label>
+      </div>
       <p id="lightIdentifier" class="muted small zone-original-name"></p>
+
+      <h3 class="settings-group-label">Info</h3>
+      <div class="row-control-group" data-row-surface="read">
+        <div class="settings-row">
+          <span class="settings-row-label">Original name</span>
+          <span id="lightOriginalName" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Product</span>
+          <span id="lightProduct" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Network address</span>
+          <span id="lightHost" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Port</span>
+          <span id="lightPort" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Hardware address</span>
+          <span id="lightMac" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Firmware</span>
+          <span id="lightFirmware" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Color temperature</span>
+          <span id="lightTemperatureMeta" class="settings-row-value">—</span>
+        </div>
+      </div>
 
       <div class="detail-actions">
         <button data-track="devices.light-save" id="lightSave" type="button" class="button-primary detail-save-btn" disabled>Save</button>
@@ -408,19 +448,23 @@
         <button data-track="devices.plug-detail-close" id="plugDetailClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <label class="row">
-        <span>Display name</span>
-        <input id="plugDisplayName" type="text" class="input-native" placeholder="Custom label…">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Display name</span>
+          <input id="plugDisplayName" type="text" class="row-control-input" placeholder="Custom label…">
+        </label>
+      </div>
       <!-- Original Tuya / Smart Life name, so a custom label can be matched back
            to the device as it appears in the Smart Life app. -->
       <p id="plugOriginalName" class="muted small zone-original-name"></p>
 
-      <div class="row">
-        <span>Hidden</span>
-        <button data-track="devices.plug-hidden-toggle" id="plugHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide device">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Hidden</span>
+          <button data-track="devices.plug-hidden-toggle" id="plugHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide device">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
       </div>
 
       <div class="detail-actions">
@@ -448,26 +492,17 @@
 
       <!-- One channel's live readings. Hidden when the dialog is showing a
            whole meter (which has the block below instead). -->
-      <div id="circuitReadings">
-        <div class="row"><span>Power</span><span id="circuitReadingPower" class="muted">—</span></div>
-        <div class="row"><span>Current</span><span id="circuitReadingCurrent" class="muted">—</span></div>
-        <div class="row"><span>Energy</span><span id="circuitReadingEnergy" class="muted">—</span></div>
-      </div>
 
       <!-- The meter's own reference data, off the group header (issue #619) —
            the header carries the name alone, because what this card is for is
            the individual circuit, not the meter's aggregate. -->
-      <div id="circuitMeterInfo">
-        <div class="row"><span>Voltage</span><span id="circuitMeterVoltage" class="muted">—</span></div>
-        <div class="row"><span>Total power</span><span id="circuitMeterTotal" class="muted">—</span></div>
-        <div class="row"><span>Wi-Fi signal</span><span id="circuitMeterSignal" class="muted">—</span></div>
-        <div class="row"><span>Hardware address</span><span id="circuitMeterMac" class="muted">—</span></div>
-      </div>
 
-      <label class="row">
-        <span>Display name</span>
-        <input id="circuitDisplayName" type="text" class="input-native" placeholder="Custom label…">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Display name</span>
+          <input id="circuitDisplayName" type="text" class="row-control-input" placeholder="Custom label…">
+        </label>
+      </div>
       <!-- Which meter and channel this row is, so an unlabelled clamp can still
            be traced back to the physical device it is fitted on. -->
       <p id="circuitOriginalName" class="muted small zone-original-name"></p>
@@ -476,23 +511,65 @@
            meter rather than one of its channels: a meter has no clamp direction
            to correct, and hiding one would hide every circuit under it. -->
       <div id="circuitInvertSection">
-        <div class="row">
-          <span>Clamp fitted backwards</span>
-          <button data-track="devices.circuit-invert-toggle" id="circuitInvertToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Invert this channel's reading">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Clamp fitted backwards</span>
+            <button data-track="devices.circuit-invert-toggle" id="circuitInvertToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Invert this channel's reading">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </label>
         </div>
         <p class="muted small zone-original-name">Turn this on when an ordinary load reads as a negative number.</p>
       </div>
 
       <div id="circuitHiddenSection">
-        <div class="row">
-          <span>Hidden</span>
-          <button data-track="devices.circuit-hidden-toggle" id="circuitHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide this channel">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Hidden</span>
+            <button data-track="devices.circuit-hidden-toggle" id="circuitHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide this channel">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </label>
         </div>
         <p class="muted small zone-original-name">Put a terminal with no clamp fitted away. It keeps being measured — fit a clamp later and unhide it.</p>
+      </div>
+
+      <h3 class="settings-group-label">Info</h3>
+      <div id="circuitReadings">
+        <div class="row-control-group" data-row-surface="read">
+          <div class="settings-row">
+            <span class="settings-row-label">Power</span>
+            <span id="circuitReadingPower" class="settings-row-value">—</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-row-label">Current</span>
+            <span id="circuitReadingCurrent" class="settings-row-value">—</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-row-label">Energy</span>
+            <span id="circuitReadingEnergy" class="settings-row-value">—</span>
+          </div>
+        </div>
+      </div>
+      <div id="circuitMeterInfo">
+        <div class="row-control-group" data-row-surface="read">
+          <div class="settings-row">
+            <span class="settings-row-label">Voltage</span>
+            <span id="circuitMeterVoltage" class="settings-row-value">—</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-row-label">Total power</span>
+            <span id="circuitMeterTotal" class="settings-row-value">—</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-row-label">Wi-Fi signal</span>
+            <span id="circuitMeterSignal" class="settings-row-value">—</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-row-label">Hardware address</span>
+            <span id="circuitMeterMac" class="settings-row-value">—</span>
+          </div>
+        </div>
       </div>
 
       <div class="detail-actions">

@@ -19,6 +19,8 @@
 
 'use strict';
 
+import { toast } from '../shared/state.js';
+import { wireDateRow, isDay } from '../shared/row-fields.js';
 import { isToggleOn, setToggleState, toggleMarkup, wireToggle } from './toggle.js';
 import { localIsoDate } from '../shared/format.js';
 import { ALL_DAYS, daysSummary, renderDayPicker } from '../shared/days.js';
@@ -86,16 +88,26 @@ export function lateOneOffNotice(sent, saved) {
     ' has already passed: saved switched off, so it will not run';
 }
 
+const row = (label, control) =>
+  '<label class="settings-row row-control"><span class="settings-row-label">' + label + '</span>' + control + '</label>';
+
 const FIELDS_MARKUP =
-  '<div class="row"><span>Enabled</span>' +
+  '<div class="row-control-group" data-row-surface="edit">' +
+  row('Enabled',
     '<button data-track="schedule.enabled" data-part="Enabled" type="button" class="toggle" role="switch" aria-label="Enable schedule">' +
-    toggleMarkup(false) + '</button></div>' +
-  '<label class="row"><span>Time</span><input data-part="Time" type="time" class="input-native"></label>' +
-  '<div class="row"><span>Just once</span>' +
+    toggleMarkup(false) + '</button>') +
+  '<label class="settings-row row-control"><span class="settings-row-label">Time</span>' +
+    '<input data-part="Time" type="time" class="row-control-input"></label>' +
+  row('Just once',
     '<button data-track="schedule.once" data-part="Once" type="button" class="toggle" role="switch" aria-label="Run just once">' +
-    toggleMarkup(false) + '</button></div>' +
-  '<label data-part="DateRow" class="row" hidden><span>Date</span>' +
-    '<input data-part="Date" type="date" class="input-native"></label>' +
+    toggleMarkup(false) + '</button>') +
+  '<div data-part="DateRow" class="settings-row row-control row-control-dated" hidden>' +
+    '<span class="settings-row-label">Date</span>' +
+    '<input data-part="Date" type="text" class="row-control-input" placeholder="YYYY-MM-DD" aria-label="Date">' +
+    '<button type="button" class="icon-button" data-track="date.pick" aria-label="Pick a date">' +
+    '<svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg></button>' +
+    '<input class="row-control-date" type="date" tabindex="-1" aria-hidden="true"></div>' +
+  '</div>' +
   '<div data-part="DaysBlock" class="schedule-editor-days-block">' +
     '<span class="schedule-editor-days-label">Days</span>' +
     '<div data-part="Days" class="chip-group alarm-schedule-days"></div></div>' +
@@ -108,6 +120,8 @@ export function scheduleFields(config) {
     part[el.dataset.part] = el;
     el.id = config.prefix + el.dataset.part;
   });
+
+  wireDateRow(part.DateRow);
 
   function renderDays(entry) {
     renderDayPicker(part.Days, entry.days, function (days) {
@@ -152,6 +166,10 @@ export function scheduleFields(config) {
       part.Next.hidden = !next;
     },
     collect: function (entry) {
+      if (isToggleOn(part.Once) && part.Date.value && !isDay(part.Date.value)) {
+        toast('Enter the date as YYYY-MM-DD', 'error');
+        return false;
+      }
       entry.enabled = isToggleOn(part.Enabled);
       entry.time = part.Time.value || config.defaultTime;
       entry.date = isToggleOn(part.Once) ? (part.Date.value || localIsoDate()) : null;

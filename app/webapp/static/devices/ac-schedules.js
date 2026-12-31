@@ -6,6 +6,8 @@
 
 'use strict';
 
+import { showNumberRow } from '../_vendored/controls/row-control/number-row.js';
+import { readOptionalNumber } from '../shared/row-fields.js';
 import { loadAcPresets } from './ac-presets.js';
 import { state, els } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
@@ -17,7 +19,7 @@ import {
   lateOneOffNotice, rowSummary, rowTail, scheduleEntry, scheduleFields,
 } from '../widgets/schedule-editor.js';
 import { fmtTempShort, optionLabel, modeLabel, scheduleCount } from './unit-format.js';
-import { unitById, fillSelect, numOrNull } from './unit-fields.js';
+import { unitById, fillSelect } from './unit-fields.js';
 
 // Not loaded until the unit's list is read, so a summary never claims a value
 // it hasn't read.
@@ -176,8 +178,8 @@ const scheduleEditor = denseListEditor({
     els.acSchedulePower.value = staged.power === false ? 'false' : 'true';
     fillSelect(els.acScheduleMode, unit.operation_modes || [], staged.operation_mode || unit.operation_mode);
     Array.from(els.acScheduleMode.options).forEach(function (opt) { opt.textContent = modeLabel(opt.value); });
-    els.acScheduleTemp.value = staged.set_temperature == null ? '' : staged.set_temperature;
-    els.acScheduleTarget.value = staged.target_temperature == null ? '' : staged.target_temperature;
+    showNumberRow(els.acScheduleTemp, staged.set_temperature ?? '');
+    showNumberRow(els.acScheduleTarget, staged.target_temperature ?? '');
     fillSelect(els.acScheduleFan, unit.fan_speeds || [], staged.fan_speed || unit.fan_speed);
     els.acScheduleVvRow.hidden = !unit.has_vane_vertical;
     if (unit.has_vane_vertical) {
@@ -190,11 +192,14 @@ const scheduleEditor = denseListEditor({
     syncScheduleProfile();
   },
   collect: function (staged) {
-    fields.collect(staged);
+    const setTemperature = readOptionalNumber(els.acScheduleTemp);
+    const targetTemperature = readOptionalNumber(els.acScheduleTarget);
+    if (setTemperature === undefined || targetTemperature === undefined) return false;
+    if (fields.collect(staged) === false) return false;
     staged.power = els.acSchedulePower.value !== 'false';
     staged.operation_mode = els.acScheduleMode.value || null;
-    staged.set_temperature = numOrNull(els.acScheduleTemp);
-    staged.target_temperature = numOrNull(els.acScheduleTarget);
+    staged.set_temperature = setTemperature;
+    staged.target_temperature = targetTemperature;
     staged.fan_speed = els.acScheduleFan.value || null;
     staged.vane_vertical_direction = els.acScheduleVvRow.hidden ? null : (els.acScheduleVv.value || null);
     staged.vane_horizontal_direction = els.acScheduleVhRow.hidden ? null : (els.acScheduleVh.value || null);

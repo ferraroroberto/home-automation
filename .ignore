@@ -10,6 +10,8 @@
 /app/webapp/static/_vendored/controls/chip
 /app/webapp/static/_vendored/controls/icon-button
 /app/webapp/static/_vendored/controls/rec-wave
+/app/webapp/static/_vendored/controls/reference-link
+/app/webapp/static/_vendored/controls/row-control
 /app/webapp/static/_vendored/controls/segmented
 /app/webapp/static/_vendored/controls/select-native
 /app/webapp/static/_vendored/controls/switch

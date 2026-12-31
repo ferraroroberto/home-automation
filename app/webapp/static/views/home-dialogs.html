@@ -11,10 +11,12 @@
 
       <!-- Enabled, Time, Just once, Days and the next run: schedule-editor.js. -->
       <div id="wakeAlarmFields"></div>
-      <label class="row">
-        <span>Label</span>
-        <input id="wakeAlarmLabel" type="text" class="input-native" maxlength="80" placeholder="Wake up">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Label</span>
+          <input id="wakeAlarmLabel" type="text" class="row-control-input" maxlength="80" placeholder="Wake up">
+        </label>
+      </div>
 
       <button data-track="home.wake-alarm-delete" id="wakeAlarmDelete" type="button" class="button-tint danger schedule-editor-delete" hidden>Delete wake alarm</button>
       <p class="muted small detail-hint">By voice: “Okay Nabu, set a wake alarm for 7&nbsp;am on weekdays.”</p>
@@ -40,10 +42,13 @@
         <button data-track="home.wake-timer-15m" type="button" class="segmented-item" data-seconds="900">15 min</button>
         <button data-track="home.wake-timer-30m" type="button" class="segmented-item" data-seconds="1800">30 min</button>
       </div>
-      <label class="row">
-        <span>Minutes</span>
-        <input id="wakeTimerCustomMinutes" type="number" min="1" max="1440" inputmode="numeric" class="input-native" placeholder="Minutes" aria-label="Custom timer minutes">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Minutes</span>
+          <span class="settings-row-number"><input id="wakeTimerCustomMinutes" type="text" inputmode="numeric" class="settings-row-input" placeholder="Minutes" aria-label="Custom timer minutes" data-min="1" data-max="1440" aria-describedby="wakeTimerCustomMinutesError"></span>
+          <span class="row-control-error" id="wakeTimerCustomMinutesError" role="alert" hidden></span>
+        </label>
+      </div>
       <p class="muted small detail-hint">By voice: “Okay Nabu, set a timer for 5&nbsp;minutes.”</p>
       <div class="detail-actions">
         <button data-track="home.wake-timer-custom-add" id="wakeTimerCustomAdd" type="button" class="button-primary detail-save-btn">Start timer</button>
@@ -60,26 +65,32 @@
         <button data-track="home.reminder-editor-close" id="reminderEditorClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <label class="row">
-        <span>Text</span>
-        <input id="reminderText" type="text" class="input-native" maxlength="200" placeholder="What to remember">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Text</span>
+          <input id="reminderText" type="text" class="row-control-input" maxlength="200" placeholder="What to remember">
+        </label>
 
-      <div class="row">
-        <span>Due date</span>
-        <button data-track="home.reminder-due-toggle" id="reminderDueToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Set a due date">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Due date</span>
+          <button data-track="home.reminder-due-toggle" id="reminderDueToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Set a due date">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
       </div>
       <div id="reminderDueFields" hidden>
-        <label class="row">
-          <span>Date</span>
-          <input id="reminderDate" type="date" class="input-native">
-        </label>
-        <label class="row">
-          <span>Time</span>
-          <input id="reminderTime" type="time" class="input-native">
-        </label>
+        <div class="row-control-group" data-row-surface="edit">
+          <div class="settings-row row-control row-control-dated">
+            <span class="settings-row-label">Date</span>
+            <input id="reminderDate" type="text" class="row-control-input" placeholder="No date" aria-label="Date">
+            <button type="button" class="icon-button" data-track="date.pick" aria-label="Pick a date: Date"><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg></button>
+            <input class="row-control-date" type="date" tabindex="-1" aria-hidden="true">
+          </div>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Time</span>
+            <input id="reminderTime" type="time" class="row-control-input">
+          </label>
+        </div>
       </div>
 
       <button data-track="home.reminder-delete" id="reminderDelete" type="button" class="button-tint danger schedule-editor-delete" hidden>Delete reminder</button>

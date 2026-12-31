@@ -24,6 +24,8 @@
 
 'use strict';
 
+import { bindNumberRow, showNumberRow } from '../_vendored/controls/row-control/number-row.js';
+import { toNumber } from '../shared/row-fields.js';
 import { state, els, toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { denseListEditor } from '../widgets/dense-editor.js';
@@ -231,7 +233,7 @@ export async function loadPvSystem() {
     arrayEditor.setLoaded(false);
     horizonEditor.setLoaded(false);
   }
-  if (els.pvPerformanceRatio) els.pvPerformanceRatio.value = state.pvPerformanceRatio;
+  if (els.pvPerformanceRatio) showNumberRow(els.pvPerformanceRatio, state.pvPerformanceRatio);
   renderPvSystem();
   renderPvHorizonProfile();
   await loadPvLocation();
@@ -315,18 +317,18 @@ const arrayEditor = denseListEditor({
   collect: function (staged) {
     clearFieldErrors();
 
-    const kwp = Number(els.pvArrayKwp.value);
+    const kwp = toNumber(els.pvArrayKwp);
     if (!Number.isFinite(kwp) || kwp <= 0) {
       return showFieldError('pvArrayKwp', 'pvArrayKwpError', 'Peak power must be greater than 0.');
     }
-    const tilt = Number(els.pvArrayTilt.value);
+    const tilt = toNumber(els.pvArrayTilt);
     if (!Number.isFinite(tilt) || tilt < 0 || tilt > 90) {
       return showFieldError(
         'pvArrayTilt', 'pvArrayTiltError',
         'Tilt must be between 0 and 90° — a panel facing the other way is expressed with azimuth, not a negative tilt.'
       );
     }
-    const azimuth = Number(els.pvArrayAzimuth.value);
+    const azimuth = toNumber(els.pvArrayAzimuth);
     if (!Number.isFinite(azimuth) || azimuth < -180 || azimuth > 180) {
       return showFieldError(
         'pvArrayAzimuth', 'pvArrayAzimuthError', 'Azimuth must be between -180 and 180°.'
@@ -350,7 +352,7 @@ const arrayEditor = denseListEditor({
 
 function renderAzimuthEcho() {
   if (!els.pvArrayAzimuthEcho) return;
-  const deg = Number(els.pvArrayAzimuth.value);
+  const deg = toNumber(els.pvArrayAzimuth);
   const compass = Number.isFinite(deg) ? azimuthCompass(deg) : null;
   els.pvArrayAzimuthEcho.textContent = compass ? COMPASS_LONG[compass] : '';
 }
@@ -391,13 +393,13 @@ const horizonEditor = denseListEditor({
   collect: function (staged) {
     clearFieldErrors();
 
-    const azimuth = Number(els.pvHorizonAzimuth.value);
+    const azimuth = toNumber(els.pvHorizonAzimuth);
     if (!Number.isFinite(azimuth) || azimuth < 0 || azimuth >= 360) {
       return showFieldError(
         'pvHorizonAzimuth', 'pvHorizonAzimuthError', 'Azimuth must be between 0 and 359°.'
       );
     }
-    const elevation = Number(els.pvHorizonElevation.value);
+    const elevation = toNumber(els.pvHorizonElevation);
     if (!Number.isFinite(elevation) || elevation < 0 || elevation > 90) {
       return showFieldError(
         'pvHorizonElevation', 'pvHorizonElevationError', 'Obstruction elevation must be between 0 and 90°.'
@@ -422,7 +424,7 @@ const horizonEditor = denseListEditor({
 
 function renderHorizonAzimuthEcho() {
   if (!els.pvHorizonAzimuthEcho) return;
-  const deg = Number(els.pvHorizonAzimuth.value);
+  const deg = toNumber(els.pvHorizonAzimuth);
   const compass = Number.isFinite(deg) ? compassFromNorth(deg) : null;
   els.pvHorizonAzimuthEcho.textContent = compass ? COMPASS_LONG[compass] : '';
 }
@@ -431,12 +433,7 @@ function renderHorizonAzimuthEcho() {
 
 async function savePerformanceRatio() {
   if (!els.pvPerformanceRatio) return;
-  const ratio = Number(els.pvPerformanceRatio.value);
-  if (!Number.isFinite(ratio) || ratio <= 0 || ratio > 1) {
-    els.pvPerformanceRatio.value = state.pvPerformanceRatio;
-    toast('Performance ratio must be between 0 and 1 (typically 0.75–0.85)', 'error');
-    return;
-  }
+  const ratio = toNumber(els.pvPerformanceRatio);
   if (ratio === state.pvPerformanceRatio) return;
   try {
     const body = await jsonApi('/api/energy/pv-system', {
@@ -448,7 +445,7 @@ async function savePerformanceRatio() {
     const total = await safeOnSaved();
     toast(withEstimateSuffix('PV system saved', total), 'success');
   } catch (exc) {
-    els.pvPerformanceRatio.value = state.pvPerformanceRatio;
+    showNumberRow(els.pvPerformanceRatio, state.pvPerformanceRatio);
     if (!isAuthRequired(exc)) {
       toast("Couldn't save the PV system", 'error');
     }
@@ -457,8 +454,8 @@ async function savePerformanceRatio() {
 
 async function savePvLocation() {
   if (!els.pvLat || !els.pvLon) return;
-  const lat = Number(els.pvLat.value);
-  const lon = Number(els.pvLon.value);
+  const lat = toNumber(els.pvLat);
+  const lon = toNumber(els.pvLon);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
     toast('Latitude must be between -90 and 90', 'error');
     return;
@@ -486,7 +483,7 @@ export function wirePvSystem() {
   if (!els.pvArrayDialog) return;
   arrayEditor.wire();
   if (els.pvArrayAzimuth) els.pvArrayAzimuth.addEventListener('input', renderAzimuthEcho);
-  if (els.pvPerformanceRatio) els.pvPerformanceRatio.addEventListener('blur', savePerformanceRatio);
+  if (els.pvPerformanceRatio) bindNumberRow(els.pvPerformanceRatio, savePerformanceRatio);
   [els.pvLat, els.pvLon].forEach(function (el) {
     if (el) el.addEventListener('blur', savePvLocation);
   });

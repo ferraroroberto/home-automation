@@ -21,11 +21,3 @@ export function fillSelect(sel, options, current) {
     sel.appendChild(opt);
   });
 }
-
-// A number input → a float, or null when blank/invalid (clears the target).
-export function numOrNull(input) {
-  const raw = (input.value || '').trim();
-  if (raw === '') return null;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : null;
-}

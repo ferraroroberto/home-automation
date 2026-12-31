@@ -11,6 +11,7 @@
 
 'use strict';
 
+import { toNumber } from '../shared/row-fields.js';
 import {
   state,
   els,
@@ -164,8 +165,8 @@ export async function loadLocation() {
 }
 
 function locationPayload() {
-  const lat = Number(els.locationLat.value);
-  const lon = Number(els.locationLon.value);
+  const lat = toNumber(els.locationLat);
+  const lon = toNumber(els.locationLon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   return { lat: lat, lon: lon, label: (els.locationLabel.value || '').trim() };
 }

@@ -140,27 +140,25 @@ def _inputs_are_one_value_per_row(leg, page: Page, base_url: str) -> None:
 
     body = page.locator("#evSavingsInputs")
     # The one paragraph explains the opportunity rate, under its choice.
-    expect(body.locator("button, li")).to_have_count(0)
+    expect(body.locator('button:not([data-track="date.pick"]), li')).to_have_count(0)
     expect(body.locator("p")).to_have_count(1)
     expect(body.locator("p")).to_contain_text("MSCI World Index, net total return in EUR")
     expect(body.locator("p")).to_contain_text("2006–2025")
     expect(body.locator("p")).to_contain_text("msci.com")
     # The purchase day is the one date: the comparison starts on it.
     expect(body.locator("input[type=date]")).to_have_count(1)
-    expect(body.locator(".row", has_text="Sale price (EUR)")).to_have_count(1)
-    expect(body.locator(".row", has_text="Tax incentives (EUR)")).to_have_count(1)
-    expect(body.locator(".row", has_text="Home charger (EUR)")).to_have_count(1)
-    expect(body.locator(".row", has_text="Charging before recording (EUR/kWh)")).to_have_count(1)
-    rows = body.evaluate("""(el) => [...el.querySelectorAll('.row')].map((row) => {
-      const [title, input] = [...row.children].map((n) => n.getBoundingClientRect());
-      const value = row.lastElementChild;
-      return { count: row.children.length, right: input.right, width: input.width, type: value.type,
-               align: getComputedStyle(value).textAlign,
-               offset: Math.abs((title.top + title.bottom) / 2 - (input.top + input.bottom) / 2) };
+    for title in ("Sale price (EUR)", "Tax incentives (EUR)", "Home charger (EUR)",
+                  "Charging before recording (EUR/kWh)"):
+        expect(body.locator(".row-control", has_text=title)).to_have_count(1)
+    rows = body.evaluate("""(el) => [...el.querySelectorAll('.row-control:not([hidden])')].map((row) => {
+      const title = row.querySelector('.settings-row-label').getBoundingClientRect();
+      const value = row.querySelector('.settings-row-input, .row-control-input, .settings-row-select');
+      const box = value.getBoundingClientRect();
+      const style = getComputedStyle(value);
+      return { height: row.getBoundingClientRect().height, border: style.borderTopWidth,
+               offset: Math.abs((title.top + title.bottom) / 2 - (box.top + box.bottom) / 2) };
     })""")
-    assert all(r["count"] == 2 and r["align"] == "right" and r["offset"] <= 1 for r in rows), rows
-    assert len({round(r["right"]) for r in rows}) == 1, rows
-    assert all(r["width"] <= 100 for r in rows if r["type"] == "number"), rows
+    assert all(r["height"] >= 44 and r["border"] == "0px" and r["offset"] <= 2 for r in rows), rows
     assert_no_horizontal_overflow(page)
     surface(page, "iot.ev-savings-inputs-sheet")
 

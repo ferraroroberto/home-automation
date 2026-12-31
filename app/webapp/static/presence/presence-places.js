@@ -12,6 +12,7 @@
 
 'use strict';
 
+import { toNumber } from '../shared/row-fields.js';
 import { state, els, toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { denseListEditor } from '../widgets/dense-editor.js';
@@ -138,9 +139,9 @@ const placeEditor = denseListEditor({
   },
   collect: function (staged) {
     staged.label = (els.presencePlaceLabel.value || '').trim() || staged.id;
-    staged.lat = Number(els.presencePlaceLat.value) || 0;
-    staged.lon = Number(els.presencePlaceLon.value) || 0;
-    staged.radius_m = Math.max(10, Number(els.presencePlaceRadius.value) || DEFAULT_RADIUS_M);
+    staged.lat = toNumber(els.presencePlaceLat) || 0;
+    staged.lon = toNumber(els.presencePlaceLon) || 0;
+    staged.radius_m = Math.max(10, toNumber(els.presencePlaceRadius) || DEFAULT_RADIUS_M);
   },
   endpoint: '/api/presence/places',
   bodyKey: 'places',
@@ -166,8 +167,8 @@ const PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
   '11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>';
 
 function mapPickerCenter() {
-  const lat = Number(els.presencePlaceLat.value);
-  const lon = Number(els.presencePlaceLon.value);
+  const lat = toNumber(els.presencePlaceLat);
+  const lon = toNumber(els.presencePlaceLon);
   if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) return [lat, lon];
   const home = state.location || {};
   if (Number.isFinite(Number(home.lat)) && Number.isFinite(Number(home.lon)) && (home.lat || home.lon)) {

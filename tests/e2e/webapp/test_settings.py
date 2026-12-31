@@ -334,8 +334,8 @@ def _tesla_settings_save_one_field_and_roll_back_a_refused_one(
     # Out of range is refused in the page; a refusal by the server rolls back too.
     idle.fill("0")
     idle.press("Tab")
-    expect(page.locator("#toast")).to_contain_text("between 1 and 360 min")
-    expect(idle).to_have_value("60")
+    expect(page.locator("#teslaIdleMinError")).to_have_text("Enter a number from 1 to 360")
+    expect(idle).to_have_value("0")
     battery = page.locator("#teslaUsableKwh")
     battery.fill("70")
     battery.press("Tab")
@@ -525,7 +525,7 @@ def _stored_values_read_in_the_summary_and_populate_the_fields(
     expect(page.locator("#boostSettleMin")).to_have_value("15")
     expect(page.locator("#boostHardDeficit")).to_have_value("1500")
     # The floor is served, not hand-copied into the frontend.
-    expect(page.locator("#boostSettleMin")).to_have_attribute("min", "5")
+    expect(page.locator("#boostSettleMin")).to_have_attribute("data-min", "5")
     surface(page, "energy.boost-coord-sheet")
 
 
@@ -566,18 +566,16 @@ def _out_of_range_values_are_refused_and_rolled_back(
     page.locator("#boostSettleMin").fill("2")
     page.locator("#boostSettleMin").press("Tab")
 
-    toast = page.locator("#toast")
-    expect(toast).to_be_visible()
-    expect(toast).to_contain_text("at least 5 min")
-    # Rolled back to what is stored — the card never shows an unsaved value.
-    expect(page.locator("#boostSettleMin")).to_have_value("10")
+    # The row says why, keeps what was typed and saves nothing.
+    expect(page.locator("#boostSettleMinError")).to_have_text("Enter a whole number from 5 to 60")
+    expect(page.locator("#boostSettleMin")).to_have_value("2")
     expect(page.locator("#boostCoordSummary")).to_have_text("10 min · +100 W")
 
     page.locator("#boostAdmissionMargin").fill("-50")
     page.locator("#boostAdmissionMargin").press("Tab")
 
-    expect(toast).to_contain_text("0 W or more")
-    expect(page.locator("#boostAdmissionMargin")).to_have_value("100")
+    expect(page.locator("#boostAdmissionMarginError")).to_contain_text("whole number from 0")
+    expect(page.locator("#boostCoordSummary")).to_have_text("10 min · +100 W")
 
 
 def _boot_pv_system(

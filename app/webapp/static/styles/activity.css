@@ -25,10 +25,9 @@
 .legend-swatch.legend-warning { background: var(--attention); }
 .legend-swatch.legend-alarm { background: var(--deficit); }
 
-/* Filters: drop the per-row separator the shared .detail-card .row draws above
-   each selector — a single hairline (on the list below) is the only divider. */
+/* Filters: the rows take the whole line above the results. */
 .activity-filters { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
-.activity-filters .row { flex: 1 1 140px; border-top: 0; padding: var(--space-sm) 0; }
+.activity-filters .row-control-group { flex: 1 1 100%; }
 
 /* Results = a clean hairline list like the Net-tab device table: no filled
    cards, just a subtle rule between rows; alerts get a very subtle wash. */

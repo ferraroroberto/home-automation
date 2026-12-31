@@ -29,7 +29,6 @@ from tests.e2e._geometry import (
     assert_min_target,
     assert_no_horizontal_overflow,
     assert_no_overlap,
-    effective_rects,
 )
 
 # Contrast of an element's text against its composited background. Colours are
@@ -225,15 +224,13 @@ def _native_controls_and_stacked_switches_meet_the_44px_floor(
     mock_presence()
     boot_home(page, base_url)
     open_settings_sheet(page, "homeLocationSheet")
-    inputs = page.locator("#homeLocationSheet .presence-settings .input-native")
-    expect(inputs.first).to_be_visible()
-    assert_min_target(inputs)
-    # The visible control stays the 36px `control` height inside the 44px box.
-    for target in effective_rects(inputs):
-        assert target.visual.height == 44
-    assert inputs.first.evaluate(
-        "el => { const s = getComputedStyle(el);"
-        " return el.clientHeight === 36 && s.borderTopColor === 'rgba(0, 0, 0, 0)'; }"
+    rows = page.locator("#homeLocationSheet .presence-settings .row-control")
+    expect(rows.first).to_be_visible()
+    assert_min_target(rows)
+    # No box on a field inside a row: the row's hairlines are the only edges.
+    assert rows.locator(".row-control-input").evaluate_all(
+        "els => els.every(el => { const s = getComputedStyle(el);"
+        " return s.borderTopWidth === '0px' && s.boxShadow === 'none'; })"
     )
 
     page.locator("#homeLocationSheet [data-sheet-done]").click()

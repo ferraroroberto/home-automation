@@ -591,9 +591,8 @@ def _alarm_mode_is_the_selected_segment_and_armed_is_not_red(
             "s => getComputedStyle(el)['border' + s + 'Width'])"
         ) == ["0px"] * 4
         card_bg = control.evaluate("el => getComputedStyle(el.closest('.card')).backgroundColor")
-        assert page.locator(f'{pane} [aria-pressed="true"]').evaluate(
-            "el => getComputedStyle(el).backgroundColor"
-        ) == card_bg
+        # A poll can redraw the segment under a one-shot read; this one retries.
+        expect(page.locator(f'{pane} [aria-pressed="true"]')).to_have_css("background-color", card_bg)
         colors = page.locator(f"{pane} .security-action").evaluate_all(
             "els => els.map(el => getComputedStyle(el).color)"
         )

@@ -9,11 +9,13 @@
         <button data-track="security.filters-sheet-close" id="securityFiltersClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
       <div class="filter-sheet-body">
-        <div class="row">
-          <span>Show hidden detectors</span>
-          <button data-track="security.show-hidden" id="securityHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Show hidden detectors" data-testid="detectors-show-hidden-toggle">
-            <span class="knob"></span><span class="toggle-label">OFF</span>
-          </button>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Show hidden detectors</span>
+            <button data-track="security.show-hidden" id="securityHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Show hidden detectors" data-testid="detectors-show-hidden-toggle">
+              <span class="knob"></span><span class="toggle-label">OFF</span>
+            </button>
+          </label>
         </div>
         <p id="securityHiddenHint" class="muted small detail-hint"></p>
       </div>
@@ -83,20 +85,24 @@
         <button data-track="security.override-editor-close" id="securityOverrideEditorClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row">
-        <span>Enabled</span>
-        <button data-track="security.override-enabled" id="securityOverrideEnabled" type="button" class="toggle on" role="switch" aria-checked="true" aria-label="Enable alarm override">
-          <span class="knob"></span><span class="toggle-label">ON</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Enabled</span>
+          <button data-track="security.override-enabled" id="securityOverrideEnabled" type="button" class="toggle on" role="switch" aria-checked="true" aria-label="Enable alarm override">
+            <span class="knob"></span><span class="toggle-label">ON</span>
+          </button>
+        </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Detector</span>
+          <select data-track="security.override-zone" id="securityOverrideZone" class="settings-row-select"></select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Bypass after</span>
+          <select data-track="security.override-retries" id="securityOverrideRetries" class="settings-row-select"></select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
       </div>
-      <label class="row">
-        <span>Detector</span>
-        <select data-track="security.override-zone" id="securityOverrideZone" class="select-native"></select>
-      </label>
-      <label class="row">
-        <span>Bypass after</span>
-        <select data-track="security.override-retries" id="securityOverrideRetries" class="select-native"></select>
-      </label>
 
       <button data-track="security.override-delete" id="securityOverrideDelete" type="button" class="button-tint danger schedule-editor-delete" hidden>Delete override</button>
 
@@ -113,24 +119,29 @@
         <button data-track="security.scene-pairing-editor-close" id="scenePairingEditorClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row">
-        <span>Enabled</span>
-        <button data-track="security.scene-pairing-enabled" id="scenePairingEnabled" type="button" class="toggle on" role="switch" aria-checked="true" aria-label="Enable scene pairing">
-          <span class="knob"></span><span class="toggle-label">ON</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Enabled</span>
+          <button data-track="security.scene-pairing-enabled" id="scenePairingEnabled" type="button" class="toggle on" role="switch" aria-checked="true" aria-label="Enable scene pairing">
+            <span class="knob"></span><span class="toggle-label">ON</span>
+          </button>
+        </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Detector</span>
+          <select data-track="security.scene-pairing-zone" id="scenePairingZone" class="settings-row-select"></select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Camera</span>
+          <select data-track="security.scene-pairing-camera" id="scenePairingCamera" class="settings-row-select"></select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Position</span>
+          <select data-track="security.scene-pairing-preset" id="scenePairingPreset" class="settings-row-select"></select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
       </div>
-      <label class="row">
-        <span>Detector</span>
-        <select data-track="security.scene-pairing-zone" id="scenePairingZone" class="select-native"></select>
-      </label>
-      <label class="row">
-        <span>Camera</span>
-        <select data-track="security.scene-pairing-camera" id="scenePairingCamera" class="select-native"></select>
-      </label>
-      <label class="row">
-        <span>Position</span>
-        <select data-track="security.scene-pairing-preset" id="scenePairingPreset" class="select-native"></select>
-      </label>
 
       <button data-track="security.scene-pairing-delete" id="scenePairingDelete" type="button" class="button-tint danger schedule-editor-delete" hidden>Delete pairing</button>
 
@@ -149,10 +160,13 @@
 
       <!-- Enabled, Time, Just once, Days and the next run: schedule-editor.js. -->
       <div id="securityScheduleFields"></div>
-      <label class="row">
-        <span>Action</span>
-        <select data-track="security.schedule-action" id="securityScheduleAction" class="select-native"></select>
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Action</span>
+          <select data-track="security.schedule-action" id="securityScheduleAction" class="settings-row-select"></select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
+      </div>
 
       <button data-track="security.schedule-delete" id="securityScheduleDelete" type="button" class="button-tint danger schedule-editor-delete" hidden>Delete schedule</button>
 
@@ -172,31 +186,48 @@
         <button data-track="security.zone-detail-close" id="zoneDetailClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row"><span>Type</span><span id="zoneDetailType" class="muted">—</span></div>
-      <div class="row"><span>Status</span><span id="zoneDetailStatus" class="muted">—</span></div>
-      <div class="row"><span>Trouble</span><span id="zoneDetailTrouble" class="muted">—</span></div>
       <!-- Ignore this detector's trouble flag (issue #225): muted in the list,
            kept off the main-card trouble count. -->
-      <div class="row">
-        <span>Ignore trouble</span>
-        <button data-track="security.zone-trouble-ignore-toggle" id="zoneTroubleIgnoreToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Ignore detector trouble">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
-      </div>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Ignore trouble</span>
+          <button data-track="security.zone-trouble-ignore-toggle" id="zoneTroubleIgnoreToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Ignore detector trouble">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
 
-      <label class="row">
-        <span>Display name</span>
-        <input id="zoneDisplayName" type="text" class="input-native" placeholder="Custom label…">
-      </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Display name</span>
+          <input id="zoneDisplayName" type="text" class="row-control-input" placeholder="Custom label…">
+        </label>
+      </div>
       <!-- Original RISCO name, so a custom label can be matched back to the
            physical detector (issue #104). -->
       <p id="zoneOriginalName" class="muted small zone-original-name"></p>
 
-      <div class="row">
-        <span>Hidden</span>
-        <button data-track="security.zone-hidden-toggle" id="zoneHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide detector">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Hidden</span>
+          <button data-track="security.zone-hidden-toggle" id="zoneHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide detector">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
+      </div>
+
+      <h3 class="settings-group-label">Info</h3>
+      <div class="row-control-group" data-row-surface="read">
+        <div class="settings-row">
+          <span class="settings-row-label">Type</span>
+          <span id="zoneDetailType" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Status</span>
+          <span id="zoneDetailStatus" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Trouble</span>
+          <span id="zoneDetailTrouble" class="settings-row-value">—</span>
+        </div>
       </div>
 
       <div class="detail-actions">

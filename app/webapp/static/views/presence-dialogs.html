@@ -28,25 +28,29 @@
       </div>
       <div class="settings-sheet-body">
         <div class="presence-settings">
-          <div class="row">
-            <span>Auto arm on departure</span>
-            <button data-track="presence.auto-enabled" id="presenceAutoEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto arm on departure">
-              <span class="knob"></span><span class="toggle-label">OFF</span>
-            </button>
-          </div>
-          <label class="row">
-            <span>Away minutes before arm</span>
-            <input id="presenceArmMinutes" type="number" min="0" step="1" class="input-native" value="15">
-          </label>
-          <label class="row">
-            <span>Stale after minutes</span>
-            <input id="presenceStaleMinutes" type="number" min="1" step="1" class="input-native" value="60">
-          </label>
-          <div class="row">
-            <span>Auto disarm on arrival</span>
-            <button data-track="presence.disarm-on-arrival" id="presenceDisarmOnArrival" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto disarm on arrival">
-              <span class="knob"></span><span class="toggle-label">OFF</span>
-            </button>
+          <div class="row-control-group" data-row-surface="edit">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Auto arm on departure</span>
+              <button data-track="presence.auto-enabled" id="presenceAutoEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto arm on departure">
+                <span class="knob"></span><span class="toggle-label">OFF</span>
+              </button>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Arm after away (min)</span>
+              <span class="settings-row-number"><input id="presenceArmMinutes" type="text" class="settings-row-input" value="15" inputmode="numeric" data-min="0" data-max="1440" aria-describedby="presenceArmMinutesError" aria-label="Away minutes before arm"></span>
+              <span class="row-control-error" id="presenceArmMinutesError" role="alert" hidden></span>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Stale after (min)</span>
+              <span class="settings-row-number"><input id="presenceStaleMinutes" type="text" class="settings-row-input" value="60" inputmode="numeric" data-min="1" data-max="1440" aria-describedby="presenceStaleMinutesError" aria-label="Stale after minutes"></span>
+              <span class="row-control-error" id="presenceStaleMinutesError" role="alert" hidden></span>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Auto disarm on arrival</span>
+              <button data-track="presence.disarm-on-arrival" id="presenceDisarmOnArrival" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto disarm on arrival">
+                <span class="knob"></span><span class="toggle-label">OFF</span>
+              </button>
+            </label>
           </div>
           <p id="presenceAutomationNote" class="muted small settings-sheet-note" hidden></p>
           <button data-track="presence.push-subscribe" id="pushSubscribe" type="button" class="button-tint">Enable notifications</button>
@@ -85,22 +89,25 @@
         <button data-track="presence.place-editor-close" id="presencePlaceEditorClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <label class="row">
-        <span>Label</span>
-        <input id="presencePlaceLabel" type="text" class="input-native" placeholder="e.g. the gym">
-      </label>
-      <label class="row">
-        <span>Latitude</span>
-        <input id="presencePlaceLat" type="number" step="0.000001" class="input-native" placeholder="—">
-      </label>
-      <label class="row">
-        <span>Longitude</span>
-        <input id="presencePlaceLon" type="number" step="0.000001" class="input-native" placeholder="—">
-      </label>
-      <label class="row">
-        <span>Radius (m)</span>
-        <input id="presencePlaceRadius" type="number" min="10" step="10" class="input-native" value="150">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Label</span>
+          <input id="presencePlaceLabel" type="text" class="row-control-input" placeholder="e.g. the gym">
+        </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Latitude</span>
+          <input id="presencePlaceLat" type="text" class="row-control-input" placeholder="—">
+        </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Longitude</span>
+          <input id="presencePlaceLon" type="text" class="row-control-input" placeholder="—">
+        </label>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Radius (m)</span>
+          <span class="settings-row-number"><input id="presencePlaceRadius" type="text" class="settings-row-input" value="150" inputmode="numeric" data-min="10" data-max="100000" aria-describedby="presencePlaceRadiusError" aria-label="Radius (m)"></span>
+          <span class="row-control-error" id="presencePlaceRadiusError" role="alert" hidden></span>
+        </label>
+      </div>
 
       <div class="place-coord-btns">
         <button data-track="presence.place-use-browser" id="presencePlaceUseBrowser" type="button" class="button-tint">Use my current location</button>
@@ -125,10 +132,12 @@
         <button data-track="presence.trust-close" id="presenceTrustClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
       <p id="presenceTrustHint" class="muted small">Apple pushed a 6-digit code to the account's trusted devices.</p>
-      <label class="row">
-        <span>Code</span>
-        <input id="presenceTrustCode" type="text" class="input-native" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="123456" data-testid="presence-trust-code">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Code</span>
+          <input id="presenceTrustCode" type="text" class="row-control-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="123456" data-testid="presence-trust-code">
+        </label>
+      </div>
       <p id="presenceTrustNote" class="muted small security-note" role="status" hidden></p>
       <div class="detail-actions">
         <button data-track="presence.trust-verify" id="presenceTrustVerify" type="button" class="button-primary detail-save-btn" data-testid="presence-trust-verify">Verify</button>
@@ -163,31 +172,56 @@
         <button data-track="presence.detail-close" id="presenceDetailClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row"><span>Status</span><span id="presenceDetailStatus" class="muted">—</span></div>
-      <div class="row"><span>Source</span><span id="presenceDetailSource" class="muted">—</span></div>
-      <div class="row"><span>Last seen</span><span id="presenceDetailLastSeen" class="muted">—</span></div>
-      <div class="row"><span>Distance</span><span id="presenceDetailDistance" class="muted">—</span></div>
-      <div class="row"><span>Place</span><span id="presenceDetailPlace" class="muted">—</span></div>
       <a id="presenceMapLink" class="presence-map-link" target="_blank" rel="noreferrer">Open map</a>
       <iframe id="presenceMapFrame" class="presence-map-frame" loading="lazy" title="Presence map"></iframe>
 
-      <label class="row">
-        <span>Display name</span>
-        <input id="presenceDisplayName" type="text" class="input-native" placeholder="Custom label…">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Display name</span>
+          <input id="presenceDisplayName" type="text" class="row-control-input" placeholder="Custom label…">
+        </label>
+      </div>
       <p id="presenceOriginalName" class="muted small zone-original-name"></p>
 
-      <label class="row">
-        <span>Role</span>
-        <input id="presenceRole" type="text" class="input-native" placeholder="e.g. dad, mom…">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Role</span>
+          <input id="presenceRole" type="text" class="row-control-input" placeholder="e.g. dad, mom…">
+        </label>
+      </div>
       <p class="muted small">Lets the voice locator answer "where's dad" the same as "where's Leo".</p>
 
-      <div class="row">
-        <span>Hidden</span>
-        <button data-track="presence.hidden-detail-toggle" id="presenceHiddenDetailToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide presence entity">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Hidden</span>
+          <button data-track="presence.hidden-detail-toggle" id="presenceHiddenDetailToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide presence entity">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
+      </div>
+
+      <h3 class="settings-group-label">Info</h3>
+      <div class="row-control-group" data-row-surface="read">
+        <div class="settings-row">
+          <span class="settings-row-label">Status</span>
+          <span id="presenceDetailStatus" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Source</span>
+          <span id="presenceDetailSource" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Last seen</span>
+          <span id="presenceDetailLastSeen" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Distance</span>
+          <span id="presenceDetailDistance" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Place</span>
+          <span id="presenceDetailPlace" class="settings-row-value">—</span>
+        </div>
       </div>
 
       <div class="detail-actions">

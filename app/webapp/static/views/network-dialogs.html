@@ -268,57 +268,91 @@
         <button data-track="network.device-detail-close" id="netDeviceDetailClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row"><span>Status</span><span id="netDeviceStatus" class="muted">—</span></div>
-      <div class="row"><span>Vendor</span><span id="netDeviceVendor" class="muted">—</span></div>
-      <div class="row"><span>Network address</span><span id="netDeviceIp" class="muted">—</span></div>
-      <div class="row"><span>Connection</span><span id="netDeviceConn" class="muted">—</span></div>
-      <div class="row"><span>Signal</span><span id="netDeviceSignal" class="muted">—</span></div>
-      <div class="row"><span>Wi-Fi network</span><span id="netDeviceSsid" class="muted">—</span></div>
       <!-- Which source reported the device: the access point, the router DHCP
            table, or both (issue #169). -->
-      <div class="row"><span>Seen by</span><span id="netDeviceSource" class="muted">—</span></div>
       <!-- The AP/router-reported hostname, kept visible as a data point even when
            a custom display name overrides the label (issue #173). -->
-      <div class="row"><span>Hostname</span><span id="netDeviceHostname" class="muted">—</span></div>
       <!-- History (Phase 4) — hidden for randomised MACs, which aren't tracked. -->
-      <div class="row" id="netDeviceSeenRow"><span>Seen</span><span id="netDeviceSeen" class="muted">—</span></div>
 
-      <label class="row">
-        <span>Display name</span>
-        <input id="netDeviceDisplayName" type="text" class="input-native" placeholder="Custom label…">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Display name</span>
+          <input id="netDeviceDisplayName" type="text" class="row-control-input" placeholder="Custom label…">
+        </label>
 
-      <!-- Display group (issue #513). Options are the groups already in use plus
-           Unclassified and "New group…", which reveals the free-text field below.
-           Staged like every other field here — written only on Save. -->
-      <label class="row">
-        <span>Group</span>
-        <select data-track="network.device-group" id="netDeviceGroup" class="input-native" data-testid="net-device-group"></select>
-      </label>
-      <label class="row" id="netDeviceGroupNewRow" hidden>
-        <span>New group</span>
-        <input id="netDeviceGroupNew" type="text" class="input-native" placeholder="Group name…" data-testid="net-device-group-new">
-      </label>
+        <!-- Display group (issue #513). Options are the groups already in use plus
+             Unclassified and "New group…", which reveals the free-text field below.
+             Staged like every other field here — written only on Save. -->
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Group</span>
+          <select data-track="network.device-group" id="netDeviceGroup" class="settings-row-select" data-testid="net-device-group"></select>
+          <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
+        <label id="netDeviceGroupNewRow" hidden class="settings-row row-control">
+          <span class="settings-row-label">New group</span>
+          <input id="netDeviceGroupNew" type="text" class="row-control-input" placeholder="Group name…" data-testid="net-device-group-new">
+        </label>
 
-      <!-- Mark important: alerts when this device drops offline (Phase 4). Hidden
-           for randomised MACs (a rotating address can't be tracked). -->
-      <div class="row" id="netDeviceImportantRow">
-        <span>Important</span>
-        <button data-track="network.device-important" id="netDeviceImportant" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Mark device important">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
-      </div>
+        <!-- Mark important: alerts when this device drops offline (Phase 4). Hidden
+             for randomised MACs (a rotating address can't be tracked). -->
+        <label id="netDeviceImportantRow" class="settings-row row-control">
+          <span class="settings-row-label">Important</span>
+          <button data-track="network.device-important" id="netDeviceImportant" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Mark device important">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
 
-      <div class="row">
-        <span>Hidden</span>
-        <button data-track="network.device-hidden-toggle" id="netDeviceHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide network device">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Hidden</span>
+          <button data-track="network.device-hidden-toggle" id="netDeviceHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide network device">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
       </div>
 
       <!-- The MAC is the stable identifier the label maps back to; flagged when
            it's a randomised (locally-administered) address. -->
       <p id="netDeviceMac" class="muted small zone-original-name"></p>
+
+      <h3 class="settings-group-label">Info</h3>
+      <div class="row-control-group" data-row-surface="read">
+        <div class="settings-row">
+          <span class="settings-row-label">Status</span>
+          <span id="netDeviceStatus" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Vendor</span>
+          <span id="netDeviceVendor" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Network address</span>
+          <span id="netDeviceIp" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Connection</span>
+          <span id="netDeviceConn" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Signal</span>
+          <span id="netDeviceSignal" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Wi-Fi network</span>
+          <span id="netDeviceSsid" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Seen by</span>
+          <span id="netDeviceSource" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Hostname</span>
+          <span id="netDeviceHostname" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row" id="netDeviceSeenRow">
+          <span class="settings-row-label">Seen</span>
+          <span id="netDeviceSeen" class="settings-row-value">—</span>
+        </div>
+      </div>
 
       <div class="detail-actions">
         <button data-track="network.device-save" id="netDeviceSave" type="button" class="button-primary detail-save-btn" disabled>Save</button>
@@ -337,17 +371,26 @@
         <button data-track="network.group-dialog-close" id="netGroupDialogClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row"><span>Devices</span><span id="netGroupMembers" class="muted">—</span></div>
 
-      <label class="row">
-        <span>Name</span>
-        <input id="netGroupName" type="text" class="input-native" placeholder="Group name…" data-testid="net-group-name">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Name</span>
+          <input id="netGroupName" type="text" class="row-control-input" placeholder="Group name…" data-testid="net-group-name">
+        </label>
+      </div>
 
       <!-- Destructive action sits in the body above the footer, as the same
            .schedule-editor-delete secondary every other editor modal here uses
            (#570) — the design.md modal footer carries exactly one full-width
            solid-accent primary, never a second always-visible action. -->
+      <h3 class="settings-group-label">Info</h3>
+      <div class="row-control-group" data-row-surface="read">
+        <div class="settings-row">
+          <span class="settings-row-label">Devices</span>
+          <span id="netGroupMembers" class="settings-row-value">—</span>
+        </div>
+      </div>
+
       <button data-track="network.group-delete" id="netGroupDelete" type="button" class="button-tint danger schedule-editor-delete" data-testid="net-group-delete">Delete group</button>
 
       <div class="detail-actions">
@@ -365,27 +408,50 @@
         <button data-track="network.wifi-detail-close" id="netWifiDetailClose" type="button" class="icon-button detail-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
 
-      <div class="row"><span>Status</span><span id="netWifiDetailStatus" class="muted">—</span></div>
-      <div class="row"><span>Band</span><span id="netWifiDetailBand" class="muted">—</span></div>
-      <div class="row"><span>Channel</span><span id="netWifiDetailChannel" class="muted">—</span></div>
-      <div class="row"><span>Signal</span><span id="netWifiDetailSignal" class="muted">—</span></div>
-      <div class="row"><span>Security</span><span id="netWifiDetailSecurity" class="muted">—</span></div>
 
-      <label class="row">
-        <span>Display name</span>
-        <input id="netWifiDisplayName" type="text" class="input-native" placeholder="Custom label…">
-      </label>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Display name</span>
+          <input id="netWifiDisplayName" type="text" class="row-control-input" placeholder="Custom label…">
+        </label>
+      </div>
       <p id="netWifiOriginalName" class="muted small zone-original-name"></p>
 
-      <div class="row">
-        <span>Hidden</span>
-        <button data-track="network.wifi-hidden-detail-toggle" id="netWifiHiddenDetailToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide Wi-Fi radio">
-          <span class="knob"></span><span class="toggle-label">OFF</span>
-        </button>
+      <div class="row-control-group" data-row-surface="edit">
+        <label class="settings-row row-control">
+          <span class="settings-row-label">Hidden</span>
+          <button data-track="network.wifi-hidden-detail-toggle" id="netWifiHiddenDetailToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide Wi-Fi radio">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
       </div>
 
       <!-- An instant sheet (#880): each field saves as it changes, so the one
            primary is Done, which only closes. -->
+      <h3 class="settings-group-label">Info</h3>
+      <div class="row-control-group" data-row-surface="read">
+        <div class="settings-row">
+          <span class="settings-row-label">Status</span>
+          <span id="netWifiDetailStatus" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Band</span>
+          <span id="netWifiDetailBand" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Channel</span>
+          <span id="netWifiDetailChannel" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Signal</span>
+          <span id="netWifiDetailSignal" class="settings-row-value">—</span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Security</span>
+          <span id="netWifiDetailSecurity" class="settings-row-value">—</span>
+        </div>
+      </div>
+
       <div class="detail-actions">
         <button data-track="network.wifi-done" id="netWifiDone" type="button" class="button-primary detail-save-btn">Done</button>
       </div>

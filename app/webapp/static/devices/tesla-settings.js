@@ -12,6 +12,7 @@
 
 'use strict';
 
+import { bindNumberRow, showNumberRow } from '../_vendored/controls/row-control/number-row.js';
 import { toast } from '../shared/state.js';
 import { jsonApi, isAuthRequired } from '../shared/api.js';
 import { trimNum } from '../shared/format.js';
@@ -20,11 +21,11 @@ import { setToggleState, wireToggle } from '../widgets/toggle.js';
 
 const ENDPOINT = '/api/settings/tesla';
 const FIELDS = [
-  { id: 'teslaActiveMin', key: 'active_interval_s', unit: 60, label: 'The driving interval', suffix: ' min' },
-  { id: 'teslaIdleMin', key: 'idle_interval_s', unit: 60, label: 'The parked interval', suffix: ' min' },
-  { id: 'teslaUsableKwh', key: 'usable_kwh', unit: 1, label: 'The usable battery', suffix: ' kWh' },
-  { id: 'teslaHomeRadius', key: 'home_radius_m', unit: 1, label: 'The home radius', suffix: ' m' },
-  { id: 'teslaBudgetPct', key: 'budget_share', unit: 0.01, label: 'The budget', suffix: ' %' },
+  { id: 'teslaActiveMin', key: 'active_interval_s', unit: 60, label: 'The driving interval' },
+  { id: 'teslaIdleMin', key: 'idle_interval_s', unit: 60, label: 'The parked interval' },
+  { id: 'teslaUsableKwh', key: 'usable_kwh', unit: 1, label: 'The usable battery' },
+  { id: 'teslaHomeRadius', key: 'home_radius_m', unit: 1, label: 'The home radius' },
+  { id: 'teslaBudgetPct', key: 'budget_share', unit: 0.01, label: 'The budget' },
 ];
 
 let current = null;
@@ -118,9 +119,9 @@ function render() {
   FIELDS.forEach(function (field) {
     const input = el(field.id);
     const limit = current.limits[field.key];
-    input.min = shown(limit.min, field.unit);
-    input.max = shown(limit.max, field.unit);
-    input.value = shown(settings[field.key], field.unit);
+    input.dataset.min = shown(limit.min, field.unit);
+    input.dataset.max = shown(limit.max, field.unit);
+    showNumberRow(input, shown(settings[field.key], field.unit));
   });
   const secrets = current.credentials;
   setText('teslaClientId', secrets.client_id ? 'Set' : 'Not set');
@@ -167,11 +168,6 @@ function saveField(field) {
   if (!current) return;
   if (input.value === shown(current.settings[field.key], field.unit)) return;
   const typed = Number(input.value);
-  if (!input.value || typed < Number(input.min) || typed > Number(input.max)) {
-    toast(field.label + ' must be between ' + input.min + ' and ' + input.max + field.suffix, 'error');
-    render();
-    return;
-  }
   save(field.key, Number((typed * field.unit).toFixed(4)), field.label);
 }
 
@@ -183,6 +179,6 @@ export function wireTeslaSettings() {
   onSettingsSheetOpen('teslaBudgetSheet', loadTeslaSettings);
   wireToggle(el('teslaEnabled'), function (on) { save('enabled', on, 'The collection switch'); });
   FIELDS.forEach(function (field) {
-    el(field.id).addEventListener('blur', function () { saveField(field); });
+    bindNumberRow(el(field.id), function () { saveField(field); });
   });
 }

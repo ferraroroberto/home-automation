@@ -108,29 +108,14 @@
 }
 
 /* --------------------------------------------------- PV-system editor
-   The card body and its row/dialog internals reuse the existing disclosure,
-   settings-row and dense-collection recipes (see .pv-system-body,
-   .presence-settings > .row, .schedule-editor-delete) — only the hairline
-   between the system-level rows and the field-validation lines are new. */
-/* The presence settings card separates its rows with grid gap; this body is a
-   plain block, so the rows carry the modal's hairline + 12px 0 row padding. */
-.pv-system-body > .row,
-.sun-overlay-body > .row,
-.boost-coord-body > .row,
-.contracted-power-body > .row {
-  padding: 12px 0;
-  border-top: 1px solid var(--line-muted);
-}
-.pv-system-body > .row > span,
-.sun-overlay-body > .row > span,
-.boost-coord-body > .row > span,
-.contracted-power-body > .row > span { font-weight: 600; }
+   Its fields are vendored row controls; only the field-validation lines are
+   styled here. */
 .pv-system-note,
 .boost-coord-note { margin: 10px 0 0; }
 .contracted-power-curve { margin: 0 0 var(--gap); padding-left: 1.2em; display: grid; gap: 4px; }
 .chart-wrap-export { height: 180px; margin-top: var(--gap); }
 .export-rate-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); margin-top: var(--gap); }
-.export-rate-form label { display: grid; gap: 6px; color: var(--muted); font-size: var(--font-label); font-weight: 600; }
+.export-rate-form > label { display: grid; gap: 6px; color: var(--muted); font-size: var(--font-label); font-weight: 600; }
 .export-rate-hourly { height: auto; min-height: 76px; resize: vertical; padding: 10px 12px; }
 .export-rate-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 /* Azimuth convention reminder + the live compass reading of what was typed —
