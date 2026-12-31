@@ -245,7 +245,7 @@ function buildDeviceRow(d, grouped) {
   if (d.important) {
     inner += '<svg class="icon net-device-star" aria-hidden="true"><use href="#i-star"></use></svg>';
   }
-  name.innerHTML = inner;
+  name.innerHTML = inner; // security-exempt: literal markup and an icon id from the fixed CATEGORY_ICONS map, no device text
   const text = document.createElement('span');
   text.className = 'net-device-name-text';
   text.textContent = label;
