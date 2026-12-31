@@ -29,12 +29,12 @@
       <div class="settings-sheet-body">
         <div class="presence-settings">
           <div class="row-control-group" data-row-surface="edit">
-            <div class="settings-row row-control">
+            <label class="settings-row row-control">
               <span class="settings-row-label">Auto arm on departure</span>
               <button data-track="presence.auto-enabled" id="presenceAutoEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto arm on departure">
                 <span class="knob"></span><span class="toggle-label">OFF</span>
               </button>
-            </div>
+            </label>
             <label class="settings-row row-control">
               <span class="settings-row-label">Arm after away (min)</span>
               <span class="settings-row-number"><input id="presenceArmMinutes" type="text" class="settings-row-input" value="15" inputmode="numeric" data-min="0" data-max="1440" aria-describedby="presenceArmMinutesError" aria-label="Away minutes before arm"></span>
@@ -45,12 +45,12 @@
               <span class="settings-row-number"><input id="presenceStaleMinutes" type="text" class="settings-row-input" value="60" inputmode="numeric" data-min="1" data-max="1440" aria-describedby="presenceStaleMinutesError" aria-label="Stale after minutes"></span>
               <span class="row-control-error" id="presenceStaleMinutesError" role="alert" hidden></span>
             </label>
-            <div class="settings-row row-control">
+            <label class="settings-row row-control">
               <span class="settings-row-label">Auto disarm on arrival</span>
               <button data-track="presence.disarm-on-arrival" id="presenceDisarmOnArrival" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Auto disarm on arrival">
                 <span class="knob"></span><span class="toggle-label">OFF</span>
               </button>
-            </div>
+            </label>
           </div>
           <p id="presenceAutomationNote" class="muted small settings-sheet-note" hidden></p>
           <button data-track="presence.push-subscribe" id="pushSubscribe" type="button" class="button-tint">Enable notifications</button>
@@ -192,12 +192,12 @@
       <p class="muted small">Lets the voice locator answer "where's dad" the same as "where's Leo".</p>
 
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Hidden</span>
           <button data-track="presence.hidden-detail-toggle" id="presenceHiddenDetailToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide presence entity">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
       </div>
 
       <h3 class="settings-group-label">Info</h3>

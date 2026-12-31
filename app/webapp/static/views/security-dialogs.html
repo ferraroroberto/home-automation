@@ -10,12 +10,12 @@
       </div>
       <div class="filter-sheet-body">
         <div class="row-control-group" data-row-surface="edit">
-          <div class="settings-row row-control">
+          <label class="settings-row row-control">
             <span class="settings-row-label">Show hidden detectors</span>
             <button data-track="security.show-hidden" id="securityHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Show hidden detectors" data-testid="detectors-show-hidden-toggle">
               <span class="knob"></span><span class="toggle-label">OFF</span>
             </button>
-          </div>
+          </label>
         </div>
         <p id="securityHiddenHint" class="muted small detail-hint"></p>
       </div>
@@ -86,12 +86,12 @@
       </div>
 
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Enabled</span>
           <button data-track="security.override-enabled" id="securityOverrideEnabled" type="button" class="toggle on" role="switch" aria-checked="true" aria-label="Enable alarm override">
             <span class="knob"></span><span class="toggle-label">ON</span>
           </button>
-        </div>
+        </label>
         <label class="settings-row row-control">
           <span class="settings-row-label">Detector</span>
           <select data-track="security.override-zone" id="securityOverrideZone" class="settings-row-select"></select>
@@ -120,12 +120,12 @@
       </div>
 
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Enabled</span>
           <button data-track="security.scene-pairing-enabled" id="scenePairingEnabled" type="button" class="toggle on" role="switch" aria-checked="true" aria-label="Enable scene pairing">
             <span class="knob"></span><span class="toggle-label">ON</span>
           </button>
-        </div>
+        </label>
         <label class="settings-row row-control">
           <span class="settings-row-label">Detector</span>
           <select data-track="security.scene-pairing-zone" id="scenePairingZone" class="settings-row-select"></select>
@@ -189,12 +189,12 @@
       <!-- Ignore this detector's trouble flag (issue #225): muted in the list,
            kept off the main-card trouble count. -->
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Ignore trouble</span>
           <button data-track="security.zone-trouble-ignore-toggle" id="zoneTroubleIgnoreToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Ignore detector trouble">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
 
         <label class="settings-row row-control">
           <span class="settings-row-label">Display name</span>
@@ -206,12 +206,12 @@
       <p id="zoneOriginalName" class="muted small zone-original-name"></p>
 
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Hidden</span>
           <button data-track="security.zone-hidden-toggle" id="zoneHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide detector">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
       </div>
 
       <h3 class="settings-group-label">Info</h3>

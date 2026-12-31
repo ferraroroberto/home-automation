@@ -295,19 +295,19 @@
 
         <!-- Mark important: alerts when this device drops offline (Phase 4). Hidden
              for randomised MACs (a rotating address can't be tracked). -->
-        <div id="netDeviceImportantRow" class="settings-row row-control">
+        <label id="netDeviceImportantRow" class="settings-row row-control">
           <span class="settings-row-label">Important</span>
           <button data-track="network.device-important" id="netDeviceImportant" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Mark device important">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
 
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Hidden</span>
           <button data-track="network.device-hidden-toggle" id="netDeviceHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide network device">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
       </div>
 
       <!-- The MAC is the stable identifier the label maps back to; flagged when
@@ -418,12 +418,12 @@
       <p id="netWifiOriginalName" class="muted small zone-original-name"></p>
 
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Hidden</span>
           <button data-track="network.wifi-hidden-detail-toggle" id="netWifiHiddenDetailToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide Wi-Fi radio">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
       </div>
 
       <!-- An instant sheet (#880): each field saves as it changes, so the one

@@ -89,7 +89,7 @@ export function lateOneOffNotice(sent, saved) {
 }
 
 const row = (label, control) =>
-  '<div class="settings-row row-control"><span class="settings-row-label">' + label + '</span>' + control + '</div>';
+  '<label class="settings-row row-control"><span class="settings-row-label">' + label + '</span>' + control + '</label>';
 
 const FIELDS_MARKUP =
   '<div class="row-control-group" data-row-surface="edit">' +

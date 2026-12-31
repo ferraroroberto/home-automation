@@ -29,19 +29,19 @@
         </div>
 
         <div class="row-control-group" data-row-surface="edit">
-          <div class="settings-row row-control">
+          <label class="settings-row row-control">
             <span class="settings-row-label">Power</span>
             <button data-track="ac.detail-power" id="detailPower" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Power">
               <span class="knob"></span><span class="toggle-label">OFF</span>
             </button>
-          </div>
+          </label>
 
-          <div class="settings-row row-control">
+          <label class="settings-row row-control">
             <span class="settings-row-label">Pin to Home</span>
             <button data-track="ac.detail-pin" id="detailPin" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Pin to Home">
               <span class="knob"></span><span class="toggle-label">OFF</span>
             </button>
-          </div>
+          </label>
         </div>
 
         <div class="unit-sheet-field">
@@ -114,12 +114,12 @@
            powers the unit, on. Cool/heat targets; the active one follows current mode. -->
       <div class="unit-sheet-page" data-surface="ac.unit-sheet-rule" data-page="rule" data-title="Temperature rule" hidden>
         <div class="row-control-group" data-row-surface="edit">
-          <div class="settings-row row-control">
+          <label class="settings-row row-control">
             <span class="settings-row-label">Enabled</span>
             <button data-track="ac.rule-enabled" id="ruleEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable temperature rule">
               <span class="knob"></span><span class="toggle-label">OFF</span>
             </button>
-          </div>
+          </label>
           <label class="settings-row row-control">
             <span class="settings-row-label">Cool target (room °C)</span>
             <span class="settings-row-number"><input id="ruleCoolTarget" type="text" class="settings-row-input" placeholder="—" inputmode="decimal" data-min="16" data-max="31" aria-describedby="ruleCoolTargetError" aria-label="Cool target (room °C)"></span>
@@ -143,12 +143,12 @@
           <!-- Solar-surplus boost (#554): pushes the steered target further
                toward comfort while PV surplus is high, to pre-cool/heat and
                bank thermal inertia. Only takes effect while Enabled is on. -->
-          <div class="settings-row row-control">
+          <label class="settings-row row-control">
             <span class="settings-row-label">Solar boost</span>
             <button data-track="ac.rule-boost-enabled" id="ruleBoostEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable solar-surplus boost">
               <span class="knob"></span><span class="toggle-label">OFF</span>
             </button>
-          </div>
+          </label>
           <label class="settings-row row-control">
             <span class="settings-row-label">Boost offset (°C)</span>
             <span class="settings-row-number"><input id="ruleBoostOffset" type="text" class="settings-row-input" placeholder="2.0" inputmode="decimal" data-min="0.5" data-max="5" aria-describedby="ruleBoostOffsetError" aria-label="Boost offset (°C)"></span>
@@ -156,12 +156,12 @@
           </label>
           <!-- Starts the unit up to 2 h before its next scheduled switch-on
                while surplus lasts; never switches it off. -->
-          <div class="settings-row row-control">
+          <label class="settings-row row-control">
             <span class="settings-row-label">Solar turn on</span>
             <button data-track="ac.rule-early-start-enabled" id="ruleEarlyStartEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Enable solar turn on">
               <span class="knob"></span><span class="toggle-label">OFF</span>
             </button>
-          </div>
+          </label>
         </div>
         <p class="muted small detail-hint">Steers the unit's setpoint until the room reaches the target for its mode. An empty weekend target is the same as on weekdays. Solar boost goes further while there is surplus. Solar turn on starts the unit up to 2 hours before its schedule when surplus lasts.</p>
       </div>

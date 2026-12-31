@@ -14,12 +14,12 @@
       <div id="upsSheetStatus" class="ups-sheet-status"></div>
       <h3 class="sheet-section-head"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg>Fleet shutdown</h3>
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Shut down PCs</span>
           <button data-track="devices.pc-fleet-enabled" id="pcFleetEnabled" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Shut down fleet on low UPS runtime">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
         <label class="settings-row row-control pc-fleet-threshold-row">
           <span class="settings-row-label">Threshold (min)</span>
           <span class="settings-row-number"><input id="pcFleetThreshold" type="text" class="settings-row-input" value="15" aria-label="Runtime-remaining threshold in minutes" inputmode="numeric" data-min="1" data-max="240" aria-describedby="pcFleetThresholdError"></span>
@@ -54,12 +54,12 @@
       </div>
       <p id="lightSheetOffline" class="muted small detail-hint" hidden>Not reachable right now.</p>
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Power</span>
           <button data-track="devices.light-sheet-power" id="lightSheetPower" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Power">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
       </div>
       <div id="lightSheetControls" class="light-controls"></div>
       <ul class="action-rows unit-sheet-links">
@@ -143,12 +143,12 @@
           <span class="settings-row-label" id="chargerSheetState">Unknown</span>
           <button data-track="devices.charger-pause" id="chargerPause" type="button" class="button-tint">Pause</button>
         </div>
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Dynamic mode</span>
           <button data-track="devices.charger-dynamic" id="chargerDynamic" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Dynamic mode">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
       </div>
       <p class="muted small detail-hint">In dynamic mode the charger adjusts the current itself, to the solar and house figures it measures.</p>
       <div class="detail-actions">
@@ -169,12 +169,12 @@
       <p id="blindSchedulesNote" class="muted small schedule-empty" hidden></p>
       <button data-track="devices.blind-schedule-add" id="blindScheduleAdd" type="button" class="button-tint sheet-add" aria-haspopup="dialog">+ Add schedule</button>
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Follow automatic alarm</span>
           <button data-track="devices.blinds-follow-alarm" id="blindsFollowAlarm" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Follow the automatic alarm">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
       </div>
       <p class="muted small detail-hint blind-alarm-note">All down when everyone leaves and the alarm arms full; all up on the first arrival, in daytime only. Kids home leaves them up.</p>
       <div class="detail-actions">
@@ -459,12 +459,12 @@
       <p id="plugOriginalName" class="muted small zone-original-name"></p>
 
       <div class="row-control-group" data-row-surface="edit">
-        <div class="settings-row row-control">
+        <label class="settings-row row-control">
           <span class="settings-row-label">Hidden</span>
           <button data-track="devices.plug-hidden-toggle" id="plugHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide device">
             <span class="knob"></span><span class="toggle-label">OFF</span>
           </button>
-        </div>
+        </label>
       </div>
 
       <div class="detail-actions">
@@ -512,24 +512,24 @@
            to correct, and hiding one would hide every circuit under it. -->
       <div id="circuitInvertSection">
         <div class="row-control-group" data-row-surface="edit">
-          <div class="settings-row row-control">
+          <label class="settings-row row-control">
             <span class="settings-row-label">Clamp fitted backwards</span>
             <button data-track="devices.circuit-invert-toggle" id="circuitInvertToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Invert this channel's reading">
               <span class="knob"></span><span class="toggle-label">OFF</span>
             </button>
-          </div>
+          </label>
         </div>
         <p class="muted small zone-original-name">Turn this on when an ordinary load reads as a negative number.</p>
       </div>
 
       <div id="circuitHiddenSection">
         <div class="row-control-group" data-row-surface="edit">
-          <div class="settings-row row-control">
+          <label class="settings-row row-control">
             <span class="settings-row-label">Hidden</span>
             <button data-track="devices.circuit-hidden-toggle" id="circuitHiddenToggle" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hide this channel">
               <span class="knob"></span><span class="toggle-label">OFF</span>
             </button>
-          </div>
+          </label>
         </div>
         <p class="muted small zone-original-name">Put a terminal with no clamp fitted away. It keeps being measured — fit a clamp later and unhide it.</p>
       </div>
