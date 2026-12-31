@@ -47,6 +47,7 @@ from src.energy.solar.huawei_client import fetch_energy_state
 from src.notify import Notifier, NotifierError
 from src.notify_config import build_alarm_notifier
 from src.pools import BACKGROUND, run_in
+from src.safe_files.safe_redact import redact
 from src.voice.ha_client import HomeAssistantClient
 
 logger = logging.getLogger(__name__)
@@ -121,7 +122,7 @@ async def _send_telegram(update: OverloadUpdate, channels: AlertChannels) -> Dic
         await run_in(BACKGROUND, _send_with_retry, notifier, compose_telegram(update))
     except NotifierError as exc:
         logger.warning("⚠️ Contracted-power Telegram alert failed: %s", exc)
-        return {"outcome": "error", "detail": str(exc)}
+        return {"outcome": "error", "detail": redact(exc)}
     return {"outcome": "ok"}
 
 
@@ -130,7 +131,7 @@ async def _send_voice(update: OverloadUpdate, channels: AlertChannels) -> Dict[s
         targets = await channels.announce(compose_voice(update))
     except Exception as exc:  # noqa: BLE001 — one channel must never block the other
         logger.warning("⚠️ Contracted-power voice alert failed: %s", exc)
-        return {"outcome": "error", "detail": str(exc) or type(exc).__name__}
+        return {"outcome": "error", "detail": redact(exc) or type(exc).__name__}
     return {"outcome": "ok", "satellites": len(targets)}
 
 

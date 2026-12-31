@@ -509,7 +509,7 @@ async def _reverse_geocode(lat: float, lon: float) -> Dict[str, Any]:
                 data = await resp.json()
     except Exception as exc:  # noqa: BLE001
         logger.warning("⚠️ Reverse geocode failed: %s", exc)
-        return {"available": False, "label": "", "detail": str(exc)}
+        return {"available": False, "label": "", "detail": "reverse geocode failed"}
     label = _short_place(str(data.get("display_name") or ""))
     payload = {"available": bool(label), "label": label}
     _REVERSE_CACHE[key] = payload

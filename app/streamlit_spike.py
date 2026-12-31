@@ -34,6 +34,7 @@ from src.devices.hvac.melcloud_client import (
     fetch_devices,
     set_device_state,
 )
+from src.safe_files.safe_redact import redact
 
 st.set_page_config(
     page_title="Home Automation — MELCloud Home",
@@ -64,7 +65,7 @@ def _load_devices() -> None:
         st.session_state.load_error = str(exc)
     except Exception as exc:  # noqa: BLE001 — surface any API/network error
         st.session_state.devices = None
-        st.session_state.load_error = f"Failed to fetch units: {exc}"
+        st.session_state.load_error = f"Failed to fetch units: {redact(exc)}"
 
 
 def _replace_device(updated: DeviceInfo) -> None:
@@ -191,7 +192,7 @@ if submitted:
         )
         st.rerun()
     except Exception as exc:  # noqa: BLE001 — surface any API/network error
-        st.error(f"Failed to apply: {exc}")
+        st.error(f"Failed to apply: {redact(exc)}")
 
 st.caption(
     "Note: while a unit is OFF, MELCloud Home may defer mode/temperature "
