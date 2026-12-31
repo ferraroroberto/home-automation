@@ -123,7 +123,7 @@ breaks the automation loop. Configure credentials by copying
 filling in `bot_token` + `chat_id` (or set `TELEGRAM_BOT_TOKEN` /
 `TELEGRAM_CHAT_ID` in `.env`, which take precedence); with no credentials the
 notifier is a silent no-op. The notifier itself is the universal
-`src/notify/` component vendored verbatim from `project-scaffolding`.
+`src/notify/` component from the pinned `fleet-helpers` package.
 
 **Local activity log.** Independently of Telegram, **every** alarm command the
 app issues — schedule, presence, *and* manual — is appended with its result

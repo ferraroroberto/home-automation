@@ -8,7 +8,7 @@ Events are recorded by their producers automatically: the shared `src/activity_l
 
 The overlay also has a **Readings** view (toggle at the top): periodic device telemetry — HVAC room/set temperatures, plug watts/volts/amps/kWh, UPS load/charge/runtime, Elgato light state — captured by a background **telemetry sampler** (`app/webapp/telemetry_sampler.py`), a sibling of the energy sampler owned by the same webapp lifecycle. It runs on a gentle cadence (default 5 min — temperature/load trends don't need 60 s resolution) and isolates failures per domain, so one offline plug never stops the rest. Energy stays in its own `energy_history` store; presence is event-driven, so its reading gate defaults off.
 
-The store lives at `webapp/telemetry.sqlite3` (gitignored, per-machine runtime, WAL mode, modeled on `energy_history.py`). Config + retention knobs (`.env`, all optional):
+The store lives at `telemetry.sqlite3` in the runtime-data folder (`runtime_db_path`, per-machine, WAL mode, modeled on `energy_history.py`). Config + retention knobs (`.env`, all optional):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

@@ -67,10 +67,10 @@ The `webapp-tray` preset lists `app`, `src`, `tests`, `docs` as required and `sc
 
 ## The structure ratchet
 
-`fleet_ratchets.structure_ratchet` is vendored byte-for-byte from project-scaffolding (`.fleet.toml` `[vendored]`, key `structure_ratchet`) and run by the pre-ship gate through `fleet_ratchets.run_ratchets`. It fails on:
+`fleet_ratchets.structure_ratchet` comes from the pinned `fleet-ratchets` package and is run by the pre-ship gate through `fleet_ratchets.run_ratchets`. It fails on:
 
-- a new file over 1,000 lines, a new function over 100 lines, or a directory taking a new module past 40;
-- a baselined offender growing past its size in `.structure-ratchet-baseline.json`;
+- a new file over 1,000 lines, or a new function over 100 lines (the [folder rules](ratchets/code/structure-ratchet.md#folder-rules) are warn-first);
+- a baselined offender growing past its size in `.ratchets/structure.json`;
 - a `src` module importing `app`;
 - a root folder that neither the preset nor `extra_roots` lists, or a required one with no tracked file.
 

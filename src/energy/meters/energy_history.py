@@ -4,8 +4,8 @@ The webapp samples the live FusionSolar energy flow on a slow cadence and persis
 each reading here so the Energy dashboard can draw recent, hourly, daily, and
 monthly history — the read side of the eventual solar load-balancing work.
 
-Two layers, both in one SQLite file under the gitignored runtime area
-(``webapp/energy_history.sqlite3``):
+Two layers, both in one SQLite file in the runtime-data folder
+(``energy_history.sqlite3``):
 
 * ``samples`` — raw snapshots at the persist cadence (default 60 s), kept for a
   bounded window (default 7 days). Feeds the live "flowing" chart.

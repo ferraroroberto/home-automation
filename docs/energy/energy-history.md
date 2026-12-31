@@ -90,8 +90,8 @@ generation say how long the feed was offline — so a dead upstream feed reads a
 exactly that, never as a dead inverter. Stored totals are never inflated: only
 the forecast overlay is projected, and the day's kWh figures stay as measured.
 
-- **Storage:** `webapp/energy_history.sqlite3` (gitignored, per-machine runtime
-  data — never committed).
+- **Storage:** `energy_history.sqlite3` in the runtime-data folder
+  (`runtime_db_path`, per-machine; `ENERGY_HISTORY_DB_PATH` overrides it).
 - **Endpoints:** `GET /api/energy` (live snapshot), `GET /api/energy/today`
   (today's totals for the split + savings cards, plus `gap_hours` — how long the
   PV feed was offline mid-hour today), `GET /api/energy/history?minutes=N`
