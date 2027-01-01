@@ -671,13 +671,9 @@ exclude  = ["LICENSE", "assets/home_assistant/home_automation_app/manifest.json"
 # which the checker does not follow; the app adds none of its own.
 [[design.accepted]]
 check  = "vendored-tokens"
-detail = "undefined, component fallback used: row-control --icon-btn-gap (16px) | not in the README token table (fix upstream in project-scaffolding): action-row reads --hit-min; build-watch reads --bg, --icon-btn-box, --tabbar-bg; nav reads --ink, --nav-fade-on, --pill-w, --pill-x; rec-wave reads --rec-wave-height; row-control reads --font-body, --font-body-sm, --hit-min, --icon-btn-box, --icon-btn-gap, --icon-inline, --icon-title, --row-muted-hover, --settings-pad, --space-sm; settings-group reads --icon-btn-box"
+detail = "undefined, component fallback used: row-control --icon-btn-gap (16px) | not in the README token table (fix upstream in project-scaffolding): action-row reads --hit-min; build-watch reads --bg, --icon-btn-box, --tabbar-bg; chip reads --state-hover; nav reads --ink, --nav-fade-on, --pill-w, --pill-x; rec-wave reads --rec-wave-height; row-control reads --font-body, --font-body-sm, --hit-min, --icon-btn-box, --icon-btn-gap, --icon-inline, --icon-title, --row-muted-hover, --settings-pad, --space-sm; settings-group reads --icon-btn-box"
 reason = "tokens defined inside the vendored row-control and settings-group CSS"
 
-[[design.accepted]]
-check  = "token-values"
-detail = "1 design token(s) off the spec (design.md Colors): --muted (dark) is var(--row-muted-hover), colors.fg-muted is #7d8590"
-reason = "settings-group.css lifts --muted only on a filled row in dark, for contrast; the :root value is unchanged"
 
 [design_lint_ratchet]
 enabled = true
