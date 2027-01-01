@@ -186,11 +186,7 @@ function fillShared(config, parts, data, onSaved) {
   const notPriced = partial ? 'partial · ' + chargeCount(partial) + ' not priced' : '';
   setFigure($(config.prefix + 'StatSaved'), data.saved_eur, fmtMoney(data.saved_eur, data.currency, 0),
     partial ? '≤' : null, notPriced);
-  const breakEven = $(config.prefix + 'StatBreakEven');
-  breakEven.textContent = breakEvenText(data.break_even, partial);
-  if (partial && data.break_even.state === 'projected') {
-    breakEven.appendChild(el('span', { class: 'savings-partial' }, notPriced));
-  }
+  $(config.prefix + 'StatBreakEven').textContent = breakEvenText(data.break_even, partial);
   config.stats.forEach(function (stat) { $(config.prefix + 'Stat' + stat.id).textContent = stat.text(data); });
   parts.caption.textContent = captionText(config, data);
   const missing = missingNodes(config, data, onSaved);

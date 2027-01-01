@@ -62,7 +62,7 @@ Four categories are compared for each day since the purchase: energy, insurance,
 
 A charge with an energy figure but no price (and a Supercharger stop with no usable bill) reads **No price** in the list, and the sheet counts them beside the input that would price each. An input that exists in Savings inputs is a link to its field; the home tariff and the Supercharger bill have none.
 
-While some charges are priced and others are not, the energy figures are bounds, each labelled *partial*: the electric cost is **≥** the priced sum, the saving **≤**, and the break-even **not before** the projected month (never *Reached*). The monthly chart draws no electric energy bar for a month that leaves a charge out. With no charge priced at all, energy and the totals read *Unknown*.
+While some charges are priced and others are not, the energy figures are bounds, the money ones labelled *partial*: the electric cost is **≥** the priced sum, the saving **≤**, and the break-even **not before** the projected month (never *Reached*). The monthly chart draws no electric energy bar for a month that leaves a charge out. With no charge priced at all, energy and the totals read *Unknown*.
 
 ## Opportunity cost
 
