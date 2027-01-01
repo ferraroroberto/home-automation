@@ -153,7 +153,7 @@
    This class carries only the layout the retired pill row gave them, so
    no row shifts: it grows in a flex row, centres an inline glyph beside its
    word, and the ::before extends the tap target to >=44px
-   vertically (36 + 2x4) without inflating the box. A choice among peers is
+   vertically (34 inside the border + 2x5) without inflating the box. A choice among peers is
    never one of these; that is the vendored segmented control. */
 .utility-btn {
   position: relative;
@@ -163,6 +163,6 @@
   justify-content: center;
   gap: 5px;
 }
-.utility-btn::before { content: ""; position: absolute; inset: -4px 0; }
+.utility-btn::before { content: ""; position: absolute; inset: -5px 0; }
 .utility-btn .icon { width: 16px; height: 16px; flex: none; }
 

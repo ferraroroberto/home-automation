@@ -58,15 +58,18 @@
   white-space: nowrap;
   cursor: pointer;
 }
-/* The vertical-only band to the 44px floor: (chip - floor) / 2, clamped at 0 so
- * a chip already at the floor is not shrunk. */
+/* The vertical-only band to the 44px floor: (chip - floor) / 2, less the 1px
+ * border because the inset counts from the padding box inside it. Clamped at 0
+ * so a chip already at the floor is not shrunk. */
 .chip::before {
   content: "";
   position: absolute;
-  inset: min(0px, calc((var(--control-h) - var(--row-sm)) / 2)) 0;
+  inset: min(0px, calc((var(--control-h) - var(--row-sm)) / 2 - 1px)) 0;
 }
-.chip:not(:disabled):not([aria-pressed="true"]):hover {
-  background: color-mix(in srgb, var(--muted) 10%, var(--card));
+@media (hover: hover) and (pointer: fine) {
+  .chip:not(:disabled):not([aria-pressed="true"]):hover {
+    background: var(--state-hover, color-mix(in srgb, var(--muted) 10%, var(--card)));
+  }
 }
 .chip:active:not(:disabled) { transform: scale(0.96); }
 
