@@ -153,7 +153,7 @@
   border-radius: calc(var(--radius-md) - 1px) 0 0 calc(var(--radius-md) - 1px);
 }
 .camera-preset-go::before { content: ""; position: absolute; inset: calc((var(--icon-btn-box) - var(--hit-min)) / 2) 0; }
-.camera-preset-go:hover { background: var(--accent-soft); }
+@media (hover: hover) and (pointer: fine) { .camera-preset-go:hover { background: var(--accent-soft); } }
 /* A dashed border marks the staged-add affordance among its sibling icon
    buttons. */
 .camera-preset-save { flex: none; font-weight: 600; border-style: dashed; }

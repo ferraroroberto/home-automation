@@ -164,6 +164,6 @@ dialog.ac-day-plan { --settings-measure: 1600px; }
 .dp-handle-hit { fill: transparent; }
 .dp-handle-dot { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
 .dp-handle-off .dp-handle-dot { fill: var(--accent); }
-.dp-handle:hover .dp-handle-dot,
+@media (hover: hover) and (pointer: fine) { .dp-handle:hover .dp-handle-dot { stroke-width: 3; } }
 .dp-handle.is-dragging .dp-handle-dot { stroke-width: 3; }
 .dp-handle:focus-visible .dp-handle-hit { fill: none; stroke: var(--accent); stroke-width: 2; }
