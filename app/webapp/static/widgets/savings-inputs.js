@@ -52,11 +52,13 @@ function typedValue(field, input) {
 
 async function save(panel, name, key, value) {
   try {
-    panel.current = await jsonApi(panel.config.endpoint, {
+    const request = jsonApi(panel.config.endpoint, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ [key]: value }),
     });
+    panel.saving = request.catch(function () {});
+    panel.current = await request;
     toast('Savings input saved', 'success');
     return true;
   } catch (exc) {
@@ -186,6 +188,10 @@ export function savingsInputs(config) {
   const panel = {
     config: config,
     current: null,
+    // The last save in flight, so a reader of the figures can wait for it.
+    saving: Promise.resolve(),
+    // The input to focus once the next read has drawn the rows.
+    focusKey: null,
     tracked: function (control) {
       control.dataset.track = config.track;
       return control;
@@ -201,10 +207,28 @@ export function savingsInputs(config) {
     return owner ? config.keyPrefixes[owner] + text : text;
   }
 
+  // A link to one input lands on it.
+  function focusAsked() {
+    const input = panel.focusKey && $(containerId).querySelector('[data-input="' + panel.focusKey + '"]');
+    panel.focusKey = null;
+    if (!input) return;
+    input.focus();
+    input.scrollIntoView({ block: 'center' });
+  }
+
+  // Opens the sheet on `key`'s input; `onClose` runs after it closes and its last save has answered.
+  function openAt(key, trigger, onClose) {
+    const sheetId = containerId + 'Sheet';
+    panel.focusKey = key;
+    $(sheetId).addEventListener('close', function () { panel.saving.then(onClose); }, { once: true });
+    openSettingsSheet(sheetId, trigger);
+  }
+
   async function load() {
     try {
       panel.current = await jsonApi(config.endpoint);
       $(containerId).replaceChildren(...panelNodes(panel));
+      focusAsked();
     } catch (exc) {
       if (isAuthRequired(exc)) return;
       console.warn('Savings inputs unavailable', exc);
@@ -218,6 +242,8 @@ export function savingsInputs(config) {
 
   return {
     label: label,
+    has: function (key) { return fields.some(function (f) { return f.key === key; }); },
+    openAt: openAt,
     wire: function () {
       const opener = $(containerId + 'Open');
       if (!opener) return;

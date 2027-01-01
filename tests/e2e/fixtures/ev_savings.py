@@ -26,7 +26,7 @@ def _charge(days_ago: int, place: str, **over: Any) -> Dict[str, Any]:
     base = {
         "start_ts": start, "end_ts": start + 7200, "place": place, "kwh": 20.0, "cost_eur": 4.0,
         "rate_eur_kwh": 0.2, "grid_kwh": None, "solar_kwh": None, "grid_rate_eur_kwh": None,
-        "export_rate_eur_kwh": None, "estimated": False, "month": "2020-02", "km": None,
+        "export_rate_eur_kwh": None, "estimated": False, "month": "2020-02", "km": None, "needs": None,
     }
     return {**base, **over}
 
@@ -44,6 +44,7 @@ def ev_savings_body(free_before_recording: bool = False, opportunity: bool = Fal
         "configured": True, "currency": "EUR", "since": "2020-01-15", "recorded_since": "2020-02-01",
         "km": 2000.0, "efficiency": {"kwh_per_100km": 16.4, "source": "measured"}, "estimated": True,
         "unpriced_charges": 0, "missing": ["old_insurance_eur_year", "supercharger_bill"], "up_front_eur": 25000.0,
+        "unpriced_by_input": {"supercharger_bill": 1}, "partial_charges": 1,
         "supercharger_import": {"state": "scope_missing", "checked_at": int(time.time()), "charges": 0},
         "categories": {
             "energy": {"after": 80.0, "before": 210.0, "saved": 130.0},
@@ -58,7 +59,7 @@ def ev_savings_body(free_before_recording: bool = False, opportunity: bool = Fal
         "charges": [
             _charge(1, "home", cost_eur=2.6, rate_eur_kwh=0.13, grid_kwh=8.0, solar_kwh=12.0,
                     grid_rate_eur_kwh=0.25, export_rate_eur_kwh=0.05),
-            _charge(3, "supercharger", kwh=30.0, cost_eur=None, rate_eur_kwh=None),
+            _charge(3, "supercharger", kwh=30.0, cost_eur=None, rate_eur_kwh=None, needs="supercharger_bill"),
             _charge(40, "odometer", kwh=164.0, cost_eur=21.3, km=1000.0, rate_eur_kwh=0.13, estimated=True),
         ],
     }

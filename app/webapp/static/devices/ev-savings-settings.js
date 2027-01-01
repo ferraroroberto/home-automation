@@ -63,6 +63,12 @@ const inputs = savingsInputs({
 // The label an input's name reads as elsewhere, such as in the savings sheet's gaps.
 export const savingsInputLabel = inputs.label;
 
+// `(trigger, onClose)` that opens the sheet on that input; null for a gap with no input here.
+export function savingsInputOpener(key) {
+  if (!inputs.has(key)) return null;
+  return function (trigger, onClose) { inputs.openAt(key, trigger, onClose); };
+}
+
 export function wireEvSavingsSettings() {
   inputs.wire();
 }

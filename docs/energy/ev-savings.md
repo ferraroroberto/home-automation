@@ -36,8 +36,8 @@ A Supercharger charge is priced only from the account's charging history ([`tesl
 
 - Each stored bill is one charge, from the purchase day on. Its cost is the total of every fee on it, parking and idle fees included. It takes the place of whatever the car recorded for the same stop (up to 30 minutes apart, the delay with which a poll can notice a charge).
 - The energy is the billed kWh. A session billed by the minute takes the car's figure when the car saw it, and otherwise has none: its money still counts.
-- A charge the car recorded as a Supercharger's with no bill stored has no cost, so the energy total reads *Unknown* until the bill is imported.
-- A bill in another currency than the tariff's is not converted, and leaves the energy total *Unknown* too.
+- A charge the car recorded as a Supercharger's with no bill stored has no cost until the bill is imported: it is an [unpriced charge](#unpriced-charges).
+- A bill in another currency than the tariff's is not converted, and is unpriced too.
 
 The sheet says where the import stands: the number of bills and when they were checked, *scope missing*, *not imported yet*, or that the last import failed.
 
@@ -57,6 +57,12 @@ Four categories are compared for each day since the purchase: energy, insurance,
 
 - **Extra paid up front**: the electric car's price less the tax incentives, plus the home charger, less the previous car's sale price and the repair it needed to stay on the road. An incentive, charger or repair not entered adds nothing, and the sheet names it. The previous car's own purchase price is kept for the record only: it was spent either way.
 - **Break-even**: the day the savings reach that amount, grown by the opportunity cost up to that day, if they go on at their average so far. It moves a lot in the first months, and says *Not at this rate* when it is more than a century away.
+
+## Unpriced charges
+
+A charge with an energy figure but no price (and a Supercharger stop with no usable bill) reads **No price** in the list, and the sheet counts them beside the input that would price each. An input that exists in Savings inputs is a link to its field; the home tariff and the Supercharger bill have none.
+
+While some charges are priced and others are not, the energy figures are bounds, each labelled *partial*: the electric cost is **≥** the priced sum, the saving **≤**, and the break-even **not before** the projected month (never *Reached*). The monthly chart draws no electric energy bar for a month that leaves a charge out. With no charge priced at all, energy and the totals read *Unknown*.
 
 ## Opportunity cost
 

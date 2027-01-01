@@ -107,6 +107,23 @@
 .savings-table .savings-total th,
 .savings-table .savings-total td { font-weight: 700; }
 .ev-charge-cost { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* A bound says what it leaves out, on its own line under the figure. */
+.savings-partial { display: block; color: var(--muted); font-size: var(--font-label); font-weight: 400; }
+/* A named gap is a link to its input, tall enough to tap. */
+.savings-gap-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  /* The negative margin keeps the 44px target out of the line height. */
+  margin: -12px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 /* Savings inputs (widgets/savings-inputs.js): the rows above, their values on the right edge. The
    native date field needs more room than a number for its own mask. */

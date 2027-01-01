@@ -234,10 +234,37 @@ def test_a_missing_number_makes_the_break_even_unknown(name: str) -> None:
     assert (out["saved_eur"] is None) == (name == "old_l_per_100km")
 
 
-def test_an_unpriced_charge_makes_the_energy_unknown_never_free() -> None:
-    away = _charge(_noon(date(2020, 1, 16)), 1, 30.0, "away", supercharger=1)
-    out = _build(records=ev_savings.Records([*_RECORDS.charges, away], _RECORDS.drives, _RECORDS.first_odometer))
-    assert out["saved_eur"] is None and out["missing"] == ["supercharger_bill"]
+def _adding(*charges: Dict[str, Any]) -> ev_savings.Records:
+    return ev_savings.Records([*_RECORDS.charges, *charges], _RECORDS.drives, _RECORDS.first_odometer)
+
+
+def test_an_unpriced_charge_leaves_a_partial_sum_never_free() -> None:
+    aways = [_charge(_noon(date(2020, 1, day)), 1, 30.0, "away", supercharger=0) for day in (16, 17)]
+    out = _build(records=_adding(*aways))
+    # The priced 84 stands as a lower bound, and says how many charges it leaves out.
+    assert out["categories"]["energy"]["after"] == pytest.approx(84.0)
+    assert out["saved_eur"] == pytest.approx(26 + 20 * 3)
+    assert (out["partial_charges"], out["unpriced_by_input"]) == (2, {"other_eur_kwh": 2})
+    assert [r["needs"] for r in out["charges"] if r["place"] == "other"] == ["other_eur_kwh"] * 2
+    assert [m["partial"] for m in out["months"]] == [True]
+    # Entering the price completes the sum.
+    priced = _build(_with(other_eur_kwh=0.5), _adding(*aways))
+    assert (priced["partial_charges"], priced["unpriced_by_input"], priced["missing"]) == (0, {}, [])
+    assert priced["categories"]["energy"]["after"] == pytest.approx(84 + 30)
+
+
+def test_a_partial_saving_never_reads_as_the_money_covered() -> None:
+    away = _charge(_noon(date(2020, 1, 16)), 1, 30.0, "away", supercharger=0)
+    cheap = _with(ev_price_eur=5_010.0)  # 10 up front, well under the savings so far
+    assert _build(cheap)["break_even"]["state"] == "reached"
+    assert _build(cheap, _adding(away))["break_even"] == {"state": "unknown", "date": None}
+
+
+def test_with_no_charge_priced_the_energy_stays_unknown() -> None:
+    away = _charge(_noon(date(2020, 1, 16)), 1, 30.0, "away", supercharger=0)
+    out = _build(records=ev_savings.Records([away], [], None))
+    assert out["saved_eur"] is None and out["categories"]["energy"]["after"] is None
+    assert (out["partial_charges"], out["unpriced_by_input"]) == (0, {"other_eur_kwh": 1})
 
 
 def _bill(start: int, kwh: float | None, cost: float | None, currency: str | None = "EUR",
@@ -278,7 +305,7 @@ def test_a_bill_by_the_minute_counts_its_money_without_an_energy_figure() -> Non
 ])
 def test_a_bill_that_cannot_be_priced_leaves_the_energy_unknown(cost, currency, missing) -> None:
     out = _build(records=_with_bills(_bill(_noon(date(2020, 1, 16)), None, cost, currency)))
-    assert out["saved_eur"] is None and out["missing"] == [missing]
+    assert out["partial_charges"] == 1 and out["missing"] == [missing]
 
 
 def test_a_bill_before_the_purchase_is_not_this_cars_cost() -> None:
