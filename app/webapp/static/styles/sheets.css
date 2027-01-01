@@ -86,6 +86,8 @@
    vendored action-row.css stays verbatim) and the text, switch and chevron
    line up with the sheet's titles and controls. */
 .sheet-rows > .action-row { padding-inline: 0; }
+/* With no side padding of its own, the row's state fill runs into the sheet's. */
+.sheet-rows > .action-row, .unit-sheet-links .action-row { box-shadow: calc(-1 * var(--gap)) 0 0 var(--row-fill, transparent), var(--gap) 0 0 var(--row-fill, transparent); }
 .sheet-rows .action-row-main { padding-inline: 0; }
 .sheet-rows .action-row-trail { margin-right: 0; }
 .detail-hint { margin: 8px 0 2px; }

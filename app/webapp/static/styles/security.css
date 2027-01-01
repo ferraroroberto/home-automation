@@ -46,7 +46,6 @@
   border-top: 1px solid var(--line-muted);
 }
 .security-kids-row .action-row-main { cursor: default; }
-.security-kids-row .action-row-main:active { background: transparent; }
 
 /* A chip that opens something (the glance card's trouble chip): the
    chip's shape and tone, a real button, its target grown to 44px. */
