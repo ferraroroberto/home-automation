@@ -12,25 +12,32 @@ shape       = "webapp-tray"
 extra_roots = []
 
 [vendored]
-security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "docs/ratchets/safety/security-ratchet.md" }
-design_lint_ratchet_doc = { src = "docs/ratchets/web/design-lint-ratchet.md", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "docs/ratchets/web/design-lint-ratchet.md" }
+self_update = { src = "src/self_update.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "src/self_update.py" }
+self_restart = { src = "src/self_restart.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "src/self_restart.py" }
+security_routes = { src = "src/security_routes.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "src/security_routes.py" }
+safe_body = { src = "src/safe_files/safe_body.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "src/safe_files/safe_body.py" }
+password = { src = "src/password.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "src/password.py" }
+google_connection_routes = { src = "src/google_connection_routes.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "src/google_connection_routes.py" }
+build_info = { src = "src/build_info.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "src/build_info.py" }
+security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/safety/security-ratchet.md" }
+design_lint_ratchet_doc = { src = "docs/ratchets/web/design-lint-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/web/design-lint-ratchet.md" }
 surface_capture = { src = "tests/e2e/_surface.py", sha = "c52594aa8229d12e99c71e7553bb392eae65ec15", dest = "tests/e2e/_surface.py" }
 e2e_live_guard = { src = "tests/e2e/_e2e_live_guard.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "tests/e2e/_e2e_live_guard.py" }
 browser_sweep = { src = "tests/e2e/_browser_sweep.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "tests/e2e/_browser_sweep.py" }
-classify_e2e = { src = "scripts/classify_e2e.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "scripts/classify_e2e.py" }
+classify_e2e = { src = "scripts/classify_e2e.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "scripts/classify_e2e.py" }
 color-scheme = { src = "app/webapp/static/_vendored/shell/color-scheme", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/shell/color-scheme" }
 nav = { src = "app/webapp/static/_vendored/shell/nav", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/shell/nav" }
 tokens = { src = "app/webapp/static/_vendored/shell/tokens", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/shell/tokens" }
-icons = { src = "app/webapp/static/_vendored/shell/icons", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/icons" }
+icons = { src = "app/webapp/static/_vendored/shell/icons", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/shell/icons" }
 geometry = { src = "tests/e2e/_geometry.py", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "tests/e2e/_geometry.py" }
-home-head = { src = "app/webapp/static/_vendored/shell/home-head", sha = "1d30f1d68b80920362182823b108a59ee73fe12e", dest = "app/webapp/static/_vendored/shell/home-head" }
+home-head = { src = "app/webapp/static/_vendored/shell/home-head", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/shell/home-head" }
 text-size = { src = "app/webapp/static/_vendored/shell/text-size", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/text-size" }
 icon-button = { src = "app/webapp/static/_vendored/controls/icon-button", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/controls/icon-button" }
-action-row = { src = "app/webapp/static/_vendored/controls/action-row", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/controls/action-row" }
+action-row = { src = "app/webapp/static/_vendored/controls/action-row", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/controls/action-row" }
 usage-log = { src = "app/webapp/static/_vendored/data/usage-log", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/data/usage-log" }
 safe-link = { src = "app/webapp/static/_vendored/data/safe-link", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "app/webapp/static/_vendored/data/safe-link" }
 button = { src = "app/webapp/static/_vendored/controls/button", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/controls/button" }
-segmented = { src = "app/webapp/static/_vendored/controls/segmented", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/controls/segmented" }
+segmented = { src = "app/webapp/static/_vendored/controls/segmented", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/controls/segmented" }
 chip = { src = "app/webapp/static/_vendored/controls/chip", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/controls/chip" }
 page-foot = { src = "app/webapp/static/_vendored/shell/page-foot", sha = "a62dd98398640913326b17ecaf95624cf537a243", dest = "app/webapp/static/_vendored/shell/page-foot" }
 auto-update = { src = "app/webapp/static/_vendored/shell/auto-update", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/auto-update" }
@@ -43,20 +50,20 @@ sign-in = { src = "app/webapp/static/_vendored/access/sign-in", sha = "48b1b06f3
 rec-wave = { src = "app/webapp/static/_vendored/controls/rec-wave", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/controls/rec-wave" }
 box_lock_gate = { src = "scripts/box_lock_gate.ps1", sha = "de5b351ecbc58f0908bc1cbdcdf76fd41f36005d", dest = "scripts/box_lock_gate.ps1" }
 shot_capture = { src = "tests/e2e/_shot.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "tests/e2e/_shot.py" }
-shot_baseline = { src = "scripts/shot_baseline.py", sha = "4a06ca84fc9c5005d4be7fa505c9d0e7c0472dba", dest = "scripts/shot_baseline.py" }
+shot_baseline = { src = "scripts/shot_baseline.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "scripts/shot_baseline.py" }
 paced_browser = { src = "tests/e2e/_paced_browser.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "tests/e2e/_paced_browser.py" }
 single_instance = { src = "app/tray/single_instance.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "app/tray/single_instance.py" }
-tray_watchdog = { src = "app/tray/watchdog.py", sha = "072d7355da45001255c3d53db00f80c3a3393900", dest = "app/tray/watchdog.py" }
+tray_watchdog = { src = "app/tray/watchdog.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/tray/watchdog.py" }
 security-settings = { src = "app/webapp/static/_vendored/access/security-settings", sha = "a62dd98398640913326b17ecaf95624cf537a243", dest = "app/webapp/static/_vendored/access/security-settings" }
-select-native = { src = "app/webapp/static/_vendored/controls/select-native", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/controls/select-native" }
+select-native = { src = "app/webapp/static/_vendored/controls/select-native", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/controls/select-native" }
 webapp_serve = { src = "app/webapp/serve.py", sha = "0b042f2c679a234c62b96f005e62dae5d3075a73", dest = "app/webapp/serve.py" }
 toast = { src = "app/webapp/static/_vendored/surfaces/toast", sha = "b3bdc293d8213b48cd8d551fc7ef9a3bbb760e27", dest = "app/webapp/static/_vendored/surfaces/toast" }
 build-watch = { src = "app/webapp/static/_vendored/shell/build-watch", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/shell/build-watch" }
 poll = { src = "app/webapp/static/_vendored/data/poll", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/data/poll" }
-request_budget_probe = { src = "tests/e2e/budget/_request_budget.py", sha = "ce2242f45e2f844d7806cd04c2a275d245f8dae5", dest = "tests/e2e/_request_budget.py" }
-webkit_budget_check = { src = "scripts/tools/webkit_budget_check.py", sha = "48d235419a5f2d3c52ebc6de75a52c279acedab3", dest = "scripts/tools/webkit_budget_check.py" }
-schema_routes = { src = "src/schema_routes.py", sha = "b2aee10ff3db033495dc535e6993ec6a331b98b6", dest = "src/data_structure/schema_routes.py" }
-data-structure = { src = "app/webapp/static/_vendored/data/data-structure", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/data/data-structure" }
+request_budget_probe = { src = "tests/e2e/budget/_request_budget.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "tests/e2e/_request_budget.py" }
+webkit_budget_check = { src = "scripts/tools/webkit_budget_check.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "scripts/tools/webkit_budget_check.py" }
+schema_routes = { src = "src/schema_routes.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "src/data_structure/schema_routes.py" }
+data-structure = { src = "app/webapp/static/_vendored/data/data-structure", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/data/data-structure" }
 
 # [static_ratchet] -- the scaffold's baseline-and-ratchet static analysis. The gate
 # (scripts/verify-before-ship.ps1) runs fleet_ratchets.static_ratchet, which fails on a
@@ -67,32 +74,32 @@ data-structure = { src = "app/webapp/static/_vendored/data/data-structure", sha 
 # copies are duplicates by design, so they are excluded. Procedure + limits:
 # project-scaffolding docs/ratchets/code/static-ratchet.md.
 synthetic_host = { src = "tests/host/_synthetic_host.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "tests/host/_synthetic_host.py" }
-fleet_glossary = { src = "docs/fleet-glossary.md", sha = "c1db5cbeafae0131e5fd1b8cc5288eaaf8f7af4a", dest = "docs/fleet-glossary.md" }
-google-connection = { src = "app/webapp/static/_vendored/access/google-connection", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/access/google-connection" }
-tray_lifecycle = { src = "scripts/tray_lifecycle.ps1", sha = "af465ff6e291e033f2f1343fe58c8828e9b17cda", dest = "scripts/tray_lifecycle.ps1" }
-comment_ratchet_doc = { src = "docs/ratchets/code/comment-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/comment-ratchet.md" }
-conventions_ratchet_doc = { src = "docs/ratchets/code/conventions-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/conventions-ratchet.md" }
-dead_code_ratchet_doc = { src = "docs/ratchets/code/dead-code-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/dead-code-ratchet.md" }
-doc_refs_ratchet_doc = { src = "docs/ratchets/writing/doc-refs-ratchet.md", sha = "8720322", dest = "docs/ratchets/writing/doc-refs-ratchet.md" }
-docs_ratchet_doc = { src = "docs/ratchets/writing/docs-ratchet.md", sha = "8720322", dest = "docs/ratchets/writing/docs-ratchet.md" }
-glossary_ratchet_doc = { src = "docs/ratchets/writing/glossary-ratchet.md", sha = "8720322", dest = "docs/ratchets/writing/glossary-ratchet.md" }
-instruction_ratchet_doc = { src = "docs/ratchets/writing/instruction-ratchet.md", sha = "8720322", dest = "docs/ratchets/writing/instruction-ratchet.md" }
-personal_data_ratchet_doc = { src = "docs/ratchets/safety/personal-data-ratchet.md", sha = "8720322", dest = "docs/ratchets/safety/personal-data-ratchet.md" }
-probe_fake_ratchet_doc = { src = "docs/ratchets/testing/probe-fake-ratchet.md", sha = "8720322", dest = "docs/ratchets/testing/probe-fake-ratchet.md" }
-request_budget_ratchet_doc = { src = "docs/ratchets/web/request-budget-ratchet.md", sha = "8720322", dest = "docs/ratchets/web/request-budget-ratchet.md" }
-runtime_write_ratchet_doc = { src = "docs/ratchets/safety/runtime-write-ratchet.md", sha = "8720322", dest = "docs/ratchets/safety/runtime-write-ratchet.md" }
-static_ratchet_doc = { src = "docs/ratchets/code/static-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/static-ratchet.md" }
-structure_ratchet_doc = { src = "docs/ratchets/code/structure-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/structure-ratchet.md" }
-usage_track_ratchet_doc = { src = "docs/ratchets/web/usage-track-ratchet.md", sha = "8720322", dest = "docs/ratchets/web/usage-track-ratchet.md" }
-ux_surface_ratchet_doc = { src = "docs/ratchets/web/ux-surface-ratchet.md", sha = "8720322", dest = "docs/ratchets/web/ux-surface-ratchet.md" }
-windows_only_ratchet_doc = { src = "docs/ratchets/testing/windows-only-ratchet.md", sha = "8720322", dest = "docs/ratchets/testing/windows-only-ratchet.md" }
-clean_tree_ratchet_doc = { src = "docs/ratchets/machine/clean-tree-ratchet.md", sha = "8720322", dest = "docs/ratchets/machine/clean-tree-ratchet.md" }
-port_host_ratchet_doc = { src = "docs/ratchets/machine/port-host-ratchet.md", sha = "8720322", dest = "docs/ratchets/machine/port-host-ratchet.md" }
-unit_ledger = { src = "scripts/ledger/unit_ledger.py", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "scripts/unit_ledger.py" }
+fleet_glossary = { src = "docs/fleet-glossary.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/fleet-glossary.md" }
+google-connection = { src = "app/webapp/static/_vendored/access/google-connection", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/access/google-connection" }
+tray_lifecycle = { src = "scripts/tray_lifecycle.ps1", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "scripts/tray_lifecycle.ps1" }
+comment_ratchet_doc = { src = "docs/ratchets/code/comment-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/code/comment-ratchet.md" }
+conventions_ratchet_doc = { src = "docs/ratchets/code/conventions-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/code/conventions-ratchet.md" }
+dead_code_ratchet_doc = { src = "docs/ratchets/code/dead-code-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/code/dead-code-ratchet.md" }
+doc_refs_ratchet_doc = { src = "docs/ratchets/writing/doc-refs-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/writing/doc-refs-ratchet.md" }
+docs_ratchet_doc = { src = "docs/ratchets/writing/docs-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/writing/docs-ratchet.md" }
+glossary_ratchet_doc = { src = "docs/ratchets/writing/glossary-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/writing/glossary-ratchet.md" }
+instruction_ratchet_doc = { src = "docs/ratchets/writing/instruction-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/writing/instruction-ratchet.md" }
+personal_data_ratchet_doc = { src = "docs/ratchets/safety/personal-data-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/safety/personal-data-ratchet.md" }
+probe_fake_ratchet_doc = { src = "docs/ratchets/testing/probe-fake-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/testing/probe-fake-ratchet.md" }
+request_budget_ratchet_doc = { src = "docs/ratchets/web/request-budget-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/web/request-budget-ratchet.md" }
+runtime_write_ratchet_doc = { src = "docs/ratchets/safety/runtime-write-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/safety/runtime-write-ratchet.md" }
+static_ratchet_doc = { src = "docs/ratchets/code/static-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/code/static-ratchet.md" }
+structure_ratchet_doc = { src = "docs/ratchets/code/structure-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/code/structure-ratchet.md" }
+usage_track_ratchet_doc = { src = "docs/ratchets/web/usage-track-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/web/usage-track-ratchet.md" }
+ux_surface_ratchet_doc = { src = "docs/ratchets/web/ux-surface-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/web/ux-surface-ratchet.md" }
+windows_only_ratchet_doc = { src = "docs/ratchets/testing/windows-only-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/testing/windows-only-ratchet.md" }
+clean_tree_ratchet_doc = { src = "docs/ratchets/machine/clean-tree-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/machine/clean-tree-ratchet.md" }
+port_host_ratchet_doc = { src = "docs/ratchets/machine/port-host-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/machine/port-host-ratchet.md" }
+unit_ledger = { src = "scripts/ledger/unit_ledger.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "scripts/unit_ledger.py" }
 spawn_probe = { src = "scripts/ledger/spawn_probe", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "scripts/spawn_probe" }
 unit_ledger_pytest = { src = "scripts/ledger/unit_ledger_pytest.py", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "scripts/unit_ledger_pytest.py" }
 weekly_burst = { src = "scripts/ledger/weekly_burst.py", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "scripts/weekly_burst.py" }
-test_value_ratchet_doc = { src = "docs/ratchets/testing/test-value-ratchet.md", sha = "9b95f5a385ae192c21d71865b676cdf631513cc6", dest = "docs/ratchets/testing/test-value-ratchet.md" }
+test_value_ratchet_doc = { src = "docs/ratchets/testing/test-value-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/testing/test-value-ratchet.md" }
 
 [static_ratchet]
 enabled  = true

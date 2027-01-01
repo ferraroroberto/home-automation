@@ -40,6 +40,8 @@ _SAFE_EXCEPT_NAMES = {"TimeoutExpired", "SubprocessError", "Exception", "BaseExc
 _BASELINE: FrozenSet[Tuple[str, str]] = frozenset(
     {
         ("src/network/network_host.py", "_run_quiet"),
+        # Vendored byte for byte; its one caller catches TimeoutExpired.
+        ("src/self_update.py", "run_pip"),
         ("src/energy/meters/ups_client.py", "_read_nut"),
         ("src/energy/meters/ups_client.py", "_read_nut_direct"),
         ("src/energy/meters/ups_client.py", "_read_windows_battery"),
