@@ -88,6 +88,7 @@ function missingNodes(config, data, onSaved) {
     }
     // untracked-control-exempt: dataset.track below is the card's own literal id
     const link = el('button', { type: 'button', class: 'savings-gap-link' }, text);
+    // dynamic-id-exempt: every card with a gapOpen passes a literal `gapTrack`
     link.dataset.track = config.gapTrack;
     link.addEventListener('click', function () { open(link, onSaved); });
     nodes.push(link);
