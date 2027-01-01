@@ -48,18 +48,19 @@ def _sheet_shows_totals_gaps_and_every_charge(
     assert page.evaluate("document.documentElement.dataset.theme") == theme
 
     expect(page.locator("#evSavingsBody")).to_have_attribute("data-state", "ready")
-    expect(page.locator("#evStatSaved")).to_have_text("€180")
+    expect(page.locator("#evStatSaved")).to_have_text("≤ €180partial · 1 charge not priced")
     expect(page.locator("#evStatKm")).to_have_text("2,000 km")
     expect(page.locator("#evSavingsCaption")).to_contain_text("partly estimated")
     expect(page.get_by_test_id("ev-savings-gaps")).to_have_text(
-        "Not known yet: previous car insurance, a Supercharger bill. "
+        "Not known yet: previous car insurance, a Supercharger bill (1 charge). "
         "Left out of the totals for both cars: insurance.")
     expect(page.get_by_test_id("ev-savings-bills")).to_have_text(
         "Supercharger bills: scope missing. Log in to Tesla again to allow charging history.")
 
     rows = page.get_by_test_id("ev-savings-table").locator("tbody tr")
+    expect(rows.nth(0)).to_have_text("Energy≥ €80partial€210≤ €130partial")
     expect(rows.nth(1)).to_have_text("Insurance€82UnknownUnknown")
-    expect(rows.last).to_have_text("Total€104€284€180")
+    expect(rows.last).to_have_text("Total≥ €104partial€284≤ €180partial")
 
     charges = page.get_by_test_id("ev-charge-list").locator(".action-row")
     expect(charges.locator(".action-row-title")).to_have_text(["Home", "Supercharger", "Before recording"])
@@ -69,7 +70,7 @@ def _sheet_shows_totals_gaps_and_every_charge(
     assert meta.evaluate("(el) => [el, ...el.children].every((n) => n.scrollWidth <= n.clientWidth + 1 || "
                          "getComputedStyle(n).display === 'inline')")
     assert meta.evaluate("(el) => el.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(el).fontSize)")
-    expect(charges.nth(1).locator(".ev-charge-cost")).to_have_text("Unknown")
+    expect(charges.nth(1).locator(".ev-charge-cost")).to_have_text("No price")
     expect(charges.nth(2)).to_contain_text("estimated")
     expect(charges.nth(2).locator(".ev-charge-cost")).to_have_text("~€21.30")
     page.wait_for_function("() => window.Chart && Chart.getChart(document.getElementById('evSavingsChart'))")
@@ -88,7 +89,7 @@ def _a_rate_adds_the_opportunity_cost(
     page.set_viewport_size({"width": width, "height": 900})
     page.add_init_script(f"localStorage.setItem({json.dumps(_THEME_KEY)}, {json.dumps(theme)})")
     _open_savings(page, base_url, ev_savings_body(opportunity=True))
-    expect(page.locator("#evStatSaved")).to_have_text("€80")
+    expect(page.locator("#evStatSaved")).to_contain_text("≤ €80")
     rows = page.get_by_test_id("ev-savings-table").locator("tbody tr")
     expect(rows.nth(4)).to_have_text("Opportunity cost€100€0-€100")
     page.wait_for_function("() => window.Chart && Chart.getChart(document.getElementById('evSavingsChart'))")
@@ -105,7 +106,8 @@ def _unknown_energy_leaves_the_totals_unknown(
 ) -> None:
     mock_tesla_history(sample_tesla_history, sample_tesla_sessions)
     body = copy.deepcopy(ev_savings_body())
-    body.update(saved_eur=None, after_eur=None, before_eur=None, break_even={"state": "unknown", "date": None})
+    body.update(saved_eur=None, after_eur=None, before_eur=None, break_even={"state": "unknown", "date": None},
+                partial_charges=0)
     _open_savings(page, base_url, body)
     expect(page.locator("#evStatSaved")).to_have_text("Unknown")
     expect(page.locator("#evStatBreakEven")).to_have_text("Unknown")
@@ -125,6 +127,49 @@ def _free_before_recording_lists_no_such_row(
     expect(titles).to_have_text(["Home", "Supercharger"])
     expect(page.locator("#evSavingsCaption")).not_to_contain_text("partly estimated")
     assert_no_horizontal_overflow(page)
+
+
+def _a_named_gap_opens_its_input_and_the_price_clears_it(leg, page: Page, base_url: str) -> None:
+    width, theme = leg
+    partial = ev_savings_body()
+    partial.update(missing=["other_eur_kwh"], unpriced_by_input={"other_eur_kwh": 1})
+    partial["charges"][1].update(place="other", needs="other_eur_kwh")
+    complete = ev_savings_body()
+    complete.update(missing=[], unpriced_by_input={}, partial_charges=0)
+    complete["charges"][1].update(place="other", needs=None, cost_eur=12.0, rate_eur_kwh=0.4)
+    stored = ev_savings_settings_body()
+
+    def _settings(route: Route) -> None:
+        if route.request.method == "PUT":
+            stored["inputs"].update(json.loads(route.request.post_data or "{}"))
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(stored))
+
+    page.set_viewport_size({"width": width, "height": 844})
+    page.add_init_script(f"localStorage.setItem({json.dumps(_THEME_KEY)}, {json.dumps(theme)})")
+    page.route("**/api/settings/ev-savings", _settings)
+    page.route("**/api/tesla/savings", lambda route: route.fulfill(
+        status=200, content_type="application/json",
+        body=json.dumps(partial if stored["inputs"]["other_eur_kwh"] is None else complete)))
+    boot_home(page, base_url)
+    page.locator("#tabIot").click()
+    page.locator("#evSavingsOpen").click()
+
+    gaps = page.get_by_test_id("ev-savings-gaps")
+    link = gaps.get_by_role("button", name="other chargers (1 charge)")
+    expect(link).to_be_visible()
+    assert link.bounding_box()["height"] >= 44
+    assert_no_horizontal_overflow(page)
+    link.click()
+    field = page.locator("[data-input=other_eur_kwh]")
+    expect(field).to_be_focused()
+    field.fill("0.4")
+    page.locator("#evSavingsInputsSheet [data-sheet-done]").click()
+
+    expect(page.locator("dialog[open]")).to_have_count(1)
+    expect(page.locator("#evStatSaved")).to_have_text("€180")
+    expect(gaps).not_to_contain_text("Not known yet")
+    expect(page.locator("#evSavingsData .savings-partial")).to_have_count(0)
+    expect(page.get_by_test_id("ev-charge-list").locator(".status-chip")).to_have_count(0)
 
 
 def _inputs_are_one_value_per_row(leg, page: Page, base_url: str) -> None:
@@ -245,6 +290,7 @@ def test_ev_savings(
         *[(_a_rate_adds_the_opportunity_cost, {"leg": leg}) for leg in _LEGS],
         _unknown_energy_leaves_the_totals_unknown,
         *[(_free_before_recording_lists_no_such_row, {"leg": leg}) for leg in _LEGS],
+        *[(_a_named_gap_opens_its_input_and_the_price_clears_it, {"leg": leg}) for leg in _LEGS],
         *[(_inputs_are_one_value_per_row, {"leg": leg}) for leg in _LEGS],
         _inputs_save_one_field_at_a_time,
         per_step=_set_up,

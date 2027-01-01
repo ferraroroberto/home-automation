@@ -5,15 +5,17 @@
  * and every charge with its place, energy, rate and cost.
  *
  * A charge worked out from the odometer, or priced without a meter reading,
- * says "estimated".
+ * says "estimated". One still waiting for a price says "No price", and stays
+ * listed while the list is short.
  */
 
 'use strict';
 
 import { fmtClock } from '../shared/format.js';
+import { chipEl } from '../widgets/chip.js';
 import { rowEl } from '../widgets/row.js';
 import { fmtMoney, savingsView } from '../widgets/savings-view.js';
-import { savingsInputLabel } from './ev-savings-settings.js';
+import { savingsInputLabel, savingsInputOpener } from './ev-savings-settings.js';
 
 const FIRST_CHARGES = 10;
 const PLACES = {
@@ -69,9 +71,10 @@ function chargeRow(c) {
     parts.push('own solar ' + c.solar_kwh.toFixed(1) + ' kWh at the export price, ' + fmtRate(c.export_rate_eur_kwh));
   }
   if (c.estimated) parts.push('estimated');
-  const cost = document.createElement('span');
+  let cost = document.createElement('span');
   cost.className = 'ev-charge-cost' + (c.cost_eur == null ? ' muted' : '');
   cost.textContent = (c.estimated && c.cost_eur != null ? '~' : '') + money(c.cost_eur, 2);
+  if (c.needs) cost = chipEl('No price', 'attention', 'ev-charge-cost');
   return rowEl({
     glyph: place.glyph, title: place.label, className: 'tesla-session-row', trail: cost,
     // The line wraps (tesla.css), but a figure keeps its unit.
@@ -80,7 +83,7 @@ function chargeRow(c) {
 }
 
 function renderCharges() {
-  const shown = showAll ? data.charges : data.charges.slice(0, FIRST_CHARGES);
+  const shown = data.charges.filter(function (c, i) { return showAll || i < FIRST_CHARGES || c.needs; });
   document.getElementById('evChargeList').replaceChildren(...shown.map(chargeRow));
   if (!shown.length) {
     const none = document.createElement('li');
@@ -104,6 +107,8 @@ const view = savingsView({
     text: function (d) { return billsText(d.supercharger_import); },
   }],
   gapLabel: function (key) { return GAP_LABELS[key] || savingsInputLabel(key); },
+  gapOpen: savingsInputOpener,
+  gapTrack: 'devices.ev-savings-gap',
   extraGaps: function (d) {
     return d.unpriced_charges ? ['Charges with no energy reading, not counted: ' + d.unpriced_charges + '.'] : [];
   },

@@ -11,6 +11,8 @@ earned is a fifth, worked out with the totals and the break-even in
 :mod:`src.savings_model`. A category counts only when both cars' figures are
 known; otherwise it is left out on both sides and named in ``missing``, so an
 unknown never passes for zero. Energy must be known for there to be a total.
+While some charges have no price and others do, energy is the priced ones' sum,
+marked partial by ``partial_charges``: a lower bound on the cost, never the total.
 
 The kilometres driven before recording began come from the odometer. Their
 charging is an estimate (distance times efficiency, at the average price of a
@@ -27,6 +29,7 @@ energy of the unrecorded stretch comes off its odometer estimate.
 from __future__ import annotations
 
 import sqlite3
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -52,6 +55,7 @@ from src.energy.meters import energy_history
 from src.local_time import HOME_TZ
 from src.savings_model import (
     DEFAULT_OPPORTUNITY_PCT,
+    BreakEvenState,
     add,
     days_by_month,
     month_of,
@@ -205,29 +209,55 @@ def _fuel_cost(settings: EvSavingsSettings, km_by_day: Mapping[date, float], day
     return sum(km_by_day.get(day, 0.0) for day in days) * litres / 100 * price
 
 
+def _in_energy_total(row: Mapping[str, Any]) -> bool:
+    """Whether the energy total waits for this row's cost.
+
+    A charge with no energy figure at all is listed, never priced; ``unpriced_charges``
+    counts it. A Supercharger charge is money paid, so its cost is waited for regardless.
+    """
+    return row["kwh"] is not None or row["cost_eur"] is not None or row["place"] in ("odometer", "supercharger")
+
+
+def _needs(row: Mapping[str, Any], efficiency: Optional[float], foreign_bill: bool) -> Optional[str]:
+    """The input that would price this row, or ``None`` when nothing is waited for."""
+    if row["cost_eur"] is not None or not _in_energy_total(row):
+        return None
+    if row["place"] == "supercharger":
+        return "supercharger_currency" if foreign_bill else "supercharger_bill"
+    if row["place"] == "odometer" and efficiency is None:
+        return "ev_kwh_per_100km"
+    return {"home": "tariff", "other": "other_eur_kwh"}.get(row["place"], "estimated_eur_kwh")
+
+
 def _monthly(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], km_by_day: Mapping[date, float],
-             since: date, today: date) -> List[Dict[str, Any]]:
-    """Each month's cost of both cars by category, ``None`` where it is unknown."""
+             since: date, today: date, partial: bool) -> List[Dict[str, Any]]:
+    """Each month's cost of both cars by category, ``None`` where it is unknown.
+
+    With ``partial``, energy adds up the priced rows and a month that leaves one out says so.
+    """
     months = []
     for month, days in days_by_month(since, today).items():
         ev_energy: Optional[float] = 0.0
+        left_out = False
         for row in rows:
-            # A charge with no energy figure at all is listed, never priced; ``unpriced`` counts it.
-            # A Supercharger charge is money paid: without its cost the month is unknown.
-            if row["month"] == month and (row["kwh"] is not None or row["cost_eur"] is not None
-                                          or row["place"] in ("odometer", "supercharger")):
+            if row["month"] != month or not _in_energy_total(row):
+                continue
+            if partial and row["cost_eur"] is None:
+                left_out = True
+            else:
                 ev_energy = add(ev_energy, row["cost_eur"])
         ev: Dict[str, Optional[float]] = {"energy": ev_energy}
         old: Dict[str, Optional[float]] = {"energy": _fuel_cost(settings, km_by_day, days)}
         for name in FIXED_CATEGORIES:
             ev[name] = yearly_cost(settings.number(f"ev_{name}_eur_year"), days)
             old[name] = yearly_cost(settings.number(f"old_{name}_eur_year"), days)
-        months.append({"month": month, "km": sum(km_by_day.get(day, 0.0) for day in days), "after": ev, "before": old})
+        months.append({"month": month, "km": sum(km_by_day.get(day, 0.0) for day in days), "after": ev, "before": old,
+                       "partial": left_out})
     return months
 
 
-def _missing(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], gap_known: bool,
-             efficiency: Optional[float], foreign_bill: bool) -> List[str]:
+def _missing(settings: EvSavingsSettings, unpriced: Mapping[str, int], gap_known: bool,
+             foreign_bill: bool) -> List[str]:
     """The inputs whose absence leaves something out, by name."""
     missing = [name for name in (
         "ev_price_eur", "incentives_eur", "charger_eur", "old_value_eur", "old_repair_eur",
@@ -238,17 +268,12 @@ def _missing(settings: EvSavingsSettings, rows: Sequence[Mapping[str, Any]], gap
         missing.append("purchase_date")
     if not gap_known:
         missing.append("purchase_odometer_km")
-    unpriced = {row["place"] for row in rows if row["cost_eur"] is None and row["kwh"] is not None}
-    missing += [name for place, name in (("other", "other_eur_kwh"), ("home", "tariff")) if place in unpriced]
+    missing += [name for name in ("other_eur_kwh", "tariff") if name in unpriced]
     if foreign_bill:
         missing.append("supercharger_currency")
-    elif any(row["place"] == "supercharger" and row["cost_eur"] is None for row in rows):
+    elif "supercharger_bill" in unpriced:
         missing.append("supercharger_bill")
-    if any(row["place"] in ("odometer", "unknown") and row["cost_eur"] is None and row["kwh"] is not None
-           for row in rows):
-        missing.append("estimated_eur_kwh")
-    if efficiency is None and any(row["place"] == "odometer" for row in rows):
-        missing.append("ev_kwh_per_100km")
+    missing += [name for name in ("estimated_eur_kwh", "ev_kwh_per_100km") if name in unpriced]
     return missing
 
 
@@ -292,10 +317,21 @@ def build(settings: EvSavingsSettings, records: Records, meter: MeterHours, tari
     )
     gap_known = settings.number("purchase_odometer_km") is not None
     km_by_day = _km_by_day(records.drives, gap, since) if since else {}
-    months = _monthly(settings, rows, km_by_day, since, today) if since and since <= today else []
+    for row in rows:
+        row["needs"] = _needs(row, efficiency, foreign_bill)
+    unpriced = Counter(row["needs"] for row in rows if row["needs"])
+    # A partial sum needs something priced to add up; with nothing priced the total stays unknown.
+    priced_any = any(row["cost_eur"] is not None for row in rows)
+    partial_charges = sum(unpriced.values()) if priced_any else 0
+    months = (_monthly(settings, rows, km_by_day, since, today, bool(partial_charges))
+              if since and since <= today else [])
     opportunity_pct = settings.number("opportunity_rate_pct")
     if opportunity_pct is None:
         opportunity_pct = DEFAULT_OPPORTUNITY_PCT
+    totals = summarize(months, CATEGORIES, "energy", _up_front(settings), opportunity_pct, since, today)
+    if partial_charges and totals["break_even"]["state"] == BreakEvenState.REACHED.value:
+        # The saving is only an upper bound, so it cannot show the money as covered.
+        totals["break_even"] = {"state": BreakEvenState.UNKNOWN.value, "date": None}
     return rounded({
         "currency": tariff.currency,
         "since": since.isoformat() if since else None,
@@ -305,9 +341,11 @@ def build(settings: EvSavingsSettings, records: Records, meter: MeterHours, tari
         "estimated": any(row["estimated"] for row in rows),
         "unpriced_charges": sum(1 for row in rows if row["kwh"] is None and row["cost_eur"] is None
                                 and row["place"] not in ("odometer", "supercharger")),
-        "missing": _missing(settings, rows, gap_known, efficiency, foreign_bill),
+        "missing": _missing(settings, unpriced, gap_known, foreign_bill),
+        "unpriced_by_input": dict(unpriced),
+        "partial_charges": partial_charges,
         "supercharger_import": asdict(records.bill_import) if records.bill_import else None,
-        **summarize(months, CATEGORIES, "energy", _up_front(settings), opportunity_pct, since, today),
+        **totals,
         "charges": sorted(rows, key=lambda row: row["start_ts"], reverse=True),
     })
 
