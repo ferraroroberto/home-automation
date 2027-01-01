@@ -29,7 +29,7 @@ icon-button = { src = "app/webapp/static/_vendored/controls/icon-button", sha = 
 action-row = { src = "app/webapp/static/_vendored/controls/action-row", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/controls/action-row" }
 usage-log = { src = "app/webapp/static/_vendored/data/usage-log", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/data/usage-log" }
 safe-link = { src = "app/webapp/static/_vendored/data/safe-link", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "app/webapp/static/_vendored/data/safe-link" }
-button = { src = "app/webapp/static/_vendored/controls/button", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/controls/button" }
+button = { src = "app/webapp/static/_vendored/controls/button", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/controls/button" }
 segmented = { src = "app/webapp/static/_vendored/controls/segmented", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/controls/segmented" }
 chip = { src = "app/webapp/static/_vendored/controls/chip", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/controls/chip" }
 page-foot = { src = "app/webapp/static/_vendored/shell/page-foot", sha = "a62dd98398640913326b17ecaf95624cf537a243", dest = "app/webapp/static/_vendored/shell/page-foot" }
