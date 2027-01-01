@@ -450,7 +450,7 @@ button.net-device-name {
 .net-device-name-text {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-button.net-device-name:hover .net-device-name-text { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { button.net-device-name:hover .net-device-name-text { text-decoration: underline; } }
 .net-device.is-weak .net-device-icon { color: var(--attention); }
 .net-device-meta {
   grid-area: meta; font-size: var(--font-caption); color: var(--muted);
@@ -534,7 +534,7 @@ button.net-device-name:hover .net-device-name-text { text-decoration: underline;
 /* "Important" star marker + the "New" chip on a device row (Phase 4). */
 .net-device-star { width: 16px; height: 16px; flex: 0 0 auto; color: var(--accent); }
 .net-device-new { margin-left: 2px; }
-button.net-device-name:hover .net-device-new { text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { button.net-device-name:hover .net-device-new { text-decoration: none; } }
 /* Offline status line in the detail modal. */
 #netDeviceStatus.is-offline { color: var(--muted); }
 

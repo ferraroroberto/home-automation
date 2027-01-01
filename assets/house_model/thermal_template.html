@@ -32,7 +32,7 @@ th.n { white-space: normal; }
 .bar { display: flex; gap: 2px; height: 18px; }
 .bar i { display: block; min-width: 1px; }
 .bar i:last-child { border-radius: 0 4px 4px 0; }
-.bar i:hover { opacity: .8; }
+@media (hover: hover) and (pointer: fine) { .bar i:hover { opacity: .8; } }
 #tip { position: fixed; pointer-events: none; background: var(--fg); color: var(--canvas); border-radius: 6px; padding: 4px 8px; font-size: 13px; display: none; z-index: 1; }
 .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }
 label { display: block; font-size: 14px; color: var(--fg-muted); }

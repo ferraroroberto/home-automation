@@ -355,7 +355,7 @@ button.net-wifi-row-name {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-button.net-wifi-row-name:hover { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { button.net-wifi-row-name:hover { text-decoration: underline; } }
 
 /* A card's filter/toolbar row: controls that used to sit in the
    disclosure summary, where a near-miss folds the card (LAYOUT-05). Hidden
