@@ -1,4 +1,9 @@
 {
   "version": 1,
-  "entries": []
+  "entries": [
+    {"key": "contract: button-padding @ app/webapp/static/styles/devices.css", "items": {"0": 1, "12px": 1, "44px": 3, ">": 1, "a": 3, "at": 4, "blind-presets": 1, "blind-timing-item": 1, "button": 5, "button-tint": 2, "devices.css": 4, "min-height": 3, "on": 7, "overridden": 1, "padding": 2, "place-coord-btns": 1, "px": 3, "raw": 3, "s": 1, "schedule-editor-delete": 1, "shared": 1, "status FAIL": 1}},
+    {"key": "contract: button-padding @ app/webapp/static/styles/network.css", "items": {"0": 2, "6px": 1, "7px": 1, "8px": 1, "at": 3, "button": 3, "hidden": 3, "net-devices-head": 1, "net-wifi-summary": 2, "network.css": 3, "not": 3, "on": 3, "overridden": 3, "padding": 5, "padding-inline": 1, "s": 3, "shared": 3, "status FAIL": 1, "utility-btn": 3}},
+    {"key": "contract: button-padding @ app/webapp/static/styles/plugs.css", "items": {"0": 1, "12px": 1, "16px": 1, "a": 1, "at": 2, "button": 2, "ha-mic-btn": 1, "on": 3, "overridden": 1, "padding": 2, "padding-inline": 1, "plugs.css": 2, "px": 1, "raw": 1, "s": 1, "searxng-start-btn": 1, "shared": 1, "status FAIL": 1}},
+    {"key": "contract: button-padding @ app/webapp/static/styles/shared.css", "items": {"20px": 1, "8px": 1, "at": 1, "button": 1, "empty-state-action": 1, "on": 1, "overridden": 1, "padding": 2, "s": 1, "shared": 1, "shared.css": 1, "status FAIL": 1}}
+  ]
 }
