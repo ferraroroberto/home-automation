@@ -26,6 +26,7 @@ e2e_live_guard = { src = "tests/e2e/_e2e_live_guard.py", sha = "f911e1c5adc679fe
 browser_sweep = { src = "tests/e2e/_browser_sweep.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "tests/e2e/_browser_sweep.py" }
 classify_e2e = { src = "scripts/classify_e2e.py", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "scripts/classify_e2e.py" }
 color-scheme = { src = "app/webapp/static/_vendored/shell/color-scheme", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/shell/color-scheme" }
+scrollbar = { src = "app/webapp/static/_vendored/shell/scrollbar", sha = "c7f3b791ab3832ca1273c1387d7bf6f1b5005bba", dest = "app/webapp/static/_vendored/shell/scrollbar" }
 nav = { src = "app/webapp/static/_vendored/shell/nav", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/shell/nav" }
 tokens = { src = "app/webapp/static/_vendored/shell/tokens", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/shell/tokens" }
 icons = { src = "app/webapp/static/_vendored/shell/icons", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/shell/icons" }
